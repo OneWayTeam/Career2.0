@@ -14,27 +14,27 @@
 
 ---
 
-## 2. Топология монорепозитория (`pnpm` Workspaces via Corepack)
+## 2. Топология монорепозитория (`npm workspaces`)
 
-Менеджер пакетов: **`pnpm`** (активируется через встроенный в Node 22.22.3 `Corepack`, зафиксирован полем `"packageManager": "pnpm@9.x"` в корневом `package.json`).
+Менеджер пакетов и воркспейсов: **`npm workspaces`** (`npm 10.9.8`, встроен в Node `v22.22.3`). Изначально рассматривался `pnpm` через Corepack, однако из-за системного ограничения прав записи Corepack в защищённый каталог `C:\Program Files\nodejs` на Windows (`EPERM`) монорепозиторий развёрнут на стандартных `npm workspaces` (`"workspaces": ["apps/*", "packages/*"]` в корневом `package.json`) с единым `package-lock.json`.
 
 ```text
 navigate_mobile/
 ├── apps/
-│   ├── mobile/                    # Expo + React Native + TypeScript strict (реализуется в Phase 2–3)
-│   └── web/                       # Next.js App Router (спроектировано в WEB_ARCHITECTURE.md, реализация в Phase 4)
+│   ├── mobile/                    # Expo + React Native + TypeScript strict (реализовано и протестировано)
+│   └── web/                       # Next.js App Router (спроектировано в WEB_ARCHITECTURE.md, следующая фаза)
 ├── packages/
 │   ├── design-tokens/             # @career-nav/design-tokens — палитра Light/Dark, типографика, spacing, radii, motion
 │   ├── shared-types/              # @career-nav/shared-types — доменные сущности, enum ролей, брендированные ID
 │   ├── shared-validation/         # @career-nav/shared-validation — Zod-схемы форм, DTO, deep links, правил 152-ФЗ
-│   ├── api-contracts/             # @career-nav/api-contracts — REST DTO, ErrorEnvelope, Pagination, Repository-интерфейсы
+│   ├── api-contracts/             # @career-nav/api-contracts — REST DTO, ApiError, Pagination, Repository-интерфейсы
 │   └── domain/                    # @career-nav/domain — чистые доменные сервисы (RBAC, калькулятор поступления, скоринг, roadmap)
-├── docs/                          # Проектная документация, аудит Figma, ADR
-├── pnpm-workspace.yaml
+├── docs/                          # Проектная документация, аудит Figma, ADR, отчёт о тестировании
 ├── tsconfig.base.json             # Общие строгие настройки TypeScript для всех пакетов и приложений
 ├── eslint.config.mjs              # Единая flat-конфигурация ESLint + Anti-Slop правила
 ├── .prettierrc.json
-└── package.json                   # Корневые скрипты (typecheck, lint, test, format)
+├── package-lock.json
+└── package.json                   # Корневая конфигурация npm workspaces и скрипты (typecheck, lint, test, format)
 ```
 
 ---
@@ -110,8 +110,8 @@ flowchart TD
 
 ## 6. Инженерные ворота качества (Quality Gates)
 
-Корневые команды `pnpm` проверяют весь монорепозиторий перед любым коммитом:
-- `pnpm typecheck` — `tsc --noEmit` по всем `packages/*` и `apps/*` (0 ошибок).
-- `pnpm lint` — ESLint с запретом `any`, `@ts-ignore`, хардкодных hex-цветов в фича-экранах и неиспользуемых импортов.
-- `pnpm test` — Jest + React Native Testing Library (и Vitest/Jest для `packages/*`).
-- `pnpm format:check` — Prettier.
+Корневые команды `npm` проверяют весь монорепозиторий перед любым коммитом:
+- `npm run typecheck` — `tsc --noEmit` по всем `packages/*` и `apps/*` (0 ошибок).
+- `npm run lint` — ESLint с запретом `any`, `@ts-ignore` и неиспользуемых импортов.
+- `npm run test` — Jest + React Native Testing Library для `apps/mobile` и Jest для `packages/domain`.
+- `npm run format:check` — Prettier.

@@ -14,7 +14,7 @@
 | Документ | Назначение и содержание | Аудитория |
 | --- | --- | --- |
 | [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md) | Видение продукта, контекст экосистемы ГУАП (школа → СПО/ВО → карьера), 4 базовые роли и 5 подролей организации, стратегия Web + Mobile, текущая фаза проекта. | Все участники |
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | Архитектура `pnpm`-монорепозитория (`apps/mobile`, `apps/web`, общие пакеты `design-tokens`, `shared-types`, `shared-validation`, `api-contracts`, `domain`), границы слоёв и правила зависимостей. | Архитекторы, Mobile, Web |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | Архитектура монорепозитория (`npm workspaces`: `apps/mobile`, `apps/web`, общие пакеты `design-tokens`, `shared-types`, `shared-validation`, `api-contracts`, `domain`), границы слоёв и правила зависимостей. | Архитекторы, Mobile, Web |
 | [MOBILE_ARCHITECTURE.md](./MOBILE_ARCHITECTURE.md) | Архитектура мобильного приложения (`React Native` + `Expo` + `TypeScript strict`): `React Navigation v7`, `TanStack Query v5`, `Zustand`, `React Hook Form + Zod`, `Reanimated`, `SecureStore`, офлайн-кеш, пуш-уведомления. | Mobile-инженеры |
 | [WEB_ARCHITECTURE.md](./WEB_ARCHITECTURE.md) | Архитектурный чертёж веб-платформы (`Next.js App Router`, адаптивная сетка, SSR/CSR состояние, общий слой токенов и валидации, RBAC middleware). Спроектировано сейчас для реализации в следующей фазе. | Web-инженеры, Архитекторы |
 | [DATA_MODEL.md](./DATA_MODEL.md) | Полная доменная модель TypeScript: пользователи, сессии, профили студента и родителя, связка по коду доступа, согласия, диагностика, навыки, маршрут, профпробы, курсы, задания, специальности, калькулятор, вакансии, ИИ-чат «Нави», организации, группы, аудит. | Backend, Mobile, Web |
@@ -28,7 +28,7 @@
 
 | ADR | Заголовок решения | Ключевой выбор |
 | --- | --- | --- |
-| [ADR-001-architecture.md](./DECISIONS/ADR-001-architecture.md) | Структура монорепозитория и выделение общих пакетов | `pnpm` workspaces (через Corepack) с прикладными пакетами без пустых заглушек |
+| [ADR-001-architecture.md](./DECISIONS/ADR-001-architecture.md) | Структура монорепозитория и выделение общих пакетов | Монорепозиторий воркспейсов (`npm workspaces` на Windows из-за `Corepack EPERM`) с 5 прикладными пакетами без заглушек |
 | [ADR-002-navigation.md](./DECISIONS/ADR-002-navigation.md) | Навигационная система мобильного приложения | `React Navigation v7` со строгой типизацией маршрутов и мгновенным переключением RBAC-деревьев |
 | [ADR-003-state-management.md](./DECISIONS/ADR-003-state-management.md) | Управление серверным, клиентским состоянием и формами | `TanStack Query v5` (серверный кеш) + `Zustand` (сессия/тема/UI) + `React Hook Form` & `Zod` |
 | [ADR-004-design-system-and-theming.md](./DECISIONS/ADR-004-design-system-and-theming.md) | Дизайн-система и движок темизации Light / Dark | Единый пакет `@career-nav/design-tokens` + семантическая палитра `Navigator v02` (`system` / `light` / `dark`) |
@@ -54,6 +54,7 @@
 | Документ | Назначение и содержание | Аудитория |
 | --- | --- | --- |
 | [TESTING_STRATEGY.md](./TESTING_STRATEGY.md) | Пирамида тестирования: статические проверки (`tsc --noEmit`, `ESLint`, `Prettier`), модульные тесты домена, компонентные и экранные тесты (`Jest` + `RNTL` в `Light` и `Dark`), сквозные пользовательские сценарии. | Mobile, Web, QA |
+| [TESTING_REPORT.md](./TESTING_REPORT.md) | Фактический отчёт независимой QA-верификации релиза (`7120ec4`): результаты `typecheck`, `lint`, `format:check`, всех 10 наборов Jest (82 теста), Anti-Slop скана и границы текущего релиза. | Все участники, QA, PM |
 | [ACCESSIBILITY.md](./ACCESSIBILITY.md) | Стандарты доступности (WCAG 2.1 AA): контрастность в Light и Dark, зоны нажатия `>= 44×44pt`, разметка для VoiceOver / TalkBack, поддержка `Reduce Motion` и масштабирования шрифта. | Mobile, Web, QA |
 | [PERFORMANCE.md](./PERFORMANCE.md) | Бюджеты и практики производительности: виртуализация списков (`FlashList` / `FlatList`), UI-поток анимаций (`Reanimated`), мемоизация, оптимизация изображений (`expo-image`), целевое время холодного старта. | Mobile-инженеры |
 | [SECURITY.md](./SECURITY.md) | Безопасность клиента и данных: хранение токенов в `expo-secure-store`, запрет секретов в Git и логах, клиентские и серверные RBAC-барьеры, защита кодов родителя и 2FA оператора, валидация `careernav://` deep links, 152-ФЗ. | Security, Mobile, Backend |
@@ -69,4 +70,4 @@
 2. **Разработчик Web (`apps/web`) и общих пакетов (`packages/*`):**
    [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md) → [ARCHITECTURE.md](./ARCHITECTURE.md) → [WEB_ARCHITECTURE.md](./WEB_ARCHITECTURE.md) → [DATA_MODEL.md](./DATA_MODEL.md) → [API_CONTRACTS.md](./API_CONTRACTS.md) → [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md).
 3. **Инженер по качеству (QA) и ревьюер кода:**
-   [USER_ROLES.md](./USER_ROLES.md) → [FIGMA_SCREEN_INVENTORY.md](./FIGMA_SCREEN_INVENTORY.md) → [SCREEN_IMPLEMENTATION_MATRIX.md](./SCREEN_IMPLEMENTATION_MATRIX.md) → [TESTING_STRATEGY.md](./TESTING_STRATEGY.md) → [ACCESSIBILITY.md](./ACCESSIBILITY.md) → [SECURITY.md](./SECURITY.md).
+   [USER_ROLES.md](./USER_ROLES.md) → [FIGMA_SCREEN_INVENTORY.md](./FIGMA_SCREEN_INVENTORY.md) → [SCREEN_IMPLEMENTATION_MATRIX.md](./SCREEN_IMPLEMENTATION_MATRIX.md) → [TESTING_STRATEGY.md](./TESTING_STRATEGY.md) → [TESTING_REPORT.md](./TESTING_REPORT.md) → [ACCESSIBILITY.md](./ACCESSIBILITY.md) → [SECURITY.md](./SECURITY.md).
