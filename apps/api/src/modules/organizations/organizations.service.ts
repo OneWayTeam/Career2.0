@@ -1,0 +1,720 @@
+import { randomInt } from 'node:crypto';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { UserRole } from '@prisma/client';
+import { generateOpaqueToken, sha256Hash } from '../../common';
+import { PrismaService } from '../../database/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import type {
+  CreateCuratorNoteDto,
+  CreateOrgInviteDto,
+  CreateStudentGroupDto,
+  UpdateMemberRolesDto,
+  UpdateOrganizationDto,
+  UpdateStudentGroupDto,
+} from './organizations.dto';
+
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateGroupInviteCode(length = 8): string {
+  let code = '';
+  for (let i = 0; i < length; i += 1) {
+    code += INVITE_ALPHABET[randomInt(0, INVITE_ALPHABET.length)] ?? 'G';
+  }
+  return code;
+}
+
+@Injectable()
+export class OrganizationsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditService: AuditService,
+  ) {}
+
+  // ===========================================================================
+  // ORG_ADMIN: ORGANIZATION PROFILE, MEMBERS, INVITES & ANALYTICS
+  // ===========================================================================
+
+  async getOrganization(orgId: string) {
+    const org = await this.prisma.organization.findFirst({
+      where: { id: orgId, deletedAt: null },
+      include: {
+        _count: {
+          select: {
+            members: { where: { status: 'ACTIVE' } },
+            courses: { where: { deletedAt: null } },
+            specialties: { where: { deletedAt: null } },
+            studentGroups: { where: { deletedAt: null } },
+          },
+        },
+      },
+    });
+
+    if (!org) {
+      throw new NotFoundException('Organization not found');
+    }
+
+    return org;
+  }
+
+  async updateOrganization(
+    orgId: string,
+    actorUserId: string,
+    actorRole: UserRole,
+    dto: UpdateOrganizationDto,
+  ) {
+    const existing = await this.prisma.organization.findFirst({
+      where: { id: orgId, deletedAt: null },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Organization not found');
+    }
+
+    const updated = await this.prisma.organization.update({
+      where: { id: orgId },
+      data: {
+        ...(dto.shortName !== undefined ? { shortName: dto.shortName } : {}),
+        ...(dto.fullName !== undefined ? { fullName: dto.fullName } : {}),
+        ...(dto.city !== undefined ? { city: dto.city } : {}),
+        ...(dto.ogrn !== undefined ? { ogrn: dto.ogrn } : {}),
+        ...(dto.authorityFileId !== undefined ? { authorityFileId: dto.authorityFileId } : {}),
+      },
+    });
+
+    await this.auditService.log({
+      actorUserId,
+      actorRole,
+      organizationId: orgId,
+      action: 'ORGANIZATION_SETTINGS_UPDATED',
+      entityType: 'Organization',
+      entityId: orgId,
+      metadata: {
+        shortName: updated.shortName,
+        city: updated.city,
+      },
+    });
+
+    return updated;
+  }
+
+  async listMembers(orgId: string) {
+    return this.prisma.orgMember.findMany({
+      where: { organizationId: orgId },
+      orderBy: { invitedAt: 'asc' },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            fullName: true,
+            phone: true,
+            avatarFileId: true,
+            status: true,
+            lastLoginAt: true,
+          },
+        },
+      },
+    });
+  }
+
+  async createInvite(
+    orgId: string,
+    actorUserId: string,
+    actorRole: UserRole,
+    dto: CreateOrgInviteDto,
+  ) {
+    const rawToken = generateOpaqueToken(32);
+    const tokenHash = sha256Hash(rawToken);
+    const expiresAt = new Date(Date.now() + dto.expiresInHours * 60 * 60 * 1000);
+    const uniqueSubRoles = Array.from(new Set(dto.subRoles));
+
+    const invite = await this.prisma.orgInvite.create({
+      data: {
+        organizationId: orgId,
+        createdByUserId: actorUserId,
+        tokenHash,
+        subRoles: uniqueSubRoles,
+        expiresAt,
+      },
+    });
+
+    await this.auditService.log({
+      actorUserId,
+      actorRole,
+      organizationId: orgId,
+      action: 'ORG_INVITE_CREATED',
+      entityType: 'OrgInvite',
+      entityId: invite.id,
+      metadata: {
+        subRoles: uniqueSubRoles,
+        expiresAt: expiresAt.toISOString(),
+      },
+    });
+
+    return {
+      id: invite.id,
+      organizationId: invite.organizationId,
+      inviteToken: rawToken,
+      subRoles: invite.subRoles,
+      expiresAt: invite.expiresAt,
+      createdAt: invite.createdAt,
+    };
+  }
+
+  async approveMember(orgId: string, memberId: string, actorUserId: string, actorRole: UserRole) {
+    const member = await this.prisma.orgMember.findFirst({
+      where: { id: memberId, organizationId: orgId },
+    });
+
+    if (!member) {
+      throw new NotFoundException('Organization member not found');
+    }
+
+    const updated = await this.prisma.orgMember.update({
+      where: { id: member.id },
+      data: {
+        status: 'ACTIVE',
+        activeSubRole: member.activeSubRole ?? member.subRoles[0] ?? null,
+      },
+      include: {
+        user: {
+          select: { id: true, email: true, fullName: true },
+        },
+      },
+    });
+
+    await this.auditService.log({
+      actorUserId,
+      actorRole,
+      organizationId: orgId,
+      action: 'ORG_MEMBER_APPROVED',
+      entityType: 'OrgMember',
+      entityId: updated.id,
+      metadata: {
+        targetUserId: updated.userId,
+        subRoles: updated.subRoles,
+      },
+    });
+
+    return updated;
+  }
+
+  async updateMemberRoles(
+    orgId: string,
+    memberId: string,
+    actorUserId: string,
+    actorRole: UserRole,
+    dto: UpdateMemberRolesDto,
+  ) {
+    const member = await this.prisma.orgMember.findFirst({
+      where: { id: memberId, organizationId: orgId },
+    });
+
+    if (!member) {
+      throw new NotFoundException('Organization member not found');
+    }
+
+    const uniqueSubRoles = Array.from(new Set(dto.subRoles));
+
+    if (member.subRoles.includes('ORG_ADMIN') && !uniqueSubRoles.includes('ORG_ADMIN')) {
+      const activeAdminsCount = await this.prisma.orgMember.count({
+        where: {
+          organizationId: orgId,
+          status: 'ACTIVE',
+          subRoles: { has: 'ORG_ADMIN' },
+        },
+      });
+      if (activeAdminsCount <= 1) {
+        throw new BadRequestException(
+          'Cannot remove ORG_ADMIN role from the last active organization administrator',
+        );
+      }
+    }
+
+    const activeSubRole =
+      dto.activeSubRole && uniqueSubRoles.includes(dto.activeSubRole)
+        ? dto.activeSubRole
+        : (uniqueSubRoles[0] ?? null);
+
+    const updated = await this.prisma.orgMember.update({
+      where: { id: member.id },
+      data: {
+        subRoles: uniqueSubRoles,
+        activeSubRole,
+      },
+      include: {
+        user: {
+          select: { id: true, email: true, fullName: true },
+        },
+      },
+    });
+
+    await this.auditService.log({
+      actorUserId,
+      actorRole,
+      organizationId: orgId,
+      action: 'ORG_MEMBER_ROLES_UPDATED',
+      entityType: 'OrgMember',
+      entityId: updated.id,
+      metadata: {
+        targetUserId: updated.userId,
+        previousSubRoles: member.subRoles,
+        newSubRoles: updated.subRoles,
+      },
+    });
+
+    return updated;
+  }
+
+  async removeMember(orgId: string, memberId: string, actorUserId: string, actorRole: UserRole) {
+    const member = await this.prisma.orgMember.findFirst({
+      where: { id: memberId, organizationId: orgId },
+    });
+
+    if (!member) {
+      throw new NotFoundException('Organization member not found');
+    }
+
+    if (member.status === 'ACTIVE' && member.subRoles.includes('ORG_ADMIN')) {
+      const activeAdminsCount = await this.prisma.orgMember.count({
+        where: {
+          organizationId: orgId,
+          status: 'ACTIVE',
+          subRoles: { has: 'ORG_ADMIN' },
+        },
+      });
+      if (activeAdminsCount <= 1) {
+        throw new BadRequestException(
+          'Cannot deactivate the last active organization administrator',
+        );
+      }
+    }
+
+    const updated = await this.prisma.orgMember.update({
+      where: { id: member.id },
+      data: { status: 'DEACTIVATED' },
+    });
+
+    await this.auditService.log({
+      actorUserId,
+      actorRole,
+      organizationId: orgId,
+      action: 'ORG_MEMBER_DEACTIVATED',
+      entityType: 'OrgMember',
+      entityId: updated.id,
+      severity: 'WARNING',
+      metadata: {
+        targetUserId: updated.userId,
+      },
+    });
+
+    return {
+      id: updated.id,
+      status: updated.status,
+    };
+  }
+
+  async getAnalyticsOverview(orgId: string) {
+    const [
+      activeMembers,
+      publishedCourses,
+      draftCourses,
+      totalEnrollments,
+      completedEnrollments,
+      pendingManualReviews,
+      acceptedSubmissions,
+      certificatesIssued,
+      activeGroups,
+      studentsInGroups,
+      pendingAdmissions,
+      confirmedAdmissions,
+    ] = await Promise.all([
+      this.prisma.orgMember.count({ where: { organizationId: orgId, status: 'ACTIVE' } }),
+      this.prisma.course.count({
+        where: { organizationId: orgId, status: 'PUBLISHED', deletedAt: null },
+      }),
+      this.prisma.course.count({
+        where: { organizationId: orgId, status: 'DRAFT', deletedAt: null },
+      }),
+      this.prisma.courseEnrollment.count({
+        where: { course: { organizationId: orgId, deletedAt: null } },
+      }),
+      this.prisma.courseEnrollment.count({
+        where: { status: 'COMPLETED', course: { organizationId: orgId, deletedAt: null } },
+      }),
+      this.prisma.assignmentSubmission.count({
+        where: {
+          organizationId: orgId,
+          status: { in: ['MANUAL_PENDING', 'APPEALED', 'SUBMITTED'] },
+        },
+      }),
+      this.prisma.assignmentSubmission.count({
+        where: { organizationId: orgId, status: 'ACCEPTED' },
+      }),
+      this.prisma.certificate.count({ where: { organizationId: orgId } }),
+      this.prisma.studentGroup.count({ where: { organizationId: orgId, deletedAt: null } }),
+      this.prisma.groupMembership.count({
+        where: { group: { organizationId: orgId, deletedAt: null } },
+      }),
+      this.prisma.enrollmentRequest.count({
+        where: { organizationId: orgId, status: 'PENDING' },
+      }),
+      this.prisma.enrollmentRequest.count({
+        where: { organizationId: orgId, status: 'CONFIRMED' },
+      }),
+    ]);
+
+    return {
+      organizationId: orgId,
+      staff: {
+        activeMembers,
+      },
+      learning: {
+        publishedCourses,
+        draftCourses,
+        totalEnrollments,
+        completedEnrollments,
+        pendingManualReviews,
+        acceptedSubmissions,
+        certificatesIssued,
+      },
+      curator: {
+        activeGroups,
+        studentsInGroups,
+      },
+      admissions: {
+        pendingAdmissions,
+        confirmedAdmissions,
+      },
+    };
+  }
+
+  // ===========================================================================
+  // CURATOR ENDPOINTS: STUDENT GROUPS, INVITE CODES, PROGRESS & NOTES
+  // ===========================================================================
+
+  async listGroups(orgId: string) {
+    const groups = await this.prisma.studentGroup.findMany({
+      where: { organizationId: orgId, deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        _count: {
+          select: { memberships: true, curatorNotes: true },
+        },
+      },
+    });
+
+    return groups.map((g) => ({
+      id: g.id,
+      organizationId: g.organizationId,
+      curatorUserId: g.curatorUserId,
+      name: g.name,
+      inviteCode: g.inviteCode,
+      studentsCount: g._count.memberships,
+      notesCount: g._count.curatorNotes,
+      createdAt: g.createdAt,
+      updatedAt: g.updatedAt,
+    }));
+  }
+
+  async getGroupById(orgId: string, groupId: string) {
+    const group = await this.prisma.studentGroup.findFirst({
+      where: { id: groupId, organizationId: orgId, deletedAt: null },
+      include: {
+        _count: {
+          select: { memberships: true, curatorNotes: true },
+        },
+      },
+    });
+
+    if (!group) {
+      throw new NotFoundException('Student group not found in this organization');
+    }
+
+    return group;
+  }
+
+  async createGroup(orgId: string, actorUserId: string, dto: CreateStudentGroupDto) {
+    const inviteCode = await this.generateUniqueGroupInviteCode();
+    return this.prisma.studentGroup.create({
+      data: {
+        organizationId: orgId,
+        curatorUserId: dto.curatorUserId ?? actorUserId,
+        name: dto.name,
+        inviteCode,
+      },
+    });
+  }
+
+  async updateGroup(orgId: string, groupId: string, dto: UpdateStudentGroupDto) {
+    const existing = await this.prisma.studentGroup.findFirst({
+      where: { id: groupId, organizationId: orgId, deletedAt: null },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Student group not found in this organization');
+    }
+
+    return this.prisma.studentGroup.update({
+      where: { id: existing.id },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.curatorUserId !== undefined ? { curatorUserId: dto.curatorUserId } : {}),
+      },
+    });
+  }
+
+  async deleteGroup(orgId: string, groupId: string) {
+    const existing = await this.prisma.studentGroup.findFirst({
+      where: { id: groupId, organizationId: orgId, deletedAt: null },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Student group not found in this organization');
+    }
+
+    await this.prisma.studentGroup.update({
+      where: { id: existing.id },
+      data: { deletedAt: new Date() },
+    });
+
+    return { id: existing.id, deleted: true };
+  }
+
+  async regenerateGroupInviteCode(orgId: string, groupId: string, actorUserId: string) {
+    const existing = await this.prisma.studentGroup.findFirst({
+      where: { id: groupId, organizationId: orgId, deletedAt: null },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Student group not found in this organization');
+    }
+
+    const inviteCode = await this.generateUniqueGroupInviteCode();
+
+    const updated = await this.prisma.studentGroup.update({
+      where: { id: existing.id },
+      data: { inviteCode },
+    });
+
+    await this.auditService.log({
+      actorUserId,
+      organizationId: orgId,
+      action: 'GROUP_INVITE_CODE_REGENERATED',
+      entityType: 'StudentGroup',
+      entityId: updated.id,
+      metadata: { groupName: updated.name },
+    });
+
+    return {
+      id: updated.id,
+      name: updated.name,
+      inviteCode: updated.inviteCode,
+      updatedAt: updated.updatedAt,
+    };
+  }
+
+  async listGroupStudents(orgId: string, groupId: string) {
+    const group = await this.prisma.studentGroup.findFirst({
+      where: { id: groupId, organizationId: orgId, deletedAt: null },
+      select: { id: true, name: true },
+    });
+
+    if (!group) {
+      throw new NotFoundException('Student group not found in this organization');
+    }
+
+    const memberships = await this.prisma.groupMembership.findMany({
+      where: { groupId: group.id },
+      orderBy: { joinedAt: 'asc' },
+      include: {
+        student: {
+          include: {
+            user: {
+              select: { id: true, fullName: true, email: true, avatarFileId: true },
+            },
+            streak: true,
+            careerRoadmap: {
+              select: { completionPercent: true, currentGoalTitle: true },
+            },
+            _count: {
+              select: {
+                courseEnrollments: true,
+                certificates: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return {
+      group,
+      students: memberships.map((m) => ({
+        membershipId: m.id,
+        joinedAt: m.joinedAt,
+        studentId: m.studentId,
+        fullName: m.student.user.fullName,
+        email: m.student.user.email,
+        avatarFileId: m.student.user.avatarFileId,
+        educationStage: m.student.educationStage,
+        gradeOrCourse: m.student.gradeOrCourse,
+        enrollmentStatus: m.student.enrollmentStatus,
+        xp: m.student.xp,
+        level: m.student.level,
+        streakDays: m.student.streak?.currentStreakDays ?? 0,
+        roadmapCompletionPercent: m.student.careerRoadmap?.completionPercent ?? 0,
+        currentGoalTitle: m.student.careerRoadmap?.currentGoalTitle ?? null,
+        coursesEnrolledCount: m.student._count.courseEnrollments,
+        certificatesCount: m.student._count.certificates,
+      })),
+    };
+  }
+
+  async getOrgStudentProgress(orgId: string, studentId: string) {
+    const memberships = await this.prisma.groupMembership.findMany({
+      where: {
+        studentId,
+        group: { organizationId: orgId, deletedAt: null },
+      },
+      include: {
+        group: { select: { id: true, name: true } },
+      },
+    });
+
+    if (memberships.length === 0) {
+      throw new ForbiddenException('Student does not belong to any group in this organization');
+    }
+
+    const [student, latestDiagnostic, orgCourseEnrollments, notes] = await Promise.all([
+      this.prisma.studentProfile.findUnique({
+        where: { userId: studentId },
+        include: {
+          user: {
+            select: { id: true, fullName: true, email: true },
+          },
+          streak: true,
+          careerRoadmap: {
+            include: {
+              steps: { orderBy: { orderIndex: 'asc' } },
+            },
+          },
+        },
+      }),
+      this.prisma.diagnosticResult.findFirst({
+        where: { studentId },
+        orderBy: { calculatedAt: 'desc' },
+        select: {
+          id: true,
+          summary: true,
+          dominantTracks: true,
+          calculatedAt: true,
+        },
+      }),
+      this.prisma.courseEnrollment.findMany({
+        where: {
+          studentId,
+          course: { organizationId: orgId, deletedAt: null },
+        },
+        include: {
+          course: { select: { id: true, title: true, isProTrial: true } },
+          certificate: true,
+        },
+      }),
+      this.prisma.curatorNote.findMany({
+        where: { organizationId: orgId, studentId },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          author: { select: { id: true, fullName: true } },
+          group: { select: { id: true, name: true } },
+        },
+      }),
+    ]);
+
+    if (!student) {
+      throw new NotFoundException('Student profile not found');
+    }
+
+    return {
+      student: {
+        id: student.userId,
+        fullName: student.user.fullName,
+        email: student.user.email,
+        educationStage: student.educationStage,
+        gradeOrCourse: student.gradeOrCourse,
+        enrollmentStatus: student.enrollmentStatus,
+        xp: student.xp,
+        level: student.level,
+        streakDays: student.streak?.currentStreakDays ?? 0,
+      },
+      groups: memberships.map((m) => m.group),
+      roadmap: student.careerRoadmap,
+      latestDiagnostic,
+      orgCourseEnrollments,
+      curatorNotes: notes,
+    };
+  }
+
+  async addStudentCuratorNote(
+    orgId: string,
+    studentId: string,
+    authorUserId: string,
+    dto: CreateCuratorNoteDto,
+  ) {
+    const memberships = await this.prisma.groupMembership.findMany({
+      where: {
+        studentId,
+        group: {
+          organizationId: orgId,
+          deletedAt: null,
+          ...(dto.groupId ? { id: dto.groupId } : {}),
+        },
+      },
+      select: { groupId: true },
+    });
+
+    if (memberships.length === 0) {
+      throw new ForbiddenException(
+        dto.groupId
+          ? 'Student is not a member of the specified organization group'
+          : 'Student does not belong to any group in this organization',
+      );
+    }
+
+    const targetGroupId = dto.groupId ?? memberships[0]!.groupId;
+
+    return this.prisma.curatorNote.create({
+      data: {
+        organizationId: orgId,
+        groupId: targetGroupId,
+        studentId,
+        authorUserId,
+        content: dto.content,
+      },
+      include: {
+        author: { select: { id: true, fullName: true } },
+        group: { select: { id: true, name: true } },
+      },
+    });
+  }
+
+  private async generateUniqueGroupInviteCode(): Promise<string> {
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const candidate = generateGroupInviteCode(8);
+      const existing = await this.prisma.studentGroup.findFirst({
+        where: { inviteCode: candidate, deletedAt: null },
+        select: { id: true },
+      });
+      if (!existing) {
+        return candidate;
+      }
+    }
+    throw new ConflictException('Failed to generate unique group invite code');
+  }
+}

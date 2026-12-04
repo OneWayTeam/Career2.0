@@ -1,0 +1,202 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  AuthenticatedUser,
+  CurrentUser,
+  OrgMembershipGuard,
+  OrgSubRoles,
+  Roles,
+  RolesGuard,
+  ZodValidationPipe,
+} from '../../common';
+import {
+  CreateCuratorNoteDto,
+  createCuratorNoteSchema,
+  CreateOrgInviteDto,
+  createOrgInviteSchema,
+  CreateStudentGroupDto,
+  createStudentGroupSchema,
+  UpdateMemberRolesDto,
+  updateMemberRolesSchema,
+  UpdateOrganizationDto,
+  updateOrganizationSchema,
+  UpdateStudentGroupDto,
+  updateStudentGroupSchema,
+} from './organizations.dto';
+import { OrganizationsService } from './organizations.service';
+
+@Controller('org/:orgId')
+@UseGuards(RolesGuard, OrgMembershipGuard)
+@Roles('ORG_MEMBER', 'PLATFORM_ADMIN')
+export class OrganizationsController {
+  constructor(private readonly organizationsService: OrganizationsService) {}
+
+  // ===========================================================================
+  // ORG_ADMIN ENDPOINTS
+  // ===========================================================================
+
+  @Get()
+  @OrgSubRoles('ORG_ADMIN')
+  async getOrganization(@Param('orgId', ParseUUIDPipe) orgId: string) {
+    return this.organizationsService.getOrganization(orgId);
+  }
+
+  @Patch()
+  @OrgSubRoles('ORG_ADMIN')
+  async updateOrganization(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Body(new ZodValidationPipe(updateOrganizationSchema)) dto: UpdateOrganizationDto,
+  ) {
+    return this.organizationsService.updateOrganization(orgId, user.id, user.role, dto);
+  }
+
+  @Get('members')
+  @OrgSubRoles('ORG_ADMIN')
+  async listMembers(@Param('orgId', ParseUUIDPipe) orgId: string) {
+    return this.organizationsService.listMembers(orgId);
+  }
+
+  @Post('invites')
+  @OrgSubRoles('ORG_ADMIN')
+  async createInvite(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Body(new ZodValidationPipe(createOrgInviteSchema)) dto: CreateOrgInviteDto,
+  ) {
+    return this.organizationsService.createInvite(orgId, user.id, user.role, dto);
+  }
+
+  @Patch('members/:memberId/approve')
+  @OrgSubRoles('ORG_ADMIN')
+  async approveMember(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string,
+  ) {
+    return this.organizationsService.approveMember(orgId, memberId, user.id, user.role);
+  }
+
+  @Patch('members/:memberId/roles')
+  @OrgSubRoles('ORG_ADMIN')
+  async updateMemberRoles(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string,
+    @Body(new ZodValidationPipe(updateMemberRolesSchema)) dto: UpdateMemberRolesDto,
+  ) {
+    return this.organizationsService.updateMemberRoles(orgId, memberId, user.id, user.role, dto);
+  }
+
+  @Delete('members/:memberId')
+  @OrgSubRoles('ORG_ADMIN')
+  async removeMember(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string,
+  ) {
+    return this.organizationsService.removeMember(orgId, memberId, user.id, user.role);
+  }
+
+  @Get('analytics/overview')
+  @OrgSubRoles('ORG_ADMIN', 'METHODIST', 'CURATOR', 'ADMISSIONS_CAREER', 'TEACHER_REVIEWER')
+  async getAnalyticsOverview(@Param('orgId', ParseUUIDPipe) orgId: string) {
+    return this.organizationsService.getAnalyticsOverview(orgId);
+  }
+
+  // ===========================================================================
+  // CURATOR ENDPOINTS
+  // ===========================================================================
+
+  @Get('groups')
+  @OrgSubRoles('CURATOR', 'ORG_ADMIN')
+  async listGroups(@Param('orgId', ParseUUIDPipe) orgId: string) {
+    return this.organizationsService.listGroups(orgId);
+  }
+
+  @Post('groups')
+  @OrgSubRoles('CURATOR', 'ORG_ADMIN')
+  async createGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Body(new ZodValidationPipe(createStudentGroupSchema)) dto: CreateStudentGroupDto,
+  ) {
+    return this.organizationsService.createGroup(orgId, user.id, dto);
+  }
+
+  @Get('groups/:id')
+  @OrgSubRoles('CURATOR', 'ORG_ADMIN')
+  async getGroup(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('id', ParseUUIDPipe) groupId: string,
+  ) {
+    return this.organizationsService.getGroupById(orgId, groupId);
+  }
+
+  @Patch('groups/:id')
+  @OrgSubRoles('CURATOR', 'ORG_ADMIN')
+  async updateGroup(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('id', ParseUUIDPipe) groupId: string,
+    @Body(new ZodValidationPipe(updateStudentGroupSchema)) dto: UpdateStudentGroupDto,
+  ) {
+    return this.organizationsService.updateGroup(orgId, groupId, dto);
+  }
+
+  @Delete('groups/:id')
+  @OrgSubRoles('CURATOR', 'ORG_ADMIN')
+  async deleteGroup(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('id', ParseUUIDPipe) groupId: string,
+  ) {
+    return this.organizationsService.deleteGroup(orgId, groupId);
+  }
+
+  @Post('groups/:id/invite-code')
+  @OrgSubRoles('CURATOR', 'ORG_ADMIN')
+  async regenerateGroupInviteCode(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('id', ParseUUIDPipe) groupId: string,
+  ) {
+    return this.organizationsService.regenerateGroupInviteCode(orgId, groupId, user.id);
+  }
+
+  @Get('groups/:id/students')
+  @OrgSubRoles('CURATOR', 'ORG_ADMIN')
+  async listGroupStudents(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('id', ParseUUIDPipe) groupId: string,
+  ) {
+    return this.organizationsService.listGroupStudents(orgId, groupId);
+  }
+
+  @Get('students/:studentId/progress')
+  @OrgSubRoles('CURATOR', 'ORG_ADMIN')
+  async getStudentProgress(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+  ) {
+    return this.organizationsService.getOrgStudentProgress(orgId, studentId);
+  }
+
+  @Post('students/:studentId/notes')
+  @OrgSubRoles('CURATOR', 'ORG_ADMIN')
+  async addStudentNote(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @Body(new ZodValidationPipe(createCuratorNoteSchema)) dto: CreateCuratorNoteDto,
+  ) {
+    return this.organizationsService.addStudentCuratorNote(orgId, studentId, user.id, dto);
+  }
+}
