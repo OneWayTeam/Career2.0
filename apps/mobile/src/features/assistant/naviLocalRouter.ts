@@ -36,10 +36,6 @@ const RE_ROADMAP = new RegExp(
   `маршрут|${WORD_PREFIX}карт(?:а|у|е|ы|ой)?${WORD_SUFFIX}|роадмап|roadmap|${WORD_PREFIX}этап|${WORD_PREFIX}шаг`,
 );
 
-const RE_VACANCIES = new RegExp(
-  `ваканс|стажировк|${WORD_PREFIX}работ(?:а|у|е|ы|ой)?${WORD_SUFFIX}|зарплат`,
-);
-
 const RE_SKILLS = /навык/;
 
 const RE_SETTINGS = new RegExp(
@@ -139,22 +135,6 @@ const NAVIGATION_RULES: readonly NavigationRule[] = [
           title: 'Открыть карту карьерного маршрута',
           timeframe: 'Сейчас',
           actionRoute: 'Roadmap',
-        },
-      ],
-    }),
-  },
-  {
-    id: 'vacancies',
-    test: (q) => RE_VACANCIES.test(q),
-    buildReply: () => ({
-      content:
-        'Стажировки для школьников и студентов, а также стартовые вакансии от партнёров ГУАП доступны в разделе «Вакансии». Можно посмотреть требования по навыкам, формат занятости и вилки зарплат.',
-      structuredPlan: [
-        {
-          order: 1,
-          title: 'Открыть вакансии и стажировки партнёров ГУАП',
-          timeframe: 'Сейчас',
-          actionRoute: 'Vacancies',
         },
       ],
     }),

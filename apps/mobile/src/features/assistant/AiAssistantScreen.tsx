@@ -339,7 +339,7 @@ export function AiAssistantScreen({
               <EmptyState
                 testID="navi-empty-state"
                 title="Начните диалог с Нави"
-                description="Выберите быстрый запрос ниже или напишите вопрос о специальностях Колледжа ГУАП, среднем балле аттестата и стажировках"
+                description="Выберите быстрый запрос ниже или напишите вопрос о специальностях Колледжа ГУАП, среднем балле аттестата и профпробах"
                 actionLabel="Подобрать специальности ГУАП"
                 onAction={() => {
                   void handleSendPrompt(NAVI_QUICK_PROMPTS[0]);

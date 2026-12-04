@@ -14,7 +14,6 @@ export type CareerHubKey =
 export const CAREER_HUB_ITEMS: readonly HubSwitcherItem<CareerHubKey>[] = [
   { key: 'Specialties', label: 'Специальности' },
   { key: 'AdmissionCalculator', label: 'Калькулятор' },
-  { key: 'Vacancies', label: 'Вакансии' },
   { key: 'SpecialtyMatching', label: 'Подбор' },
   { key: 'Analytics', label: 'Аналитика' },
 ];

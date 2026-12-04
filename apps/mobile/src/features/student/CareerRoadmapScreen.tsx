@@ -22,12 +22,12 @@ import Svg, {
 import {
   Award,
   BookOpen,
-  Briefcase,
   Calculator,
   Check,
   Compass,
   Cpu,
   Flame,
+  GraduationCap,
   Lock,
   Star,
   Trophy,
@@ -82,9 +82,19 @@ const DEFAULT_MAP_WIDTH = 340;
 const DEFAULT_POPOVER_HEIGHT = 212;
 const DEFAULT_STREAK_DAYS = 5;
 
-const STAGE_ICONS: readonly LucideIcon[] = [Compass, Cpu, Calculator, BookOpen, Award, Briefcase];
+const STAGE_ICONS: readonly LucideIcon[] = [
+  Compass,
+  Cpu,
+  Calculator,
+  BookOpen,
+  Award,
+  GraduationCap,
+];
 
 function getStageIcon(step: RoadmapStep): LucideIcon {
+  if (step.order >= 6 && step.category === 'ADMISSION') {
+    return GraduationCap;
+  }
   switch (step.targetRoute) {
     case 'Diagnostics':
       return Compass;
@@ -96,8 +106,6 @@ function getStageIcon(step: RoadmapStep): LucideIcon {
     case 'Specialties':
     case 'SpecialtyMatching':
       return BookOpen;
-    case 'Vacancies':
-      return Briefcase;
     case 'Achievements':
       return Award;
     default:

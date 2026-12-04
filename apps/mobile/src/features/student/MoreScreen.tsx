@@ -5,7 +5,6 @@ import {
   Award,
   BarChart3,
   Bell,
-  Briefcase,
   Calculator,
   Compass,
   Cpu,
@@ -221,15 +220,6 @@ export function MoreScreen(): React.ReactElement {
             tone: 'amber',
             testID: 'more-link-admission-analytics',
             onPress: () => nav.navigate('CatalogTab', { screen: 'AdmissionAnalytics' }),
-          },
-          {
-            key: 'vacancies',
-            label: 'Стажировки и вакансии',
-            subtitle: 'Индустриальные партнёры',
-            icon: Briefcase,
-            tone: 'raspberry',
-            testID: 'more-link-vacancies',
-            onPress: () => nav.navigate('MoreTab', { screen: 'Vacancies' }),
           },
           {
             key: 'analytics',

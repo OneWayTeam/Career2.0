@@ -291,10 +291,7 @@ describe('Career, Admission & AI Assistant Screens', () => {
     expect(
       matchLocalNavigationScript('Открой карьерный маршрут', 1)?.structuredPlan[0]?.actionRoute,
     ).toBe('Roadmap');
-    expect(
-      matchLocalNavigationScript('Какие есть стажировки и вакансии', 1)?.structuredPlan[0]
-        ?.actionRoute,
-    ).toBe('Vacancies');
+    expect(matchLocalNavigationScript('Какие есть стажировки и вакансии', 1)).toBeNull();
     expect(
       matchLocalNavigationScript('Где настройки и смена темы', 1)?.structuredPlan[0]?.actionRoute,
     ).toBe('Settings');

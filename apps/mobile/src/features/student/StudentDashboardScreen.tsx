@@ -4,10 +4,10 @@ import { NavigationContext } from '@react-navigation/native';
 import {
   Award,
   Bell,
-  Briefcase,
   Calculator,
   Compass,
   Cpu,
+  GraduationCap,
   Layers,
   Map,
   Moon,
@@ -67,7 +67,7 @@ export interface AdmissionDeadline {
   title: string;
   dateLabel: string;
   hint: string;
-  route: 'AdmissionCalculator' | 'Specialties' | 'Vacancies';
+  route: 'AdmissionCalculator' | 'Specialties';
 }
 
 interface StoryCardConfig {
@@ -98,11 +98,11 @@ export const ADMISSION_DEADLINES: readonly AdmissionDeadline[] = [
     route: 'Specialties',
   },
   {
-    id: 'internship',
-    title: 'Набор на стажировки индустриальных партнёров',
-    dateLabel: '01.09.2026',
-    hint: 'Витрина доступна после подтверждения статуса',
-    route: 'Vacancies',
+    id: 'enrollment_order',
+    title: 'Приказ о зачислении в Колледж ГУАП',
+    dateLabel: '22.08.2026',
+    hint: 'Проверьте итоговые списки и специальности СПО',
+    route: 'Specialties',
   },
 ];
 
@@ -237,12 +237,12 @@ export function StudentDashboardScreen(): React.ReactElement {
         onPress: () => nav.navigate('RoadmapTab', { screen: 'Roadmap' }),
       },
       {
-        key: 'vacancies',
-        label: 'Вакансии',
-        icon: Briefcase,
-        tone: 'raspberry',
-        testID: 'dashboard-quick-vacancies',
-        onPress: () => nav.navigate('CatalogTab', { screen: 'Vacancies' }),
+        key: 'specialties',
+        label: 'Специальности',
+        icon: GraduationCap,
+        tone: 'cobalt',
+        testID: 'dashboard-quick-specialties',
+        onPress: () => nav.navigate('CatalogTab', { screen: 'Specialties' }),
       },
     ],
     [nav],
