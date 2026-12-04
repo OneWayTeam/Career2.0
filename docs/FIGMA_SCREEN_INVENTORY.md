@@ -1,201 +1,270 @@
 # Figma Screen Inventory — Career Navigator 2.0 (Карьерный навигатор ГУАП)
 
-Единый дедуплицированный реестр всех макетов Figma, предоставленных в Master Prompt.
+Единый дедуплицированный и полностью проиндексированный реестр всех **173 уникальных макетов Figma**, предоставленных в Master Prompt, с точным сопоставлением по метаданным файла `ohznKR2wwoJZMHWuNwy5tW` (**173 / 173 найдено, 0 неизвестных**).
 
 ## Источник Figma
 
 - **File Key:** `ohznKR2wwoJZMHWuNwy5tW`
 - **URL Base:** `https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=<ID>&m=dev`
+- **Источник метаданных:** Figma MCP (`get_metadata`, `get_variable_defs`, `get_design_context`)
 
-## Аудит количества и дедупликация
+## Аудит количества, дедупликация и сводка
 
-> **Выявленное расхождение:** В тексте Master Prompt указано «72 макета», однако фактически перечислены **5 групп ссылок** общим количеством **173 сырых узла** (72 + 2 + 37 + 15 + 47). Программная проверка подтвердила отсутствие дубликатов между всеми 5 группами — все **173 узла уникальны**.
+> **Выявленное расхождение:** В тексте Master Prompt указано «72 макета», однако фактически перечислены **5 групп ссылок** общим количеством **173 сырых узла** (72 + 2 + 37 + 15 + 47). Все **173 узла уникальны** (0 дубликатов), и каждая группа строго соответствует одной странице файла Figma.
 
-| Метрика / Группа | Количество |
+### Распределение по группам и страницам Figma
+
+| Source Group | Figma Page | Количество узлов | Тип контента |
+| --- | --- | ---: | --- |
+| Group A | `06 — Student Mobile` | 72 | 71 нативный мобильный экран студента + 1 Web/PWA-экран (`pwaInstallGuide`) |
+| Group B | `03 — Design System` | 2 | Ядро дизайн-системы (`46-73`) + расширение платформенных паттернов (`53-43410`) |
+| Group C | `09 — Organization Mobile` | 37 | 30 мобильных экранов (5 подролей) + 7 мобильных filter bottom sheets |
+| Group D | `11 — Platform Admin Mobile` | 15 | 15 мобильных экранов оператора платформы |
+| Group E | `12 — States & Overlays` | 47 | 13 переиспользуемых оверлеев/StatePanel + 8 Mobile state-экранов + 8 Desktop state-экранов + 18 матриц State Coverage |
+| **Итого (Unique Total)** | **5 страниц** | **173** | **100% проиндексировано (0 пропусков)** |
+
+### Распределение по ролям
+
+| Роль (Role) | Количество узлов |
 | --- | ---: |
-| Group A (72 numbered) | 72 |
-| Group B (2 extra) | 2 |
-| Group C (37) | 37 |
-| Group D (15) | 15 |
-| Group E (47) | 47 |
-| **Всего сырых ссылок (Raw Total)** | **173** |
-| **Найдено дубликатов (Duplicates)** | **0** |
-| **Всего уникальных узлов (Unique Total)** | **173** |
+| Student | 72 |
+| Design System | 20 |
+| Organization | 37 |
+| Platform Admin | 15 |
+| Shared | 29 |
+| **Итого** | **173** |
 
-## Реестр экранов и макетов
+### Распределение по платформам и статусам
 
-| # | Node ID | Source Group | Название | Роль | Платформа | Назначение | Статус |
-| ---: | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [53-18548](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-18548&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 2 | [53-50674](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50674&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 3 | [53-50557](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50557&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 4 | [53-50353](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50353&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 5 | [53-50254](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50254&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 6 | [53-50026](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50026&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 7 | [53-49724](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49724&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 8 | [53-49928](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49928&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 9 | [53-49617](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49617&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 10 | [53-49510](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49510&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 11 | [53-49410](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49410&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 12 | [53-49100](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49100&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 13 | [53-48738](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-48738&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 14 | [53-46542](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-46542&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 15 | [53-50142](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50142&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 16 | [53-46244](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-46244&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 17 | [53-46048](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-46048&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 18 | [53-49835](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49835&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 19 | [53-45927](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-45927&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 20 | [53-39510](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39510&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 21 | [53-39398](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39398&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 22 | [53-46425](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-46425&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 23 | [53-39339](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39339&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 24 | [53-49309](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49309&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 25 | [53-39267](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39267&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 26 | [53-39175](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39175&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 27 | [53-39097](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39097&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 28 | [53-49214](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49214&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 29 | [53-38807](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38807&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 30 | [53-38734](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38734&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 31 | [53-38361](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38361&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 32 | [53-38679](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38679&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 33 | [53-38614](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38614&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 34 | [53-38532](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38532&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 35 | [53-38444](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38444&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 36 | [53-23810](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-23810&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 37 | [53-28142](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-28142&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 38 | [53-27624](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-27624&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 39 | [53-25220](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-25220&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 40 | [53-19487](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19487&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 41 | [53-24901](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24901&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 42 | [53-19242](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19242&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 43 | [53-24740](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24740&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 44 | [53-38283](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38283&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 45 | [53-28496](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-28496&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 46 | [53-23948](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-23948&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 47 | [53-25381](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-25381&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 48 | [53-25053](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-25053&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 49 | [53-45789](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-45789&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 50 | [53-23670](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-23670&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 51 | [53-24404](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24404&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 52 | [53-24245](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24245&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 53 | [53-18694](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-18694&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 54 | [53-39007](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39007&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 55 | [53-48860](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-48860&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 56 | [53-24101](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24101&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 57 | [53-19781](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19781&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 58 | [53-48987](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-48987&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 59 | [53-19962](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19962&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 60 | [53-24569](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24569&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 61 | [53-18992](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-18992&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 62 | [53-38199](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38199&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 63 | [53-19648](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19648&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 64 | [53-19117](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19117&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 65 | [53-38042](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38042&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 66 | [53-38900](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38900&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 67 | [53-20121](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-20121&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 68 | [53-39457](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39457&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 69 | [53-38114](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38114&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 70 | [53-18827](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-18827&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 71 | [53-27792](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-27792&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 72 | [53-28312](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-28312&m=dev) | Group A | — | — | — | — | Pending Figma MCP |
-| 73 | [46-73](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=46-73&m=dev) | Group B | — | — | — | — | Pending Figma MCP |
-| 74 | [53-43410](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-43410&m=dev) | Group B | — | — | — | — | Pending Figma MCP |
-| 75 | [53-30448](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-30448&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 76 | [53-36122](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-36122&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 77 | [53-36050](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-36050&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 78 | [53-35809](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35809&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 79 | [53-35511](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35511&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 80 | [53-35273](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35273&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 81 | [53-34767](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-34767&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 82 | [53-34574](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-34574&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 83 | [53-35718](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35718&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 84 | [53-33976](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33976&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 85 | [53-33108](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33108&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 86 | [53-32886](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32886&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 87 | [53-33175](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33175&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 88 | [53-32619](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32619&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 89 | [53-32352](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32352&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 90 | [53-33776](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33776&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 91 | [53-32216](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32216&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 92 | [53-32764](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32764&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 93 | [53-32089](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32089&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 94 | [53-31896](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31896&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 95 | [53-33504](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33504&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 96 | [53-34646](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-34646&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 97 | [53-31824](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31824&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 98 | [53-34339](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-34339&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 99 | [53-35025](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35025&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 100 | [53-33874](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33874&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 101 | [53-31592](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31592&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 102 | [53-31258](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31258&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 103 | [53-34078](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-34078&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 104 | [53-30952](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-30952&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 105 | [53-31361](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31361&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 106 | [53-31186](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31186&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 107 | [53-31469](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31469&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 108 | [53-30573](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-30573&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 109 | [53-33428](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33428&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 110 | [53-30700](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-30700&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 111 | [53-35587](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35587&m=dev) | Group C | — | — | — | — | Pending Figma MCP |
-| 112 | [53-7437](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-7437&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 113 | [53-9702](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9702&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 114 | [53-9545](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9545&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 115 | [53-9341](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9341&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 116 | [53-8860](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-8860&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 117 | [53-7953](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-7953&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 118 | [53-8110](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-8110&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 119 | [53-9151](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9151&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 120 | [53-8427](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-8427&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 121 | [53-8222](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-8222&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 122 | [53-7761](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-7761&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 123 | [53-9014](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9014&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 124 | [53-9899](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9899&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 125 | [53-7551](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-7551&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 126 | [53-8684](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-8684&m=dev) | Group D | — | — | — | — | Pending Figma MCP |
-| 127 | [53-12799](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-12799&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 128 | [53-42980](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-42980&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 129 | [53-42550](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-42550&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 130 | [53-42765](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-42765&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 131 | [53-42335](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-42335&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 132 | [53-41905](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-41905&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 133 | [53-41260](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-41260&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 134 | [53-41045](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-41045&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 135 | [53-40830](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-40830&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 136 | [53-40615](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-40615&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 137 | [53-39970](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39970&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 138 | [53-39755](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39755&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 139 | [53-27951](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-27951&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 140 | [53-17635](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17635&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 141 | [53-17506](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17506&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 142 | [53-17442](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17442&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 143 | [53-17385](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17385&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 144 | [53-17576](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17576&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 145 | [53-17274](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17274&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 146 | [53-43195](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-43195&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 147 | [53-17106](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17106&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 148 | [53-40400](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-40400&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 149 | [53-13188](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13188&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 150 | [53-17220](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17220&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 151 | [53-16882](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-16882&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 152 | [53-39540](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39540&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 153 | [53-13420](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13420&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 154 | [53-17048](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17048&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 155 | [53-16762](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-16762&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 156 | [53-42120](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-42120&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 157 | [53-17160](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17160&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 158 | [53-16819](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-16819&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 159 | [53-13588](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13588&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 160 | [53-13520](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13520&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 161 | [53-41475](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-41475&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 162 | [53-13551](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13551&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 163 | [53-13279](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13279&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 164 | [53-13220](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13220&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 165 | [53-13248](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13248&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 166 | [53-41690](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-41690&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 167 | [53-16936](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-16936&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 168 | [53-13208](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13208&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 169 | [53-16996](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-16996&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 170 | [53-40185](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-40185&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 171 | [53-13280](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13280&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 172 | [53-13303](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13303&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
-| 173 | [53-17334](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17334&m=dev) | Group E | — | — | — | — | Pending Figma MCP |
+| Платформа (Platform) | Количество | | Статус (Status) | Количество |
+| --- | ---: | --- | --- | ---: |
+| Mobile | 124 | | Mapped to Mobile | 131 |
+| Overlay (Mobile) | 7 | | Analyzed | 33 |
+| Overlay | 13 | | Mapped to Web | 9 |
+| Design System | 20 | | | |
+| Web | 8 | | | |
+| Web (PWA) | 1 | | | |
+| **Итого** | **173** | | **Итого** | **173** |
+
+---
+
+## Группировка мульти-состояний (во избежание дублирования экранов)
+
+Многие узлы в Figma представляют **состояния одного и того же экрана** или **переиспользуемые шторки фильтров**. При разработке в React Native / Expo они реализуются как единые stateful-экраны или оверлеи, а не отдельные маршруты:
+
+| Группа / Экран | Узлы Figma (Node IDs) | Кол-во узлов -> Экран(ов) | Реализация в Mobile |
+| --- | --- | --- | --- |
+| **Student Onboarding (S01–S08)** | `53-38042`, `53-38114`, `53-38199`, `53-38283`, `53-38361`, `53-38444`, `53-38532`, `53-38614` | 8 -> 1 multi-step wizard | Единый стек/wizard онбординга с шагами и состоянием загрузки |
+| **Student Diagnostic Runner (S11–S20)** | `53-38807`, `53-38900`, `53-39007`, `53-39097`, `53-39175`, `53-39267`, `53-39339`, `53-39398`, `53-39457`, `53-39510` | 10 -> 1 runner + modals | Единый движок диагностики с 5 типами вопросов + состояния паузы/выхода/обработки |
+| **Admission Calculator** | `53-18992` (High), `53-19117` (Borderline), `53-19242` (Below) | 3 -> 1 экран | 1 экран калькулятора с 3 вычисляемыми состояниями результата |
+| **Student Enrollment Flow** | `53-20121` (Request), `53-23670` (Pending), `53-23810` (Confirmed) | 3 -> 1 экран / flow | Единый экран статуса поступления по state machine |
+| **AI Navigator «Нави» Chat** | `53-23948` (Chat), `53-24101` (Generating), `53-24245` (Answer) | 3 -> 1 экран | 1 экран чата с streaming/generating и structured plan card |
+| **AI & Manual Review Pending States** | `53-49410` (aiPending), `53-49835` (manualPending) | 2 -> состояния экранов | Состояния ожидания внутри экранов заданий `S32` / `S36` |
+| **Vacancies Locked vs Catalog** | `53-19648` (Locked), `53-19781` (Catalog) | 2 -> 1 экран (role/gate) | Гейт по статусу поступления внутри вкладки «Вакансии» |
+| **Org Mobile Filter Bottom Sheets** | `53-31186`, `53-31824`, `53-33108`, `53-33428`, `53-34574`, `53-35511`, `53-36050` | 7 -> 1 reusable sheet | Единый компонент `FilterBottomSheet` поверх экранов O04, O08, O15, O16, O22, O26, O29 |
+| **Mobile Full-Screen State Demos (Group E)** | `53-16819`, `53-16936`, `53-17048`, `53-17160`, `53-17274`, `53-17385`, `53-17506`, `53-17635` | 8 -> `StatePanel` states | Реализуются через универсальный компонент `StatePanel` (12 состояний) |
+
+---
+
+## Полный реестр 173 уникальных узлов
+
+| # | Node ID | Source Group | Figma Page | Frame Name | Dimensions | Role | Platform | Purpose | Status |
+| ---: | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [53-18548](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-18548&m=dev) | Group A | 06 — Student Mobile | SE\|specialtyCatalog\|Выбирай своё направление | 393×852 | Student | Mobile | Каталог специальностей СПО/ВО с поиском, фильтрами и панелью сравнения | Mapped to Mobile |
+| 2 | [53-50674](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50674&m=dev) | Group A | 06 — Student Mobile | S44\|reward\|Mobile | 393×852 | Student | Mobile | Экран награды / полученного достижения за завершение этапа маршрута | Mapped to Mobile |
+| 3 | [53-50557](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50557&m=dev) | Group A | 06 — Student Mobile | S43\|nodeDetail\|Mobile | 393×852 | Student | Mobile | Детальная карточка узла карьерного маршрута (цель, шаги, статус) | Mapped to Mobile |
+| 4 | [53-50353](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50353&m=dev) | Group A | 06 — Student Mobile | S42\|roadmap\|Mobile | 393×852 | Student | Mobile | Карьерный маршрут (Roadmap) с этапами: Completed, Active, Locked | Mapped to Mobile |
+| 5 | [53-50254](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50254&m=dev) | Group A | 06 — Student Mobile | S41\|certificate\|Mobile | 393×852 | Student | Mobile | Просмотр и скачивание полученного сертификата по профпробе | Mapped to Mobile |
+| 6 | [53-50026](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50026&m=dev) | Group A | 06 — Student Mobile | S39\|manualChat\|Mobile | 393×852 | Student | Mobile | Чат с преподавателем-проверяющим по ручному заданию | Mapped to Mobile |
+| 7 | [53-49724](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49724&m=dev) | Group A | 06 — Student Mobile | S36\|manualSubmit\|Mobile | 393×852 | Student | Mobile | Отправка решения на ручную проверку (текст + загрузка файла) | Mapped to Mobile |
+| 8 | [53-49928](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49928&m=dev) | Group A | 06 — Student Mobile | S38\|manualFeedback\|Mobile | 393×852 | Student | Mobile | Обратная связь преподавателя по ручному заданию (принято / доработка) | Mapped to Mobile |
+| 9 | [53-49617](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49617&m=dev) | Group A | 06 — Student Mobile | S35\|aiAppeal\|Mobile | 393×852 | Student | Mobile | Подача апелляции на результат ИИ-проверки задания | Mapped to Mobile |
+| 10 | [53-49510](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49510&m=dev) | Group A | 06 — Student Mobile | S34\|aiResult\|Mobile | 393×852 | Student | Mobile | Результат ИИ-проверки задания с разбором по критериям рубрики | Mapped to Mobile |
+| 11 | [53-49410](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49410&m=dev) | Group A | 06 — Student Mobile | S33\|aiPending\|Mobile | 393×852 | Student | Mobile | Состояние ожидания ИИ-проверки отправленного задания | Mapped to Mobile |
+| 12 | [53-49100](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49100&m=dev) | Group A | 06 — Student Mobile | S30\|autoQuestion\|Mobile | 393×852 | Student | Mobile | Прохождение автопроверяемого тестового вопроса профпробы | Mapped to Mobile |
+| 13 | [53-48738](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-48738&m=dev) | Group A | 06 — Student Mobile | S27\|lessonTheory\|Mobile | 393×852 | Student | Mobile | Теоретический экран урока профпробы | Mapped to Mobile |
+| 14 | [53-46542](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-46542&m=dev) | Group A | 06 — Student Mobile | S26\|diagnosticMethodology\|Mobile | 393×852 | Student | Mobile | Методология и пояснение шкал профориентационной диагностики | Mapped to Mobile |
+| 15 | [53-50142](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-50142&m=dev) | Group A | 06 — Student Mobile | S40\|manualResubmit\|Mobile | 393×852 | Student | Mobile | Повторная отправка доработанного решения на ручную проверку | Mapped to Mobile |
+| 16 | [53-46244](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-46244&m=dev) | Group A | 06 — Student Mobile | S24\|trialDetail\|Mobile | 393×852 | Student | Mobile | Детальная карточка профпробы (программа, навыки, длительность, запись) | Mapped to Mobile |
+| 17 | [53-46048](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-46048&m=dev) | Group A | 06 — Student Mobile | S23\|trialsCatalog\|Mobile | 393×852 | Student | Mobile | Каталог профпроб с фильтрами и статусами прохождения | Mapped to Mobile |
+| 18 | [53-49835](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49835&m=dev) | Group A | 06 — Student Mobile | S37\|manualPending\|Mobile | 393×852 | Student | Mobile | Состояние ожидания ручной проверки преподавателем | Mapped to Mobile |
+| 19 | [53-45927](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-45927&m=dev) | Group A | 06 — Student Mobile | S22\|resultsSkills\|Mobile | 393×852 | Student | Mobile | Детальный профиль навыков и компетенций по итогам диагностики | Mapped to Mobile |
+| 20 | [53-39510](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39510&m=dev) | Group A | 06 — Student Mobile | S20 / diagnosticProcessing / Mobile | 393×852 | Student | Mobile | Состояние обработки результатов завершённой диагностики | Mapped to Mobile |
+| 21 | [53-39398](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39398&m=dev) | Group A | 06 — Student Mobile | S18 / diagnosticExit / Mobile | 393×852 | Student | Mobile | Подтверждение досрочного выхода из диагностики (сохранение прогресса) | Mapped to Mobile |
+| 22 | [53-46425](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-46425&m=dev) | Group A | 06 — Student Mobile | S25\|lessonOutline\|Mobile | 393×852 | Student | Mobile | Структура (содержание) урока и список модулей профпробы | Mapped to Mobile |
+| 23 | [53-39339](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39339&m=dev) | Group A | 06 — Student Mobile | S17 / diagnosticResume / Mobile | 393×852 | Student | Mobile | Возобновление прерванной диагностики с последнего шага | Mapped to Mobile |
+| 24 | [53-49309](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49309&m=dev) | Group A | 06 — Student Mobile | S32\|aiTask\|Mobile | 393×852 | Student | Mobile | Экран задания с ИИ-проверкой (условие, рубрика, ввод ответа) | Mapped to Mobile |
+| 25 | [53-39267](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39267&m=dev) | Group A | 06 — Student Mobile | S16 / diagnosticScenario / Mobile | 393×852 | Student | Mobile | Сценарный вопрос диагностики (выбор поведения в ситуации) | Mapped to Mobile |
+| 26 | [53-39175](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39175&m=dev) | Group A | 06 — Student Mobile | S15 / diagnosticCase / Mobile | 393×852 | Student | Mobile | Кейсовый вопрос диагностики (анализ практического кейса) | Mapped to Mobile |
+| 27 | [53-39097](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39097&m=dev) | Group A | 06 — Student Mobile | S14 / diagnosticPause / Mobile | 393×852 | Student | Mobile | Пауза диагностики с сохранением прогресса | Mapped to Mobile |
+| 28 | [53-49214](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-49214&m=dev) | Group A | 06 — Student Mobile | S31\|autoResult\|Mobile | 393×852 | Student | Mobile | Результат автопроверяемого теста (баллы, разбор ошибок) | Mapped to Mobile |
+| 29 | [53-38807](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38807&m=dev) | Group A | 06 — Student Mobile | S11 / diagnosticSingle / Mobile | 393×852 | Student | Mobile | Вопрос диагностики с одиночным выбором (Single Choice) | Mapped to Mobile |
+| 30 | [53-38734](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38734&m=dev) | Group A | 06 — Student Mobile | S10 / diagnosticInstructions / Mobile | 393×852 | Student | Mobile | Инструкции перед началом профориентационной диагностики | Mapped to Mobile |
+| 31 | [53-38361](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38361&m=dev) | Group A | 06 — Student Mobile | S05 / onboardingClass / Mobile | 393×852 | Student | Mobile | Онбординг шаг 5: выбор класса / курса обучения | Mapped to Mobile |
+| 32 | [53-38679](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38679&m=dev) | Group A | 06 — Student Mobile | S9 / diagnosticIntro / Mobile | 393×852 | Student | Mobile | Вводный экран диагностики (длительность, формат, польза) | Mapped to Mobile |
+| 33 | [53-38614](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38614&m=dev) | Group A | 06 — Student Mobile | S08 / onboardingReady / Mobile | 393×852 | Student | Mobile | Онбординг шаг 8: готовность профиля и старт маршрута | Mapped to Mobile |
+| 34 | [53-38532](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38532&m=dev) | Group A | 06 — Student Mobile | S07 / onboardingMean / Mobile | 393×852 | Student | Mobile | Онбординг шаг 7: ввод среднего балла аттестата / оценок | Mapped to Mobile |
+| 35 | [53-38444](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38444&m=dev) | Group A | 06 — Student Mobile | S06 / onboardingCity / Mobile | 393×852 | Student | Mobile | Онбординг шаг 6: выбор города и региона | Mapped to Mobile |
+| 36 | [53-23810](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-23810&m=dev) | Group A | 06 — Student Mobile | SE\|enrollmentConfirmed\|Поступление подтверждено | 393×852 | Student | Mobile | Поступление подтверждено (открыт доступ к вакансиям и практикам) | Mapped to Mobile |
+| 37 | [53-28142](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-28142&m=dev) | Group A | 06 — Student Mobile | SE\|notificationCenter\|Всё важное в одном месте | 393×852 | Student | Mobile | Центр уведомлений студента (все события маршрута) | Mapped to Mobile |
+| 38 | [53-27624](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-27624&m=dev) | Group A | 06 — Student Mobile | SE\|securitySettings\|Безопасность аккаунта | 393×852 | Student | Mobile | Настройки безопасности аккаунта (пароль, сессии, 2FA) | Mapped to Mobile |
+| 39 | [53-25220](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-25220&m=dev) | Group A | 06 — Student Mobile | SE\|profileCertificates\|Достижения, которыми можно гордиться | 393×852 | Student | Mobile | Портфолио сертификатов и достижений студента | Mapped to Mobile |
+| 40 | [53-19487](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19487&m=dev) | Group A | 06 — Student Mobile | SE\|careerMarket\|Профессия сегодня. Твой путь завтра. | 393×852 | Student | Mobile | Карьерная аналитика и обзор рынка профессий (зарплаты, спрос) | Mapped to Mobile |
+| 41 | [53-24901](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24901&m=dev) | Group A | 06 — Student Mobile | SE\|courseCompare\|Сравни учебные курсы | 393×852 | Student | Mobile | Сравнение учебных курсов / профпроб бок о бок | Mapped to Mobile |
+| 42 | [53-19242](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19242&m=dev) | Group A | 06 — Student Mobile | SE\|calculatorBelow\|Калькулятор · Ниже ориентира | 393×852 | Student | Mobile | Калькулятор поступления: состояние «Ниже ориентира» | Mapped to Mobile |
+| 43 | [53-24740](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24740&m=dev) | Group A | 06 — Student Mobile | SE\|profilePersonal\|Личные данные и образование | 393×852 | Student | Mobile | Редактирование личных данных и образования в профиле | Mapped to Mobile |
+| 44 | [53-38283](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38283&m=dev) | Group A | 06 — Student Mobile | S04 / onboardingBirth / Mobile | 393×852 | Student | Mobile | Онбординг шаг 4: дата рождения (проверка необходимости согласия родителя) | Mapped to Mobile |
+| 45 | [53-28496](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-28496&m=dev) | Group A | 06 — Student Mobile | SE\|pwaInstallGuide\|Navigator всегда под рукой | 393×852 | Student | Web (PWA) | Инструкция установки PWA (Web-специфичный экран; в нативном приложении не требуется) | Mapped to Web |
+| 46 | [53-23948](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-23948&m=dev) | Group A | 06 — Student Mobile | SE\|aiChat\|Нави · диалог | 393×852 | Student | Mobile | Диалог с ИИ-навигатором «Нави» (основной чат) | Mapped to Mobile |
+| 47 | [53-25381](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-25381&m=dev) | Group A | 06 — Student Mobile | SE\|parentLinkCode\|Родитель рядом. Выбор за тобой. | 393×852 | Student | Mobile | Код привязки родительского аккаунта (контроль видимости) | Mapped to Mobile |
+| 48 | [53-25053](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-25053&m=dev) | Group A | 06 — Student Mobile | SE\|profileInterests\|Интересы и навыки | 393×852 | Student | Mobile | Редактирование интересов и навыков в профиле | Mapped to Mobile |
+| 49 | [53-45789](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-45789&m=dev) | Group A | 06 — Student Mobile | S21\|resultsOverview\|Mobile | 393×852 | Student | Mobile | Обзор результатов диагностики (сводка сильных сторон и направлений) | Mapped to Mobile |
+| 50 | [53-23670](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-23670&m=dev) | Group A | 06 — Student Mobile | SE\|enrollmentPending\|Заявка на проверке | 393×852 | Student | Mobile | Статус заявки на подтверждение поступления: «На проверке» | Mapped to Mobile |
+| 51 | [53-24404](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24404&m=dev) | Group A | 06 — Student Mobile | SE\|aiHistory\|История диалогов | 393×852 | Student | Mobile | История диалогов с ИИ-навигатором «Нави» | Mapped to Mobile |
+| 52 | [53-24245](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24245&m=dev) | Group A | 06 — Student Mobile | SE\|aiAnswer\|Нави · план развития | 393×852 | Student | Mobile | Ответ ИИ-навигатора «Нави» со структурированным планом развития | Mapped to Mobile |
+| 53 | [53-18694](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-18694&m=dev) | Group A | 06 — Student Mobile | SE\|specialtyDetail\|Информационные системы и программирование | 393×852 | Student | Mobile | Детальная карточка специальности (код, сроки, навыки, организации) | Mapped to Mobile |
+| 54 | [53-39007](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39007&m=dev) | Group A | 06 — Student Mobile | S13 / diagnosticScale / Mobile | 393×852 | Student | Mobile | Вопрос диагностики со шкалой оценки (Scale / Likert) | Mapped to Mobile |
+| 55 | [53-48860](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-48860&m=dev) | Group A | 06 — Student Mobile | S28\|lessonVideo\|Mobile | 393×852 | Student | Mobile | Видео-урок профпробы с плеером и конспектом | Mapped to Mobile |
+| 56 | [53-24101](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24101&m=dev) | Group A | 06 — Student Mobile | SE\|aiGenerating\|Нави · собирает план | 393×852 | Student | Mobile | Состояние генерации плана развития ИИ-навигатором «Нави» | Mapped to Mobile |
+| 57 | [53-19781](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19781&m=dev) | Group A | 06 — Student Mobile | SE\|vacancyCatalog\|Найди первую практику | 393×852 | Student | Mobile | Каталог вакансий и стажировок для подтверждённых студентов | Mapped to Mobile |
+| 58 | [53-48987](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-48987&m=dev) | Group A | 06 — Student Mobile | S29\|lessonChecklist\|Mobile | 393×852 | Student | Mobile | Интерактивный чек-лист урока профпробы | Mapped to Mobile |
+| 59 | [53-19962](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19962&m=dev) | Group A | 06 — Student Mobile | SE\|savedVacancies\|Сохранённые вакансии | 393×852 | Student | Mobile | Список сохранённых (избранных) вакансий и практик | Mapped to Mobile |
+| 60 | [53-24569](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-24569&m=dev) | Group A | 06 — Student Mobile | SE\|profileOverview\|Твой профиль. Твоя точка роста. | 393×852 | Student | Mobile | Обзор профиля студента (метрики, разделы, быстрые переходы) | Mapped to Mobile |
+| 61 | [53-18992](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-18992&m=dev) | Group A | 06 — Student Mobile | SE\|calculatorHigh\|Калькулятор · Выше ориентира | 393×852 | Student | Mobile | Калькулятор поступления: состояние «Выше ориентира» | Mapped to Mobile |
+| 62 | [53-38199](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38199&m=dev) | Group A | 06 — Student Mobile | S03 / onboardingStatus / Mobile | 393×852 | Student | Mobile | Онбординг шаг 3: выбор статуса (школьник / студент СПО / студент ВО) | Mapped to Mobile |
+| 63 | [53-19648](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19648&m=dev) | Group A | 06 — Student Mobile | SE\|vacancyLocked\|Карьера начнётся с поступления | 393×852 | Student | Mobile | Заблокированный раздел вакансий до подтверждения поступления | Mapped to Mobile |
+| 64 | [53-19117](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-19117&m=dev) | Group A | 06 — Student Mobile | SE\|calculatorBorderline\|Калькулятор · На границе ориентира | 393×852 | Student | Mobile | Калькулятор поступления: состояние «На границе ориентира» | Mapped to Mobile |
+| 65 | [53-38042](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38042&m=dev) | Group A | 06 — Student Mobile | S01 / onboardingLoading / Mobile | 393×852 | Student | Mobile | Онбординг шаг 1: экран загрузки / инициализации профиля | Mapped to Mobile |
+| 66 | [53-38900](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38900&m=dev) | Group A | 06 — Student Mobile | S12 / diagnosticMulti / Mobile | 393×852 | Student | Mobile | Вопрос диагностики с множественным выбором (Multi Choice) | Mapped to Mobile |
+| 67 | [53-20121](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-20121&m=dev) | Group A | 06 — Student Mobile | SE\|enrollmentRequest\|Подтверди поступление | 393×852 | Student | Mobile | Подача заявки на подтверждение поступления в учебную организацию | Mapped to Mobile |
+| 68 | [53-39457](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39457&m=dev) | Group A | 06 — Student Mobile | S19 / diagnosticDone / Mobile | 393×852 | Student | Mobile | Экран завершения диагностики перед расчётом результатов | Mapped to Mobile |
+| 69 | [53-38114](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-38114&m=dev) | Group A | 06 — Student Mobile | S02 / onboardingWelcome / Mobile | 393×852 | Student | Mobile | Онбординг шаг 2: приветственный экран после регистрации | Mapped to Mobile |
+| 70 | [53-18827](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-18827&m=dev) | Group A | 06 — Student Mobile | SE\|specialtyCompare\|Сравни направления | 393×852 | Student | Mobile | Сравнение выбранных специальностей (до 3 штук) | Mapped to Mobile |
+| 71 | [53-27792](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-27792&m=dev) | Group A | 06 — Student Mobile | SE\|legalConsents\|Твои данные и согласия | 393×852 | Student | Mobile | Управление юридическими согласиями и персональными данными | Mapped to Mobile |
+| 72 | [53-28312](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-28312&m=dev) | Group A | 06 — Student Mobile | SE\|notificationChannels\|Как тебя уведомлять | 393×852 | Student | Mobile | Настройка каналов уведомлений (Push, Email, In-App) | Mapped to Mobile |
+| 73 | [46-73](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=46-73&m=dev) | Group B | 03 — Design System | Navigator v02 / Компоненты экрана | 1440×3352 | Design System | Design System | Ядро дизайн-системы Navigator v02: типографика, палитра, иконки 24px, кнопки, статусы, метрики, навигация, этапы маршрута, ИИ-промпт, цель, поля форм, переключатели | Analyzed |
+| 74 | [53-43410](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-43410&m=dev) | Group B | 03 — Design System | Navigator v02 / DS extension — reusable platform patterns | 1440×16402 | Design System | Design System | Расширение дизайн-системы Navigator v02: CourseCard, Table/Pagination, Progress (Linear/Circular), Tabs/Breadcrumbs, ListRow/SearchFilter, Avatar/Sidebar, CertificatesCard, ChatMessage, ScoreRubricRow, ссылки на оверлеи | Analyzed |
+| 75 | [53-30448](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-30448&m=dev) | Group C | 09 — Organization Mobile | O01_Registration / ORG_ADMIN / Mobile | 393×852 | Organization | Mobile | ORG_ADMIN: заявка на подключение организации (реквизиты, ИНН, документ о полномочиях) | Mapped to Mobile |
+| 76 | [53-36122](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-36122&m=dev) | Group C | 09 — Organization Mobile | O30_EditCutoffScores / ADMISSIONS_CAREER / Mobile | 393×852 | Organization | Mobile | ADMISSIONS_CAREER: редактирование проходных баллов по специальностям | Mapped to Mobile |
+| 77 | [53-36050](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-36050&m=dev) | Group C | 09 — Organization Mobile | O29_CutoffScores / Mobile filters · bottom sheet | 393×760 | Organization | Overlay (Mobile) | ADMISSIONS_CAREER: нижняя шторка фильтров для таблицы проходных баллов (O29) | Mapped to Mobile |
+| 78 | [53-35809](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35809&m=dev) | Group C | 09 — Organization Mobile | O29_CutoffScores / ADMISSIONS_CAREER / Mobile | 393×852 | Organization | Mobile | ADMISSIONS_CAREER: справочник проходных баллов организации | Mapped to Mobile |
+| 79 | [53-35511](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35511&m=dev) | Group C | 09 — Organization Mobile | O26_EnrollmentRegistry / Mobile filters · bottom sheet | 393×760 | Organization | Overlay (Mobile) | ADMISSIONS_CAREER: нижняя шторка фильтров реестра поступлений (O26) | Mapped to Mobile |
+| 80 | [53-35273](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35273&m=dev) | Group C | 09 — Organization Mobile | O26_EnrollmentRegistry / ADMISSIONS_CAREER / Mobile | 393×852 | Organization | Mobile | ADMISSIONS_CAREER: реестр заявок на подтверждение поступления | Mapped to Mobile |
+| 81 | [53-34767](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-34767&m=dev) | Group C | 09 — Organization Mobile | O24_GroupInviteCodes / CURATOR / Mobile | 393×852 | Organization | Mobile | CURATOR: управление инвайт-кодами учебной группы | Mapped to Mobile |
+| 82 | [53-34574](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-34574&m=dev) | Group C | 09 — Organization Mobile | O22_GroupDetail / Mobile filters · bottom sheet | 393×760 | Organization | Overlay (Mobile) | CURATOR: нижняя шторка фильтров списка студентов группы (O22) | Mapped to Mobile |
+| 83 | [53-35718](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35718&m=dev) | Group C | 09 — Organization Mobile | O28_EnrollmentConfirmed / ADMISSIONS_CAREER / Mobile | 393×852 | Organization | Mobile | ADMISSIONS_CAREER: экран подтверждённого поступления абитуриента | Mapped to Mobile |
+| 84 | [53-33976](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33976&m=dev) | Group C | 09 — Organization Mobile | O20_Messages / TEACHER_REVIEWER / Mobile | 393×852 | Organization | Mobile | TEACHER_REVIEWER: сообщения и переписка со студентами по проверкам | Mapped to Mobile |
+| 85 | [53-33108](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33108&m=dev) | Group C | 09 — Organization Mobile | O15_SpecialtiesBinding / Mobile filters · bottom sheet | 393×760 | Organization | Overlay (Mobile) | METHODIST: нижняя шторка фильтров привязки специальностей (O15) | Mapped to Mobile |
+| 86 | [53-32886](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32886&m=dev) | Group C | 09 — Organization Mobile | O15_SpecialtiesBinding / METHODIST / Mobile | 393×852 | Organization | Mobile | METHODIST: привязка курсов и профпроб к специальностям | Mapped to Mobile |
+| 87 | [53-33175](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33175&m=dev) | Group C | 09 — Organization Mobile | O16_ReviewQueue / TEACHER_REVIEWER / Mobile | 393×852 | Organization | Mobile | TEACHER_REVIEWER: очередь работ студентов на ручную проверку | Mapped to Mobile |
+| 88 | [53-32619](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32619&m=dev) | Group C | 09 — Organization Mobile | O13_AutoTestEditor / METHODIST / Mobile | 393×852 | Organization | Mobile | METHODIST: редактор автопроверяемых тестов курса | Mapped to Mobile |
+| 89 | [53-32352](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32352&m=dev) | Group C | 09 — Organization Mobile | O12_AIRubricEditor / METHODIST / Mobile | 393×852 | Organization | Mobile | METHODIST: редактор критериев ИИ-рубрики оценивания | Mapped to Mobile |
+| 90 | [53-33776](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33776&m=dev) | Group C | 09 — Organization Mobile | O18_AcceptedFeedback / TEACHER_REVIEWER / Mobile | 393×852 | Organization | Mobile | TEACHER_REVIEWER: обратная связь по принятой работе студента | Mapped to Mobile |
+| 91 | [53-32216](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32216&m=dev) | Group C | 09 — Organization Mobile | O11_AssignmentEditor / METHODIST / Mobile | 393×852 | Organization | Mobile | METHODIST: редактор практического задания профпробы | Mapped to Mobile |
+| 92 | [53-32764](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32764&m=dev) | Group C | 09 — Organization Mobile | O14_CoursePublish / METHODIST / Mobile | 393×852 | Organization | Mobile | METHODIST: публикация курса / профпробы (чек-лист готовности) | Mapped to Mobile |
+| 93 | [53-32089](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-32089&m=dev) | Group C | 09 — Organization Mobile | O10_LessonEditor / METHODIST / Mobile | 393×852 | Organization | Mobile | METHODIST: редактор урока (теория, видео, чек-лист) | Mapped to Mobile |
+| 94 | [53-31896](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31896&m=dev) | Group C | 09 — Organization Mobile | O09_CourseBuilder / METHODIST / Mobile | 393×852 | Organization | Mobile | METHODIST: конструктор структуры курса и модулей | Mapped to Mobile |
+| 95 | [53-33504](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33504&m=dev) | Group C | 09 — Organization Mobile | O17_ReviewWork / TEACHER_REVIEWER / Mobile | 393×852 | Organization | Mobile | TEACHER_REVIEWER: проверка работы студента по рубрике | Mapped to Mobile |
+| 96 | [53-34646](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-34646&m=dev) | Group C | 09 — Organization Mobile | O23_StudentDetail / CURATOR / Mobile | 393×852 | Organization | Mobile | CURATOR: детальная карточка прогресса студента в группе | Mapped to Mobile |
+| 97 | [53-31824](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31824&m=dev) | Group C | 09 — Organization Mobile | O08_CourseList / Mobile filters · bottom sheet | 393×760 | Organization | Overlay (Mobile) | METHODIST: нижняя шторка фильтров списка курсов (O08) | Mapped to Mobile |
+| 98 | [53-34339](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-34339&m=dev) | Group C | 09 — Organization Mobile | O22_GroupDetail / CURATOR / Mobile | 393×852 | Organization | Mobile | CURATOR: детальный экран учебной группы и успеваемости | Mapped to Mobile |
+| 99 | [53-35025](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35025&m=dev) | Group C | 09 — Organization Mobile | O25_AdmissionsDashboard / ADMISSIONS_CAREER / Mobile | 393×852 | Organization | Mobile | ADMISSIONS_CAREER: дашборд приёмной кампании и карьерных метрик | Mapped to Mobile |
+| 100 | [53-33874](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33874&m=dev) | Group C | 09 — Organization Mobile | O19_ReturnForRevision / TEACHER_REVIEWER / Mobile | 393×852 | Organization | Mobile | TEACHER_REVIEWER: возврат работы студенту на доработку с комментарием | Mapped to Mobile |
+| 101 | [53-31592](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31592&m=dev) | Group C | 09 — Organization Mobile | O08_CourseList / METHODIST / Mobile | 393×852 | Organization | Mobile | METHODIST: список курсов и профпроб организации | Mapped to Mobile |
+| 102 | [53-31258](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31258&m=dev) | Group C | 09 — Organization Mobile | O05_StaffRoleEditor / ORG_ADMIN / Mobile | 393×852 | Organization | Mobile | ORG_ADMIN: редактирование подролей и прав сотрудника | Mapped to Mobile |
+| 103 | [53-34078](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-34078&m=dev) | Group C | 09 — Organization Mobile | O21_GroupsDashboard / CURATOR / Mobile | 393×852 | Organization | Mobile | CURATOR: дашборд учебных групп куратора | Mapped to Mobile |
+| 104 | [53-30952](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-30952&m=dev) | Group C | 09 — Organization Mobile | O04_StaffList / ORG_ADMIN / Mobile | 393×852 | Organization | Mobile | ORG_ADMIN: список сотрудников организации и их статусы | Mapped to Mobile |
+| 105 | [53-31361](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31361&m=dev) | Group C | 09 — Organization Mobile | O06_InviteLink / ORG_ADMIN / Mobile | 393×852 | Organization | Mobile | ORG_ADMIN: генерация и управление инвайт-ссылками для сотрудников | Mapped to Mobile |
+| 106 | [53-31186](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31186&m=dev) | Group C | 09 — Organization Mobile | O04_StaffList / Mobile filters · bottom sheet | 393×760 | Organization | Overlay (Mobile) | ORG_ADMIN: нижняя шторка фильтров списка сотрудников (O04) | Mapped to Mobile |
+| 107 | [53-31469](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-31469&m=dev) | Group C | 09 — Organization Mobile | O07_OrgSettings / ORG_ADMIN / Mobile | 393×852 | Organization | Mobile | ORG_ADMIN: настройки профиля и реквизитов организации | Mapped to Mobile |
+| 108 | [53-30573](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-30573&m=dev) | Group C | 09 — Organization Mobile | O02_PendingVerification / ORG_ADMIN / Mobile | 393×852 | Organization | Mobile | ORG_ADMIN: статус ожидания верификации заявки организации | Mapped to Mobile |
+| 109 | [53-33428](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-33428&m=dev) | Group C | 09 — Organization Mobile | O16_ReviewQueue / Mobile filters · bottom sheet | 393×760 | Organization | Overlay (Mobile) | TEACHER_REVIEWER: нижняя шторка фильтров очереди проверки (O16) | Mapped to Mobile |
+| 110 | [53-30700](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-30700&m=dev) | Group C | 09 — Organization Mobile | O03_OrgDashboard / ORG_ADMIN / Mobile | 393×852 | Organization | Mobile | ORG_ADMIN: главный дашборд администратора организации | Mapped to Mobile |
+| 111 | [53-35587](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-35587&m=dev) | Group C | 09 — Organization Mobile | O27_EnrollmentReview / ADMISSIONS_CAREER / Mobile | 393×852 | Organization | Mobile | ADMISSIONS_CAREER: проверка и решение по заявке на поступление | Mapped to Mobile |
+| 112 | [53-7437](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-7437&m=dev) | Group D | 11 — Platform Admin Mobile | OperatorLogin / Mobile | 393×852 | Platform Admin | Mobile | Вход оператора платформы (email, пароль, обязательный код 2FA) | Mapped to Mobile |
+| 113 | [53-9702](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9702&m=dev) | Group D | 11 — Platform Admin Mobile | AuditLog / Mobile | 393×852 | Platform Admin | Mobile | Журнал аудита действий операторов и критических событий | Mapped to Mobile |
+| 114 | [53-9545](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9545&m=dev) | Group D | 11 — Platform Admin Mobile | AIRequestDetail / Mobile | 393×852 | Platform Admin | Mobile | Детальный просмотр конкретного AI-запроса (промпт, ответ, латентность) | Mapped to Mobile |
+| 115 | [53-9341](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9341&m=dev) | Group D | 11 — Platform Admin Mobile | AIMonitor / Mobile | 393×852 | Platform Admin | Mobile | Мониторинг AI-сервисов «Нави» (нагрузка, ошибки, квоты) | Mapped to Mobile |
+| 116 | [53-8860](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-8860&m=dev) | Group D | 11 — Platform Admin Mobile | LegalDocuments / Mobile | 393×852 | Platform Admin | Mobile | Реестр юридических документов и политик платформы | Mapped to Mobile |
+| 117 | [53-7953](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-7953&m=dev) | Group D | 11 — Platform Admin Mobile | OrganizationDetail / Mobile | 393×852 | Platform Admin | Mobile | Детальная карточка организации на верификации / в реестре | Mapped to Mobile |
+| 118 | [53-8110](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-8110&m=dev) | Group D | 11 — Platform Admin Mobile | ApproveOrganization / Mobile | 393×852 | Platform Admin | Mobile | Одобрение или отклонение заявки организации оператором | Mapped to Mobile |
+| 119 | [53-9151](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9151&m=dev) | Group D | 11 — Platform Admin Mobile | ConsentRegistry / Mobile | 393×852 | Platform Admin | Mobile | Реестр выданных и отозванных пользовательских/родительских согласий | Mapped to Mobile |
+| 120 | [53-8427](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-8427&m=dev) | Group D | 11 — Platform Admin Mobile | QuestionEditor / Mobile | 393×852 | Platform Admin | Mobile | Редактор вопроса профориентационного банка диагностики | Mapped to Mobile |
+| 121 | [53-8222](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-8222&m=dev) | Group D | 11 — Platform Admin Mobile | DiagnosticBank / Mobile | 393×852 | Platform Admin | Mobile | Банк вопросов и методик диагностики платформы | Mapped to Mobile |
+| 122 | [53-7761](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-7761&m=dev) | Group D | 11 — Platform Admin Mobile | OrganizationList / Mobile | 393×852 | Platform Admin | Mobile | Список всех организаций платформы с фильтрами статусов | Mapped to Mobile |
+| 123 | [53-9014](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9014&m=dev) | Group D | 11 — Platform Admin Mobile | LegalVersionEditor / Mobile | 393×852 | Platform Admin | Mobile | Редактор новой версии юридического документа | Mapped to Mobile |
+| 124 | [53-9899](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-9899&m=dev) | Group D | 11 — Platform Admin Mobile | SystemAnalytics / Mobile | 393×852 | Platform Admin | Mobile | Системная аналитика платформы (пользователи, воронки, SLA) | Mapped to Mobile |
+| 125 | [53-7551](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-7551&m=dev) | Group D | 11 — Platform Admin Mobile | PlatformDashboard / Mobile | 393×852 | Platform Admin | Mobile | Главный дашборд оператора платформы | Mapped to Mobile |
+| 126 | [53-8684](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-8684&m=dev) | Group D | 11 — Platform Admin Mobile | ImportExport / Mobile | 393×852 | Platform Admin | Mobile | Импорт и экспорт справочников, вопросов и данных платформы | Mapped to Mobile |
+| 127 | [53-12799](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-12799&m=dev) | Group E | 12 — States & Overlays | Navigator / StatePanel | 1560×1600 | Shared | Overlay | Универсальный компонент StatePanel: матрица всех 12 состояний (Default, Loading, Skeleton, Empty, Error, Success, Disabled, Locked, NoAccess, Offline, Confirmation, ValidationError) | Analyzed |
+| 128 | [53-42980](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-42980&m=dev) | Group E | 12 — States & Overlays | State coverage / Организации | 1440×1744 | Design System | Design System | Матрица покрытия состояний (State Coverage Board): раздел «Организации» | Analyzed |
+| 129 | [53-42550](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-42550&m=dev) | Group E | 12 — States & Overlays | State coverage / Ручная проверка | 1440×1764 | Design System | Design System | Матрица покрытия состояний: раздел «Ручная проверка» | Analyzed |
+| 130 | [53-42765](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-42765&m=dev) | Group E | 12 — States & Overlays | State coverage / Группы | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Группы» | Analyzed |
+| 131 | [53-42335](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-42335&m=dev) | Group E | 12 — States & Overlays | State coverage / Конструктор курсов | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Конструктор курсов» | Analyzed |
+| 132 | [53-41905](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-41905&m=dev) | Group E | 12 — States & Overlays | State coverage / Родитель | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Родитель» | Analyzed |
+| 133 | [53-41260](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-41260&m=dev) | Group E | 12 — States & Overlays | State coverage / Вакансии | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Вакансии» | Analyzed |
+| 134 | [53-41045](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-41045&m=dev) | Group E | 12 — States & Overlays | State coverage / Карьерная аналитика | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Карьерная аналитика» | Analyzed |
+| 135 | [53-40830](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-40830&m=dev) | Group E | 12 — States & Overlays | State coverage / Поступление | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Поступление» | Analyzed |
+| 136 | [53-40615](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-40615&m=dev) | Group E | 12 — States & Overlays | State coverage / Специальности | 1440×1770 | Design System | Design System | Матрица покрытия состояний: раздел «Специальности» | Analyzed |
+| 137 | [53-39970](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39970&m=dev) | Group E | 12 — States & Overlays | State coverage / Профпробы | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Профпробы» | Analyzed |
+| 138 | [53-39755](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39755&m=dev) | Group E | 12 — States & Overlays | State coverage / Результаты | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Результаты» | Analyzed |
+| 139 | [53-27951](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-27951&m=dev) | Group E | 12 — States & Overlays | Shared states / 12 populated reusable examples | 1560×1566 | Shared | Overlay | 12 заполненных переиспользуемых примеров состояний (Shared states) | Analyzed |
+| 140 | [53-17635](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17635&m=dev) | Group E | 12 — States & Overlays | EditorConfirmation / Mobile | 393×852 | Shared | Mobile | Полноэкранное состояние подтверждения в редакторе (Mobile) | Mapped to Mobile |
+| 141 | [53-17506](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17506&m=dev) | Group E | 12 — States & Overlays | EditorValidation / Mobile | 393×852 | Shared | Mobile | Полноэкранное состояние ошибки валидации в редакторе (Mobile) | Mapped to Mobile |
+| 142 | [53-17442](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17442&m=dev) | Group E | 12 — States & Overlays | EditorValidation / Desktop | 1440×1072 | Shared | Web | Полноэкранное состояние ошибки валидации в редакторе (Desktop) | Mapped to Web |
+| 143 | [53-17385](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17385&m=dev) | Group E | 12 — States & Overlays | AdmissionSuccess / Mobile | 393×852 | Shared | Mobile | Полноэкранное состояние успешной подачи поступления (Mobile) | Mapped to Mobile |
+| 144 | [53-17576](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17576&m=dev) | Group E | 12 — States & Overlays | EditorConfirmation / Desktop | 1440×1000 | Shared | Web | Полноэкранное состояние подтверждения в редакторе (Desktop) | Mapped to Web |
+| 145 | [53-17274](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17274&m=dev) | Group E | 12 — States & Overlays | AdmissionEmpty / Mobile | 393×852 | Shared | Mobile | Полноэкранное пустое состояние раздела поступления (Mobile) | Mapped to Mobile |
+| 146 | [53-43195](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-43195&m=dev) | Group E | 12 — States & Overlays | State coverage / Банк вопросов | 1440×1764 | Design System | Design System | Матрица покрытия состояний: раздел «Банк вопросов» | Analyzed |
+| 147 | [53-17106](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17106&m=dev) | Group E | 12 — States & Overlays | LearningOffline / Desktop | 1440×1000 | Shared | Web | Полноэкранное офлайн-состояние обучения (Desktop) | Mapped to Web |
+| 148 | [53-40400](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-40400&m=dev) | Group E | 12 — States & Overlays | State coverage / Задание | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Задание» | Analyzed |
+| 149 | [53-13188](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13188&m=dev) | Group E | 12 — States & Overlays | Navigator / Modal confirmation | 393×470 | Shared | Overlay | Компонент оверлея: модальное окно подтверждения (Modal confirmation) | Analyzed |
+| 150 | [53-17220](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17220&m=dev) | Group E | 12 — States & Overlays | AdmissionEmpty / Desktop | 1440×1000 | Shared | Web | Полноэкранное пустое состояние раздела поступления (Desktop) | Mapped to Web |
+| 151 | [53-16882](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-16882&m=dev) | Group E | 12 — States & Overlays | DiagnosticError / Desktop | 1440×1000 | Shared | Web | Полноэкранное состояние ошибки диагностики (Desktop) | Mapped to Web |
+| 152 | [53-39540](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-39540&m=dev) | Group E | 12 — States & Overlays | State coverage / Диагностика | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Диагностика» | Analyzed |
+| 153 | [53-13420](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13420&m=dev) | Group E | 12 — States & Overlays | Navigator / Search pagination tabs filters | 440×720 | Shared | Overlay | Компонент оверлея: поиск, пагинация, вкладки и фильтры | Analyzed |
+| 154 | [53-17048](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17048&m=dev) | Group E | 12 — States & Overlays | LearningLocked / Mobile | 393×852 | Shared | Mobile | Полноэкранное заблокированное состояние обучения (Mobile) | Mapped to Mobile |
+| 155 | [53-16762](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-16762&m=dev) | Group E | 12 — States & Overlays | DiagnosticLoading / Desktop | 1440×1000 | Shared | Web | Полноэкранное состояние загрузки диагностики (Desktop) | Mapped to Web |
+| 156 | [53-42120](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-42120&m=dev) | Group E | 12 — States & Overlays | State coverage / Сотрудники | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Сотрудники» | Analyzed |
+| 157 | [53-17160](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17160&m=dev) | Group E | 12 — States & Overlays | LearningOffline / Mobile | 393×852 | Shared | Mobile | Полноэкранное офлайн-состояние обучения (Mobile) | Mapped to Mobile |
+| 158 | [53-16819](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-16819&m=dev) | Group E | 12 — States & Overlays | DiagnosticLoading / Mobile | 393×852 | Shared | Mobile | Полноэкранное состояние загрузки диагностики (Mobile) | Mapped to Mobile |
+| 159 | [53-13588](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13588&m=dev) | Group E | 12 — States & Overlays | Navigator / NotificationCenter | 393×1040 | Shared | Overlay | Компонент оверлея: центр уведомлений (NotificationCenter) | Analyzed |
+| 160 | [53-13520](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13520&m=dev) | Group E | 12 — States & Overlays | Navigator / FileUpload | 393×1338 | Shared | Overlay | Компонент: загрузка файлов (Default, Link, Uploading, Error) | Analyzed |
+| 161 | [53-41475](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-41475&m=dev) | Group E | 12 — States & Overlays | State coverage / ИИ-навигатор | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «ИИ-навигатор» | Analyzed |
+| 162 | [53-13551](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13551&m=dev) | Group E | 12 — States & Overlays | Navigator / NotificationItem | 393×762 | Shared | Overlay | Компонент: элемент уведомления (Unread, Read, ActionRequired) | Analyzed |
+| 163 | [53-13279](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13279&m=dev) | Group E | 12 — States & Overlays | Navigator / Toast | 393×666 | Shared | Overlay | Компонент оверлея: всплывающие уведомления (Toast) | Analyzed |
+| 164 | [53-13220](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13220&m=dev) | Group E | 12 — States & Overlays | Navigator / Mobile bottom sheet | 393×548 | Shared | Overlay | Компонент оверлея: мобильная нижняя шторка (Mobile bottom sheet) | Analyzed |
+| 165 | [53-13248](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13248&m=dev) | Group E | 12 — States & Overlays | Navigator / Tooltip | 320×156 | Shared | Overlay | Компонент оверлея: подсказка (Tooltip) | Analyzed |
+| 166 | [53-41690](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-41690&m=dev) | Group E | 12 — States & Overlays | State coverage / Профиль | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Профиль» | Analyzed |
+| 167 | [53-16936](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-16936&m=dev) | Group E | 12 — States & Overlays | DiagnosticError / Mobile | 393×852 | Shared | Mobile | Полноэкранное состояние ошибки диагностики (Mobile) | Mapped to Mobile |
+| 168 | [53-13208](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13208&m=dev) | Group E | 12 — States & Overlays | Navigator / Drawer | 393×318 | Shared | Overlay | Компонент оверлея: боковая панель (Drawer) | Analyzed |
+| 169 | [53-16996](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-16996&m=dev) | Group E | 12 — States & Overlays | LearningLocked / Desktop | 1440×1000 | Shared | Web | Полноэкранное заблокированное состояние обучения (Desktop) | Mapped to Web |
+| 170 | [53-40185](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-40185&m=dev) | Group E | 12 — States & Overlays | State coverage / Урок | 1440×1744 | Design System | Design System | Матрица покрытия состояний: раздел «Урок» | Analyzed |
+| 171 | [53-13280](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13280&m=dev) | Group E | 12 — States & Overlays | Navigator / Dropdown | 393×362 | Shared | Overlay | Компонент оверлея: выпадающий список (Dropdown) | Analyzed |
+| 172 | [53-13303](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-13303&m=dev) | Group E | 12 — States & Overlays | Navigator / Date picker | 393×558 | Shared | Overlay | Компонент оверлея: выбор даты (Date picker) | Analyzed |
+| 173 | [53-17334](https://www.figma.com/design/ohznKR2wwoJZMHWuNwy5tW/Untitled?node-id=53-17334&m=dev) | Group E | 12 — States & Overlays | AdmissionSuccess / Desktop | 1440×1000 | Shared | Web | Полноэкранное состояние успешной подачи поступления (Desktop) | Mapped to Web |
+
+---
+
+## Приложение: дополнительные мобильные страницы файла Figma (вне 173 ссылок Master Prompt)
+
+В файле `ohznKR2wwoJZMHWuNwy5tW` при аудите всех 16 страниц обнаружены **3 ключевые дополнительные страницы с готовыми мобильными макетами (`393×852`)**, необходимые для полноценного сквозного продукта (главный экран студента, авторизация/гостевой вход и роль родителя):
+
+### 1. `01 — Личная траектория · Visual reset` (Page `46:2`, 5 фреймов)
+- `46:68` — `Личная траектория / iPhone` (`393×852`) — **главный экран вкладки «Маршрут» студента**
+- `49:883` — `Личная траектория / Android` (`360×800`) — Android-адаптация главного экрана
+- `49:986` — `Ещё / iPhone overlay` (`393×852`) — меню «Ещё» (Карьера, Профиль, Уведомления, Помощь)
+- `49:1039` — `Ещё / Android overlay` (`360×800`) — Android-вариант меню «Ещё»
+- `46:60` — `Личная траектория / Desktop` (`1440×1000`) — Desktop-версия
+
+### 2. `04 — Public Website` (Page `53:475`, 12 Mobile + 12 Desktop = 24 фрейма)
+Мобильные экраны авторизации, регистрации и гостевого старта (`393×852`):
+- `53:692` (`01 · Главная`), `53:3375` (`02 · Регистрация`), `53:3466` (`03 · Вход`), `53:3541` (`04 · Восстановление пароля`), `53:3977` (`05 · Аккаунт создан`), `53:4045` (`06 · Подтверждение почты`), `53:4115` (`07 · Письмо для восстановления`), `53:7061` (`08 · Гостевой старт`), `53:7131` (`09 · Ошибка ссылки`), `53:7196` (`10 · Помощь и документы`), `53:10505` (`11 · УПС · Проект`), `53:10605` (`12 · ОПД · Проект`).
+
+### 3. `07 — Parent Desktop & Mobile` (Page `53:478`, 8 Mobile + 1 Mobile Sheet + 8 Desktop = 17 фреймов)
+Полный мобильный контур роли **Parent (Родитель)** (`393×852`):
+- `53:4528` (`P01_Dashboard`), `53:4773` (`P02_ChildReport`), `53:5008` (`P03_Trials`), `53:37114` (`P03 / Mobile filters · bottom sheet`, `393×760`), `53:5259` (`P04_Consents`), `53:5471` (`P05_SignConsent`), `53:5665` (`P06_WithdrawConsent`), `53:5897` (`P07_Notifications`), `53:6122` (`P08_AddChild`).
+
+### 4. Desktop-only и пустые страницы файла
+- Desktop-зеркала (вне мобильного скоупа): `05 — Student Desktop` (72), `08 — Organization Desktop` (30), `10 — Platform Admin Desktop` (15).
+- Пустые канвасы (0 фреймов): `00 — Cover & Overview` (`53:472`), `01 — Brand & Visual Direction` (`43:2`), `02 — Foundations` (`53:473`), `13 — Interactive Prototypes` (`53:484`), `14 — Responsive Specifications` (`53:485`).
