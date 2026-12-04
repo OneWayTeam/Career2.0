@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Award, Compass, GraduationCap, RefreshCw, Sparkles } from 'lucide-react-native';
+import { Compass, GraduationCap, RefreshCw } from 'lucide-react-native';
 import type { Diagnostic, DiagnosticResult, SpecialtyMatch } from '@career-nav/shared-types';
 import {
   AppHeader,
@@ -186,12 +186,7 @@ function ResultsBody({
           </Text>
           <View style={[styles.strengthsWrap, { gap: theme.spacing[8] }]}>
             {result.skillProfile.dominantTracks.map((track) => (
-              <Badge
-                key={track}
-                tone="brand"
-                label={track}
-                icon={<Award size={14} color={theme.colors.brandBlue} strokeWidth={1.75} />}
-              />
+              <Badge key={track} tone="brand" label={track} />
             ))}
           </View>
         </View>
@@ -251,17 +246,13 @@ function ResultsBody({
 
                 <View style={[styles.metricsRow, { gap: theme.spacing[16] }]}>
                   <View style={[styles.metricItem, { gap: theme.spacing[4] }]}>
-                    <GraduationCap
-                      size={16}
-                      color={theme.colors.textSecondary}
-                      strokeWidth={1.75}
-                    />
+                    <GraduationCap size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
                     <Text variant="caption" color="textSecondary" tabular>
                       Проходной: {specialty.cutoffScoreLastYear}
                     </Text>
                   </View>
                   <View style={[styles.metricItem, { gap: theme.spacing[4] }]}>
-                    <Compass size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                    <Compass size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
                     <Text variant="caption" color="textSecondary" tabular>
                       Бюджетных мест: {specialty.budgetPlaces}
                     </Text>
@@ -293,7 +284,6 @@ function ResultsBody({
           testID="results-open-skills"
           label="Открыть профиль навыков"
           fullWidth
-          leftIcon={<Sparkles size={18} color={theme.colors.textInverse} strokeWidth={1.75} />}
           onPress={onOpenSkills}
         />
         <Button
@@ -302,7 +292,7 @@ function ResultsBody({
           variant="secondary"
           fullWidth
           loading={retaking}
-          leftIcon={<RefreshCw size={18} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+          leftIcon={<RefreshCw size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
           onPress={onRetake}
         />
       </View>

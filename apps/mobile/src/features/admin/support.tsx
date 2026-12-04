@@ -202,7 +202,7 @@ export function AdminAccessDenied({
         testID={testID}
         variant="locked"
         title="Требуется операторский доступ"
-        description="Раздел доступен только верифицированному оператору платформы с подтверждённой 2FA и 30-минутной сессией."
+        description="Раздел доступен верифицированному оператору платформы с подтверждённой 2FA и 30-минутной сессией"
         actionLabel="Переключить на оператора (демо)"
         onAction={handleSwitchOperator}
       />

@@ -9,10 +9,13 @@ import {
   Card,
   EmptyState,
   FilterChips,
+  HeroBanner,
+  HubSwitcher,
   ProgressBar,
   Screen,
   SearchInput,
   Text,
+  TrialsArt,
 } from '@/components/ui';
 import { repositories } from '@/services/api';
 import { useTheme } from '@/theme';
@@ -24,8 +27,10 @@ import {
   useAsyncResource,
 } from './shared';
 import {
+  EDUCATION_HUB_ITEMS,
   useResolvedEducationNav,
   useResolvedRouteParams,
+  type EducationHubKey,
   type TrialsListScreenProps,
 } from './types';
 
@@ -77,10 +82,16 @@ export function TrialsListScreen({
 
   useEffect(() => navigation.addListener?.('focus', reload), [navigation, reload]);
 
+  const handleHubSelect = (key: EducationHubKey): void => {
+    if (key !== 'Trials') {
+      navigation.navigate(key);
+    }
+  };
+
   return (
     <Screen testID="trials-list-screen">
       <AppHeader
-        title="Профессиональные пробы"
+        title="Обучение"
         subtitle="Инженерные кейсы кафедр и партнёров ГУАП"
         rightAction={
           <Button
@@ -92,6 +103,22 @@ export function TrialsListScreen({
           />
         }
       />
+
+      <View
+        style={{
+          paddingBottom: theme.spacing[8],
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.border,
+        }}
+      >
+        <HubSwitcher
+          items={EDUCATION_HUB_ITEMS}
+          activeKey="Trials"
+          onSelect={handleHubSelect}
+          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
+          testID="trials-hub-switcher"
+        />
+      </View>
 
       <AsyncBoundary resource={resource} skeletonRows={4} testID="trials-list">
         {(trials) => (
@@ -172,6 +199,16 @@ function TrialsCatalogBody({
       }}
       ListHeaderComponent={
         <View style={{ gap: theme.spacing[12], marginBottom: theme.spacing[4] }}>
+          <HeroBanner
+            tone="indigo"
+            eyebrow="Лаборатории и R&D-центры"
+            badge={`${trials.length} программ`}
+            title="Профессиональные пробы ГУАП"
+            subtitle="Практические задачи реальных кафедр с верифицированным сертификатом"
+            artwork={<TrialsArt width={102} height={86} />}
+            testID="trials-hero-banner"
+          />
+
           <SearchInput
             testID="trials-search-input"
             value={searchQuery}
@@ -238,7 +275,7 @@ function TrialsCatalogBody({
 
               <View style={[styles.metaRow, { gap: theme.spacing[16] }]}>
                 <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <Users size={15} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                  <Users size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
                   <Text
                     testID={`trial-enrolled-${item.id}`}
                     variant="caption"
@@ -249,20 +286,20 @@ function TrialsCatalogBody({
                   </Text>
                 </View>
                 <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <Clock size={15} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                  <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
                   <Text variant="caption" color="textSecondary" tabular>
                     {item.durationHours} ч
                   </Text>
                 </View>
                 <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <BookOpen size={15} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                  <BookOpen size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
                   <Text variant="caption" color="textSecondary" tabular>
                     {item.lessonsCount} урока
                   </Text>
                 </View>
                 {item.hasCertificate ? (
                   <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                    <Award size={15} color={theme.colors.brandBlue} strokeWidth={1.75} />
+                    <Award size={16} color={theme.colors.brandBlue} strokeWidth={1.5} />
                     <Text variant="caption" color="brandBlue">
                       Сертификат
                     </Text>

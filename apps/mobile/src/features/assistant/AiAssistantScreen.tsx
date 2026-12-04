@@ -1,6 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { ArrowRight, Compass, MessageSquare, Send, Trash2 } from 'lucide-react-native';
+import {
+  ArrowRight,
+  Calculator,
+  Cpu,
+  MessageSquare,
+  Send,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react-native';
 import type { AiChatMessage } from '@career-nav/shared-types';
 import {
   Badge,
@@ -9,9 +17,11 @@ import {
   Divider,
   EmptyState,
   ErrorState,
+  HeroBanner,
   IconButton,
   Input,
   ModalDialog,
+  NaviAvatarArt,
   OfflineState,
   Screen,
   Skeleton,
@@ -58,7 +68,7 @@ export function AiAssistantScreen({
   threadId: propThreadId,
   initialPrompt: propInitialPrompt,
 }: AiAssistantScreenProps): React.ReactElement {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
   const nav = useSafeNavigation(propNavigation);
   const routeParams = useSafeRouteParams<{ threadId?: string; initialPrompt?: string }>(propRoute);
   const { showToast } = useSafeToast();
@@ -156,48 +166,76 @@ export function AiAssistantScreen({
     <View
       testID="navi-contrast-header"
       style={[
-        styles.assistantHeader,
+        styles.assistantHeaderWrap,
         {
           backgroundColor: theme.colors.surfaceAssistant,
-          paddingHorizontal: theme.spacing[20],
-          paddingVertical: theme.spacing[16],
-          borderBottomWidth: isDark ? 1 : 0,
+          paddingHorizontal: theme.spacing[16],
+          paddingVertical: theme.spacing[12],
+          borderBottomWidth: StyleSheet.hairlineWidth,
           borderBottomColor: theme.colors.border,
-          gap: theme.spacing[12],
         },
       ]}
     >
-      <View
-        style={[
-          styles.avatarBox,
-          {
-            backgroundColor: theme.colors.primary,
-            borderRadius: theme.radii.md,
-          },
-        ]}
+      <HeroBanner
+        tone="navy"
+        eyebrow="ИИ-ассистент ГУАП"
+        badge="Онлайн"
+        title="Нави · Карьерный навигатор"
+        subtitle="Разбор направлений, баллов ЕГЭ и стажировок ГУАП"
+        artwork={<NaviAvatarArt size={44} />}
+        testID="navi-hero-banner"
       >
-        <Compass size={22} color={theme.colors.textInverse} strokeWidth={1.75} />
-      </View>
+        <View style={styles.heroActionsBar}>
+          <View style={styles.heroPillsWrap}>
+            <Pressable
+              testID="navi-jump-calculator"
+              onPress={() => nav.navigate('AdmissionCalculator')}
+              accessibilityRole="button"
+              accessibilityLabel="Открыть калькулятор ЕГЭ"
+              style={({ pressed }) => [styles.heroJumpPill, { opacity: pressed ? 0.84 : 1 }]}
+            >
+              <Calculator size={14} color="#FFFFFF" strokeWidth={1.8} />
+              <Text variant="micro" style={styles.heroJumpText}>
+                Калькулятор
+              </Text>
+            </Pressable>
 
-      <View style={styles.headerTextCol}>
-        <View style={[styles.headerTitleRow, { gap: theme.spacing[8] }]}>
-          <Text variant="brand" color="textInverse">
-            Нави
-          </Text>
-          <Badge label="Карьерный навигатор ГУАП" tone="brand" />
+            <Pressable
+              testID="navi-jump-trials"
+              onPress={() => nav.navigate('Trials')}
+              accessibilityRole="button"
+              accessibilityLabel="Открыть профпробы"
+              style={({ pressed }) => [styles.heroJumpPill, { opacity: pressed ? 0.84 : 1 }]}
+            >
+              <Cpu size={14} color="#FFFFFF" strokeWidth={1.8} />
+              <Text variant="micro" style={styles.heroJumpText}>
+                Профпробы
+              </Text>
+            </Pressable>
+
+            <Pressable
+              testID="navi-jump-matching"
+              onPress={() => nav.navigate('SpecialtyMatching')}
+              accessibilityRole="button"
+              accessibilityLabel="Открыть подбор направлений"
+              style={({ pressed }) => [styles.heroJumpPill, { opacity: pressed ? 0.84 : 1 }]}
+            >
+              <SlidersHorizontal size={14} color="#FFFFFF" strokeWidth={1.8} />
+              <Text variant="micro" style={styles.heroJumpText}>
+                Подбор вуза
+              </Text>
+            </Pressable>
+          </View>
+
+          <IconButton
+            icon={<Trash2 size={17} color="#FFFFFF" strokeWidth={1.6} />}
+            accessibilityLabel="Очистить диалог"
+            disabled={messages.length === 0 && !isSending}
+            onPress={() => setIsClearModalOpen(true)}
+            testID="navi-clear-button"
+          />
         </View>
-        <Text variant="caption" color="textInverseMuted" style={{ marginTop: theme.spacing[4] }}>
-          Персональный разбор направлений, баллов ЕГЭ и стажировок
-        </Text>
-      </View>
-
-      <IconButton
-        icon={<Trash2 size={20} color={theme.colors.textInverse} strokeWidth={1.75} />}
-        accessibilityLabel="Очистить диалог"
-        disabled={messages.length === 0 && !isSending}
-        onPress={() => setIsClearModalOpen(true)}
-        testID="navi-clear-button"
-      />
+      </HeroBanner>
     </View>
   );
 
@@ -254,10 +292,10 @@ export function AiAssistantScreen({
 
       <View
         style={{
-          borderBottomWidth: 1,
+          borderBottomWidth: StyleSheet.hairlineWidth,
           borderBottomColor: theme.colors.border,
           backgroundColor: theme.colors.surface,
-          paddingVertical: theme.spacing[12],
+          paddingVertical: theme.spacing[8],
         }}
       >
         <ScrollView
@@ -282,10 +320,10 @@ export function AiAssistantScreen({
               style={({ pressed }) => [
                 styles.promptChip,
                 {
-                  minHeight: theme.touchTargets.minSize,
+                  minHeight: 36,
                   paddingHorizontal: theme.spacing[12],
                   paddingVertical: theme.spacing[8],
-                  borderRadius: theme.radii.md,
+                  borderRadius: theme.radii.full,
                   borderWidth: 1,
                   borderColor: theme.colors.border,
                   backgroundColor: pressed
@@ -327,7 +365,7 @@ export function AiAssistantScreen({
               onAction={() => {
                 void handleSendPrompt(NAVI_QUICK_PROMPTS[0]);
               }}
-              icon={<MessageSquare size={24} color={theme.colors.brandBlue} strokeWidth={1.75} />}
+              icon={<MessageSquare size={20} color={theme.colors.brandBlue} strokeWidth={1.5} />}
             />
           </View>
         }
@@ -351,7 +389,7 @@ export function AiAssistantScreen({
                 Нави анализирует ваш профиль и формирует ответ…
               </Text>
             </View>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => {
           const isUser = item.sender === 'USER';
@@ -365,7 +403,10 @@ export function AiAssistantScreen({
                     styles.userBubble,
                     {
                       backgroundColor: theme.colors.primary,
-                      borderRadius: theme.radii.lg,
+                      borderTopLeftRadius: 16,
+                      borderTopRightRadius: 16,
+                      borderBottomLeftRadius: 16,
+                      borderBottomRightRadius: 4,
                       paddingHorizontal: theme.spacing[16],
                       paddingVertical: theme.spacing[12],
                     },
@@ -390,9 +431,21 @@ export function AiAssistantScreen({
 
           return (
             <View style={styles.assistantRow} testID={`navi-msg-${item.id}`}>
-              <Card variant="surface" padding={16} style={styles.assistantBubble}>
+              <Card
+                variant="surface"
+                padding={16}
+                style={[
+                  styles.assistantBubble,
+                  {
+                    borderTopLeftRadius: 4,
+                    borderTopRightRadius: 16,
+                    borderBottomLeftRadius: 16,
+                    borderBottomRightRadius: 16,
+                  },
+                ]}
+              >
                 <View style={[styles.assistantLabelRow, { gap: theme.spacing[8] }]}>
-                  <Badge label="Нави • ГУАП" tone="brand" />
+                  <Badge label="Нави · ГУАП" tone="brand" />
                   <Text variant="micro" color="textSecondary" tabular>
                     {timeLabel}
                   </Text>
@@ -410,7 +463,7 @@ export function AiAssistantScreen({
                       color="textSecondary"
                       style={{ marginBottom: theme.spacing[8] }}
                     >
-                      Рекомендуемые шаги:
+                      Рекомендуемые шаги
                     </Text>
 
                     <View style={{ gap: theme.spacing[8] }}>
@@ -454,7 +507,7 @@ export function AiAssistantScreen({
                             <ArrowRight
                               size={16}
                               color={theme.colors.brandBlue}
-                              strokeWidth={1.75}
+                              strokeWidth={1.5}
                             />
                           ) : null}
                         </Pressable>
@@ -473,7 +526,7 @@ export function AiAssistantScreen({
           styles.inputBar,
           {
             backgroundColor: theme.colors.surface,
-            borderTopWidth: 1,
+            borderTopWidth: StyleSheet.hairlineWidth,
             borderTopColor: theme.colors.border,
             paddingHorizontal: theme.spacing[16],
             paddingVertical: theme.spacing[12],
@@ -506,7 +559,7 @@ export function AiAssistantScreen({
           label="Отправить"
           loading={isSending}
           disabled={isSending || inputValue.trim().length === 0}
-          leftIcon={<Send size={16} color={theme.colors.textInverse} strokeWidth={1.75} />}
+          leftIcon={<Send size={18} color={theme.colors.textInverse} strokeWidth={1.5} />}
           onPress={() => {
             void handleSendPrompt();
           }}
@@ -520,7 +573,7 @@ export function AiAssistantScreen({
         visible={isClearModalOpen}
         onClose={() => setIsClearModalOpen(false)}
         title="Очистить диалог с Нави"
-        description="Текущие сообщения на экране будут скрыты, и вы сможете начать новую консультацию с чистого листа."
+        description="Текущие сообщения на экране будут скрыты, и вы сможете начать новую консультацию с чистого листа"
         secondaryAction={{
           label: 'Отмена',
           variant: 'secondary',
@@ -542,23 +595,36 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  assistantHeader: {
+  assistantHeaderWrap: {
+    width: '100%',
+  },
+  heroActionsBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  avatarBox: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTextCol: {
+  heroPillsWrap: {
     flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
   },
-  headerTitleRow: {
+  heroJumpPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
+    gap: 5,
+    minHeight: 34,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+  },
+  heroJumpText: {
+    color: '#FFFFFF',
   },
   promptChip: {
     justifyContent: 'center',

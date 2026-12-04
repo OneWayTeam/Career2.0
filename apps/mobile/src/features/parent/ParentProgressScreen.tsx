@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRoute } from '@react-navigation/native';
-import { Award, CheckCircle2, Clock, FileText, Lock } from 'lucide-react-native';
+import { CheckCircle2, Clock, FileText, Lock } from 'lucide-react-native';
 import { calculateEarnedRoadmapXp } from '@career-nav/domain';
 import type {
   CareerRoadmap,
@@ -227,7 +227,7 @@ export function ParentProgressScreen({
               label="Отчёт"
               variant="ghost"
               size="sm"
-              leftIcon={<FileText size={16} color={theme.colors.textLink} strokeWidth={1.75} />}
+              leftIcon={<FileText size={16} color={theme.colors.textLink} strokeWidth={1.5} />}
               onPress={() =>
                 nav.navigate('ParentProgressTab', {
                   screen: 'Reports',
@@ -268,7 +268,7 @@ export function ParentProgressScreen({
           contentContainerStyle={{
             padding: theme.spacing[20],
             paddingBottom: theme.spacing[40],
-            gap: theme.spacing[20],
+            gap: theme.spacing[24],
           }}
         >
           {childrenList.length > 1 ? (
@@ -334,19 +334,19 @@ export function ParentProgressScreen({
                                   <CheckCircle2
                                     size={18}
                                     color={theme.colors.success}
-                                    strokeWidth={1.75}
+                                    strokeWidth={1.5}
                                   />
                                 ) : step.status === 'ACTIVE' ? (
                                   <Clock
                                     size={18}
                                     color={theme.colors.brandBlue}
-                                    strokeWidth={1.75}
+                                    strokeWidth={1.5}
                                   />
                                 ) : (
                                   <Lock
                                     size={18}
                                     color={theme.colors.textSecondary}
-                                    strokeWidth={1.75}
+                                    strokeWidth={1.5}
                                   />
                                 )}
                                 <Text variant="caption" color="textSecondary" tabular>
@@ -483,7 +483,6 @@ export function ParentProgressScreen({
                     'сертификатов',
                   )}
                   deltaTone={completedTrialsCount > 0 ? 'success' : 'neutral'}
-                  icon={<Award size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />}
                   style={styles.flex}
                 />
                 <StatTile

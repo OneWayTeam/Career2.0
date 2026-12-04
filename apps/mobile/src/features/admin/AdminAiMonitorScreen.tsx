@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Activity, CheckCircle2, Clock, ShieldAlert } from 'lucide-react-native';
+import { CheckCircle2 } from 'lucide-react-native';
 import {
   Badge,
   BarChart,
@@ -180,7 +180,7 @@ export function AdminAiMonitorScreen(): React.ReactElement {
       scroll
       padded
       testID="admin-ai-monitor-screen"
-      contentContainerStyle={{ paddingTop: theme.spacing[16], gap: theme.spacing[20] }}
+      contentContainerStyle={{ paddingTop: theme.spacing[16], gap: theme.spacing[24] }}
     >
       <AdminOfflineBanner />
 
@@ -200,7 +200,6 @@ export function AdminAiMonitorScreen(): React.ReactElement {
           value={metrics.aiRequestsLast24h}
           delta="+11% к среднему"
           deltaTone="success"
-          icon={<Activity size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />}
           style={styles.tile}
         />
         <StatTile
@@ -209,7 +208,6 @@ export function AdminAiMonitorScreen(): React.ReactElement {
           value={`${metrics.avgAiLatencyMs} мс`}
           delta="Целевой порог 800 мс"
           deltaTone="success"
-          icon={<Clock size={18} color={theme.colors.success} strokeWidth={1.75} />}
           style={styles.tile}
         />
         <StatTile
@@ -218,7 +216,6 @@ export function AdminAiMonitorScreen(): React.ReactElement {
           value={openFlagsCount}
           delta={openFlagsCount > 0 ? 'Ожидают проверки' : 'Инцидентов нет'}
           deltaTone={openFlagsCount > 0 ? 'warning' : 'success'}
-          icon={<ShieldAlert size={18} color={theme.colors.warning} strokeWidth={1.75} />}
           style={styles.tile}
         />
         <StatTile
@@ -227,7 +224,6 @@ export function AdminAiMonitorScreen(): React.ReactElement {
           value="99.8%"
           delta="Обезличивание включено"
           deltaTone="neutral"
-          icon={<CheckCircle2 size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />}
           style={styles.tile}
         />
       </View>
@@ -313,7 +309,7 @@ export function AdminAiMonitorScreen(): React.ReactElement {
                     variant="secondary"
                     label="Отметить разобранным"
                     leftIcon={
-                      <CheckCircle2 size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />
+                      <CheckCircle2 size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
                     }
                     onPress={() => handleResolveFlag(flag.id)}
                   />

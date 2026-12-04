@@ -57,7 +57,7 @@ export function ForgotPasswordScreen(): React.ReactElement {
         <View style={{ gap: theme.spacing[16] }} testID="forgot-password-success">
           <Card variant="goal" padding={20}>
             <View style={[styles.iconCircle, { backgroundColor: theme.colors.successBg }]}>
-              <MailCheck size={24} color={theme.colors.success} strokeWidth={1.75} />
+              <MailCheck size={18} color={theme.colors.success} strokeWidth={1.5} />
             </View>
             <Text variant="title" color="textPrimary" style={{ marginTop: theme.spacing[12] }}>
               Письмо отправлено
@@ -91,7 +91,7 @@ export function ForgotPasswordScreen(): React.ReactElement {
             variant="secondary"
             fullWidth
             loading={isSubmitting}
-            leftIcon={<RefreshCw size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+            leftIcon={<RefreshCw size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
             onPress={() => void sendRecoveryRequest(sentToEmail, true)}
           />
           <Button
@@ -111,7 +111,7 @@ export function ForgotPasswordScreen(): React.ReactElement {
               <Input
                 testID="forgot-password-email"
                 label="Электронная почта"
-                placeholder="name@guap.ru"
+                placeholder="Email"
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="email-address"
@@ -157,9 +157,9 @@ export function ForgotPasswordScreen(): React.ReactElement {
 
 const styles = StyleSheet.create({
   iconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },

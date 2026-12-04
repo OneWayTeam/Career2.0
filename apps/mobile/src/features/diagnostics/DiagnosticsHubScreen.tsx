@@ -2,7 +2,18 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ClipboardList, Clock, Layers, UserRound } from 'lucide-react-native';
 import type { Diagnostic, DiagnosticAttempt, DiagnosticResult } from '@career-nav/shared-types';
-import { AppHeader, Badge, Button, Card, Divider, Screen, Text } from '@/components/ui';
+import {
+  AppHeader,
+  Badge,
+  Button,
+  Card,
+  DiagnosticsArt,
+  Divider,
+  HeroBanner,
+  HubSwitcher,
+  Screen,
+  Text,
+} from '@/components/ui';
 import { repositories } from '@/services/api';
 import { useTheme } from '@/theme';
 import {
@@ -12,7 +23,12 @@ import {
   useAsyncResource,
   useErrorToast,
 } from './shared';
-import { useResolvedDiagnosticsNav, type DiagnosticsScreenProps } from './types';
+import {
+  DIAGNOSTICS_HUB_ITEMS,
+  useResolvedDiagnosticsNav,
+  type DiagnosticsHubKey,
+  type DiagnosticsScreenProps,
+} from './types';
 
 interface HubData {
   diagnostic: Diagnostic;
@@ -56,9 +72,36 @@ export function DiagnosticsHubScreen({
     [navigation, showError],
   );
 
+  const handleHubSelect = (key: DiagnosticsHubKey): void => {
+    if (key !== 'Diagnostics') {
+      navigation.navigate(key);
+    }
+  };
+
   return (
     <Screen testID="diagnostics-hub-screen" scroll>
-      <AppHeader title="Диагностика" subtitle="Профориентация ГУАП" />
+      <AppHeader
+        title="Диагностика"
+        subtitle="Профориентация ГУАП"
+        onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
+      />
+
+      <View
+        style={{
+          paddingVertical: theme.spacing[8],
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.border,
+        }}
+      >
+        <HubSwitcher
+          items={DIAGNOSTICS_HUB_ITEMS}
+          activeKey="Diagnostics"
+          onSelect={handleHubSelect}
+          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
+          testID="diagnostics-hub-switcher"
+        />
+      </View>
+
       <AsyncBoundary resource={resource} skeletonRows={3} testID="diagnostics-hub">
         {({ diagnostic, attempt, result }) => {
           const answered = attempt?.answers.length ?? 0;
@@ -71,7 +114,17 @@ export function DiagnosticsHubScreen({
           );
 
           return (
-            <View style={{ padding: theme.spacing[20], gap: theme.spacing[24] }}>
+            <View style={{ padding: theme.spacing[20], gap: theme.spacing[20] }}>
+              <HeroBanner
+                tone="emerald"
+                eyebrow="Профориентация ГУАП"
+                badge={`v${diagnostic.version}`}
+                title="Карта инженерных склонностей"
+                subtitle="Анализ сильных компетенций и персональный подбор направлений бакалавриата"
+                artwork={<DiagnosticsArt width={102} height={88} />}
+                testID="diagnostics-hero-banner"
+              />
+
               <Card variant="goal" padding={20} testID="diagnostic-card">
                 <View style={{ gap: theme.spacing[12] }}>
                   {statusBadge}
@@ -84,22 +137,22 @@ export function DiagnosticsHubScreen({
                   <View style={[styles.metaRow, { gap: theme.spacing[16] }]}>
                     <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
                       <ClipboardList
-                        size={16}
+                        size={18}
                         color={theme.colors.textSecondary}
-                        strokeWidth={1.75}
+                        strokeWidth={1.5}
                       />
                       <Text variant="caption" color="textSecondary" tabular>
                         {diagnostic.questionCount} вопросов
                       </Text>
                     </View>
                     <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                      <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                      <Clock size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
                       <Text variant="caption" color="textSecondary" tabular>
                         около {diagnostic.estimatedMinutes} минут
                       </Text>
                     </View>
                     <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                      <Layers size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                      <Layers size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
                       <Text variant="caption" color="textSecondary" tabular>
                         версия {diagnostic.version}
                       </Text>
@@ -173,7 +226,7 @@ export function DiagnosticsHubScreen({
                   </Card>
                 ) : (
                   <Text variant="bodySmall" color="textSecondary" testID="diagnostic-no-attempts">
-                    Завершённых попыток пока нет. Результаты появятся после первой диагностики.
+                    Завершённых попыток пока нет — результаты появятся после первой диагностики
                   </Text>
                 )}
               </View>
@@ -184,7 +237,7 @@ export function DiagnosticsHubScreen({
                 variant="secondary"
                 fullWidth
                 leftIcon={
-                  <UserRound size={18} color={theme.colors.textPrimary} strokeWidth={1.75} />
+                  <UserRound size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />
                 }
                 onPress={() => navigation.navigate('Skills')}
               />

@@ -130,7 +130,7 @@ export function OrgReviewsScreen(): React.ReactElement {
       <Screen testID="org-reviews-screen">
         <OrgAccessDenied
           testID="org-reviews-access-denied"
-          description="Очередь проверки практических работ доступна только подроли «Преподаватель-эксперт»."
+          description="Очередь проверки практических работ доступна только подроли «Преподаватель-эксперт»"
           requiredSubRole="TEACHER_REVIEWER"
         />
       </Screen>
@@ -249,7 +249,7 @@ export function OrgReviewsScreen(): React.ReactElement {
                   variant="secondary"
                   label="Краткий просмотр"
                   leftIcon={
-                    <FileText size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />
+                    <FileText size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
                   }
                   onPress={() => setPreviewSubmission(item)}
                   style={styles.flex}
@@ -260,7 +260,7 @@ export function OrgReviewsScreen(): React.ReactElement {
                   variant="primary"
                   label="Оценить работу"
                   leftIcon={
-                    <ClipboardCheck size={16} color={theme.colors.textInverse} strokeWidth={1.75} />
+                    <ClipboardCheck size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
                   }
                   onPress={() => handleOpenReviewDetail(item.id)}
                   style={styles.flex}
@@ -320,7 +320,7 @@ export function OrgReviewsScreen(): React.ReactElement {
             </Card>
             {previewSubmission.feedbackComment ? (
               <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                <MessageSquare size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                <MessageSquare size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
                 <Text variant="caption" color="textSecondary" style={styles.flex}>
                   {previewSubmission.feedbackComment}
                 </Text>

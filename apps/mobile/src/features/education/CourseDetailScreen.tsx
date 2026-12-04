@@ -127,18 +127,18 @@ function CourseDetailBody({
 
   const renderLessonIcon = (type: LessonType, completed: boolean): React.ReactElement => {
     if (completed) {
-      return <CheckCircle2 size={20} color={theme.colors.success} strokeWidth={1.75} />;
+      return <CheckCircle2 size={18} color={theme.colors.success} strokeWidth={1.5} />;
     }
     const color = theme.colors.brandBlue;
     switch (type) {
       case 'THEORY':
-        return <BookOpen size={20} color={color} strokeWidth={1.75} />;
+        return <BookOpen size={18} color={color} strokeWidth={1.5} />;
       case 'VIDEO':
-        return <Video size={20} color={color} strokeWidth={1.75} />;
+        return <Video size={18} color={color} strokeWidth={1.5} />;
       case 'CHECKLIST':
-        return <ListChecks size={20} color={color} strokeWidth={1.75} />;
+        return <ListChecks size={18} color={color} strokeWidth={1.5} />;
       case 'ASSIGNMENT':
-        return <FileCheck2 size={20} color={color} strokeWidth={1.75} />;
+        return <FileCheck2 size={18} color={color} strokeWidth={1.5} />;
     }
   };
 
@@ -199,20 +199,20 @@ function CourseDetailBody({
 
           <View style={[styles.metaRow, { gap: theme.spacing[16] }]}>
             <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-              <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
               <Text variant="caption" color="textSecondary" tabular>
                 {course.durationHours} ч
               </Text>
             </View>
             <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-              <BookOpen size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <BookOpen size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
               <Text variant="caption" color="textSecondary" tabular>
                 {lessons.length} уроков
               </Text>
             </View>
             {course.hasCertificate ? (
               <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                <Award size={16} color={theme.colors.brandBlue} strokeWidth={1.75} />
+                <Award size={16} color={theme.colors.brandBlue} strokeWidth={1.5} />
                 <Text variant="caption" color="brandBlue">
                   Сертификат ГУАП
                 </Text>

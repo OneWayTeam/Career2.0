@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { BookOpen, ChevronRight } from 'lucide-react-native';
+import { BookOpen } from 'lucide-react-native';
 import { getSoftSkillLevelLabel } from '@career-nav/domain';
 import type {
   DiagnosticResult,
@@ -13,6 +13,7 @@ import {
   Button,
   Card,
   EmptyState,
+  HubSwitcher,
   ListItem,
   ProgressBar,
   Screen,
@@ -25,8 +26,10 @@ import { repositories } from '@/services/api';
 import { useTheme } from '@/theme';
 import { AsyncBoundary, SectionHeading, useAsyncResource } from './shared';
 import {
+  DIAGNOSTICS_HUB_ITEMS,
   openCourseFromDiagnostics,
   useResolvedDiagnosticsNav,
+  type DiagnosticsHubKey,
   type DiagnosticsScreenProps,
 } from './types';
 
@@ -83,13 +86,36 @@ export function SkillsProfileScreen({
   const resource = useAsyncResource(loadSkillsProfile, []);
   const [activeTab, setActiveTab] = useState<SkillTab>('hard');
 
+  const handleHubSelect = (key: DiagnosticsHubKey): void => {
+    if (key !== 'Skills') {
+      navigation.navigate(key);
+    }
+  };
+
   return (
     <Screen testID="skills-profile-screen" scroll>
       <AppHeader
         title="Профиль навыков"
         subtitle="Инженерные и гибкие компетенции"
-        onBack={() => navigation.goBack()}
+        onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
       />
+
+      <View
+        style={{
+          paddingVertical: theme.spacing[8],
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.border,
+        }}
+      >
+        <HubSwitcher
+          items={DIAGNOSTICS_HUB_ITEMS}
+          activeKey="Skills"
+          onSelect={handleHubSelect}
+          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
+          testID="skills-hub-switcher"
+        />
+      </View>
+
       <AsyncBoundary resource={resource} skeletonRows={4} testID="skills-profile">
         {({ result, courses }) => {
           if (!result) {
@@ -217,17 +243,11 @@ function SkillsBody({
                     <ListItem
                       testID={`skill-course-${skill.id}`}
                       title={recommended.title}
-                      subtitle={`Курс для развития навыка • ${recommended.durationHours} ч`}
+                      subtitle={`Курс для развития навыка · ${recommended.durationHours} ч`}
                       leading={
-                        <BookOpen size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />
+                        <BookOpen size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
                       }
-                      trailing={
-                        <ChevronRight
-                          size={18}
-                          color={theme.colors.textSecondary}
-                          strokeWidth={1.75}
-                        />
-                      }
+                      showChevron
                       bordered={false}
                       style={{
                         borderRadius: theme.radii.md,
@@ -272,17 +292,11 @@ function SkillsBody({
                     <ListItem
                       testID={`skill-course-${skill.id}`}
                       title={recommended.title}
-                      subtitle={`Рекомендуемый практикум • ${recommended.durationHours} ч`}
+                      subtitle={`Рекомендуемый практикум · ${recommended.durationHours} ч`}
                       leading={
-                        <BookOpen size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />
+                        <BookOpen size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
                       }
-                      trailing={
-                        <ChevronRight
-                          size={18}
-                          color={theme.colors.textSecondary}
-                          strokeWidth={1.75}
-                        />
-                      }
+                      showChevron
                       bordered={false}
                       style={{
                         borderRadius: theme.radii.md,

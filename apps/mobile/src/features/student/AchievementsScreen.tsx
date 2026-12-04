@@ -1,10 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Award, BadgeCheck, FileCheck2 } from 'lucide-react-native';
 import type { Achievement, AchievementType } from '@career-nav/shared-types';
 import {
   AppHeader,
   Badge,
+  Card,
   EmptyState,
   FilterChips,
   ProgressBar,
@@ -36,9 +37,19 @@ const TYPE_LABELS: Record<AchievementType, string> = {
   DIAGNOSTIC_MILESTONE: 'Диагностика',
 };
 
-function AchievementIcon({ type }: { type: AchievementType }): React.ReactElement {
+function AchievementIcon({
+  type,
+  unlocked,
+}: {
+  type: AchievementType;
+  unlocked: boolean;
+}): React.ReactElement {
   const { theme } = useTheme();
-  const props = { size: 20, color: theme.colors.textSecondary, strokeWidth: 1.75 };
+  const props = {
+    size: 18,
+    color: unlocked ? theme.colors.success : theme.colors.textSecondary,
+    strokeWidth: 1.5,
+  };
   switch (type) {
     case 'CERTIFICATE':
       return <FileCheck2 {...props} />;
@@ -51,8 +62,10 @@ function AchievementIcon({ type }: { type: AchievementType }): React.ReactElemen
 
 const AchievementRow = React.memo(function AchievementRow({
   item,
+  bordered,
 }: {
   item: Achievement;
+  bordered: boolean;
 }): React.ReactElement {
   const { theme } = useTheme();
   const unlocked = item.progressPercent >= 100;
@@ -64,8 +77,9 @@ const AchievementRow = React.memo(function AchievementRow({
         styles.row,
         {
           gap: theme.spacing[12],
+          paddingHorizontal: theme.spacing[16],
           paddingVertical: theme.spacing[16],
-          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomWidth: bordered ? StyleSheet.hairlineWidth : 0,
           borderBottomColor: theme.colors.border,
         },
       ]}
@@ -79,7 +93,7 @@ const AchievementRow = React.memo(function AchievementRow({
           },
         ]}
       >
-        <AchievementIcon type={item.type} />
+        <AchievementIcon type={item.type} unlocked={unlocked} />
       </View>
       <View style={styles.flex}>
         <Text variant="label">{item.title}</Text>
@@ -142,21 +156,21 @@ export function AchievementsScreen(): React.ReactElement {
         />
       ) : null}
       {resource.status === 'ready' ? (
-        <FlatList
-          data={visible}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <AchievementRow item={item} />}
-          contentContainerStyle={{ padding: theme.spacing[20], paddingBottom: theme.spacing[40] }}
-          ListHeaderComponent={
-            <FilterChips
-              testID="achievements-filter"
-              options={options}
-              selected={[filter]}
-              onToggle={(value) => setFilter(value)}
-              style={{ paddingBottom: theme.spacing[8] }}
-            />
-          }
-          ListEmptyComponent={
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            padding: theme.spacing[20],
+            paddingBottom: theme.spacing[40],
+            gap: theme.spacing[16],
+          }}
+        >
+          <FilterChips
+            testID="achievements-filter"
+            options={options}
+            selected={[filter]}
+            onToggle={(value) => setFilter(value)}
+          />
+          {visible.length === 0 ? (
             <EmptyState
               testID="achievements-empty"
               title="Достижений в этой категории нет"
@@ -164,8 +178,14 @@ export function AchievementsScreen(): React.ReactElement {
               actionLabel="Показать все"
               onAction={() => setFilter('all')}
             />
-          }
-        />
+          ) : (
+            <Card padding={0}>
+              {visible.map((item, index) => (
+                <AchievementRow key={item.id} item={item} bordered={index < visible.length - 1} />
+              ))}
+            </Card>
+          )}
+        </ScrollView>
       ) : null}
     </Screen>
   );
@@ -180,8 +200,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   iconBox: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { CheckCircle2, Compass, GraduationCap, Share2, ShieldCheck } from 'lucide-react-native';
+import { CheckCircle2, Share2, ShieldCheck } from 'lucide-react-native';
 import type {
   AdmissionChanceBand,
   CareerRoadmap,
@@ -361,7 +361,7 @@ export function ParentReportsScreen(): React.ReactElement {
                 label="Поделиться отчётом"
                 variant="primary"
                 size="sm"
-                leftIcon={<Share2 size={16} color={theme.colors.textInverse} strokeWidth={1.75} />}
+                leftIcon={<Share2 size={16} color={theme.colors.textInverse} strokeWidth={1.5} />}
                 onPress={handleShareReport}
               />
               {isSharedForCurrent ? (
@@ -369,7 +369,7 @@ export function ParentReportsScreen(): React.ReactElement {
                   testID="parent-share-confirmed"
                   style={[styles.confirmedBadge, { gap: theme.spacing[4] }]}
                 >
-                  <CheckCircle2 size={16} color={theme.colors.success} strokeWidth={1.75} />
+                  <CheckCircle2 size={16} color={theme.colors.success} strokeWidth={1.5} />
                   <Text variant="caption" color="success">
                     Ссылка на сводку сформирована
                   </Text>
@@ -384,7 +384,6 @@ export function ParentReportsScreen(): React.ReactElement {
               label="Маршрут"
               value={`${bundle.roadmap.completionPercent}%`}
               delta={`${bundle.profile.xp} XP накоплено`}
-              icon={<Compass size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />}
               style={styles.flex}
             />
             <StatTile
@@ -392,9 +391,6 @@ export function ParentReportsScreen(): React.ReactElement {
               label="Профпробы"
               value={`${completedTrials}/${bundle.trials.length}`}
               delta="подтверждено в портфолио"
-              icon={
-                <GraduationCap size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
-              }
               style={styles.flex}
             />
           </View>
@@ -424,25 +420,24 @@ export function ParentReportsScreen(): React.ReactElement {
           </View>
 
           {bundle.targetSpecialty ? (
-            <View style={{ gap: theme.spacing[8] }}>
-              <Text variant="title">Необходимые экзамены и ориентиры</Text>
-              <View
-                style={{
-                  borderRadius: theme.radii.lg,
-                  borderWidth: 1,
-                  borderColor: theme.colors.border,
-                  overflow: 'hidden',
-                }}
+            <View>
+              <Text
+                variant="label"
+                color="textSecondary"
+                style={{ marginBottom: theme.spacing[8] }}
               >
+                Необходимые экзамены и ориентиры
+              </Text>
+              <Card padding={0}>
                 {bundle.targetSpecialty.requiredExams.map((exam, index) => (
                   <ListItem
                     key={exam}
                     title={exam}
-                    subtitle={`Вступительное испытание • ${bundle.targetSpecialty?.code}`}
+                    subtitle={`Вступительное испытание · ${bundle.targetSpecialty?.code}`}
                     bordered={index < (bundle.targetSpecialty?.requiredExams.length ?? 0) - 1}
                   />
                 ))}
-              </View>
+              </Card>
             </View>
           ) : null}
 
@@ -454,7 +449,18 @@ export function ParentReportsScreen(): React.ReactElement {
             testID="parent-report-consents-link"
           >
             <View style={[styles.consentsRow, { gap: theme.spacing[12] }]}>
-              <ShieldCheck size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: theme.radii.md,
+                  backgroundColor: theme.colors.surface,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <ShieldCheck size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
+              </View>
               <View style={styles.flex}>
                 <Text variant="label">Правовой режим и согласия 152-ФЗ</Text>
                 <Text

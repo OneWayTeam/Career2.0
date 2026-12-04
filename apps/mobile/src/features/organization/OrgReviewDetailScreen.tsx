@@ -193,7 +193,7 @@ export function OrgReviewDetailScreen({
       <Screen testID="org-review-detail-screen">
         <OrgAccessDenied
           testID="org-review-detail-access-denied"
-          description="Оценивание решений по рубрике доступно только подроли «Преподаватель-эксперт»."
+          description="Оценивание решений по рубрике доступно только подроли «Преподаватель-эксперт»"
           requiredSubRole="TEACHER_REVIEWER"
         />
       </Screen>
@@ -293,7 +293,7 @@ export function OrgReviewDetailScreen({
             >
               {submission.attachmentUrls.map((url) => (
                 <View key={url} style={[styles.attachmentRow, { gap: theme.spacing[8] }]}>
-                  <Paperclip size={16} color={theme.colors.brandBlue} strokeWidth={1.75} />
+                  <Paperclip size={16} color={theme.colors.brandBlue} strokeWidth={1.5} />
                   <Text variant="caption" color="textLink" numberOfLines={1} style={styles.flex}>
                     {url.split('/').pop() ?? url}
                   </Text>
@@ -369,7 +369,7 @@ export function OrgReviewDetailScreen({
               label="На доработку"
               loading={submittingDecision === 'REVISION_REQUIRED'}
               disabled={submittingDecision !== null}
-              leftIcon={<RotateCcw size={18} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+              leftIcon={<RotateCcw size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
               onPress={() => void handleSubmitDecision('REVISION_REQUIRED')}
               style={styles.flex}
             />
@@ -380,7 +380,7 @@ export function OrgReviewDetailScreen({
               loading={submittingDecision === 'ACCEPTED'}
               disabled={submittingDecision !== null}
               leftIcon={
-                <CheckCircle2 size={18} color={theme.colors.textInverse} strokeWidth={1.75} />
+                <CheckCircle2 size={18} color={theme.colors.textInverse} strokeWidth={1.5} />
               }
               onPress={() => void handleSubmitDecision('ACCEPTED')}
               style={styles.flex}
@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   criterionBox: {
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   actionsRow: {
     flexDirection: 'row',

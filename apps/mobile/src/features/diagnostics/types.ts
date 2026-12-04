@@ -1,7 +1,19 @@
 import { useContext, useMemo } from 'react';
 import { NavigationContext } from '@react-navigation/native';
+import type { HubSwitcherItem } from '@/components/ui';
+
+export type DiagnosticsHubKey = 'Trials' | 'Courses' | 'Diagnostics' | 'Skills';
+
+export const DIAGNOSTICS_HUB_ITEMS: readonly HubSwitcherItem<DiagnosticsHubKey>[] = [
+  { key: 'Trials', label: 'Профпробы' },
+  { key: 'Courses', label: 'Курсы' },
+  { key: 'Diagnostics', label: 'Диагностика' },
+  { key: 'Skills', label: 'Навыки' },
+];
 
 export type DiagnosticsTarget =
+  | 'Trials'
+  | 'Courses'
   | 'Diagnostics'
   | 'DiagnosticRunner'
   | 'DiagnosticResults'
@@ -60,6 +72,20 @@ export function useResolvedDiagnosticsNav(propNav?: DiagnosticsNavigation): Diag
     if (ctxNav) {
       return {
         navigate: (screen, params) => {
+          const routeNames = ctxNav.getState?.()?.routeNames;
+          if (Array.isArray(routeNames) && !routeNames.includes(screen)) {
+            const parent = ctxNav.getParent?.() as ParentTabNavigatorLike | undefined;
+            if (
+              parent &&
+              (screen === 'Trials' ||
+                screen === 'Courses' ||
+                screen === 'Diagnostics' ||
+                screen === 'Skills')
+            ) {
+              parent.navigate('TrialsTab', { screen, params });
+              return;
+            }
+          }
           const rawNavigate = ctxNav.navigate as (
             routeName: string,
             routeParams?: DiagnosticsNavigationParams,

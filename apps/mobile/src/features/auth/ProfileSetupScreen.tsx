@@ -107,11 +107,11 @@ export function ProfileSetupScreen(): React.ReactElement {
       subtitle="Укажите класс и интересующие инженерные направления для подбора траектории ГУАП"
       onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
     >
-      <View style={{ gap: theme.spacing[20] }}>
+      <View style={{ gap: theme.spacing[24] }}>
         <Select
           testID="profile-setup-grade"
           label="Текущий класс или курс"
-          placeholder="Выберите ступень обучения"
+          placeholder="Выберите класс"
           options={TARGET_GRADE_OPTIONS}
           value={targetGrade}
           onChange={(next) => {
@@ -147,10 +147,10 @@ export function ProfileSetupScreen(): React.ReactElement {
 
         <Card variant="subtle" padding={16}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing[12] }}>
-            <Compass size={20} color={theme.colors.primary} strokeWidth={1.75} />
+            <Compass size={18} color={theme.colors.primary} strokeWidth={1.5} />
             <Text variant="caption" color="textSecondary" style={{ flex: 1 }}>
               Выбранные интересы влияют на ранжирование специальностей ГУАП и подбор первых
-              профессиональных проб.
+              профессиональных проб
             </Text>
           </View>
         </Card>

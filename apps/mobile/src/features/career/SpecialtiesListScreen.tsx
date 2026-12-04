@@ -1,22 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Bookmark, Calculator, Compass, SlidersHorizontal, TrendingUp } from 'lucide-react-native';
 import type { SpecialtyMatch } from '@career-nav/shared-types';
 import {
   AppHeader,
   Badge,
-  Button,
   Card,
   Divider,
   EmptyState,
   ErrorState,
   FilterChips,
+  HeroBanner,
+  HubSwitcher,
   IconButton,
   OfflineState,
   Screen,
   SearchInput,
   Skeleton,
   Text,
+  TrajectoryArt,
   type BadgeTone,
   type FilterChipOption,
 } from '@/components/ui';
@@ -26,7 +28,7 @@ import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
 import { formatRubles, getSpecialtyEnrichment } from './careerData';
 import { useCareerStore } from './careerStore';
-import { useSafeNavigation } from './navigationHelpers';
+import { CAREER_HUB_ITEMS, navigateCareerHub, useSafeNavigation } from './navigationHelpers';
 
 export type SpecialtiesListScreenProps = Partial<StudentCatalogScreenProps<'Specialties'>>;
 
@@ -153,7 +155,7 @@ export function SpecialtiesListScreen({
   const renderHeaderAction = (
     <View style={[styles.headerActions, { gap: theme.spacing[4] }]}>
       <IconButton
-        icon={<SlidersHorizontal size={20} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+        icon={<SlidersHorizontal size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
         accessibilityLabel="Подбор специальностей по интересам"
         onPress={() =>
           nav.navigate('SpecialtyCompare', {
@@ -163,10 +165,28 @@ export function SpecialtiesListScreen({
         testID="specialties-open-matching"
       />
       <IconButton
-        icon={<Calculator size={20} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+        icon={<Calculator size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
         accessibilityLabel="Открыть калькулятор ЕГЭ"
         onPress={() => nav.navigate('AdmissionCalculator')}
         testID="specialties-open-calculator"
+      />
+    </View>
+  );
+
+  const hubBar = (
+    <View
+      style={{
+        paddingVertical: theme.spacing[8],
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: theme.colors.border,
+      }}
+    >
+      <HubSwitcher
+        items={CAREER_HUB_ITEMS}
+        activeKey="Specialties"
+        onSelect={(key) => navigateCareerHub(nav, key, 'Specialties')}
+        contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
+        testID="specialties-hub-switcher"
       />
     </View>
   );
@@ -180,6 +200,7 @@ export function SpecialtiesListScreen({
           onBack={nav.canGoBack() ? nav.goBack : undefined}
           rightAction={renderHeaderAction}
         />
+        {hubBar}
         <View style={{ padding: theme.spacing[20] }}>
           <OfflineState testID="specialties-offline" onRetry={loadSpecialties} />
         </View>
@@ -196,6 +217,7 @@ export function SpecialtiesListScreen({
           onBack={nav.canGoBack() ? nav.goBack : undefined}
           rightAction={renderHeaderAction}
         />
+        {hubBar}
         <View
           testID="specialties-loading"
           style={{ padding: theme.spacing[20], gap: theme.spacing[16] }}
@@ -219,6 +241,7 @@ export function SpecialtiesListScreen({
           onBack={nav.canGoBack() ? nav.goBack : undefined}
           rightAction={renderHeaderAction}
         />
+        {hubBar}
         <View style={{ padding: theme.spacing[20] }}>
           <ErrorState
             testID="specialties-error"
@@ -232,45 +255,43 @@ export function SpecialtiesListScreen({
 
   const listHeader = (
     <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[16] }}>
-      <Card variant="goal" padding={16} testID="specialties-summary-banner">
-        <View style={[styles.bannerTopRow, { gap: theme.spacing[12] }]}>
-          <View style={styles.bannerTextCol}>
-            <Text variant="caption" color="textSecondary">
-              Приёмная кампания ГУАП 2026
-            </Text>
-            <Text variant="title" color="textPrimary" style={{ marginTop: theme.spacing[4] }}>
-              Направления подготовки
-            </Text>
-          </View>
-          <Badge label={`${totalBudgetSeats} бюдж. мест`} tone="brand" />
-        </View>
-
-        <Text variant="bodySmall" color="textSecondary" style={{ marginTop: theme.spacing[8] }}>
-          Сопоставление рассчитано по вашему цифровому профилю компетенций и ориентирам проходных
-          баллов.
-        </Text>
-
-        <View
-          style={[styles.bannerButtons, { marginTop: theme.spacing[12], gap: theme.spacing[8] }]}
-        >
-          <Button
-            size="sm"
-            variant="primary"
-            label="Калькулятор ЕГЭ"
-            leftIcon={<Calculator size={16} color={theme.colors.textInverse} strokeWidth={1.75} />}
+      <HeroBanner
+        tone="cobalt"
+        eyebrow="Приёмная кампания ГУАП 2026"
+        badge={`${totalBudgetSeats} бюдж. мест`}
+        title="Направления подготовки"
+        subtitle="Сопоставление по вашему профилю компетенций и ориентирам проходных баллов"
+        artwork={<TrajectoryArt width={98} height={84} />}
+        testID="specialties-summary-banner"
+      >
+        <View style={[styles.bannerButtons, { gap: theme.spacing[8] }]}>
+          <Pressable
             onPress={() => nav.navigate('AdmissionCalculator')}
+            accessibilityRole="button"
+            accessibilityLabel="Калькулятор ЕГЭ"
             testID="specialties-cta-calculator"
-          />
-          <Button
-            size="sm"
-            variant="secondary"
-            label="Аналитика приёма"
-            leftIcon={<TrendingUp size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+            style={({ pressed }) => [styles.heroWhitePill, { opacity: pressed ? 0.88 : 1 }]}
+          >
+            <Calculator size={15} color="#005AAA" strokeWidth={1.8} />
+            <Text variant="label" style={styles.heroCobaltText}>
+              Калькулятор ЕГЭ
+            </Text>
+          </Pressable>
+
+          <Pressable
             onPress={() => nav.navigate('AdmissionAnalytics')}
+            accessibilityRole="button"
+            accessibilityLabel="Аналитика приёма"
             testID="specialties-cta-analytics"
-          />
+            style={({ pressed }) => [styles.heroGlassPill, { opacity: pressed ? 0.82 : 1 }]}
+          >
+            <TrendingUp size={15} color="#FFFFFF" strokeWidth={1.8} />
+            <Text variant="label" style={styles.heroWhiteText}>
+              Аналитика приёма
+            </Text>
+          </Pressable>
         </View>
-      </Card>
+      </HeroBanner>
 
       <SearchInput
         testID="specialties-search-input"
@@ -311,6 +332,8 @@ export function SpecialtiesListScreen({
         rightAction={renderHeaderAction}
       />
 
+      {hubBar}
+
       <FlatList
         testID="specialties-list"
         data={filteredItems}
@@ -331,7 +354,7 @@ export function SpecialtiesListScreen({
             description="Попробуйте изменить поисковый запрос или сбросить выбранные фильтры институтов"
             actionLabel="Сбросить фильтры"
             onAction={handleResetFilters}
-            icon={<Compass size={24} color={theme.colors.textSecondary} strokeWidth={1.75} />}
+            icon={<Compass size={20} color={theme.colors.textSecondary} strokeWidth={1.5} />}
           />
         }
         renderItem={({ item }) => {
@@ -358,7 +381,7 @@ export function SpecialtiesListScreen({
                 </View>
 
                 {isFavorite ? (
-                  <Bookmark size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />
+                  <Bookmark size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
                 ) : null}
               </View>
 
@@ -434,18 +457,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  bannerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  bannerTextCol: {
-    flex: 1,
-  },
   bannerButtons: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
+  },
+  heroWhitePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 38,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  heroCobaltText: {
+    color: '#005AAA',
+  },
+  heroGlassPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 38,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+  },
+  heroWhiteText: {
+    color: '#FFFFFF',
   },
   countRow: {
     flexDirection: 'row',

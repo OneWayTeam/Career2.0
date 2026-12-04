@@ -181,7 +181,7 @@ export function OrgAdmissionsScreen(): React.ReactElement {
       <Screen testID="org-admissions-screen">
         <OrgAccessDenied
           testID="org-admissions-access-denied"
-          description="Управление проходными баллами и воронкой поступления доступно специалисту приёмной комиссии и администратору организации."
+          description="Управление проходными баллами и воронкой поступления доступно специалисту приёмной комиссии и администратору организации"
           requiredSubRole="ADMISSIONS_CAREER"
         />
       </Screen>
@@ -246,7 +246,7 @@ export function OrgAdmissionsScreen(): React.ReactElement {
               testID="org-admissions-export-btn"
               variant="secondary"
               label="Экспортировать сводку набора"
-              leftIcon={<Download size={18} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+              leftIcon={<Download size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
               onPress={handleExportReport}
             />
 
@@ -320,7 +320,7 @@ export function OrgAdmissionsScreen(): React.ReactElement {
                         label="Отклонить"
                         loading={decidingRequestId === req.id}
                         leftIcon={
-                          <X size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />
+                          <X size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
                         }
                         onPress={() => void handleDecideEnrollment(req.id, 'REJECTED')}
                         style={styles.flex}
@@ -332,7 +332,7 @@ export function OrgAdmissionsScreen(): React.ReactElement {
                         label="Подтвердить"
                         loading={decidingRequestId === req.id}
                         leftIcon={
-                          <Check size={16} color={theme.colors.textInverse} strokeWidth={1.75} />
+                          <Check size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
                         }
                         onPress={() => void handleDecideEnrollment(req.id, 'CONFIRMED')}
                         style={styles.flex}
@@ -399,7 +399,7 @@ export function OrgAdmissionsScreen(): React.ReactElement {
                     <SlidersHorizontal
                       size={16}
                       color={theme.colors.textPrimary}
-                      strokeWidth={1.75}
+                      strokeWidth={1.5}
                     />
                   }
                   onPress={() => handleOpenCutoffSheet(item)}

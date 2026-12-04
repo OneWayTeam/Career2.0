@@ -86,7 +86,7 @@ export function LoginScreen(): React.ReactElement {
             <Input
               testID="login-email"
               label="Электронная почта"
-              placeholder="name@guap.ru"
+              placeholder="Email"
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"
@@ -105,6 +105,7 @@ export function LoginScreen(): React.ReactElement {
             <Input
               testID="login-password"
               label="Пароль"
+              placeholder="Пароль"
               secureTextEntry
               autoCapitalize="none"
               textContentType="password"
@@ -119,8 +120,8 @@ export function LoginScreen(): React.ReactElement {
         {requiresTotp ? (
           <Input
             testID="login-totp"
-            label="Код двухфакторной аутентификации (2FA)"
-            placeholder="123456"
+            label="Код 2FA"
+            placeholder="000000"
             keyboardType="number-pad"
             maxLength={6}
             value={totpCode}
@@ -142,7 +143,7 @@ export function LoginScreen(): React.ReactElement {
         </Text>
       ) : null}
 
-      <View style={{ marginTop: theme.spacing[16], gap: theme.spacing[8] }}>
+      <View style={{ marginTop: theme.spacing[24], gap: theme.spacing[12] }}>
         <Button
           testID="login-submit"
           label="Войти"
@@ -164,7 +165,7 @@ export function LoginScreen(): React.ReactElement {
           Тестовые аккаунты
         </Text>
         <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
-          Нажмите, чтобы подставить почту и пароль выбранной роли
+          Быстрая подстановка данных выбранной роли
         </Text>
         <FilterChips<DemoAccountKey>
           testID="login-demo"

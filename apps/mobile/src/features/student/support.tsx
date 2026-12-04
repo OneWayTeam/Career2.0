@@ -120,7 +120,7 @@ export function useStudentNavigation(): StudentNav {
 export function openRoadmapTarget(nav: StudentNav, route: string): void {
   switch (route) {
     case 'Diagnostics':
-      nav.navigate('RoadmapTab', { screen: 'Diagnostics' });
+      nav.navigate('TrialsTab', { screen: 'Diagnostics' });
       return;
     case 'Specialties':
       nav.navigate('CatalogTab', { screen: 'Specialties' });
@@ -129,7 +129,7 @@ export function openRoadmapTarget(nav: StudentNav, route: string): void {
       nav.navigate('CatalogTab', { screen: 'AdmissionCalculator' });
       return;
     case 'Vacancies':
-      nav.navigate('MoreTab', { screen: 'Vacancies' });
+      nav.navigate('CatalogTab', { screen: 'Vacancies' });
       return;
     case 'Trials':
     case 'TrialDetail':

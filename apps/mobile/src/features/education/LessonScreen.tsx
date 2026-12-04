@@ -186,7 +186,7 @@ function LessonBody({
             <Badge testID="lesson-completed-badge" tone="success" showDot label="Урок пройден" />
           ) : (
             <View style={[styles.durationTag, { gap: theme.spacing[4] }]}>
-              <Clock size={14} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
               <Text variant="caption" color="textSecondary" tabular>
                 {lesson.durationMinutes} мин
               </Text>
@@ -205,7 +205,7 @@ function LessonBody({
       {lesson.videoUrl ? (
         <Card variant="subtle" padding={16} testID="lesson-video-card">
           <View style={[styles.videoRow, { gap: theme.spacing[12] }]}>
-            <PlayCircle size={24} color={theme.colors.brandBlue} strokeWidth={1.75} />
+            <PlayCircle size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
             <View style={styles.flex}>
               <Text variant="label" color="textPrimary">
                 Видеозапись лабораторного разбора ГУАП
@@ -260,7 +260,7 @@ function LessonBody({
           <View style={{ gap: theme.spacing[8] }}>
             {takeaways.map((point, index) => (
               <View key={index} style={[styles.takeawayRow, { gap: theme.spacing[12] }]}>
-                <Check size={16} color={theme.colors.brandBlue} strokeWidth={2} />
+                <Check size={16} color={theme.colors.brandBlue} strokeWidth={1.5} />
                 <Text variant="bodySmall" color="textPrimary" style={styles.flex}>
                   {point}
                 </Text>
@@ -276,7 +276,7 @@ function LessonBody({
           label="Перейти к практическому заданию"
           variant="secondary"
           fullWidth
-          leftIcon={<FileCheck2 size={18} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+          leftIcon={<FileCheck2 size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
           onPress={() => {
             if (lesson.assignmentId) {
               onOpenAssignment(lesson.assignmentId);
@@ -293,7 +293,7 @@ function LessonBody({
         fullWidth
         leftIcon={
           lesson.isCompleted ? (
-            <CheckCircle2 size={18} color={theme.colors.textDisabled} strokeWidth={1.75} />
+            <CheckCircle2 size={18} color={theme.colors.textDisabled} strokeWidth={1.5} />
           ) : undefined
         }
         onPress={() => void handleCompleteLesson()}

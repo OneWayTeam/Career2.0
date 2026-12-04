@@ -115,6 +115,7 @@ function StudentForm({ onFailure }: SharedFormProps): React.ReactElement {
           <Input
             testID="register-fullName"
             label="Имя и фамилия"
+            placeholder="Имя и фамилия"
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
@@ -129,6 +130,7 @@ function StudentForm({ onFailure }: SharedFormProps): React.ReactElement {
           <Input
             testID="register-email"
             label="Электронная почта"
+            placeholder="Email"
             autoCapitalize="none"
             keyboardType="email-address"
             value={field.value}
@@ -223,6 +225,7 @@ function ParentForm({ onFailure }: SharedFormProps): React.ReactElement {
           <Input
             testID="register-fullName"
             label="Имя и фамилия"
+            placeholder="Имя и фамилия"
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
@@ -237,6 +240,7 @@ function ParentForm({ onFailure }: SharedFormProps): React.ReactElement {
           <Input
             testID="register-email"
             label="Электронная почта"
+            placeholder="Email"
             autoCapitalize="none"
             keyboardType="email-address"
             value={field.value}
@@ -261,7 +265,7 @@ function ParentForm({ onFailure }: SharedFormProps): React.ReactElement {
           render={({ field }) => (
             <Input
               testID="register-childAccessCode"
-              placeholder="GUAP26"
+              placeholder="Код ребёнка"
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={8}
@@ -352,6 +356,7 @@ function OrganizationForm({ onFailure }: SharedFormProps): React.ReactElement {
           <Input
             testID="register-email"
             label="Рабочая почта"
+            placeholder="Email"
             autoCapitalize="none"
             keyboardType="email-address"
             value={field.value}
@@ -368,6 +373,7 @@ function OrganizationForm({ onFailure }: SharedFormProps): React.ReactElement {
           <Input
             testID="register-password"
             label="Пароль"
+            placeholder="Пароль"
             secureTextEntry
             autoCapitalize="none"
             value={field.value}
@@ -482,6 +488,7 @@ function PasswordFields<T extends FieldValues & { password: string; confirmPassw
           <Input
             testID="register-password"
             label="Пароль"
+            placeholder="Пароль"
             secureTextEntry
             autoCapitalize="none"
             value={typeof field.value === 'string' ? field.value : ''}
@@ -499,6 +506,7 @@ function PasswordFields<T extends FieldValues & { password: string; confirmPassw
           <Input
             testID="register-confirmPassword"
             label="Повторите пароль"
+            placeholder="Пароль"
             secureTextEntry
             autoCapitalize="none"
             value={typeof field.value === 'string' ? field.value : ''}

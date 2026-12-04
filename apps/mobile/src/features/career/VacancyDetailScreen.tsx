@@ -203,9 +203,9 @@ export function VacancyDetailScreen({
           <IconButton
             icon={
               <Bookmark
-                size={20}
+                size={18}
                 color={vacancy.isSaved ? theme.colors.primary : theme.colors.textPrimary}
-                strokeWidth={1.75}
+                strokeWidth={1.5}
               />
             }
             selected={vacancy.isSaved}
@@ -247,25 +247,25 @@ export function VacancyDetailScreen({
 
           <View style={{ marginTop: theme.spacing[16], gap: theme.spacing[8] }}>
             <View style={[styles.infoRow, { gap: theme.spacing[8] }]}>
-              <Building2 size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <Building2 size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
               <Text variant="bodySmall" color="textPrimary" style={styles.flexText}>
                 {vacancy.employerName}
               </Text>
             </View>
             <View style={[styles.infoRow, { gap: theme.spacing[8] }]}>
-              <MapPin size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <MapPin size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
               <Text variant="bodySmall" color="textSecondary" style={styles.flexText}>
                 {vacancy.city}
               </Text>
             </View>
             <View style={[styles.infoRow, { gap: theme.spacing[8] }]}>
-              <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
               <Text variant="bodySmall" color="textSecondary" style={styles.flexText}>
                 {enrichment.scheduleLabel}
               </Text>
             </View>
             <View style={[styles.infoRow, { gap: theme.spacing[8] }]}>
-              <UserCheck size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <UserCheck size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
               <Text variant="bodySmall" color="textSecondary" style={styles.flexText}>
                 {enrichment.mentorSupport}
               </Text>
@@ -280,9 +280,9 @@ export function VacancyDetailScreen({
               label={isApplied ? 'Отклик отправлен работодателю' : 'Откликнуться на позицию'}
               leftIcon={
                 isApplied ? (
-                  <CheckCircle2 size={18} color={theme.colors.textDisabled} strokeWidth={1.75} />
+                  <CheckCircle2 size={18} color={theme.colors.textDisabled} strokeWidth={1.5} />
                 ) : (
-                  <Send size={18} color={theme.colors.textInverse} strokeWidth={1.75} />
+                  <Send size={18} color={theme.colors.textInverse} strokeWidth={1.5} />
                 )
               }
               onPress={handleApply}
@@ -310,7 +310,7 @@ export function VacancyDetailScreen({
                 <CheckCircle2
                   size={16}
                   color={theme.colors.brandBlue}
-                  strokeWidth={1.75}
+                  strokeWidth={1.5}
                   style={{ marginTop: theme.spacing[2] }}
                 />
                 <Text variant="bodySmall" color="textPrimary" style={styles.flexText}>
@@ -331,7 +331,7 @@ export function VacancyDetailScreen({
                 <CheckCircle2
                   size={16}
                   color={theme.colors.success}
-                  strokeWidth={1.75}
+                  strokeWidth={1.5}
                   style={{ marginTop: theme.spacing[2] }}
                 />
                 <Text variant="bodySmall" color="textSecondary" style={styles.flexText}>
@@ -353,7 +353,7 @@ export function VacancyDetailScreen({
           </View>
 
           <View style={[styles.infoRow, { marginTop: theme.spacing[16], gap: theme.spacing[8] }]}>
-            <GraduationCap size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+            <GraduationCap size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
             <Text variant="caption" color="textSecondary" style={styles.flexText} tabular>
               Рекомендовано для направлений ФГОС: {vacancy.specialtyCodes.join(', ')}
             </Text>

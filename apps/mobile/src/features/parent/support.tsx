@@ -217,7 +217,7 @@ export function ChildSwitcherBar({
             label="Привязать ребёнка"
             variant="ghost"
             size="sm"
-            leftIcon={<UserPlus size={16} color={theme.colors.textLink} strokeWidth={1.75} />}
+            leftIcon={<UserPlus size={16} color={theme.colors.textLink} strokeWidth={1.5} />}
             onPress={onPressAddChild}
           />
         ) : null}
@@ -321,14 +321,12 @@ export function LinkChildSheet({
             <Input
               testID={`${testID}-input`}
               label="Код доступа ребёнка"
-              placeholder="GUAP26"
+              placeholder="Код ребёнка"
               helper="Например, GUAP26 или GUAP27 — код создаётся в разделе «Профиль» у ученика"
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={8}
-              leftIcon={
-                <KeyRound size={18} color={theme.colors.textSecondary} strokeWidth={1.75} />
-              }
+              leftIcon={<KeyRound size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />}
               value={value}
               onChangeText={(nextText) => {
                 if (submitError) {
@@ -385,7 +383,7 @@ export function OfflineBanner({ testID }: { testID?: string }): React.ReactEleme
         },
       ]}
     >
-      <WifiOff size={16} color={theme.colors.warning} strokeWidth={1.75} />
+      <WifiOff size={16} color={theme.colors.warning} strokeWidth={1.5} />
       <Text variant="caption" color="textPrimary" style={styles.flex}>
         Офлайн-режим: отображаются сохранённые данные профиля
       </Text>
@@ -571,6 +569,6 @@ const styles = StyleSheet.create({
   offlineBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
 });

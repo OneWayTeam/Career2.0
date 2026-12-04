@@ -251,9 +251,9 @@ export function AdminAuditLogScreen(): React.ReactElement {
               <View
                 style={[styles.metaRow, { marginTop: theme.spacing[8], gap: theme.spacing[8] }]}
               >
-                <ScrollText size={14} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                <ScrollText size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
                 <Text variant="caption" color="textSecondary" numberOfLines={1} style={styles.flex}>
-                  {`${item.action} • ${item.targetType}:${item.targetId}`}
+                  {`${item.action} · ${item.targetType}:${item.targetId}`}
                 </Text>
               </View>
             </Card>

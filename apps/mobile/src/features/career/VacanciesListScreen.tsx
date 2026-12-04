@@ -11,6 +11,7 @@ import {
   EmptyState,
   ErrorState,
   FilterChips,
+  HubSwitcher,
   IconButton,
   OfflineState,
   Screen,
@@ -31,7 +32,13 @@ import {
   getVacancyEnrichment,
 } from './careerData';
 import { useCareerStore } from './careerStore';
-import { useSafeNavigation, useSafeRouteParams, useSafeToast } from './navigationHelpers';
+import {
+  CAREER_HUB_ITEMS,
+  navigateCareerHub,
+  useSafeNavigation,
+  useSafeRouteParams,
+  useSafeToast,
+} from './navigationHelpers';
 
 export type VacanciesListScreenProps = Partial<StudentMoreScreenProps<'Vacancies'>>;
 
@@ -216,6 +223,21 @@ export function VacanciesListScreen({
           subtitle="Партнёрская витрина ГУАП"
           onBack={nav.canGoBack() ? nav.goBack : undefined}
         />
+        <View
+          style={{
+            paddingVertical: theme.spacing[8],
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: theme.colors.border,
+          }}
+        >
+          <HubSwitcher
+            items={CAREER_HUB_ITEMS}
+            activeKey="Vacancies"
+            onSelect={(key) => navigateCareerHub(nav, key, 'Vacancies')}
+            contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
+            testID="vacancies-hub-switcher"
+          />
+        </View>
         <View style={{ padding: theme.spacing[20] }}>
           <StatePanel
             testID="vacancies-locked-panel"
@@ -274,6 +296,22 @@ export function VacanciesListScreen({
         onBack={nav.canGoBack() ? nav.goBack : undefined}
       />
 
+      <View
+        style={{
+          paddingVertical: theme.spacing[8],
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.border,
+        }}
+      >
+        <HubSwitcher
+          items={CAREER_HUB_ITEMS}
+          activeKey="Vacancies"
+          onSelect={(key) => navigateCareerHub(nav, key, 'Vacancies')}
+          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
+          testID="vacancies-hub-switcher"
+        />
+      </View>
+
       <FlatList
         testID="vacancies-list"
         data={filteredVacancies}
@@ -294,7 +332,7 @@ export function VacanciesListScreen({
             description="Измените фильтр формата работы или очистите поисковый запрос"
             actionLabel="Сбросить фильтры"
             onAction={handleResetFilters}
-            icon={<Briefcase size={24} color={theme.colors.textSecondary} strokeWidth={1.75} />}
+            icon={<Briefcase size={20} color={theme.colors.textSecondary} strokeWidth={1.5} />}
           />
         }
         renderItem={({ item }) => {
@@ -325,7 +363,7 @@ export function VacanciesListScreen({
                     <Bookmark
                       size={18}
                       color={item.isSaved ? theme.colors.primary : theme.colors.textSecondary}
-                      strokeWidth={1.75}
+                      strokeWidth={1.5}
                     />
                   }
                   selected={item.isSaved}
@@ -346,9 +384,9 @@ export function VacanciesListScreen({
               <View
                 style={[styles.companyRow, { marginTop: theme.spacing[4], gap: theme.spacing[8] }]}
               >
-                <MapPin size={14} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                <MapPin size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
                 <Text variant="bodySmall" color="textSecondary" style={styles.flexText}>
-                  {item.employerName} • {item.city}
+                  {item.employerName} · {item.city}
                 </Text>
               </View>
 
@@ -375,13 +413,9 @@ export function VacanciesListScreen({
                   label={isApplied ? 'Отклик отправлен' : 'Откликнуться'}
                   leftIcon={
                     isApplied ? (
-                      <CheckCircle2
-                        size={16}
-                        color={theme.colors.textDisabled}
-                        strokeWidth={1.75}
-                      />
+                      <CheckCircle2 size={16} color={theme.colors.textDisabled} strokeWidth={1.5} />
                     ) : (
-                      <Send size={16} color={theme.colors.textInverse} strokeWidth={1.75} />
+                      <Send size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
                     )
                   }
                   onPress={() => handleApply(item)}

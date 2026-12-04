@@ -1,12 +1,24 @@
 import { useContext, useMemo } from 'react';
 import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
 import type { AssignmentSubmission } from '@career-nav/shared-types';
+import type { HubSwitcherItem } from '@/components/ui';
+
+export type EducationHubKey = 'Trials' | 'Courses' | 'Diagnostics' | 'Skills';
+
+export const EDUCATION_HUB_ITEMS: readonly HubSwitcherItem<EducationHubKey>[] = [
+  { key: 'Trials', label: 'Профпробы' },
+  { key: 'Courses', label: 'Курсы' },
+  { key: 'Diagnostics', label: 'Диагностика' },
+  { key: 'Skills', label: 'Навыки' },
+];
 
 export type EducationTarget =
   | 'Trials'
   | 'TrialDetail'
   | 'Courses'
   | 'CourseDetail'
+  | 'Diagnostics'
+  | 'Skills'
   | 'Lesson'
   | 'Assignment'
   | 'AutoTest'
@@ -82,6 +94,15 @@ export function useResolvedEducationNav(propNav?: EducationNavigation): Educatio
     if (ctxNav) {
       return {
         navigate: (screen, params) => {
+          const routeNames = ctxNav.getState?.()?.routeNames;
+          if (Array.isArray(routeNames) && !routeNames.includes(screen)) {
+            const parent = ctxNav.getParent?.() as
+              { navigate?: (tab: string, nested?: unknown) => void } | undefined;
+            if (parent?.navigate) {
+              parent.navigate('TrialsTab', { screen, params });
+              return;
+            }
+          }
           const rawNavigate = ctxNav.navigate as (
             routeName: string,
             routeParams?: EducationNavigationParams,

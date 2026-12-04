@@ -37,7 +37,7 @@ export function SplashScreen(): React.ReactElement {
             },
           ]}
         >
-          <Compass size={40} color={theme.colors.textInverse} strokeWidth={1.5} />
+          <Compass size={28} color={theme.colors.textInverse} strokeWidth={1.5} />
         </View>
         <Text
           variant="section"
@@ -74,8 +74,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   logo: {
-    width: 80,
-    height: 80,
+    width: 64,
+    height: 64,
     alignItems: 'center',
     justifyContent: 'center',
   },

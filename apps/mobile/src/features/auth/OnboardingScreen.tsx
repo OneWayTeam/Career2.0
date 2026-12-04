@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Bot, Calculator, Route, Target, type LucideIcon } from 'lucide-react-native';
+import { Calculator, Route, Target, type LucideIcon } from 'lucide-react-native';
 import { Button, Card, Screen, Text } from '@/components/ui';
 import { useAuthStore } from '@/store';
 import { useTheme } from '@/theme';
@@ -19,11 +19,11 @@ const STEPS: readonly [OnboardingStep, ...OnboardingStep[]] = [
     id: 'roadmap',
     title: 'Карьерный маршрут',
     description:
-      'Шесть этапов от диагностики до стажировки: система показывает, что сделать сейчас и что откроется дальше.',
+      'Шесть этапов от диагностики до стажировки: система показывает текущий шаг и открывает следующий',
     bullets: [
       'Личная цель — направление ГУАП',
       'Опыт за каждый завершённый этап',
-      'Готовность в процентах',
+      'Готовность к поступлению в процентах',
     ],
     Icon: Route,
   },
@@ -31,7 +31,7 @@ const STEPS: readonly [OnboardingStep, ...OnboardingStep[]] = [
     id: 'diagnostics',
     title: 'Диагностика и профпробы',
     description:
-      'Десять вопросов определяют сильные стороны, а профпробы от кафедр и партнёров проверяют выбор на практике.',
+      'Десять вопросов определяют сильные стороны, а профпробы от кафедр и партнёров проверяют выбор на практике',
     bullets: [
       'Профиль компетенций по 8 шкалам',
       'Практические задания с проверкой',
@@ -43,7 +43,7 @@ const STEPS: readonly [OnboardingStep, ...OnboardingStep[]] = [
     id: 'admission',
     title: 'Калькулятор и ИИ-помощник Нави',
     description:
-      'Оцените шансы поступления по баллам ЕГЭ и индивидуальным достижениям, а Нави подскажет следующий шаг.',
+      'Оцените шансы поступления по баллам ЕГЭ и индивидуальным достижениям, а Нави подскажет следующий шаг',
     bullets: [
       'Бюджет и контракт по каждой специальности',
       'Учёт индивидуальных достижений',
@@ -97,42 +97,41 @@ export function OnboardingScreen(): React.ReactElement {
             styles.iconBox,
             {
               backgroundColor: theme.colors.primarySubtle,
-              borderRadius: theme.radii.lg,
+              borderRadius: theme.radii.md,
             },
           ]}
         >
-          <StepIcon size={32} color={theme.colors.primary} strokeWidth={1.5} />
+          <StepIcon size={18} color={theme.colors.primary} strokeWidth={1.5} />
         </View>
 
         <Text
           variant="mobileTitle"
           color="textPrimary"
-          style={{ marginTop: theme.spacing[24] }}
+          style={{ marginTop: theme.spacing[20] }}
           testID="onboarding-title"
         >
           {step.title}
         </Text>
-        <Text variant="body" color="textSecondary" style={{ marginTop: theme.spacing[12] }}>
+        <Text variant="body" color="textSecondary" style={{ marginTop: theme.spacing[8] }}>
           {step.description}
         </Text>
 
-        <Card variant="subtle" style={{ marginTop: theme.spacing[24] }}>
-          {step.bullets.map((bullet, bulletIndex) => (
-            <View
-              key={bullet}
-              style={[styles.bulletRow, { marginTop: bulletIndex === 0 ? 0 : theme.spacing[12] }]}
-            >
-              <View
-                style={[
-                  styles.bulletMarker,
-                  { backgroundColor: theme.colors.primary, borderRadius: theme.radii.full },
-                ]}
-              />
-              <Text variant="bodySmall" color="textPrimary" style={styles.bulletText}>
-                {bullet}
-              </Text>
-            </View>
-          ))}
+        <Card variant="subtle" padding={16} style={{ marginTop: theme.spacing[24] }}>
+          <View style={{ gap: theme.spacing[12] }}>
+            {step.bullets.map((bullet) => (
+              <View key={bullet} style={styles.bulletRow}>
+                <View
+                  style={[
+                    styles.bulletMarker,
+                    { backgroundColor: theme.colors.primary, borderRadius: theme.radii.full },
+                  ]}
+                />
+                <Text variant="bodySmall" color="textPrimary" style={styles.bulletText}>
+                  {bullet}
+                </Text>
+              </View>
+            ))}
+          </View>
         </Card>
       </View>
 
@@ -157,7 +156,6 @@ export function OnboardingScreen(): React.ReactElement {
             label="Начать"
             fullWidth
             loading={isSaving}
-            leftIcon={<Bot size={18} color={theme.colors.textInverse} strokeWidth={1.75} />}
             onPress={() => void finish()}
           />
         ) : (
@@ -193,8 +191,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconBox: {
-    width: 64,
-    height: 64,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },

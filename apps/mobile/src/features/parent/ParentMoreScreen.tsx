@@ -1,6 +1,14 @@
 import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Bell, FileText, Repeat, Settings, ShieldCheck, Users } from 'lucide-react-native';
+import {
+  Bell,
+  FileText,
+  Repeat,
+  Settings,
+  ShieldCheck,
+  Users,
+  type LucideIcon,
+} from 'lucide-react-native';
 import {
   AppHeader,
   Avatar,
@@ -31,6 +39,23 @@ interface ParentMoreSummary {
   childrenCount: number;
   unreadCount: number;
   pendingConsentsCount: number;
+}
+
+function RowIcon({ Icon }: { Icon: LucideIcon }): React.ReactElement {
+  const { theme } = useTheme();
+  return (
+    <View
+      style={[
+        styles.iconBadge,
+        {
+          backgroundColor: theme.colors.surfaceSubtle,
+          borderRadius: theme.radii.md,
+        },
+      ]}
+    >
+      <Icon size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
+    </View>
+  );
 }
 
 export function ParentMoreScreen(): React.ReactElement {
@@ -80,11 +105,9 @@ export function ParentMoreScreen(): React.ReactElement {
     [showToast, switchDemoRole],
   );
 
-  const iconProps = { size: 20, color: theme.colors.textSecondary, strokeWidth: 1.75 };
-
   return (
     <Screen edges={['top', 'left', 'right']} testID="parent-more-screen">
-      <AppHeader title="Ещё" subtitle="Кабинет родителя • Навигатор ГУАП" />
+      <AppHeader title="Ещё" subtitle="Кабинет родителя · Навигатор ГУАП" />
       <OfflineBanner />
 
       {summaryResource.status === 'loading' ? (
@@ -131,21 +154,16 @@ export function ParentMoreScreen(): React.ReactElement {
             </View>
           </Card>
 
-          <View style={{ gap: theme.spacing[8] }}>
-            <Text variant="label" color="textSecondary">
+          <View>
+            <Text variant="label" color="textSecondary" style={{ marginBottom: theme.spacing[8] }}>
               Сопровождение поступления в ГУАП
             </Text>
-            <View
-              style={[
-                styles.groupBox,
-                { borderRadius: theme.radii.lg, borderColor: theme.colors.border },
-              ]}
-            >
+            <Card padding={0}>
               <ListItem
                 testID="parent-more-reports"
                 title="Сводные отчёты и рекомендации"
                 subtitle="Готовность к проходным баллам, экзамены и план поддержки"
-                leading={<FileText {...iconProps} />}
+                leading={<RowIcon Icon={FileText} />}
                 showChevron
                 onPress={() => nav.navigate('ParentProgressTab', { screen: 'Reports' })}
               />
@@ -153,7 +171,7 @@ export function ParentMoreScreen(): React.ReactElement {
                 testID="parent-more-children"
                 title="Профили детей и привязка по коду"
                 subtitle="Переключение между детьми и ввод кода GUAP26"
-                leading={<Users {...iconProps} />}
+                leading={<RowIcon Icon={Users} />}
                 showChevron
                 onPress={() => nav.navigate('ParentHomeTab', { screen: 'Dashboard' })}
               />
@@ -161,7 +179,7 @@ export function ParentMoreScreen(): React.ReactElement {
                 testID="parent-more-consents"
                 title="Согласия 152-ФЗ"
                 subtitle="Подписание и отзыв согласий законного представителя"
-                leading={<ShieldCheck {...iconProps} />}
+                leading={<RowIcon Icon={ShieldCheck} />}
                 trailing={
                   pendingConsents > 0 ? (
                     <Badge label={String(pendingConsents)} tone="warning" />
@@ -171,24 +189,19 @@ export function ParentMoreScreen(): React.ReactElement {
                 showChevron
                 onPress={() => nav.navigate('ParentConsentsTab', { screen: 'Consents' })}
               />
-            </View>
+            </Card>
           </View>
 
-          <View style={{ gap: theme.spacing[8] }}>
-            <Text variant="label" color="textSecondary">
+          <View>
+            <Text variant="label" color="textSecondary" style={{ marginBottom: theme.spacing[8] }}>
               Параметры аккаунта
             </Text>
-            <View
-              style={[
-                styles.groupBox,
-                { borderRadius: theme.radii.lg, borderColor: theme.colors.border },
-              ]}
-            >
+            <Card padding={0}>
               <ListItem
                 testID="parent-more-notifications"
                 title="Уведомления"
                 subtitle="События приёмной кампании, результаты проб и запросы согласий"
-                leading={<Bell {...iconProps} />}
+                leading={<RowIcon Icon={Bell} />}
                 trailing={
                   unreadCount > 0 ? (
                     <Badge label={String(unreadCount)} tone="raspberry" />
@@ -201,12 +214,12 @@ export function ParentMoreScreen(): React.ReactElement {
                 testID="parent-more-settings"
                 title="Настройки"
                 subtitle="Тема оформления, каналы уведомлений и выход из аккаунта"
-                leading={<Settings {...iconProps} />}
+                leading={<RowIcon Icon={Settings} />}
                 bordered={false}
                 showChevron
                 onPress={() => nav.navigate('ParentMoreTab', { screen: 'Settings' })}
               />
-            </View>
+            </Card>
           </View>
 
           <Card variant="subtle" padding={16} testID="parent-role-switcher-card">
@@ -219,7 +232,7 @@ export function ParentMoreScreen(): React.ReactElement {
               label="Переключить демо-роль"
               variant="secondary"
               size="sm"
-              leftIcon={<Repeat size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+              leftIcon={<Repeat size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
               style={{ marginTop: theme.spacing[12], alignSelf: 'flex-start' }}
               onPress={() => setRoleSheetOpen(true)}
             />
@@ -235,12 +248,7 @@ export function ParentMoreScreen(): React.ReactElement {
         testID="parent-role-switcher-sheet"
       >
         <ScrollView style={styles.roleScroll} showsVerticalScrollIndicator={false}>
-          <View
-            style={[
-              styles.groupBox,
-              { borderRadius: theme.radii.md, borderColor: theme.colors.border },
-            ]}
-          >
+          <Card padding={0}>
             {DEMO_ROLE_OPTIONS.map((option, index) => {
               const isCurrent =
                 user?.role === option.role &&
@@ -259,7 +267,7 @@ export function ParentMoreScreen(): React.ReactElement {
                 />
               );
             })}
-          </View>
+          </Card>
         </ScrollView>
       </BottomSheet>
     </Screen>
@@ -274,9 +282,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  groupBox: {
-    borderWidth: 1,
-    overflow: 'hidden',
+  iconBadge: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   roleScroll: {
     maxHeight: 400,

@@ -1,12 +1,13 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { CheckCircle2, ChevronDown, ChevronUp, Circle, Lock } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react-native';
 import type { CareerRoadmap, RoadmapStep } from '@career-nav/shared-types';
 import { calculateEarnedRoadmapXp, calculateRoadmapProgress } from '@career-nav/domain';
 import {
   AppHeader,
   Badge,
   Button,
+  Card,
   EmptyState,
   FilterChips,
   ProgressBar,
@@ -78,6 +79,7 @@ interface StageRowProps {
   step: RoadmapStep;
   expanded: boolean;
   busy: boolean;
+  isFirst: boolean;
   isLast: boolean;
   onToggleExpand: (stepId: string) => void;
   onToggleComplete: (step: RoadmapStep) => void;
@@ -88,6 +90,7 @@ const StageRow = React.memo(function StageRow({
   step,
   expanded,
   busy,
+  isFirst,
   isLast,
   onToggleExpand,
   onToggleComplete,
@@ -96,100 +99,168 @@ const StageRow = React.memo(function StageRow({
   const { theme } = useTheme();
   const isDone = step.status === 'COMPLETED';
   const isLocked = step.status === 'LOCKED';
+  const isActive = step.status === 'ACTIVE';
 
-  const marker = isDone ? (
-    <CheckCircle2 size={24} color={theme.colors.progressComplete} strokeWidth={1.75} />
-  ) : isLocked ? (
-    <Lock size={20} color={theme.colors.progressLocked} strokeWidth={1.75} />
+  const nodeDot = isDone ? (
+    <View
+      style={[
+        styles.nodeDot,
+        {
+          backgroundColor: theme.colors.progressComplete,
+          borderColor: theme.colors.progressComplete,
+        },
+      ]}
+    >
+      <Check size={10} color={theme.colors.textInverse} strokeWidth={2} />
+    </View>
+  ) : isActive ? (
+    <View
+      style={[
+        styles.nodeDot,
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.primary,
+          borderWidth: 2,
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.activeNodeCore,
+          {
+            backgroundColor: theme.colors.primary,
+          },
+        ]}
+      />
+    </View>
   ) : (
-    <Circle size={24} color={theme.colors.progressActive} strokeWidth={2} />
+    <View
+      style={[
+        styles.nodeDot,
+        {
+          backgroundColor: theme.colors.surfaceSubtle,
+          borderColor: theme.colors.borderStrong,
+        },
+      ]}
+    />
   );
 
   return (
     <View style={styles.stageWrap}>
-      <View style={[styles.markerColumn, { width: theme.spacing[32] }]}>
-        {marker}
-        {!isLast ? (
-          <View
-            style={[
-              styles.connector,
-              {
-                backgroundColor: isDone ? theme.colors.progressComplete : theme.colors.border,
-                marginTop: theme.spacing[4],
-              },
-            ]}
-          />
-        ) : null}
+      <View style={styles.axisColumn}>
+        <View
+          style={[
+            styles.topSegment,
+            {
+              backgroundColor: isFirst
+                ? 'transparent'
+                : isDone || isActive
+                  ? theme.colors.primary
+                  : theme.colors.border,
+            },
+          ]}
+        />
+        {nodeDot}
+        <View
+          style={[
+            styles.bottomSegment,
+            {
+              backgroundColor: isLast
+                ? 'transparent'
+                : isDone
+                  ? theme.colors.progressComplete
+                  : isActive
+                    ? theme.colors.primary
+                    : theme.colors.border,
+            },
+          ]}
+        />
       </View>
 
-      <View style={[styles.stageBody, { paddingBottom: theme.spacing[20] }]}>
-        <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-          <Pressable
-            testID={`roadmap-stage-${step.id}`}
-            onPress={() => onToggleExpand(step.id)}
-            accessibilityRole="button"
-            accessibilityLabel={`Этап ${step.order}: ${step.title}`}
-            accessibilityState={{ expanded }}
-            style={[styles.stageHeader, { minHeight: theme.touchTargets.minSize }]}
-          >
-            <View style={styles.stageTitleBlock}>
-              <Text variant="caption" color="textSecondary" tabular>
-                {`Этап ${step.order} из 6`}
-              </Text>
-              <Text variant="label" color={isLocked ? 'textSecondary' : 'textPrimary'}>
-                {step.title}
-              </Text>
-            </View>
-            {expanded ? (
-              <ChevronUp size={20} color={theme.colors.textSecondary} strokeWidth={1.75} />
-            ) : (
-              <ChevronDown size={20} color={theme.colors.textSecondary} strokeWidth={1.75} />
-            )}
-          </Pressable>
-
-          <Button
-            testID={`roadmap-toggle-${step.id}`}
-            label={isDone ? 'Выполнено' : isLocked ? 'Закрыто' : 'Завершить'}
-            variant={isDone ? 'secondary' : 'primary'}
-            size="sm"
-            disabled={isLocked}
-            loading={busy}
-            onPress={() => onToggleComplete(step)}
-          />
-        </View>
-
-        {expanded ? (
-          <View style={{ gap: theme.spacing[12], paddingTop: theme.spacing[8] }}>
-            <Text variant="bodySmall" color="textSecondary">
-              {step.description}
-            </Text>
-            <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
-              <Badge label={`${step.xpReward} XP`} tone="brand" />
-              {isDone ? (
-                <Badge
-                  label={
-                    step.completedAt ? `Завершён ${formatShortDate(step.completedAt)}` : 'Завершён'
-                  }
-                  tone="success"
-                />
-              ) : isLocked ? (
-                <Badge label="Откроется после предыдущего этапа" tone="neutral" />
+      <View style={[styles.stageBody, { paddingBottom: isLast ? 0 : theme.spacing[12] }]}>
+        <Card variant={isActive ? 'goal' : 'surface'} padding={16} disabled={false}>
+          <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
+            <Pressable
+              testID={`roadmap-stage-${step.id}`}
+              onPress={() => onToggleExpand(step.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Этап ${step.order}: ${step.title}`}
+              accessibilityState={{ expanded }}
+              style={[styles.stageHeader, { minHeight: theme.touchTargets.minSize }]}
+            >
+              <View style={styles.stageTitleBlock}>
+                <Text variant="caption" color="textSecondary" tabular>
+                  {`Этап ${step.order} из 6`}
+                </Text>
+                <Text
+                  variant="label"
+                  color={isLocked ? 'textSecondary' : 'textPrimary'}
+                  style={{ marginTop: theme.spacing[2] }}
+                >
+                  {step.title}
+                </Text>
+              </View>
+              {expanded ? (
+                <ChevronUp size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
               ) : (
-                <Badge label="В работе" tone="info" showDot />
+                <ChevronDown size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
               )}
-            </View>
-            <View style={[styles.actionRow, { gap: theme.spacing[8] }]}>
-              <Button
-                testID={`roadmap-open-${step.id}`}
-                label="Открыть модуль"
-                variant="secondary"
-                size="sm"
-                disabled={isLocked}
-                onPress={() => onOpen(step)}
-              />
-            </View>
+            </Pressable>
+
+            <Button
+              testID={`roadmap-toggle-${step.id}`}
+              label={isDone ? 'Выполнено' : isLocked ? 'Закрыто' : 'Завершить'}
+              variant={isDone ? 'secondary' : 'primary'}
+              size="sm"
+              disabled={isLocked}
+              loading={busy}
+              onPress={() => onToggleComplete(step)}
+            />
           </View>
-        ) : null}
+
+          {expanded ? (
+            <View
+              style={{
+                gap: theme.spacing[12],
+                marginTop: theme.spacing[12],
+                paddingTop: theme.spacing[12],
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: theme.colors.border,
+              }}
+            >
+              <Text variant="bodySmall" color="textSecondary">
+                {step.description}
+              </Text>
+              <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
+                <Badge label={`${step.xpReward} XP`} tone="brand" />
+                {isDone ? (
+                  <Badge
+                    label={
+                      step.completedAt
+                        ? `Завершён ${formatShortDate(step.completedAt)}`
+                        : 'Завершён'
+                    }
+                    tone="success"
+                  />
+                ) : isLocked ? (
+                  <Badge label="Откроется после предыдущего этапа" tone="neutral" />
+                ) : (
+                  <Badge label="В работе" tone="info" showDot />
+                )}
+              </View>
+              <View style={[styles.actionRow, { gap: theme.spacing[8] }]}>
+                <Button
+                  testID={`roadmap-open-${step.id}`}
+                  label="Открыть модуль"
+                  variant="secondary"
+                  size="sm"
+                  disabled={isLocked}
+                  onPress={() => onOpen(step)}
+                />
+              </View>
+            </View>
+          ) : null}
+        </Card>
       </View>
     </View>
   );
@@ -246,22 +317,30 @@ export function CareerRoadmapScreen(): React.ReactElement {
   );
 
   const header = roadmap ? (
-    <View style={{ gap: theme.spacing[16], paddingBottom: theme.spacing[20] }}>
-      <View style={{ gap: theme.spacing[4] }}>
+    <View style={{ gap: theme.spacing[16], paddingBottom: theme.spacing[24] }}>
+      <Card variant="goal" padding={16}>
         <Text variant="caption" color="textSecondary">
-          Цель
+          Целевая траектория
         </Text>
-        <Text variant="title">{roadmap.currentGoalTitle}</Text>
-      </View>
-      <ProgressBar
-        testID="roadmap-progress"
-        label={`Выполнено ${roadmap.steps.filter((s) => s.status === 'COMPLETED').length} из ${roadmap.steps.length}`}
-        value={roadmap.completionPercent}
-        showValue
-      />
-      <Text variant="caption" color="textSecondary" tabular>
-        {`Получено ${calculateEarnedRoadmapXp(roadmap.steps)} XP`}
-      </Text>
+        <Text variant="title" style={{ marginTop: theme.spacing[4] }}>
+          {roadmap.currentGoalTitle}
+        </Text>
+        <ProgressBar
+          testID="roadmap-progress"
+          label={`Выполнено ${roadmap.steps.filter((s) => s.status === 'COMPLETED').length} из ${roadmap.steps.length}`}
+          value={roadmap.completionPercent}
+          showValue
+          style={{ marginTop: theme.spacing[16] }}
+        />
+        <Text
+          variant="caption"
+          color="textSecondary"
+          tabular
+          style={{ marginTop: theme.spacing[8] }}
+        >
+          {`Получено ${calculateEarnedRoadmapXp(roadmap.steps)} XP`}
+        </Text>
+      </Card>
       <FilterChips
         testID="roadmap-filter"
         options={FILTER_OPTIONS}
@@ -286,7 +365,7 @@ export function CareerRoadmapScreen(): React.ReactElement {
         <FlatList
           data={visibleSteps}
           keyExtractor={(item) => item.id}
-          ListHeaderComponent={header}
+          ListHeaderComponent={header ?? undefined}
           contentContainerStyle={{
             padding: theme.spacing[20],
             paddingBottom: theme.spacing[40],
@@ -305,6 +384,7 @@ export function CareerRoadmapScreen(): React.ReactElement {
               step={item}
               expanded={expandedId === item.id}
               busy={busyId === item.id}
+              isFirst={index === 0}
               isLast={index === visibleSteps.length - 1}
               onToggleExpand={handleExpand}
               onToggleComplete={handleToggleComplete}
@@ -322,11 +402,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
-  markerColumn: {
+  axisColumn: {
+    width: 24,
     alignItems: 'center',
-    paddingTop: 10,
   },
-  connector: {
+  topSegment: {
+    width: 2,
+    height: 24,
+  },
+  nodeDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activeNodeCore: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  bottomSegment: {
     flex: 1,
     width: 2,
   },

@@ -117,17 +117,19 @@ function QuestionBody({
   if (question.type === 'MULTI') {
     const selected = new Set(answer?.selectedOptionIds ?? []);
     return (
-      <View style={{ gap: theme.spacing[4] }}>
-        {options.map((option) => (
-          <Checkbox
-            key={option.id}
-            testID={`option-${option.id}`}
-            label={option.label}
-            checked={selected.has(option.id)}
-            onChange={(checked) => onToggle(option.id, checked)}
-          />
-        ))}
-      </View>
+      <Card padding={16}>
+        <View style={{ gap: theme.spacing[8] }}>
+          {options.map((option) => (
+            <Checkbox
+              key={option.id}
+              testID={`option-${option.id}`}
+              label={option.label}
+              checked={selected.has(option.id)}
+              onChange={(checked) => onToggle(option.id, checked)}
+            />
+          ))}
+        </View>
+      </Card>
     );
   }
 
@@ -265,7 +267,7 @@ function RunnerBody({ data, onSubmitted, onError, spacing }: RunnerBodyProps): R
   };
 
   return (
-    <View style={{ padding: spacing, gap: theme.spacing[20] }}>
+    <View style={{ padding: spacing, gap: theme.spacing[24] }}>
       <View style={{ gap: theme.spacing[8] }}>
         <View style={styles.counterRow}>
           <Text testID="question-counter" variant="label" color="textPrimary" tabular>
@@ -322,7 +324,7 @@ function RunnerBody({ data, onSubmitted, onError, spacing }: RunnerBodyProps): R
           label="Назад"
           variant="secondary"
           disabled={index === 0 || submitting}
-          leftIcon={<ChevronLeft size={18} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+          leftIcon={<ChevronLeft size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
           style={styles.navButton}
           onPress={() => void goTo(index - 1)}
         />
@@ -341,7 +343,7 @@ function RunnerBody({ data, onSubmitted, onError, spacing }: RunnerBodyProps): R
             label="Далее"
             disabled={!canProceed}
             rightIcon={
-              <ChevronRight size={18} color={theme.colors.textInverse} strokeWidth={1.75} />
+              <ChevronRight size={18} color={theme.colors.textInverse} strokeWidth={1.5} />
             }
             style={styles.navButton}
             onPress={() => void goTo(index + 1)}

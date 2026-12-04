@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Award, BookmarkCheck, CheckCircle2, TrendingUp } from 'lucide-react-native';
+import { BookmarkCheck, CheckCircle2, TrendingUp } from 'lucide-react-native';
 import { calculateAdmissionChance } from '@career-nav/domain';
 import type { AdmissionChanceBand, Specialty } from '@career-nav/shared-types';
 import {
@@ -11,7 +11,9 @@ import {
   Checkbox,
   Divider,
   ErrorState,
+  HubSwitcher,
   Input,
+  ListItem,
   OfflineState,
   ProgressBar,
   Screen,
@@ -29,7 +31,13 @@ import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
 import { formatRubles, getSpecialtyEnrichment } from './careerData';
 import { useCareerStore } from './careerStore';
-import { useSafeNavigation, useSafeRouteParams, useSafeToast } from './navigationHelpers';
+import {
+  CAREER_HUB_ITEMS,
+  navigateCareerHub,
+  useSafeNavigation,
+  useSafeRouteParams,
+  useSafeToast,
+} from './navigationHelpers';
 
 export type AdmissionCalculatorScreenProps = Partial<
   StudentCatalogScreenProps<'AdmissionCalculator'>
@@ -296,6 +304,23 @@ export function AdmissionCalculatorScreen({
         style={{ marginHorizontal: -theme.spacing[20] }}
       />
 
+      <View
+        style={{
+          marginHorizontal: -theme.spacing[20],
+          paddingVertical: theme.spacing[8],
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.border,
+        }}
+      >
+        <HubSwitcher
+          items={CAREER_HUB_ITEMS}
+          activeKey="AdmissionCalculator"
+          onSelect={(key) => navigateCareerHub(nav, key, 'AdmissionCalculator')}
+          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
+          testID="calculator-hub-switcher"
+        />
+      </View>
+
       <View style={{ paddingTop: theme.spacing[20], gap: theme.spacing[24] }}>
         <Select
           testID="calculator-specialty-select"
@@ -363,7 +388,6 @@ export function AdmissionCalculatorScreen({
 
         <Card variant="surface" padding={16}>
           <View style={[styles.sectionRow, { gap: theme.spacing[8] }]}>
-            <Award size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />
             <Text variant="title" color="textPrimary" style={styles.flexText}>
               Индивидуальные достижения
             </Text>
@@ -525,7 +549,7 @@ export function AdmissionCalculatorScreen({
                 <CheckCircle2
                   size={16}
                   color={theme.colors.brandBlue}
-                  strokeWidth={1.75}
+                  strokeWidth={1.5}
                   style={{ marginTop: theme.spacing[2] }}
                 />
                 <Text variant="bodySmall" color="textSecondary" style={styles.flexText}>
@@ -544,7 +568,7 @@ export function AdmissionCalculatorScreen({
               loading={isSaving}
               label="Сохранить расчёт"
               leftIcon={
-                <BookmarkCheck size={18} color={theme.colors.textInverse} strokeWidth={1.75} />
+                <BookmarkCheck size={18} color={theme.colors.textInverse} strokeWidth={1.5} />
               }
               onPress={() => {
                 void handleSaveCalculation();
@@ -555,9 +579,7 @@ export function AdmissionCalculatorScreen({
               variant="secondary"
               fullWidth
               label="Динамика баллов 2023–2026"
-              leftIcon={
-                <TrendingUp size={18} color={theme.colors.textPrimary} strokeWidth={1.75} />
-              }
+              leftIcon={<TrendingUp size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
               onPress={() =>
                 nav.navigate('AdmissionAnalytics', { specialtyId: selectedSpecialty.id })
               }
@@ -567,24 +589,25 @@ export function AdmissionCalculatorScreen({
         </Card>
 
         {savedCalculations.length > 0 ? (
-          <Card variant="subtle" padding={16} testID="saved-calculations-section">
-            <Text variant="label" color="textPrimary">
+          <View testID="saved-calculations-section">
+            <Text variant="label" color="textSecondary" style={{ marginBottom: theme.spacing[8] }}>
               Сохранённые расчёты ({savedCalculations.length})
             </Text>
-            <View style={{ marginTop: theme.spacing[8], gap: theme.spacing[8] }}>
-              {savedCalculations.map((item) => {
+            <Card padding={0}>
+              {savedCalculations.map((item, idx) => {
                 const savedBand = getBandPresentation(item.band);
                 return (
-                  <View key={item.specialtyId} style={[styles.savedRow, { gap: theme.spacing[8] }]}>
-                    <Text variant="bodySmall" color="textPrimary" style={styles.flexText} tabular>
-                      {item.specialtyCode} • {item.studentScore} б. (проходной {item.cutoffScore})
-                    </Text>
-                    <Badge label={savedBand.label} tone={savedBand.tone} />
-                  </View>
+                  <ListItem
+                    key={item.specialtyId}
+                    title={`${item.specialtyCode} · ${item.specialtyTitle}`}
+                    subtitle={`${item.studentScore} б. при проходном ${item.cutoffScore} б.`}
+                    trailing={<Badge label={savedBand.label} tone={savedBand.tone} />}
+                    bordered={idx < savedCalculations.length - 1}
+                  />
                 );
               })}
-            </View>
-          </Card>
+            </Card>
+          </View>
         ) : null}
       </View>
     </Screen>

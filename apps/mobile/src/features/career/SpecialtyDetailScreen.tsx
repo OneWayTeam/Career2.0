@@ -157,9 +157,9 @@ export function SpecialtyDetailScreen({
           <IconButton
             icon={
               <Bookmark
-                size={20}
+                size={18}
                 color={isFavorite ? theme.colors.primary : theme.colors.textPrimary}
-                strokeWidth={1.75}
+                strokeWidth={1.5}
               />
             }
             selected={isFavorite}
@@ -191,7 +191,7 @@ export function SpecialtyDetailScreen({
           <View
             style={[styles.instituteRow, { marginTop: theme.spacing[8], gap: theme.spacing[8] }]}
           >
-            <Building2 size={18} color={theme.colors.textSecondary} strokeWidth={1.75} />
+            <Building2 size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
             <Text variant="bodySmall" color="textSecondary" style={styles.flexText}>
               {specialty.instituteName}
             </Text>
@@ -205,9 +205,7 @@ export function SpecialtyDetailScreen({
             <Button
               variant="primary"
               label="Рассчитать шансы"
-              leftIcon={
-                <Calculator size={18} color={theme.colors.textInverse} strokeWidth={1.75} />
-              }
+              leftIcon={<Calculator size={18} color={theme.colors.textInverse} strokeWidth={1.5} />}
               onPress={() => nav.navigate('AdmissionCalculator', { specialtyId: specialty.id })}
               style={styles.primaryCta}
               testID="specialty-calculate-btn"
@@ -219,7 +217,7 @@ export function SpecialtyDetailScreen({
                 <Bookmark
                   size={18}
                   color={isFavorite ? theme.colors.textInverse : theme.colors.textPrimary}
-                  strokeWidth={1.75}
+                  strokeWidth={1.5}
                 />
               }
               onPress={handleToggleFavorite}
@@ -256,7 +254,7 @@ export function SpecialtyDetailScreen({
             variant="ghost"
             size="sm"
             label="Посмотреть динамику проходных баллов 2023–2026"
-            leftIcon={<TrendingUp size={16} color={theme.colors.textLink} strokeWidth={1.75} />}
+            leftIcon={<TrendingUp size={16} color={theme.colors.textLink} strokeWidth={1.5} />}
             onPress={() => nav.navigate('AdmissionAnalytics', { specialtyId: specialty.id })}
             testID="specialty-open-analytics-btn"
           />
@@ -273,7 +271,7 @@ export function SpecialtyDetailScreen({
                 key={exam}
                 title={exam}
                 subtitle={idx === 1 ? 'Предмет по выбору абитуриента' : 'Обязательный экзамен'}
-                leading={<BookOpen size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />}
+                leading={<BookOpen size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />}
                 bordered={idx < specialty.requiredExams.length - 1}
               />
             ))}
@@ -326,7 +324,7 @@ export function SpecialtyDetailScreen({
               <View key={prospect.role}>
                 {index > 0 ? <Divider spacing={12} /> : null}
                 <View style={[styles.prospectHeader, { gap: theme.spacing[8] }]}>
-                  <Briefcase size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />
+                  <Briefcase size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
                   <Text variant="label" color="textPrimary" style={styles.flexText}>
                     {prospect.role}
                   </Text>
@@ -349,7 +347,7 @@ export function SpecialtyDetailScreen({
                     },
                   ]}
                 >
-                  <GraduationCap size={14} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                  <GraduationCap size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
                   <Text variant="caption" color="textSecondary" style={styles.flexText}>
                     Партнёры: {prospect.employers}
                   </Text>

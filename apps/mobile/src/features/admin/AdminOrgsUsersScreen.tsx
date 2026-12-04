@@ -326,7 +326,7 @@ export function AdminOrgsUsersScreen(): React.ReactElement {
               <Card testID={`admin-org-card-${item.id}`} padding={16}>
                 <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
                   <View style={[styles.inlineRow, { gap: theme.spacing[8], flex: 1 }]}>
-                    <Building2 size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />
+                    <Building2 size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
                     <Text variant="title" color="textPrimary" numberOfLines={1} style={styles.flex}>
                       {item.shortName}
                     </Text>
@@ -364,7 +364,7 @@ export function AdminOrgsUsersScreen(): React.ReactElement {
                       { marginTop: theme.spacing[8], gap: theme.spacing[4] },
                     ]}
                   >
-                    <ShieldAlert size={14} color={theme.colors.error} strokeWidth={1.75} />
+                    <ShieldAlert size={16} color={theme.colors.error} strokeWidth={1.5} />
                     <Text variant="caption" color="error" style={styles.flex}>
                       {item.rejectionReason}
                     </Text>
@@ -385,7 +385,7 @@ export function AdminOrgsUsersScreen(): React.ReactElement {
                       label="Подтвердить"
                       loading={updatingOrgId === item.id}
                       leftIcon={
-                        <Check size={16} color={theme.colors.textInverse} strokeWidth={1.75} />
+                        <Check size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
                       }
                       onPress={() => void applyOrgDecision(item.id, 'APPROVED')}
                       style={styles.flex}
@@ -397,7 +397,7 @@ export function AdminOrgsUsersScreen(): React.ReactElement {
                     variant="secondary"
                     label={isApproved ? 'Отозвать статус' : 'Отклонить'}
                     loading={updatingOrgId === item.id}
-                    leftIcon={<X size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+                    leftIcon={<X size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
                     onPress={() => {
                       setRejectTarget(item);
                       setRejectError(null);

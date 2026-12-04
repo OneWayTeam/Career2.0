@@ -8,10 +8,13 @@ import {
   Card,
   EmptyState,
   FilterChips,
+  HeroBanner,
+  HubSwitcher,
   ProgressBar,
   Screen,
   SearchInput,
   Text,
+  TrialsArt,
 } from '@/components/ui';
 import { repositories } from '@/services/api';
 import { useTheme } from '@/theme';
@@ -21,7 +24,12 @@ import {
   getTrialStatusMeta,
   useAsyncResource,
 } from './shared';
-import { useResolvedEducationNav, type CoursesCatalogScreenProps } from './types';
+import {
+  EDUCATION_HUB_ITEMS,
+  useResolvedEducationNav,
+  type CoursesCatalogScreenProps,
+  type EducationHubKey,
+} from './types';
 
 type LevelFilter = 'ALL' | EducationStage;
 type CategoryFilter =
@@ -68,13 +76,36 @@ export function CoursesCatalogScreen({
 
   useEffect(() => navigation.addListener?.('focus', reload), [navigation, reload]);
 
+  const handleHubSelect = (key: EducationHubKey): void => {
+    if (key !== 'Courses') {
+      navigation.navigate(key);
+    }
+  };
+
   return (
     <Screen testID="courses-catalog-screen">
       <AppHeader
         title="Каталог курсов ГУАП"
         subtitle="Образовательные модули и практикумы"
-        onBack={() => navigation.goBack()}
+        onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
       />
+
+      <View
+        style={{
+          paddingVertical: theme.spacing[8],
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.border,
+        }}
+      >
+        <HubSwitcher
+          items={EDUCATION_HUB_ITEMS}
+          activeKey="Courses"
+          onSelect={handleHubSelect}
+          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
+          testID="courses-hub-switcher"
+        />
+      </View>
+
       <AsyncBoundary resource={resource} skeletonRows={4} testID="courses-catalog">
         {(courses) => (
           <CoursesCatalogBody
@@ -178,6 +209,20 @@ function CoursesCatalogBody({
       }}
       ListHeaderComponent={
         <View style={{ gap: theme.spacing[12], marginBottom: theme.spacing[4] }}>
+          <HeroBanner
+            tone="indigo"
+            eyebrow="Образовательная экосистема"
+            badge={
+              enrolledSummary.count > 0
+                ? `Активно: ${enrolledSummary.count}`
+                : `${courses.length} курсов`
+            }
+            title="Модули и практикумы ГУАП"
+            subtitle="Инженерная подготовка для школьников, студентов СПО и абитуриентов"
+            artwork={<TrialsArt width={102} height={86} />}
+            testID="courses-hero-banner"
+          />
+
           {enrolledSummary.count > 0 ? (
             <Card variant="subtle" padding={16} testID="enrolled-summary-card">
               <View style={{ gap: theme.spacing[8] }}>
@@ -262,20 +307,20 @@ function CoursesCatalogBody({
 
               <View style={[styles.metaRow, { gap: theme.spacing[16] }]}>
                 <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <BookOpen size={15} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                  <BookOpen size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
                   <Text variant="caption" color="textSecondary" tabular>
                     {item.lessonsCount} модулей
                   </Text>
                 </View>
                 <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <Clock size={15} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                  <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
                   <Text variant="caption" color="textSecondary" tabular>
                     {item.durationHours} ч
                   </Text>
                 </View>
                 {item.hasCertificate ? (
                   <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                    <Award size={15} color={theme.colors.brandBlue} strokeWidth={1.75} />
+                    <Award size={16} color={theme.colors.brandBlue} strokeWidth={1.5} />
                     <Text variant="caption" color="brandBlue">
                       Сертификат ГУАП
                     </Text>

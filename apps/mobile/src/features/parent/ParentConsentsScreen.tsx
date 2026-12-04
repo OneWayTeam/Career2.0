@@ -183,7 +183,7 @@ export function ParentConsentsScreen(): React.ReactElement {
             label="Привязать по коду"
             variant="ghost"
             size="sm"
-            leftIcon={<UserPlus size={16} color={theme.colors.textLink} strokeWidth={1.75} />}
+            leftIcon={<UserPlus size={16} color={theme.colors.textLink} strokeWidth={1.5} />}
             onPress={() => setLinkSheetOpen(true)}
           />
         }
@@ -206,12 +206,23 @@ export function ParentConsentsScreen(): React.ReactElement {
           contentContainerStyle={{
             padding: theme.spacing[20],
             paddingBottom: theme.spacing[40],
-            gap: theme.spacing[20],
+            gap: theme.spacing[24],
           }}
         >
           <Card variant="goal" padding={16} testID="parent-consents-summary">
             <View style={[styles.summaryRow, { gap: theme.spacing[12] }]}>
-              <ShieldCheck size={22} color={theme.colors.brandBlue} strokeWidth={1.75} />
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: theme.radii.md,
+                  backgroundColor: theme.colors.primarySubtle,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <ShieldCheck size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
+              </View>
               <View style={styles.flex}>
                 <Text variant="title">Реестр согласий законного представителя</Text>
                 <Text
@@ -220,7 +231,7 @@ export function ParentConsentsScreen(): React.ReactElement {
                   tabular
                   style={{ marginTop: theme.spacing[4] }}
                 >
-                  {`Действующих согласий: ${signedCount} из ${consents.length} • Привязано детей: ${children.length}`}
+                  {`Действующих согласий: ${signedCount} из ${consents.length} · Привязано детей: ${children.length}`}
                 </Text>
               </View>
             </View>
@@ -229,7 +240,7 @@ export function ParentConsentsScreen(): React.ReactElement {
               label="Привязать ребёнка по коду"
               variant="secondary"
               size="sm"
-              leftIcon={<UserPlus size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+              leftIcon={<UserPlus size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
               style={{ marginTop: theme.spacing[12], alignSelf: 'flex-start' }}
               onPress={() => setLinkSheetOpen(true)}
             />
@@ -307,7 +318,7 @@ export function ParentConsentsScreen(): React.ReactElement {
                         variant="ghost"
                         size="sm"
                         leftIcon={
-                          <FileText size={16} color={theme.colors.textLink} strokeWidth={1.75} />
+                          <FileText size={16} color={theme.colors.textLink} strokeWidth={1.5} />
                         }
                         onPress={() => setDetailConsent(consent)}
                       />
@@ -326,7 +337,7 @@ export function ParentConsentsScreen(): React.ReactElement {
         title="Отозвать обязательное согласие?"
         description={
           revokeMeta
-            ? `Отзыв документа «${revokeMeta.title}» ограничит передачу профиля компетенций и анкеты ребёнка в приёмную комиссию ГУАП до повторного подписания.`
+            ? `Отзыв документа «${revokeMeta.title}» ограничит передачу профиля компетенций и анкеты ребёнка в приёмную комиссию ГУАП до повторного подписания`
             : undefined
         }
         testID="consent-revoke-dialog"
@@ -351,7 +362,7 @@ export function ParentConsentsScreen(): React.ReactElement {
         <Input
           testID="consent-revoke-reason"
           label="Причина отзыва (необязательно)"
-          placeholder="Укажите основание для журнала 152-ФЗ"
+          placeholder="Основание отзыва"
           value={revokeReason}
           onChangeText={setRevokeReason}
           maxLength={200}

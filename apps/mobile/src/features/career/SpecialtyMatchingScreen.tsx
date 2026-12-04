@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Calculator, RotateCcw, SlidersHorizontal } from 'lucide-react-native';
+import { Calculator, RotateCcw } from 'lucide-react-native';
 import { calculateSpecialtyMatches } from '@career-nav/domain';
 import type { Specialty } from '@career-nav/shared-types';
 import {
@@ -11,6 +11,7 @@ import {
   Divider,
   ErrorState,
   FilterChips,
+  HubSwitcher,
   OfflineState,
   ProgressBar,
   Screen,
@@ -29,7 +30,7 @@ import {
   INTEREST_DOMAINS,
   type InterestWeightLevel,
 } from './careerData';
-import { useSafeNavigation } from './navigationHelpers';
+import { CAREER_HUB_ITEMS, navigateCareerHub, useSafeNavigation } from './navigationHelpers';
 
 export type SpecialtyMatchingScreenProps = Partial<StudentCatalogScreenProps<'SpecialtyCompare'>>;
 
@@ -179,18 +180,32 @@ export function SpecialtyMatchingScreen({
         style={{ marginHorizontal: -theme.spacing[20] }}
       />
 
+      <View
+        style={{
+          marginHorizontal: -theme.spacing[20],
+          paddingVertical: theme.spacing[8],
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.border,
+        }}
+      >
+        <HubSwitcher
+          items={CAREER_HUB_ITEMS}
+          activeKey="SpecialtyMatching"
+          onSelect={(key) => navigateCareerHub(nav, key, 'SpecialtyMatching')}
+          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
+          testID="matching-hub-switcher"
+        />
+      </View>
+
       <View style={{ paddingTop: theme.spacing[20], gap: theme.spacing[24] }}>
         <Card variant="goal" padding={16}>
-          <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-            <SlidersHorizontal size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />
-            <Text variant="title" color="textPrimary" style={styles.flexText}>
-              Приоритеты инженерных областей
-            </Text>
-          </View>
+          <Text variant="title" color="textPrimary">
+            Приоритеты инженерных областей
+          </Text>
 
           <Text variant="bodySmall" color="textSecondary" style={{ marginTop: theme.spacing[8] }}>
             Отметьте ключевые интересы и настройте их вес — рейтинг направлений ГУАП пересчитается
-            мгновенно.
+            мгновенно
           </Text>
 
           <View style={{ marginTop: theme.spacing[16] }}>
@@ -222,7 +237,7 @@ export function SpecialtyMatchingScreen({
               size="sm"
               variant="ghost"
               label="Сбросить веса по умолчанию"
-              leftIcon={<RotateCcw size={16} color={theme.colors.textLink} strokeWidth={1.75} />}
+              leftIcon={<RotateCcw size={16} color={theme.colors.textLink} strokeWidth={1.5} />}
               onPress={handleReset}
               testID="matching-reset-btn"
             />
@@ -296,7 +311,7 @@ export function SpecialtyMatchingScreen({
                     variant="secondary"
                     label="Проверить баллы ЕГЭ"
                     leftIcon={
-                      <Calculator size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />
+                      <Calculator size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
                     }
                     onPress={() =>
                       nav.navigate('AdmissionCalculator', { specialtyId: specialty.id })

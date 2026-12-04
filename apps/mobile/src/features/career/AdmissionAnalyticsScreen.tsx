@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Calculator, Target, TrendingUp, Users } from 'lucide-react-native';
+import { Calculator } from 'lucide-react-native';
 import type { EnrollmentRequest, Specialty, StudentProfile } from '@career-nav/shared-types';
 import {
   AppHeader,
@@ -10,9 +10,11 @@ import {
   Card,
   Divider,
   ErrorState,
+  HubSwitcher,
   OfflineState,
   ProgressBar,
   Screen,
+  SegmentedTabs,
   Select,
   Skeleton,
   StatTile,
@@ -26,7 +28,12 @@ import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
 import { getSpecialtyEnrichment } from './careerData';
 import { useCareerStore } from './careerStore';
-import { useSafeNavigation, useSafeRouteParams } from './navigationHelpers';
+import {
+  CAREER_HUB_ITEMS,
+  navigateCareerHub,
+  useSafeNavigation,
+  useSafeRouteParams,
+} from './navigationHelpers';
 
 export type AdmissionAnalyticsScreenProps = Partial<
   StudentCatalogScreenProps<'AdmissionAnalytics'>
@@ -180,7 +187,37 @@ export function AdmissionAnalyticsScreen({
         style={{ marginHorizontal: -theme.spacing[20] }}
       />
 
+      <View
+        style={{
+          marginHorizontal: -theme.spacing[20],
+          paddingVertical: theme.spacing[8],
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.border,
+        }}
+      >
+        <HubSwitcher
+          items={CAREER_HUB_ITEMS}
+          activeKey="Analytics"
+          onSelect={(key) => navigateCareerHub(nav, key, 'Analytics')}
+          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
+          testID="admission-analytics-hub-switcher"
+        />
+      </View>
+
       <View style={{ paddingTop: theme.spacing[20], gap: theme.spacing[24] }}>
+        <SegmentedTabs
+          testID="analytics-mode-tabs"
+          options={[
+            { value: 'admission', label: 'Приём и баллы' },
+            { value: 'career', label: 'Рынок труда СПб' },
+          ]}
+          value="admission"
+          onChange={(next) => {
+            if (next === 'career') {
+              nav.navigate('CareerAnalytics');
+            }
+          }}
+        />
         <Select
           testID="analytics-specialty-select"
           label="Целевое направление подготовки"
@@ -257,9 +294,7 @@ export function AdmissionAnalyticsScreen({
               size="sm"
               variant="primary"
               label="Уточнить расчёт в калькуляторе"
-              leftIcon={
-                <Calculator size={16} color={theme.colors.textInverse} strokeWidth={1.75} />
-              }
+              leftIcon={<Calculator size={16} color={theme.colors.textInverse} strokeWidth={1.5} />}
               onPress={() =>
                 nav.navigate('AdmissionCalculator', { specialtyId: selectedSpecialty.id })
               }
@@ -279,7 +314,6 @@ export function AdmissionAnalyticsScreen({
               value={`${enrichment.competitionPerSeat}`}
               delta="чел. / бюдж. место"
               deltaTone="warning"
-              icon={<Users size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />}
               style={styles.tileHalf}
               testID="analytics-competition-tile"
             />
@@ -288,7 +322,6 @@ export function AdmissionAnalyticsScreen({
               value={selectedSpecialty.budgetPlaces}
               delta={`Контракт: ${enrichment.contractPlaces} мест`}
               deltaTone="success"
-              icon={<Target size={18} color={theme.colors.success} strokeWidth={1.75} />}
               style={styles.tileHalf}
               testID="analytics-seats-tile"
             />
@@ -296,17 +329,19 @@ export function AdmissionAnalyticsScreen({
         </View>
 
         <Card variant="surface" padding={16}>
-          <View style={[styles.chartHeader, { gap: theme.spacing[8] }]}>
-            <TrendingUp size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />
-            <View style={styles.flexText}>
-              <Text variant="title" color="textPrimary">
-                Динамика проходного балла (2023–2026)
-              </Text>
-              <Text variant="caption" color="textSecondary" tabular>
-                Изменение за 4 года: {multiYearDelta >= 0 ? `+${multiYearDelta}` : multiYearDelta}{' '}
-                б. • Горизонтальная метка — ваш балл ({currentStudentScore})
-              </Text>
-            </View>
+          <View style={styles.flexText}>
+            <Text variant="title" color="textPrimary">
+              Динамика проходного балла (2023–2026)
+            </Text>
+            <Text
+              variant="caption"
+              color="textSecondary"
+              tabular
+              style={{ marginTop: theme.spacing[4] }}
+            >
+              Изменение за 4 года: {multiYearDelta >= 0 ? `+${multiYearDelta}` : multiYearDelta} б.
+              · Горизонтальная метка — ваш балл ({currentStudentScore})
+            </Text>
           </View>
 
           <View style={{ marginTop: theme.spacing[16] }}>

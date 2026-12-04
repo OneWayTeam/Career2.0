@@ -137,7 +137,7 @@ export function OrgStaffScreen(): React.ReactElement {
         <OrgAccessDenied
           testID="org-staff-access-denied"
           title="Управление штатом недоступно"
-          description="Назначение подролей сотрудников и выпуск инвайт-ссылок разрешены строго подроли «Администратор организации»."
+          description="Назначение подролей сотрудников и выпуск инвайт-ссылок разрешены подроли «Администратор организации»"
           requiredSubRole="ORG_ADMIN"
         />
       </Screen>
@@ -197,7 +197,7 @@ export function OrgStaffScreen(): React.ReactElement {
 
             <Card variant="subtle" padding={16} testID="org-staff-controls">
               <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
-                <Shield size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />
+                <Shield size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
                 <View style={styles.flex}>
                   <Text variant="label" color="textPrimary">
                     Приглашение нового сотрудника ГУАП
@@ -219,7 +219,7 @@ export function OrgStaffScreen(): React.ReactElement {
                   variant="primary"
                   label="Сгенерировать инвайт-ссылку"
                   loading={generatingInvite}
-                  leftIcon={<Link2 size={16} color={theme.colors.textInverse} strokeWidth={1.75} />}
+                  leftIcon={<Link2 size={16} color={theme.colors.textInverse} strokeWidth={1.5} />}
                   onPress={() => void handleCreateInvite()}
                 />
               </View>
@@ -297,7 +297,7 @@ export function OrgStaffScreen(): React.ReactElement {
                 size="sm"
                 variant="secondary"
                 label="Настроить подроли"
-                leftIcon={<UserCog size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+                leftIcon={<UserCog size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
                 onPress={() => handleOpenRoleEditor(item)}
               />
             </View>

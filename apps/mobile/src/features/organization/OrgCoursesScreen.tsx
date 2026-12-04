@@ -165,7 +165,7 @@ export function OrgCoursesScreen(): React.ReactElement {
         title: newTitle,
         shortDescription:
           newDescription.trim() ||
-          'Практический образовательный модуль для абитуриентов инженерных направлений ГУАП.',
+          'Практический образовательный модуль для абитуриентов инженерных направлений ГУАП',
         status: 'DRAFT',
       });
       if (coursesResource.data) {
@@ -248,7 +248,7 @@ export function OrgCoursesScreen(): React.ReactElement {
             {!canTogglePublish ? (
               <Card variant="subtle" padding={12} testID="org-courses-readonly-banner">
                 <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                  <Eye size={18} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                  <Eye size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
                   <Text variant="caption" color="textSecondary" style={styles.flex}>
                     Изменение статуса публикации доступно методисту и администратору организации
                   </Text>
@@ -261,7 +261,7 @@ export function OrgCoursesScreen(): React.ReactElement {
                 testID="org-courses-create-open"
                 label="Создать новую профпробу"
                 variant="secondary"
-                leftIcon={<Plus size={18} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+                leftIcon={<Plus size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
                 onPress={() => setCreateSheetOpen(true)}
               />
             ) : null}
@@ -316,13 +316,13 @@ export function OrgCoursesScreen(): React.ReactElement {
                 style={[styles.metaStrip, { marginTop: theme.spacing[12], gap: theme.spacing[16] }]}
               >
                 <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <BookOpen size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                  <BookOpen size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
                   <Text variant="caption" color="textSecondary" tabular>
                     {`${item.lessonsCount} ур.`}
                   </Text>
                 </View>
                 <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                  <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
                   <Text variant="caption" color="textSecondary" tabular>
                     {`${item.durationHours} ч`}
                   </Text>

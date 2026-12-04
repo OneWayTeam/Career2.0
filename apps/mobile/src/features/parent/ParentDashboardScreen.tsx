@@ -1,14 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import {
-  Bell,
-  BookOpen,
-  Compass,
-  FileCheck2,
-  FileText,
-  GraduationCap,
-  UserPlus,
-} from 'lucide-react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Bell, FileText, ShieldCheck, TrendingUp, UserPlus } from 'lucide-react-native';
 import { getNextActiveRoadmapStep } from '@career-nav/domain';
 import type {
   CareerRoadmap,
@@ -25,13 +17,17 @@ import {
   Button,
   Card,
   EmptyState,
+  HeroBanner,
   IconButton,
   ListItem,
   ProgressBar,
   ProgressRing,
+  QuickActionGrid,
   Screen,
   StatTile,
   Text,
+  TrajectoryArt,
+  type QuickActionItem,
 } from '@/components/ui';
 import { ru } from '@/localization';
 import { repositories } from '@/services/api';
@@ -163,6 +159,54 @@ export function ParentDashboardScreen(): React.ReactElement {
     [snapshot],
   );
 
+  const quickActions = useMemo<QuickActionItem[]>(() => {
+    const childId = activeChild?.studentId;
+    return [
+      {
+        key: 'progress',
+        label: 'Прогресс',
+        icon: TrendingUp,
+        tone: 'emerald',
+        testID: 'parent-quick-progress',
+        onPress: () =>
+          nav.navigate('ParentProgressTab', {
+            screen: 'Progress',
+            params: childId ? { childId } : undefined,
+          }),
+      },
+      {
+        key: 'reports',
+        label: 'Отчёты',
+        icon: FileText,
+        tone: 'cobalt',
+        testID: 'parent-quick-reports',
+        onPress: () =>
+          nav.navigate('ParentProgressTab', {
+            screen: 'Reports',
+            params: childId ? { childId } : undefined,
+          }),
+      },
+      {
+        key: 'consents',
+        label: 'Согласия',
+        icon: ShieldCheck,
+        tone: 'indigo',
+        badgeText: pendingConsentsCount > 0 ? String(pendingConsentsCount) : undefined,
+        testID: 'parent-quick-consents',
+        onPress: () => nav.navigate('ParentConsentsTab', { screen: 'Consents' }),
+      },
+      {
+        key: 'notifications',
+        label: 'Уведомления',
+        icon: Bell,
+        tone: 'raspberry',
+        badgeText: unreadCount > 0 ? String(unreadCount) : undefined,
+        testID: 'parent-quick-notifications',
+        onPress: () => nav.navigate('ParentMoreTab', { screen: 'Notifications' }),
+      },
+    ];
+  }, [activeChild?.studentId, nav, pendingConsentsCount, unreadCount]);
+
   return (
     <Screen edges={['top', 'left', 'right']} testID="parent-dashboard-screen">
       <AppHeader
@@ -174,7 +218,7 @@ export function ParentDashboardScreen(): React.ReactElement {
             accessibilityLabel={
               unreadCount > 0 ? `Уведомления, непрочитанных: ${unreadCount}` : 'Уведомления'
             }
-            icon={<Bell size={22} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+            icon={<Bell size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
             badgeDot={unreadCount > 0}
             onPress={() => nav.navigate('ParentMoreTab', { screen: 'Notifications' })}
           />
@@ -200,7 +244,7 @@ export function ParentDashboardScreen(): React.ReactElement {
             description="Введите персональный код доступа из профиля ребёнка (например, GUAP26), чтобы видеть маршрут поступления в ГУАП и управлять согласиями 152-ФЗ"
             actionLabel="Привязать ребёнка"
             onAction={() => setLinkSheetOpen(true)}
-            icon={<UserPlus size={24} color={theme.colors.brandBlue} strokeWidth={1.75} />}
+            icon={<UserPlus size={20} color={theme.colors.brandBlue} strokeWidth={1.5} />}
           />
         </View>
       ) : null}
@@ -211,7 +255,7 @@ export function ParentDashboardScreen(): React.ReactElement {
           contentContainerStyle={{
             padding: theme.spacing[20],
             paddingBottom: theme.spacing[40],
-            gap: theme.spacing[24],
+            gap: theme.spacing[20],
           }}
         >
           <ChildSwitcherBar
@@ -223,125 +267,111 @@ export function ParentDashboardScreen(): React.ReactElement {
             addTestID="parent-link-child-open"
           />
 
-          <Card variant="goal" padding={20} testID="parent-child-goal-card">
-            <View style={[styles.goalHeader, { gap: theme.spacing[16] }]}>
-              <View style={styles.flex}>
-                <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
-                  <Badge label={ru.educationStages[snapshot.profile.educationStage]} tone="brand" />
-                  <Badge label={snapshot.profile.gradeOrCourse} tone="neutral" />
-                </View>
-                <Text
-                  variant="section"
-                  style={{ marginTop: theme.spacing[12] }}
-                  testID="parent-active-child-name"
-                >
-                  {activeChild.studentName}
-                </Text>
-                <Text
-                  variant="bodySmall"
-                  color="textSecondary"
-                  style={{ marginTop: theme.spacing[4] }}
-                  testID="parent-active-child-goal"
-                >
-                  {snapshot.goalSpecialty
-                    ? `${snapshot.goalSpecialty.code} ${snapshot.goalSpecialty.title}`
-                    : snapshot.roadmap.currentGoalTitle}
-                </Text>
-                {snapshot.goalSpecialty ? (
-                  <Text
-                    variant="caption"
-                    color="textSecondary"
-                    style={{ marginTop: theme.spacing[4] }}
-                  >
-                    {snapshot.goalSpecialty.instituteName}
-                  </Text>
-                ) : null}
-              </View>
-
-              <View style={styles.ringColumn}>
-                <ProgressRing
-                  testID="parent-roadmap-ring"
-                  value={snapshot.roadmap.completionPercent}
-                  size={72}
-                  label="Прогресс маршрута ребёнка"
-                />
-                <Text
-                  variant="caption"
-                  color="textSecondary"
-                  style={{ marginTop: theme.spacing[4] }}
-                >
-                  маршрут
-                </Text>
-              </View>
-            </View>
-
-            {snapshot.goalSpecialty ? (
-              <View
-                style={[
-                  styles.readinessBar,
-                  {
-                    marginTop: theme.spacing[16],
-                    paddingTop: theme.spacing[12],
-                    borderTopWidth: 1,
-                    borderTopColor: theme.colors.border,
-                    gap: theme.spacing[12],
-                  },
-                ]}
-              >
+          <HeroBanner
+            tone="emerald"
+            eyebrow={`${ru.educationStages[snapshot.profile.educationStage]} · ${snapshot.profile.gradeOrCourse}`}
+            badge={`Маршрут ${snapshot.roadmap.completionPercent}%`}
+            title="Траектория поступления ГУАП"
+            subtitle={snapshot.goalSpecialty ? snapshot.goalSpecialty.instituteName : undefined}
+            artwork={<TrajectoryArt width={98} height={84} />}
+            testID="parent-child-goal-card"
+          >
+            <View style={styles.frostedChildCard}>
+              <View style={[styles.goalHeader, { gap: theme.spacing[12] }]}>
                 <View style={styles.flex}>
-                  <Text variant="caption" color="textSecondary">
-                    Готовность по баллам к ориентиру приёма
+                  <Text
+                    variant="title"
+                    style={styles.heroWhiteText}
+                    testID="parent-active-child-name"
+                  >
+                    {activeChild.studentName}
                   </Text>
-                  <Text variant="bodySmall" tabular style={{ marginTop: theme.spacing[2] }}>
-                    {`Текущий ориентир ${snapshot.profile.gpaOrExamScore} из ${snapshot.goalSpecialty.cutoffScoreLastYear} б.`}
+                  <Text
+                    variant="bodySmall"
+                    style={[styles.heroMutedText, { marginTop: theme.spacing[4] }]}
+                    testID="parent-active-child-goal"
+                  >
+                    {snapshot.goalSpecialty
+                      ? `${snapshot.goalSpecialty.code} ${snapshot.goalSpecialty.title}`
+                      : snapshot.roadmap.currentGoalTitle}
                   </Text>
                 </View>
-                <Badge
-                  testID="parent-readiness-badge"
-                  label={`${calculateReadiness(
-                    snapshot.profile.gpaOrExamScore,
-                    snapshot.goalSpecialty.cutoffScoreLastYear,
-                  )}%`}
-                  tone={
-                    snapshot.profile.gpaOrExamScore >= snapshot.goalSpecialty.cutoffScoreLastYear
-                      ? 'success'
-                      : 'warning'
-                  }
-                />
-              </View>
-            ) : null}
 
-            <View
-              style={[styles.cardActions, { gap: theme.spacing[8], marginTop: theme.spacing[16] }]}
-            >
-              <Button
-                testID="parent-open-progress"
-                label="Детали прогресса"
-                size="sm"
-                onPress={() =>
-                  nav.navigate('ParentProgressTab', {
-                    screen: 'Diagnostics',
-                    params: { childId: activeChild.studentId },
-                  })
-                }
-              />
-              <Button
-                testID="parent-open-reports"
-                label="Сводный отчёт"
-                variant="secondary"
-                size="sm"
-                leftIcon={
-                  <FileText size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />
-                }
-                onPress={() =>
-                  nav.navigate('ParentProgressTab', {
-                    screen: 'Reports',
-                    params: { childId: activeChild.studentId },
-                  })
-                }
-              />
+                <View style={styles.ringBadgeWrap}>
+                  <ProgressRing
+                    testID="parent-roadmap-ring"
+                    value={snapshot.roadmap.completionPercent}
+                    size={64}
+                    label="Прогресс маршрута ребёнка"
+                  />
+                </View>
+              </View>
+
+              {snapshot.goalSpecialty ? (
+                <View style={styles.readinessBar}>
+                  <Text variant="micro" style={styles.heroMutedText} tabular>
+                    {`Ориентир ${snapshot.profile.gpaOrExamScore} из ${snapshot.goalSpecialty.cutoffScoreLastYear} б.`}
+                  </Text>
+                  <Badge
+                    testID="parent-readiness-badge"
+                    label={`${calculateReadiness(
+                      snapshot.profile.gpaOrExamScore,
+                      snapshot.goalSpecialty.cutoffScoreLastYear,
+                    )}%`}
+                    tone={
+                      snapshot.profile.gpaOrExamScore >= snapshot.goalSpecialty.cutoffScoreLastYear
+                        ? 'success'
+                        : 'warning'
+                    }
+                  />
+                </View>
+              ) : null}
+
+              <View style={[styles.cardActions, { gap: theme.spacing[8] }]}>
+                <Pressable
+                  testID="parent-open-progress"
+                  accessibilityRole="button"
+                  accessibilityLabel="Детали прогресса"
+                  onPress={() =>
+                    nav.navigate('ParentProgressTab', {
+                      screen: 'Diagnostics',
+                      params: { childId: activeChild.studentId },
+                    })
+                  }
+                  style={({ pressed }) => [styles.heroWhitePill, { opacity: pressed ? 0.88 : 1 }]}
+                >
+                  <Text variant="label" style={styles.heroEmeraldText}>
+                    Детали прогресса
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  testID="parent-open-reports"
+                  accessibilityRole="button"
+                  accessibilityLabel="Сводный отчёт"
+                  onPress={() =>
+                    nav.navigate('ParentProgressTab', {
+                      screen: 'Reports',
+                      params: { childId: activeChild.studentId },
+                    })
+                  }
+                  style={({ pressed }) => [styles.heroGlassPill, { opacity: pressed ? 0.82 : 1 }]}
+                >
+                  <FileText size={15} color="#FFFFFF" strokeWidth={1.8} />
+                  <Text variant="label" style={styles.heroWhiteText}>
+                    Сводный отчёт
+                  </Text>
+                </Pressable>
+              </View>
             </View>
-          </Card>
+          </HeroBanner>
+
+          <View style={{ gap: theme.spacing[12] }}>
+            <Text variant="label" color="textPrimary">
+              Быстрые разделы
+            </Text>
+            <QuickActionGrid columns={4} items={quickActions} testID="parent-quick-grid" />
+          </View>
 
           <View style={[styles.statsRow, { gap: theme.spacing[12] }]}>
             <StatTile
@@ -349,9 +379,6 @@ export function ParentDashboardScreen(): React.ReactElement {
               label="Баллы ученика"
               value={snapshot.profile.gpaOrExamScore}
               delta={`Уровень траектории ${snapshot.profile.level}`}
-              icon={
-                <GraduationCap size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
-              }
               style={styles.flex}
             />
             <StatTile
@@ -364,17 +391,13 @@ export function ParentDashboardScreen(): React.ReactElement {
                   : 'Все актуальны'
               }
               deltaTone={pendingConsentsCount > 0 ? 'warning' : 'success'}
-              icon={<FileCheck2 size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />}
               style={styles.flex}
             />
           </View>
 
           <View style={{ gap: theme.spacing[8] }}>
             <View style={styles.sectionHeader}>
-              <View style={[styles.sectionTitleRow, { gap: theme.spacing[8] }]}>
-                <Compass size={18} color={theme.colors.textSecondary} strokeWidth={1.75} />
-                <Text variant="title">Итоги диагностики</Text>
-              </View>
+              <Text variant="title">Итоги диагностики</Text>
               <Button
                 testID="parent-diagnostic-more"
                 label="Компетенции"
@@ -431,10 +454,7 @@ export function ParentDashboardScreen(): React.ReactElement {
 
           <View style={{ gap: theme.spacing[8] }}>
             <View style={styles.sectionHeader}>
-              <View style={[styles.sectionTitleRow, { gap: theme.spacing[8] }]}>
-                <BookOpen size={18} color={theme.colors.textSecondary} strokeWidth={1.75} />
-                <Text variant="title">Активные профпробы</Text>
-              </View>
+              <Text variant="title">Активные профпробы</Text>
               <Button
                 testID="parent-trials-more"
                 label="Все пробы"
@@ -450,21 +470,13 @@ export function ParentDashboardScreen(): React.ReactElement {
             </View>
 
             {activeTrials.length > 0 ? (
-              <View
-                testID="parent-trials-summary"
-                style={{
-                  borderRadius: theme.radii.lg,
-                  borderWidth: 1,
-                  borderColor: theme.colors.border,
-                  overflow: 'hidden',
-                }}
-              >
+              <Card padding={0} testID="parent-trials-summary">
                 {activeTrials.map((trial, index) => (
                   <ListItem
                     key={trial.id}
                     testID={`parent-dashboard-trial-${trial.id}`}
                     title={trial.title}
-                    subtitle={`${trial.organizationName} • Прогресс ${trial.progressPercent}%`}
+                    subtitle={`${trial.organizationName} · Прогресс ${trial.progressPercent}%`}
                     trailing={
                       <Badge
                         label={trial.studentStatus === 'COMPLETED' ? 'Завершена' : 'В процессе'}
@@ -481,7 +493,7 @@ export function ParentDashboardScreen(): React.ReactElement {
                     }
                   />
                 ))}
-              </View>
+              </Card>
             ) : (
               <Card variant="subtle" padding={16} testID="parent-trials-empty">
                 <Text variant="bodySmall" color="textSecondary">
@@ -508,17 +520,59 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
+  frostedChildCard: {
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    gap: 12,
+  },
   goalHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  ringColumn: {
     alignItems: 'center',
+  },
+  ringBadgeWrap: {
+    padding: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
   },
   readinessBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  heroWhiteText: {
+    color: '#FFFFFF',
+  },
+  heroMutedText: {
+    color: 'rgba(255, 255, 255, 0.84)',
+  },
+  heroWhitePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  heroEmeraldText: {
+    color: '#0D7A4E',
+  },
+  heroGlassPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
   },
   badgeRow: {
     flexDirection: 'row',
@@ -536,9 +590,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  sectionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
 });

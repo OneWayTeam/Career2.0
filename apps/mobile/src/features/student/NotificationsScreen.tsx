@@ -1,8 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { BookOpen, GraduationCap, Info, Users } from 'lucide-react-native';
 import type { AppNotification, NotificationCategory } from '@career-nav/shared-types';
-import { AppHeader, Button, EmptyState, FilterChips, Screen, Text } from '@/components/ui';
+import { AppHeader, Button, Card, EmptyState, FilterChips, Screen, Text } from '@/components/ui';
 import { repositories } from '@/services/api';
 import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
@@ -35,24 +35,37 @@ const CATEGORY_LABELS: Record<NotificationCategory, string> = {
 
 function CategoryIcon({ category }: { category: NotificationCategory }): React.ReactElement {
   const { theme } = useTheme();
-  const props = { size: 20, color: theme.colors.textSecondary, strokeWidth: 1.75 };
-  switch (category) {
-    case 'LEARNING':
-      return <BookOpen {...props} />;
-    case 'ADMISSION':
-      return <GraduationCap {...props} />;
-    case 'PARENT_CONSENT':
-      return <Users {...props} />;
-    case 'SYSTEM':
-      return <Info {...props} />;
-  }
+  const props = { size: 18, color: theme.colors.textSecondary, strokeWidth: 1.5 };
+  return (
+    <View
+      style={[
+        styles.iconBox,
+        {
+          backgroundColor: theme.colors.surfaceSubtle,
+          borderRadius: theme.radii.md,
+        },
+      ]}
+    >
+      {category === 'LEARNING' ? (
+        <BookOpen {...props} />
+      ) : category === 'ADMISSION' ? (
+        <GraduationCap {...props} />
+      ) : category === 'PARENT_CONSENT' ? (
+        <Users {...props} />
+      ) : (
+        <Info {...props} />
+      )}
+    </View>
+  );
 }
 
 const NotificationRow = React.memo(function NotificationRow({
   item,
+  bordered,
   onPress,
 }: {
   item: AppNotification;
+  bordered: boolean;
   onPress: (item: AppNotification) => void;
 }): React.ReactElement {
   const { theme } = useTheme();
@@ -70,28 +83,30 @@ const NotificationRow = React.memo(function NotificationRow({
           minHeight: theme.touchTargets.buttonMinHeight,
           gap: theme.spacing[12],
           paddingVertical: theme.spacing[16],
-          paddingHorizontal: theme.spacing[20],
-          borderBottomWidth: StyleSheet.hairlineWidth,
+          paddingHorizontal: theme.spacing[16],
+          borderBottomWidth: bordered ? StyleSheet.hairlineWidth : 0,
           borderBottomColor: theme.colors.border,
           backgroundColor: pressed
             ? theme.colors.secondaryPressed
             : unread
               ? theme.colors.primarySubtle
-              : theme.colors.surface,
+              : 'transparent',
         },
       ]}
     >
-      <View style={styles.dotColumn}>
-        {unread ? (
-          <View
-            testID={`notification-dot-${item.id}`}
-            style={[styles.dot, { backgroundColor: theme.colors.accent }]}
-          />
-        ) : null}
-      </View>
       <CategoryIcon category={item.category} />
       <View style={styles.flex}>
-        <Text variant="label">{item.title}</Text>
+        <View style={[styles.titleRow, { gap: theme.spacing[8] }]}>
+          <Text variant="label" style={styles.flex}>
+            {item.title}
+          </Text>
+          {unread ? (
+            <View
+              testID={`notification-dot-${item.id}`}
+              style={[styles.dot, { backgroundColor: theme.colors.accent }]}
+            />
+          ) : null}
+        </View>
         <Text variant="bodySmall" color="textSecondary" style={{ marginTop: theme.spacing[2] }}>
           {item.body}
         </Text>
@@ -181,42 +196,53 @@ export function NotificationsScreen(): React.ReactElement {
         />
       ) : null}
       {resource.status === 'ready' ? (
-        <FlatList
-          data={visible}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <NotificationRow item={item} onPress={handlePress} />}
-          contentContainerStyle={{ paddingBottom: theme.spacing[40] }}
-          ListHeaderComponent={
-            <View style={[styles.toolbar, { padding: theme.spacing[20], gap: theme.spacing[12] }]}>
-              <FilterChips
-                testID="notifications-filter"
-                options={options}
-                selected={[filter]}
-                onToggle={(value) => setFilter(value)}
-                style={styles.flex}
-              />
-              <Button
-                testID="notifications-read-all"
-                label="Прочитать все"
-                variant="ghost"
-                size="sm"
-                disabled={unreadCount === 0}
-                onPress={handleReadAll}
-              />
-            </View>
-          }
-          ListEmptyComponent={
-            <View style={{ paddingHorizontal: theme.spacing[20] }}>
-              <EmptyState
-                testID="notifications-empty"
-                title={filter === 'unread' ? 'Непрочитанных нет' : 'Уведомлений пока нет'}
-                description="Новые сообщения о проверках, поступлении и обучении появятся здесь"
-                actionLabel={filter === 'unread' ? 'Показать все' : undefined}
-                onAction={filter === 'unread' ? () => setFilter('all') : undefined}
-              />
-            </View>
-          }
-        />
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            padding: theme.spacing[20],
+            paddingBottom: theme.spacing[40],
+            gap: theme.spacing[16],
+          }}
+        >
+          <View style={[styles.toolbar, { gap: theme.spacing[12] }]}>
+            <FilterChips
+              testID="notifications-filter"
+              options={options}
+              selected={[filter]}
+              onToggle={(value) => setFilter(value)}
+              style={styles.flex}
+            />
+            <Button
+              testID="notifications-read-all"
+              label="Прочитать все"
+              variant="ghost"
+              size="sm"
+              disabled={unreadCount === 0}
+              onPress={handleReadAll}
+            />
+          </View>
+
+          {visible.length === 0 ? (
+            <EmptyState
+              testID="notifications-empty"
+              title={filter === 'unread' ? 'Непрочитанных нет' : 'Уведомлений пока нет'}
+              description="Новые сообщения о проверках, поступлении и обучении появятся здесь"
+              actionLabel={filter === 'unread' ? 'Показать все' : undefined}
+              onAction={filter === 'unread' ? () => setFilter('all') : undefined}
+            />
+          ) : (
+            <Card padding={0}>
+              {visible.map((item, index) => (
+                <NotificationRow
+                  key={item.id}
+                  item={item}
+                  bordered={index < visible.length - 1}
+                  onPress={handlePress}
+                />
+              ))}
+            </Card>
+          )}
+        </ScrollView>
       ) : null}
     </Screen>
   );
@@ -230,9 +256,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
-  dotColumn: {
-    width: 8,
-    paddingTop: 6,
+  iconBox: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   dot: {
     width: 8,

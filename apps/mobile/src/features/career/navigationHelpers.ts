@@ -1,11 +1,37 @@
 import { useCallback } from 'react';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { useToast, type ToastOptions } from '@/components/ui';
+import { useToast, type HubSwitcherItem, type ToastOptions } from '@/components/ui';
 
 export interface SafeNavigationHandle {
   navigate: (routeName: string, params?: Record<string, unknown>) => void;
   goBack: () => void;
   canGoBack: () => boolean;
+}
+
+export type CareerHubKey =
+  'Specialties' | 'AdmissionCalculator' | 'Vacancies' | 'SpecialtyMatching' | 'Analytics';
+
+export const CAREER_HUB_ITEMS: readonly HubSwitcherItem<CareerHubKey>[] = [
+  { key: 'Specialties', label: 'Специальности' },
+  { key: 'AdmissionCalculator', label: 'Калькулятор' },
+  { key: 'Vacancies', label: 'Вакансии' },
+  { key: 'SpecialtyMatching', label: 'Подбор' },
+  { key: 'Analytics', label: 'Аналитика' },
+];
+
+export function navigateCareerHub(
+  nav: SafeNavigationHandle,
+  key: CareerHubKey,
+  currentKey?: CareerHubKey,
+): void {
+  if (key === currentKey) {
+    return;
+  }
+  if (key === 'Analytics') {
+    nav.navigate('AdmissionAnalytics');
+    return;
+  }
+  nav.navigate(key);
 }
 
 interface RawNavLike {
@@ -20,16 +46,17 @@ const CATALOG_ROUTES = new Set([
   'Specialties',
   'SpecialtyDetail',
   'SpecialtyCompare',
+  'SpecialtyMatching',
   'AdmissionCalculator',
   'AdmissionAnalytics',
+  'CareerAnalytics',
+  'Vacancies',
+  'VacancyDetail',
   'EnrollmentFlow',
 ]);
 
 const MORE_ROUTES = new Set([
   'MoreMenu',
-  'CareerAnalytics',
-  'Vacancies',
-  'VacancyDetail',
   'SavedVacancies',
   'Achievements',
   'Notifications',
@@ -37,8 +64,18 @@ const MORE_ROUTES = new Set([
   'Settings',
 ]);
 
-const TRIALS_ROUTES = new Set(['Trials', 'TrialDetail', 'Courses', 'CourseDetail']);
-const ROADMAP_ROUTES = new Set(['Dashboard', 'Roadmap', 'Diagnostics', 'DiagnosticResults']);
+const TRIALS_ROUTES = new Set([
+  'Trials',
+  'TrialDetail',
+  'Courses',
+  'CourseDetail',
+  'Diagnostics',
+  'DiagnosticRunner',
+  'DiagnosticResults',
+  'Skills',
+]);
+
+const ROADMAP_ROUTES = new Set(['Dashboard', 'Roadmap']);
 
 export function useSafeNavigation(propNavigation?: unknown): SafeNavigationHandle {
   let contextNav: RawNavLike | null = null;

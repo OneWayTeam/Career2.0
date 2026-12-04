@@ -218,7 +218,7 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
       <Screen testID="org-groups-screen">
         <OrgAccessDenied
           testID="org-groups-access-denied"
-          description="Раздел учебных групп и прогресса учеников доступен куратору учебных групп и администратору организации."
+          description="Раздел учебных групп и прогресса учеников доступен куратору учебных групп и администратору организации"
           requiredSubRole="CURATOR"
         />
       </Screen>
@@ -290,7 +290,7 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
                       { backgroundColor: theme.colors.surface, borderRadius: theme.radii.md },
                     ]}
                   >
-                    <Users size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />
+                    <Users size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
                   </View>
                   <View style={styles.flex}>
                     <Text variant="label" color="textPrimary">
@@ -326,7 +326,7 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
                       label="Обновить код"
                       loading={regeneratingGroupId === selectedGroupObj.id}
                       leftIcon={
-                        <RefreshCw size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />
+                        <RefreshCw size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
                       }
                       onPress={() => void handleRegenerateInvite(selectedGroupObj.id)}
                     />
@@ -418,7 +418,7 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
               testID="org-student-save-note"
               label="Сохранить заметку куратора"
               fullWidth
-              leftIcon={<UserCheck size={18} color={theme.colors.textInverse} strokeWidth={1.75} />}
+              leftIcon={<UserCheck size={18} color={theme.colors.textInverse} strokeWidth={1.5} />}
               onPress={handleSaveNote}
             />
           ) : (
@@ -511,8 +511,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   groupIcon: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },

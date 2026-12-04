@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { BarChart3, Briefcase, Cpu, TrendingUp } from 'lucide-react-native';
+import { Briefcase } from 'lucide-react-native';
 import type { CareerMarketOverview, Specialty } from '@career-nav/shared-types';
 import {
   AppHeader,
@@ -10,9 +10,11 @@ import {
   Card,
   Divider,
   ErrorState,
+  HubSwitcher,
   OfflineState,
   ProgressBar,
   Screen,
+  SegmentedTabs,
   Skeleton,
   StatTile,
   Text,
@@ -23,7 +25,7 @@ import { normalizeError, repositories } from '@/services/api';
 import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
 import { formatRubles } from './careerData';
-import { useSafeNavigation } from './navigationHelpers';
+import { CAREER_HUB_ITEMS, navigateCareerHub, useSafeNavigation } from './navigationHelpers';
 
 export type CareerAnalyticsScreenProps = Partial<StudentMoreScreenProps<'CareerAnalytics'>>;
 
@@ -176,14 +178,43 @@ export function CareerAnalyticsScreen({
         style={{ marginHorizontal: -theme.spacing[20] }}
       />
 
+      <View
+        style={{
+          marginHorizontal: -theme.spacing[20],
+          paddingVertical: theme.spacing[8],
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.border,
+        }}
+      >
+        <HubSwitcher
+          items={CAREER_HUB_ITEMS}
+          activeKey="Analytics"
+          onSelect={(key) => navigateCareerHub(nav, key)}
+          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
+          testID="career-analytics-hub-switcher"
+        />
+      </View>
+
       <View style={{ paddingTop: theme.spacing[20], gap: theme.spacing[24] }}>
+        <SegmentedTabs
+          testID="career-analytics-mode-tabs"
+          options={[
+            { value: 'admission', label: 'Приём и баллы' },
+            { value: 'career', label: 'Рынок труда СПб' },
+          ]}
+          value="career"
+          onChange={(next) => {
+            if (next === 'admission') {
+              nav.navigate('AdmissionAnalytics');
+            }
+          }}
+        />
         <View style={[styles.tilesRow, { gap: theme.spacing[12] }]}>
           <StatTile
             label="Открытых вакансий СПб"
             value={totalOpenVacancies}
             delta="инженерный и ИТ-сектор"
             deltaTone="neutral"
-            icon={<Briefcase size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />}
             style={styles.tileHalf}
             testID="market-vacancies-tile"
           />
@@ -192,23 +223,19 @@ export function CareerAnalyticsScreen({
             value={`+${avgGrowth}%`}
             delta="по партнёрским трекам ГУАП"
             deltaTone="success"
-            icon={<TrendingUp size={18} color={theme.colors.success} strokeWidth={1.75} />}
             style={styles.tileHalf}
             testID="market-growth-tile"
           />
         </View>
 
         <Card variant="surface" padding={16}>
-          <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-            <BarChart3 size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />
-            <View style={styles.flexText}>
-              <Text variant="title" color="textPrimary">
-                Стартовые зарплаты по направлениям ГУАП
-              </Text>
-              <Text variant="caption" color="textSecondary">
-                Полоса — старт Junior, вертикальная засечка — ориентир через 1.5–2 года
-              </Text>
-            </View>
+          <View style={styles.flexText}>
+            <Text variant="title" color="textPrimary">
+              Стартовые зарплаты по направлениям ГУАП
+            </Text>
+            <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
+              Полоса — старт Junior, вертикальная засечка — ориентир через 1.5–2 года
+            </Text>
           </View>
 
           <View style={{ marginTop: theme.spacing[16] }}>
@@ -283,12 +310,9 @@ export function CareerAnalyticsScreen({
         </View>
 
         <Card variant="goal" padding={16} testID="skill-demand-card">
-          <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-            <Cpu size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />
-            <Text variant="title" color="textPrimary" style={styles.flexText}>
-              Востребованность компетенций у работодателей
-            </Text>
-          </View>
+          <Text variant="title" color="textPrimary">
+            Востребованность компетенций у работодателей
+          </Text>
 
           <View style={{ marginTop: theme.spacing[16], gap: theme.spacing[16] }}>
             {SKILL_DEMAND_BREAKDOWN.map((item) => (
@@ -311,7 +335,7 @@ export function CareerAnalyticsScreen({
               variant="primary"
               fullWidth
               label="Перейти к витрине стажировок ГУАП"
-              leftIcon={<Briefcase size={18} color={theme.colors.textInverse} strokeWidth={1.75} />}
+              leftIcon={<Briefcase size={18} color={theme.colors.textInverse} strokeWidth={1.5} />}
               onPress={() => nav.navigate('Vacancies')}
               testID="career-open-vacancies-btn"
             />

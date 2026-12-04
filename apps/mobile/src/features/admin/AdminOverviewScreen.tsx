@@ -1,5 +1,5 @@
-import React, { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
   Activity,
   Building2,
@@ -8,17 +8,18 @@ import {
   RefreshCw,
   ScrollText,
   ShieldCheck,
-  Users,
 } from 'lucide-react-native';
 import {
   Badge,
-  Button,
   Card,
+  HeroBanner,
   ListItem,
-  ProgressBar,
+  QuickActionGrid,
   Screen,
   StatTile,
   Text,
+  WelcomeHeroArt,
+  type QuickActionItem,
 } from '@/components/ui';
 import type { AdminTabParamList } from '@/navigation/types';
 import { normalizeError, repositories } from '@/services/api';
@@ -82,6 +83,47 @@ export function AdminOverviewScreen(): React.ReactElement {
       setRefreshingSession(false);
     }
   }, [session?.refreshToken, toast]);
+
+  const pendingOrgsCount = resource.data?.pendingOrganizationsCount ?? 0;
+
+  const quickGridItems = useMemo<QuickActionItem[]>(
+    () => [
+      {
+        key: 'orgs',
+        label: 'Организации',
+        icon: Building2,
+        tone: 'cobalt',
+        badgeText: pendingOrgsCount > 0 ? String(pendingOrgsCount) : undefined,
+        testID: 'admin-quick-orgs',
+        onPress: () => nav.navigateTab('AdminOrgsTab'),
+      },
+      {
+        key: 'content',
+        label: 'Контент',
+        icon: FileCheck2,
+        tone: 'emerald',
+        testID: 'admin-quick-content',
+        onPress: () => nav.navigateTab('AdminContentTab'),
+      },
+      {
+        key: 'ai',
+        label: 'AI Монитор',
+        icon: Activity,
+        tone: 'indigo',
+        testID: 'admin-quick-ai',
+        onPress: () => nav.navigateTab('AdminAiTab'),
+      },
+      {
+        key: 'audit',
+        label: 'Аудит',
+        icon: ScrollText,
+        tone: 'raspberry',
+        testID: 'admin-quick-audit',
+        onPress: () => nav.navigateTab('AdminAuditTab'),
+      },
+    ],
+    [nav, pendingOrgsCount],
+  );
 
   if (!canViewOverview) {
     return (
@@ -150,16 +192,31 @@ export function AdminOverviewScreen(): React.ReactElement {
   ];
 
   const renderJumpIcon = (kind: QuickJumpItem['icon']) => {
-    switch (kind) {
-      case 'orgs':
-        return <Building2 size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />;
-      case 'content':
-        return <FileCheck2 size={20} color={theme.colors.success} strokeWidth={1.75} />;
-      case 'ai':
-        return <Activity size={20} color={theme.colors.brandRaspberry} strokeWidth={1.75} />;
-      case 'audit':
-        return <ScrollText size={20} color={theme.colors.warning} strokeWidth={1.75} />;
-    }
+    const iconProps = { size: 18, color: theme.colors.textSecondary, strokeWidth: 1.5 };
+    const iconNode =
+      kind === 'orgs' ? (
+        <Building2 {...iconProps} />
+      ) : kind === 'content' ? (
+        <FileCheck2 {...iconProps} />
+      ) : kind === 'ai' ? (
+        <Activity {...iconProps} />
+      ) : (
+        <ScrollText {...iconProps} />
+      );
+    return (
+      <View
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: theme.radii.md,
+          backgroundColor: theme.colors.surfaceSubtle,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {iconNode}
+      </View>
+    );
   };
 
   return (
@@ -171,51 +228,75 @@ export function AdminOverviewScreen(): React.ReactElement {
     >
       <AdminOfflineBanner />
 
-      <View style={{ gap: theme.spacing[4] }}>
-        <Text variant="mobileTitle" color="textPrimary" accessibilityRole="header">
-          Пульт оператора
-        </Text>
-        <Text variant="bodySmall" color="textSecondary">
-          {user?.fullName
-            ? `${user.fullName} • Контур платформы ГУАП`
-            : 'Операторский контур платформы ГУАП'}
-        </Text>
-      </View>
+      <HeroBanner
+        tone="navy"
+        eyebrow={
+          user?.fullName
+            ? `${user.fullName} · Контур платформы ГУАП`
+            : 'Операторский контур платформы ГУАП'
+        }
+        badge="152-ФЗ"
+        title="Пульт оператора"
+        subtitle="Изолированная сессия администрирования экосистемы ГУАП"
+        artwork={<WelcomeHeroArt width={92} height={92} />}
+        testID="admin-session-indicator"
+      >
+        <View style={styles.sessionCard}>
+          <View style={styles.headerRow}>
+            <View style={styles.twoFaPill}>
+              <ShieldCheck size={14} color="#4CC38A" strokeWidth={2} />
+              <Text variant="micro" style={styles.heroWhiteText}>
+                2FA подтверждена
+              </Text>
+            </View>
 
-      <Card variant="goal" padding={16} testID="admin-session-indicator">
-        <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-          <View style={[styles.inlineRow, { gap: theme.spacing[8] }]}>
-            <ShieldCheck size={18} color={theme.colors.success} strokeWidth={1.75} />
-            <Badge label="2FA подтверждена" tone="success" showDot />
+            <View style={styles.inlineRow}>
+              <Clock size={14} color="rgba(255,255,255,0.82)" strokeWidth={1.7} />
+              <Text
+                testID="admin-session-minutes"
+                variant="label"
+                style={styles.heroWhiteText}
+                tabular
+              >
+                {`${sessionMinutes} из 30 мин`}
+              </Text>
+            </View>
           </View>
-          <View style={[styles.inlineRow, { gap: theme.spacing[4] }]}>
-            <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
-            <Text testID="admin-session-minutes" variant="label" color="textPrimary" tabular>
-              {`${sessionMinutes} из 30 мин`}
-            </Text>
+
+          <View style={styles.sessionTrack}>
+            <View
+              style={[
+                styles.sessionFill,
+                { width: `${Math.min(100, Math.max(6, sessionRatio))}%` },
+              ]}
+            />
           </View>
-        </View>
 
-        <View style={{ marginTop: theme.spacing[12] }}>
-          <ProgressBar
-            label="Тайм-аут изолированной сессии оператора"
-            value={sessionRatio}
-            tone={sessionMinutes <= 5 ? 'warning' : 'brand'}
-          />
-        </View>
-
-        <View style={{ marginTop: theme.spacing[12] }}>
-          <Button
+          <Pressable
             testID="admin-session-extend-btn"
-            size="sm"
-            variant="secondary"
-            label="Продлить сессию на 30 мин"
-            loading={refreshingSession}
-            leftIcon={<RefreshCw size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+            disabled={refreshingSession}
             onPress={() => void handleExtendSession()}
-          />
+            accessibilityRole="button"
+            accessibilityLabel="Продлить сессию на 30 мин"
+            style={({ pressed }) => [
+              styles.extendPill,
+              { opacity: pressed || refreshingSession ? 0.84 : 1 },
+            ]}
+          >
+            <RefreshCw size={15} color="#102347" strokeWidth={1.9} />
+            <Text variant="label" style={styles.extendPillText}>
+              {refreshingSession ? 'Продление…' : 'Продлить сессию на 30 мин'}
+            </Text>
+          </Pressable>
         </View>
-      </Card>
+      </HeroBanner>
+
+      <View style={{ gap: theme.spacing[12] }}>
+        <Text variant="label" color="textPrimary">
+          Быстрые разделы оператора
+        </Text>
+        <QuickActionGrid columns={4} items={quickGridItems} testID="admin-quick-grid" />
+      </View>
 
       <View style={{ gap: theme.spacing[12] }}>
         <AdminSectionHeader
@@ -229,7 +310,6 @@ export function AdminOverviewScreen(): React.ReactElement {
             value={kpi.totalUsers}
             delta={`Учеников: ${kpi.activeStudentsCount}`}
             deltaTone="neutral"
-            icon={<Users size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />}
             style={styles.kpiTile}
           />
           <StatTile
@@ -242,7 +322,6 @@ export function AdminOverviewScreen(): React.ReactElement {
                 : 'Все заявки проверены'
             }
             deltaTone={kpi.pendingOrganizationsCount > 0 ? 'warning' : 'success'}
-            icon={<Building2 size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />}
             style={styles.kpiTile}
           />
           <StatTile
@@ -251,7 +330,6 @@ export function AdminOverviewScreen(): React.ReactElement {
             value={kpi.aiRequestsLast24h}
             delta="За последние 24 ч"
             deltaTone="success"
-            icon={<Activity size={18} color={theme.colors.brandRaspberry} strokeWidth={1.75} />}
             style={styles.kpiTile}
           />
           <StatTile
@@ -260,7 +338,6 @@ export function AdminOverviewScreen(): React.ReactElement {
             value={`${kpi.avgAiLatencyMs} мс`}
             delta="В пределах SLA < 900 мс"
             deltaTone="success"
-            icon={<Clock size={18} color={theme.colors.success} strokeWidth={1.75} />}
             style={styles.kpiTile}
           />
         </View>
@@ -292,15 +369,64 @@ export function AdminOverviewScreen(): React.ReactElement {
 }
 
 const styles = StyleSheet.create({
+  sessionCard: {
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    gap: 10,
+  },
   headerRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  twoFaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(76, 195, 138, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(76, 195, 138, 0.42)',
   },
   inlineRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
+  },
+  heroWhiteText: {
+    color: '#FFFFFF',
+  },
+  sessionTrack: {
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    overflow: 'hidden',
+  },
+  sessionFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+  },
+  extendPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  extendPillText: {
+    color: '#102347',
   },
   kpiGrid: {
     flexDirection: 'row',

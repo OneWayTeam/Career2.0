@@ -1,6 +1,19 @@
 import React, { useCallback, useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { Bell, CalendarClock, Trophy, Zap } from 'lucide-react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Award,
+  Bell,
+  BookOpen,
+  Briefcase,
+  Calculator,
+  Compass,
+  Cpu,
+  Layers,
+  Map,
+  Moon,
+  SlidersHorizontal,
+  Sun,
+} from 'lucide-react-native';
 import { getNextActiveRoadmapStep } from '@career-nav/domain';
 import type {
   Achievement,
@@ -10,16 +23,21 @@ import type {
   StudentProfile,
 } from '@career-nav/shared-types';
 import {
-  AppHeader,
+  Avatar,
   Badge,
   Button,
   Card,
+  HeroBanner,
   IconButton,
   ListItem,
+  NaviAvatarArt,
   ProgressRing,
+  QuickActionGrid,
   Screen,
   StatTile,
   Text,
+  TrajectoryArt,
+  type QuickActionItem,
 } from '@/components/ui';
 import { repositories } from '@/services/api';
 import { useAuthStore } from '@/store';
@@ -46,6 +64,17 @@ export interface AdmissionDeadline {
   dateLabel: string;
   hint: string;
   route: 'AdmissionCalculator' | 'Specialties' | 'Vacancies';
+}
+
+interface StoryCardConfig {
+  key: string;
+  title: string;
+  subtitle: string;
+  accentBg: string;
+  accentFg: string;
+  iconNode: React.ReactNode;
+  onPress: () => void;
+  testID: string;
 }
 
 /** Reference dates of the GUAP 2026 bachelor admission campaign. */
@@ -99,7 +128,7 @@ async function loadDashboard(): Promise<DashboardData> {
 }
 
 export function StudentDashboardScreen(): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark, setMode, reduceMotion } = useTheme();
   const nav = useStudentNavigation();
   const user = useAuthStore((state) => state.user);
   const resource = useAsyncResource<DashboardData>(loadDashboard);
@@ -110,31 +139,170 @@ export function StudentDashboardScreen(): React.ReactElement {
     [data],
   );
 
+  const openProfile = useCallback(() => nav.navigate('RoadmapTab', { screen: 'Profile' }), [nav]);
+
   const openNotifications = useCallback(
-    () => nav.navigate('MoreTab', { screen: 'Notifications' }),
+    () => nav.navigate('RoadmapTab', { screen: 'Notifications' }),
     [nav],
   );
+
+  const toggleTheme = useCallback(() => {
+    setMode(isDark ? 'light' : 'dark');
+  }, [isDark, setMode]);
 
   const unreadCount = data?.notifications.filter((n) => n.status !== 'READ').length ?? 0;
   const unlocked = data?.achievements.filter((a) => a.progressPercent >= 100).length ?? 0;
 
+  const readinessPercent =
+    data?.goalSpecialty != null
+      ? calculateReadiness(data.profile.gpaOrExamScore, data.goalSpecialty.cutoffScoreLastYear)
+      : 0;
+
+  const quickServices = useMemo<QuickActionItem[]>(
+    () => [
+      {
+        key: 'diagnostics',
+        label: 'Диагностика',
+        icon: Compass,
+        tone: 'emerald',
+        testID: 'dashboard-quick-diagnostics',
+        onPress: () => nav.navigate('TrialsTab', { screen: 'Diagnostics' }),
+      },
+      {
+        key: 'courses',
+        label: 'Курсы',
+        icon: BookOpen,
+        tone: 'indigo',
+        testID: 'dashboard-quick-courses',
+        onPress: () => nav.navigate('TrialsTab', { screen: 'Courses' }),
+      },
+      {
+        key: 'trials',
+        label: 'Профпробы',
+        icon: Cpu,
+        tone: 'amber',
+        testID: 'dashboard-quick-trials',
+        onPress: () => nav.navigate('TrialsTab', { screen: 'Trials' }),
+      },
+      {
+        key: 'vacancies',
+        label: 'Вакансии',
+        icon: Briefcase,
+        tone: 'raspberry',
+        testID: 'dashboard-quick-vacancies',
+        onPress: () => nav.navigate('CatalogTab', { screen: 'Vacancies' }),
+      },
+    ],
+    [nav],
+  );
+
+  const storyCards = useMemo<StoryCardConfig[]>(
+    () => [
+      {
+        key: 'navi',
+        title: 'ИИ-навигатор Нави',
+        subtitle: 'Персональный разбор ЕГЭ',
+        accentBg: theme.colors.heroNavyStart,
+        accentFg: '#FFFFFF',
+        iconNode: <NaviAvatarArt size={36} />,
+        testID: 'dashboard-story-navi',
+        onPress: () => nav.navigate('AssistantTab', { screen: 'AiAssistant' }),
+      },
+      {
+        key: 'matching',
+        title: 'Подбор вуза',
+        subtitle: 'Рейтинг по интересам',
+        accentBg: theme.colors.categoryCobaltBg,
+        accentFg: theme.colors.categoryCobalt,
+        iconNode: (
+          <SlidersHorizontal size={20} color={theme.colors.categoryCobalt} strokeWidth={1.8} />
+        ),
+        testID: 'dashboard-story-matching',
+        onPress: () => nav.navigate('CatalogTab', { screen: 'SpecialtyMatching' }),
+      },
+      {
+        key: 'skills',
+        title: 'Профиль навыков',
+        subtitle: 'Hard & Soft компетенции',
+        accentBg: theme.colors.categoryEmeraldBg,
+        accentFg: theme.colors.categoryEmerald,
+        iconNode: <Layers size={20} color={theme.colors.categoryEmerald} strokeWidth={1.8} />,
+        testID: 'dashboard-story-skills',
+        onPress: () => nav.navigate('TrialsTab', { screen: 'Skills' }),
+      },
+      {
+        key: 'achievements',
+        title: 'Достижения',
+        subtitle: unlocked > 0 ? `Открыто наград: ${unlocked}` : 'Сертификаты ГУАП',
+        accentBg: theme.colors.categoryAmberBg,
+        accentFg: theme.colors.categoryAmber,
+        iconNode: <Award size={20} color={theme.colors.categoryAmber} strokeWidth={1.8} />,
+        testID: 'dashboard-story-achievements',
+        onPress: () => nav.navigate('MoreTab', { screen: 'Achievements' }),
+      },
+    ],
+    [nav, theme.colors, unlocked],
+  );
+
+  const firstName = user?.fullName?.split(' ')[0] ?? 'Артём';
+
   return (
     <Screen edges={['top', 'left', 'right']} testID="student-dashboard-screen">
-      <AppHeader
-        title="Главная"
-        subtitle={user?.fullName}
-        rightAction={
+      <View
+        style={[
+          styles.topBar,
+          {
+            paddingHorizontal: theme.spacing[20],
+            paddingVertical: theme.spacing[12],
+            gap: theme.spacing[12],
+          },
+        ]}
+      >
+        <Pressable
+          testID="dashboard-profile-button"
+          onPress={openProfile}
+          accessibilityRole="button"
+          accessibilityLabel={`Профиль: ${user?.fullName ?? firstName}`}
+          style={({ pressed }) => [
+            styles.profileGreeting,
+            { gap: theme.spacing[12], opacity: pressed ? 0.78 : 1 },
+          ]}
+        >
+          <Avatar uri={user?.avatarUrl} size="md" />
+          <View style={styles.flex}>
+            <Text variant="caption" color="textSecondary" numberOfLines={1}>
+              Карьерный навигатор ГУАП
+            </Text>
+            <Text variant="title" color="textPrimary" numberOfLines={1}>
+              {firstName} ›
+            </Text>
+          </View>
+        </Pressable>
+
+        <View style={[styles.topActions, { gap: theme.spacing[4] }]}>
+          <IconButton
+            testID="dashboard-theme-toggle"
+            accessibilityLabel={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
+            icon={
+              isDark ? (
+                <Sun size={19} color={theme.colors.categoryAmber} strokeWidth={1.7} />
+              ) : (
+                <Moon size={19} color={theme.colors.textPrimary} strokeWidth={1.7} />
+              )
+            }
+            onPress={toggleTheme}
+          />
           <IconButton
             testID="dashboard-notifications"
             accessibilityLabel={
               unreadCount > 0 ? `Уведомления, непрочитанных: ${unreadCount}` : 'Уведомления'
             }
-            icon={<Bell size={22} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+            icon={<Bell size={19} color={theme.colors.textPrimary} strokeWidth={1.7} />}
             badgeDot={unreadCount > 0}
             onPress={openNotifications}
           />
-        }
-      />
+        </View>
+      </View>
 
       {resource.status === 'loading' ? <ScreenSkeleton testID="dashboard-loading" /> : null}
       {resource.status === 'error' ? (
@@ -149,70 +317,150 @@ export function StudentDashboardScreen(): React.ReactElement {
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
-            padding: theme.spacing[20],
+            paddingHorizontal: theme.spacing[20],
+            paddingTop: theme.spacing[8],
             paddingBottom: theme.spacing[40],
-            gap: theme.spacing[24],
+            gap: theme.spacing[20],
           }}
         >
-          <Card variant="goal" padding={20} testID="dashboard-goal-card">
-            <View style={[styles.goalTop, { gap: theme.spacing[16] }]}>
-              <View style={styles.flex}>
-                <Text variant="caption" color="textSecondary">
-                  Целевая специальность
-                </Text>
-                <Text variant="section" style={{ marginTop: theme.spacing[4] }}>
-                  {data.goalSpecialty
-                    ? `${data.goalSpecialty.code} ${data.goalSpecialty.title}`
-                    : data.roadmap.currentGoalTitle}
-                </Text>
-                {data.goalSpecialty ? (
-                  <Text
-                    variant="bodySmall"
-                    color="textSecondary"
-                    style={{ marginTop: theme.spacing[4] }}
-                  >
-                    {data.goalSpecialty.instituteName}
+          <HeroBanner
+            tone="cobalt"
+            eyebrow="Целевая траектория"
+            badge={data.goalSpecialty ? data.goalSpecialty.code : 'ГУАП 2026'}
+            title={data.goalSpecialty ? data.goalSpecialty.title : data.roadmap.currentGoalTitle}
+            subtitle={data.goalSpecialty ? data.goalSpecialty.instituteName : undefined}
+            metricValue={data.goalSpecialty ? `${readinessPercent}%` : undefined}
+            metricLabel={data.goalSpecialty ? 'готовность' : undefined}
+            metricTestID="dashboard-readiness"
+            artwork={<TrajectoryArt width={104} height={90} />}
+            testID="dashboard-goal-card"
+          >
+            {data.goalSpecialty ? (
+              <View style={styles.heroProgressWrap}>
+                <View style={styles.heroScoreRow}>
+                  <Text variant="caption" style={styles.heroMutedText}>
+                    Баллы к проходному ориентиру
                   </Text>
-                ) : null}
-              </View>
-              {data.goalSpecialty ? (
-                <View style={styles.readiness}>
-                  <Text variant="metric" tabular testID="dashboard-readiness">
-                    {`${calculateReadiness(
-                      data.profile.gpaOrExamScore,
-                      data.goalSpecialty.cutoffScoreLastYear,
-                    )}%`}
-                  </Text>
-                  <Text variant="caption" color="textSecondary">
-                    готовность
+                  <Text variant="caption" style={styles.heroWhiteText} tabular>
+                    {`${data.profile.gpaOrExamScore} / ${data.goalSpecialty.cutoffScoreLastYear}`}
                   </Text>
                 </View>
-              ) : null}
-            </View>
-            {data.goalSpecialty ? (
-              <Text
-                variant="bodySmall"
-                color="textSecondary"
-                tabular
-                style={{ marginTop: theme.spacing[12] }}
-              >
-                {`Ваши баллы ${data.profile.gpaOrExamScore}, проходной прошлого года ${data.goalSpecialty.cutoffScoreLastYear}`}
-              </Text>
+                <View style={styles.heroProgressTrack}>
+                  <View
+                    style={[
+                      styles.heroProgressFill,
+                      { width: `${Math.min(100, Math.max(6, readinessPercent))}%` },
+                    ]}
+                  />
+                </View>
+              </View>
             ) : null}
-            <Button
-              testID="dashboard-calc-cta"
-              label="Рассчитать шансы"
-              variant="secondary"
-              size="sm"
-              style={{ marginTop: theme.spacing[16], alignSelf: 'flex-start' }}
-              onPress={() =>
-                nav.navigate('CatalogTab', {
-                  screen: 'AdmissionCalculator',
-                  params: data.goalSpecialty ? { specialtyId: data.goalSpecialty.id } : undefined,
-                })
-              }
-            />
-          </Card>
+
+            <View style={[styles.heroActionsRow, { marginTop: theme.spacing[12] }]}>
+              <Pressable
+                testID="dashboard-calc-cta"
+                accessibilityRole="button"
+                accessibilityLabel="Рассчитать шансы"
+                onPress={() =>
+                  nav.navigate('CatalogTab', {
+                    screen: 'AdmissionCalculator',
+                    params: data.goalSpecialty ? { specialtyId: data.goalSpecialty.id } : undefined,
+                  })
+                }
+                style={({ pressed }) => [styles.heroPrimaryPill, { opacity: pressed ? 0.88 : 1 }]}
+              >
+                <Calculator size={15} color="#005AAA" strokeWidth={1.9} />
+                <Text variant="label" style={styles.heroPrimaryPillText}>
+                  Рассчитать шансы
+                </Text>
+              </Pressable>
+
+              <Pressable
+                testID="dashboard-hero-roadmap-cta"
+                accessibilityRole="button"
+                accessibilityLabel="Маршрут"
+                onPress={() => nav.navigate('RoadmapTab', { screen: 'Roadmap' })}
+                style={({ pressed }) => [styles.heroSecondaryPill, { opacity: pressed ? 0.82 : 1 }]}
+              >
+                <Map size={15} color="#FFFFFF" strokeWidth={1.8} />
+                <Text variant="label" style={styles.heroWhiteText}>
+                  Маршрут
+                </Text>
+              </Pressable>
+            </View>
+          </HeroBanner>
+
+          <View style={{ gap: theme.spacing[12] }}>
+            <Text variant="label" color="textPrimary">
+              Быстрые сервисы
+            </Text>
+            <QuickActionGrid columns={4} items={quickServices} testID="dashboard-quick-grid" />
+          </View>
+
+          <View style={{ gap: theme.spacing[12] }}>
+            <Text variant="label" color="textPrimary">
+              Полезное
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -theme.spacing[20] }}
+              contentContainerStyle={{
+                paddingHorizontal: theme.spacing[20],
+                gap: theme.spacing[12],
+              }}
+              testID="dashboard-stories-strip"
+            >
+              {storyCards.map((story) => {
+                const isNavi = story.key === 'navi';
+                return (
+                  <Pressable
+                    key={story.key}
+                    testID={story.testID}
+                    onPress={story.onPress}
+                    accessibilityRole="button"
+                    accessibilityLabel={story.title}
+                    style={({ pressed }) => [
+                      styles.storyCard,
+                      {
+                        backgroundColor: isNavi ? story.accentBg : theme.colors.surface,
+                        borderColor: isNavi ? 'rgba(255,255,255,0.16)' : theme.colors.border,
+                        transform: [{ scale: pressed && !reduceMotion ? 0.97 : 1 }],
+                      },
+                      !isDark && !isNavi ? theme.shadows.sm : null,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.storyIconBadge,
+                        {
+                          backgroundColor: isNavi ? 'rgba(255,255,255,0.12)' : story.accentBg,
+                        },
+                      ]}
+                    >
+                      {story.iconNode}
+                    </View>
+                    <Text
+                      variant="label"
+                      style={isNavi ? styles.heroWhiteText : undefined}
+                      color={isNavi ? undefined : 'textPrimary'}
+                      numberOfLines={2}
+                    >
+                      {story.title}
+                    </Text>
+                    <Text
+                      variant="micro"
+                      style={isNavi ? styles.heroMutedText : undefined}
+                      color={isNavi ? undefined : 'textSecondary'}
+                      numberOfLines={2}
+                    >
+                      {story.subtitle}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
 
           <Card padding={16} testID="dashboard-next-step">
             <View style={[styles.nextRow, { gap: theme.spacing[16] }]}>
@@ -226,7 +474,7 @@ export function StudentDashboardScreen(): React.ReactElement {
                 <Text variant="caption" color="textSecondary">
                   Следующий шаг
                 </Text>
-                <Text variant="label" numberOfLines={3}>
+                <Text variant="label" numberOfLines={3} style={{ marginTop: theme.spacing[4] }}>
                   {nextStep ? nextStep.title : 'Все этапы маршрута выполнены'}
                 </Text>
               </View>
@@ -258,35 +506,23 @@ export function StudentDashboardScreen(): React.ReactElement {
               label="Опыт"
               value={data.profile.xp}
               delta={`Уровень ${data.profile.level}`}
-              icon={<Zap size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />}
               style={styles.flex}
             />
             <StatTile
               testID="dashboard-stat-achievements"
               label="Достижения"
               value={`${unlocked}/${data.achievements.length}`}
-              delta={unreadCount > 0 ? `Новых уведомлений: ${unreadCount}` : 'Новых нет'}
+              delta={unreadCount > 0 ? `Новых уведомлений: ${unreadCount}` : 'Все просмотрены'}
               deltaTone={unreadCount > 0 ? 'warning' : 'neutral'}
-              icon={<Trophy size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />}
               style={styles.flex}
             />
           </View>
 
           <View>
-            <View style={[styles.sectionHead, { marginBottom: theme.spacing[8] }]}>
-              <CalendarClock size={18} color={theme.colors.textSecondary} strokeWidth={1.75} />
-              <Text variant="title" style={{ marginLeft: theme.spacing[8] }}>
-                Ближайшие сроки
-              </Text>
-            </View>
-            <View
-              style={{
-                borderRadius: theme.radii.lg,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                overflow: 'hidden',
-              }}
-            >
+            <Text variant="label" color="textPrimary" style={{ marginBottom: theme.spacing[8] }}>
+              Ближайшие сроки приёма 2026
+            </Text>
+            <Card padding={0}>
               {ADMISSION_DEADLINES.map((deadline, index) => (
                 <ListItem
                   key={deadline.id}
@@ -299,7 +535,7 @@ export function StudentDashboardScreen(): React.ReactElement {
                   accessibilityLabel={`${deadline.title}, ${deadline.dateLabel}`}
                 />
               ))}
-            </View>
+            </Card>
           </View>
         </ScrollView>
       ) : null}
@@ -311,12 +547,92 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  goalTop: {
+  topBar: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  readiness: {
-    alignItems: 'flex-end',
+  profileGreeting: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minWidth: 0,
+  },
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  heroProgressWrap: {
+    gap: 6,
+  },
+  heroScoreRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  heroWhiteText: {
+    color: '#FFFFFF',
+  },
+  heroMutedText: {
+    color: 'rgba(255, 255, 255, 0.82)',
+  },
+  heroProgressTrack: {
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    overflow: 'hidden',
+  },
+  heroProgressFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+  },
+  heroActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+  },
+  heroPrimaryPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 38,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  heroPrimaryPillText: {
+    color: '#005AAA',
+  },
+  heroSecondaryPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 38,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+  },
+  storyCard: {
+    width: 148,
+    minHeight: 132,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  storyIconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   nextRow: {
     flexDirection: 'row',
@@ -328,9 +644,5 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: 'row',
-  },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
 });

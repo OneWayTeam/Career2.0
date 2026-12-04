@@ -27,7 +27,7 @@ export function AuthScaffold({
         {onBack ? (
           <IconButton
             testID={testID ? `${testID}-back` : undefined}
-            icon={<ArrowLeft size={22} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+            icon={<ArrowLeft size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
             accessibilityLabel="Назад"
             onPress={onBack}
           />

@@ -203,19 +203,19 @@ function TrialDetailBody({
 
           <View style={[styles.metaStrip, { gap: theme.spacing[16] }]}>
             <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-              <MonitorPlay size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <MonitorPlay size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
               <Text variant="caption" color="textSecondary">
                 {mentor.format}
               </Text>
             </View>
             <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-              <CalendarClock size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <CalendarClock size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
               <Text variant="caption" color="textSecondary" tabular>
                 {trial.durationHours} ч
               </Text>
             </View>
             <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-              <Layers size={16} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <Layers size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
               <Text variant="caption" color="textSecondary" tabular>
                 {lessons.length} этапа
               </Text>
@@ -239,7 +239,7 @@ function TrialDetailBody({
             />
           ) : trial.studentStatus === 'COMPLETED' ? (
             <View style={[styles.completedBanner, { gap: theme.spacing[8] }]}>
-              <Award size={20} color={theme.colors.success} strokeWidth={1.75} />
+              <Award size={18} color={theme.colors.success} strokeWidth={1.5} />
               <Text variant="label" color="success">
                 Все этапы профпробы выполнены
               </Text>
@@ -325,9 +325,9 @@ function TrialDetailBody({
               subtitle={`${getLessonTypeLabel(lesson.type)} • ${lesson.durationMinutes} мин`}
               leading={
                 <CheckCircle2
-                  size={20}
+                  size={18}
                   color={lesson.isCompleted ? theme.colors.success : theme.colors.textDisabled}
-                  strokeWidth={1.75}
+                  strokeWidth={1.5}
                 />
               }
               showChevron

@@ -118,7 +118,7 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
         type: 'PRIVACY_POLICY',
         version: versionInput,
         title: titleInput,
-        contentMarkdown: `# ${titleInput}\nАктуализированная редакция документа от оператора платформы ГУАП.`,
+        contentMarkdown: `# ${titleInput}\nАктуализированная редакция документа от оператора платформы ГУАП`,
       });
       const updatedLegal = await repositories.admin.listLegalDocuments();
       if (bundleResource.data) {
@@ -195,7 +195,7 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
       {activeTab === 'diagnostics' ? (
         <Card variant="subtle" padding={16} testID="admin-diagnostics-summary">
           <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
-            <Sliders size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />
+            <Sliders size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
             <View style={styles.flex}>
               <Text variant="label" color="textPrimary">
                 Комплексная инженерно-цифровая диагностика ГУАП
@@ -214,7 +214,7 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
       ) : (
         <Card variant="subtle" padding={16} testID="admin-legal-summary">
           <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
-            <FileCheck2 size={20} color={theme.colors.success} strokeWidth={1.75} />
+            <FileCheck2 size={18} color={theme.colors.success} strokeWidth={1.5} />
             <View style={styles.flex}>
               <Text variant="label" color="textPrimary">
                 Реестр юридических версий и согласий 152-ФЗ
@@ -236,7 +236,7 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
               size="sm"
               variant="secondary"
               label="Выпустить новую версию документа"
-              leftIcon={<Plus size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+              leftIcon={<Plus size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
               onPress={() => setLegalSheetOpen(true)}
             />
           </View>

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Award, CheckCircle2, Link2, MessageSquareText, Send } from 'lucide-react-native';
+import { CheckCircle2, Link2, Send } from 'lucide-react-native';
 import type { Assignment, AssignmentSubmission } from '@career-nav/shared-types';
 import { AppHeader, Badge, Button, Card, Divider, Input, Screen, Text } from '@/components/ui';
 import { IS_MOCK_MODE, normalizeError, repositories } from '@/services/api';
@@ -184,12 +184,9 @@ function AssignmentBody({
           <Divider />
 
           <View style={[styles.scoreMetaRow, { gap: theme.spacing[16] }]}>
-            <View style={[styles.scoreMetaItem, { gap: theme.spacing[4] }]}>
-              <Award size={16} color={theme.colors.brandBlue} strokeWidth={1.75} />
-              <Text variant="caption" color="textPrimary" tabular>
-                Максимум: {assignment.maxScore} б.
-              </Text>
-            </View>
+            <Text variant="caption" color="textPrimary" tabular>
+              Максимум: {assignment.maxScore} б.
+            </Text>
             <Text variant="caption" color="textSecondary" tabular>
               Проходной порог: {assignment.passingScore} б.
             </Text>
@@ -243,7 +240,7 @@ function AssignmentBody({
       {submission ? (
         <Card variant="subtle" padding={16} testID="assignment-submitted-banner">
           <View style={[styles.bannerRow, { gap: theme.spacing[12] }]}>
-            <CheckCircle2 size={20} color={theme.colors.success} strokeWidth={1.75} />
+            <CheckCircle2 size={18} color={theme.colors.success} strokeWidth={1.5} />
             <View style={styles.flex}>
               <Text testID="assignment-submission-state" variant="label" color="textPrimary">
                 Статус: отправлено ({statusMeta?.label})
@@ -262,12 +259,9 @@ function AssignmentBody({
           <Card padding={16} testID="reviewer-feedback-card">
             <View style={{ gap: theme.spacing[12] }}>
               <View style={[styles.rowBetween, { gap: theme.spacing[8] }]}>
-                <View style={[styles.scoreMetaItem, { gap: theme.spacing[8] }]}>
-                  <MessageSquareText size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />
-                  <Text variant="label" color="textPrimary">
-                    Итоговая оценка
-                  </Text>
-                </View>
+                <Text variant="label" color="textPrimary">
+                  Итоговая оценка
+                </Text>
                 {submission.totalScore !== undefined ? (
                   <Text testID="reviewer-score-value" variant="title" color="brandBlue" tabular>
                     {submission.totalScore} / {assignment.maxScore} б.
@@ -323,7 +317,7 @@ function AssignmentBody({
                   onChangeText={onChange}
                   error={errors.attachmentUrl?.message}
                   leftIcon={
-                    <Link2 size={18} color={theme.colors.textSecondary} strokeWidth={1.75} />
+                    <Link2 size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
                   }
                 />
               )}
@@ -340,7 +334,7 @@ function AssignmentBody({
               label="Отправить решение"
               fullWidth
               loading={isSubmitting}
-              leftIcon={<Send size={18} color={theme.colors.textInverse} strokeWidth={1.75} />}
+              leftIcon={<Send size={18} color={theme.colors.textInverse} strokeWidth={1.5} />}
               onPress={() => void onSubmit()}
             />
           </View>

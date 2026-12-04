@@ -255,7 +255,7 @@ export function ProfileScreen(): React.ReactElement {
             label="Изменить"
             variant="ghost"
             size="sm"
-            leftIcon={<Pencil size={16} color={theme.colors.textLink} strokeWidth={1.75} />}
+            leftIcon={<Pencil size={16} color={theme.colors.textLink} strokeWidth={1.5} />}
             onPress={() => setEditOpen(true)}
           />
         }
@@ -320,7 +320,17 @@ export function ProfileScreen(): React.ReactElement {
 
           <Card variant="goal" padding={20} testID="access-code-card">
             <View style={[styles.codeHeader, { gap: theme.spacing[12] }]}>
-              <KeyRound size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />
+              <View
+                style={[
+                  styles.iconBadge,
+                  {
+                    backgroundColor: theme.colors.primarySubtle,
+                    borderRadius: theme.radii.md,
+                  },
+                ]}
+              >
+                <KeyRound size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
+              </View>
               <View style={styles.flex}>
                 <Text variant="title">Код доступа для родителя</Text>
                 <Text
@@ -366,7 +376,7 @@ export function ProfileScreen(): React.ReactElement {
                 label={copied ? 'Скопировано' : 'Скопировать код'}
                 variant="primary"
                 size="sm"
-                leftIcon={<Copy size={16} color={theme.colors.textInverse} strokeWidth={1.75} />}
+                leftIcon={<Copy size={16} color={theme.colors.textInverse} strokeWidth={1.5} />}
                 onPress={handleCopyCode}
               />
               <Button
@@ -376,23 +386,18 @@ export function ProfileScreen(): React.ReactElement {
                 size="sm"
                 loading={regenerating}
                 leftIcon={
-                  <RefreshCw size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />
+                  <RefreshCw size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
                 }
                 onPress={handleRegenerateCode}
               />
             </View>
           </Card>
 
-          <View style={{ gap: theme.spacing[8] }}>
-            <Text variant="title">Учебные данные</Text>
-            <View
-              style={{
-                borderRadius: theme.radii.lg,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                overflow: 'hidden',
-              }}
-            >
+          <View>
+            <Text variant="label" color="textSecondary" style={{ marginBottom: theme.spacing[8] }}>
+              Учебные данные
+            </Text>
+            <Card padding={0}>
               <ListItem title="Город" trailing={<Text variant="bodySmall">{profile.city}</Text>} />
               <ListItem
                 title="Класс или курс"
@@ -403,12 +408,18 @@ export function ProfileScreen(): React.ReactElement {
                 bordered={false}
                 trailing={<Text variant="bodySmall">{user?.phone ?? 'Не указан'}</Text>}
               />
-            </View>
+            </Card>
           </View>
 
           {profile.interests.length > 0 ? (
-            <View style={{ gap: theme.spacing[8] }}>
-              <Text variant="title">Приоритетные интересы</Text>
+            <View>
+              <Text
+                variant="label"
+                color="textSecondary"
+                style={{ marginBottom: theme.spacing[8] }}
+              >
+                Приоритетные интересы
+              </Text>
               <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
                 {profile.interests.map((interest) => (
                   <Badge key={interest} label={interest} tone="neutral" />
@@ -430,7 +441,7 @@ export function ProfileScreen(): React.ReactElement {
               label="Переключить демо-роль"
               variant="secondary"
               size="sm"
-              leftIcon={<Repeat size={16} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+              leftIcon={<Repeat size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
               style={{ marginTop: theme.spacing[12], alignSelf: 'flex-start' }}
               onPress={() => setRoleSheetOpen(true)}
             />
@@ -533,14 +544,7 @@ export function ProfileScreen(): React.ReactElement {
         testID="role-switcher-sheet"
       >
         <ScrollView style={styles.roleScroll} showsVerticalScrollIndicator={false}>
-          <View
-            style={{
-              borderRadius: theme.radii.md,
-              borderWidth: 1,
-              borderColor: theme.colors.border,
-              overflow: 'hidden',
-            }}
-          >
+          <Card padding={0}>
             {DEMO_ROLE_OPTIONS.map((option, index) => {
               const isCurrent =
                 user?.role === option.role &&
@@ -559,7 +563,7 @@ export function ProfileScreen(): React.ReactElement {
                 />
               );
             })}
-          </View>
+          </Card>
         </ScrollView>
       </BottomSheet>
     </Screen>
@@ -585,6 +589,12 @@ const styles = StyleSheet.create({
   codeHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+  },
+  iconBadge: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   codeBox: {
     flexDirection: 'row',

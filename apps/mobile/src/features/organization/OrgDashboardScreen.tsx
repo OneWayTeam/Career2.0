@@ -1,24 +1,20 @@
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import {
-  BookOpen,
-  Building2,
-  ClipboardCheck,
-  GraduationCap,
-  ShieldCheck,
-  UserCog,
-  Users,
-} from 'lucide-react-native';
+import { BookOpen, ClipboardCheck, GraduationCap, UserCog, Users } from 'lucide-react-native';
 import type { OrgSubRole, Permission } from '@career-nav/shared-types';
 import {
   Badge,
   Card,
   FilterChips,
+  HeroBanner,
   ListItem,
+  QuickActionGrid,
   Screen,
   StatTile,
   Text,
+  TrialsArt,
   type FilterChipOption,
+  type QuickActionItem,
 } from '@/components/ui';
 import type { OrgWorkspaceStackParamList } from '@/navigation/types';
 import { repositories } from '@/services/api';
@@ -103,13 +99,75 @@ export function OrgDashboardScreen(): React.ReactElement {
   const metrics = resource.data;
   const org = metrics.organization;
 
+  const quickModules: QuickActionItem[] = [];
+  if (can('org:review_submissions')) {
+    quickModules.push({
+      key: 'reviews',
+      label: 'Проверка',
+      subtitle: 'Работы и рубрики',
+      icon: ClipboardCheck,
+      tone: 'amber',
+      badgeText: metrics.pendingReviewsCount > 0 ? String(metrics.pendingReviewsCount) : undefined,
+      testID: 'org-quick-reviews',
+      onPress: () => nav.navigateWorkspace('Reviews'),
+    });
+  }
+  if (can('org:read_courses')) {
+    quickModules.push({
+      key: 'courses',
+      label: 'Курсы',
+      subtitle: can('org:manage_courses') ? 'Редактор и публикация' : 'Каталог программ',
+      icon: BookOpen,
+      tone: 'indigo',
+      badgeText: String(metrics.publishedCoursesCount),
+      testID: 'org-quick-courses',
+      onPress: () => nav.navigateWorkspace('Courses'),
+    });
+  }
+  if (can('org:read_groups')) {
+    quickModules.push({
+      key: 'groups',
+      label: 'Группы',
+      subtitle: 'Классы и ученики',
+      icon: Users,
+      tone: 'emerald',
+      badgeText: String(metrics.activeStudentsCount),
+      testID: 'org-quick-groups',
+      onPress: () => nav.navigateWorkspace('Groups'),
+    });
+  }
+  if (can('org:read_admissions')) {
+    quickModules.push({
+      key: 'admissions',
+      label: 'Поступление',
+      subtitle: 'Заявки и квоты 2026',
+      icon: GraduationCap,
+      tone: 'raspberry',
+      badgeText:
+        metrics.pendingEnrollmentsCount > 0 ? String(metrics.pendingEnrollmentsCount) : undefined,
+      testID: 'org-quick-admissions',
+      onPress: () => nav.navigateWorkspace('Admissions'),
+    });
+  }
+  if (can('org:manage_staff')) {
+    quickModules.push({
+      key: 'staff',
+      label: 'Сотрудники',
+      subtitle: 'Штат и инвайты',
+      icon: UserCog,
+      tone: 'cobalt',
+      badgeText: String(metrics.activeStaffCount),
+      testID: 'org-quick-staff',
+      onPress: () => nav.navigateWorkspace('Staff'),
+    });
+  }
+
   const statTiles: Array<{
     id: string;
     label: string;
     value: number | string;
     delta: string;
     deltaTone: 'neutral' | 'success' | 'warning';
-    icon: React.ReactNode;
   }> = [];
 
   if (can('org:manage_staff')) {
@@ -119,7 +177,6 @@ export function OrgDashboardScreen(): React.ReactElement {
       value: metrics.activeStaffCount,
       delta: '5 подролей ГУАП',
       deltaTone: 'neutral',
-      icon: <UserCog size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />,
     });
   }
 
@@ -130,7 +187,6 @@ export function OrgDashboardScreen(): React.ReactElement {
       value: metrics.publishedCoursesCount,
       delta: can('org:publish_courses') ? 'Доступна публикация' : 'Обзор каталога',
       deltaTone: 'success',
-      icon: <BookOpen size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />,
     });
   }
 
@@ -141,7 +197,6 @@ export function OrgDashboardScreen(): React.ReactElement {
       value: metrics.publishedCoursesCount + 1,
       delta: '1 черновик в работе',
       deltaTone: 'neutral',
-      icon: <BookOpen size={18} color={theme.colors.info} strokeWidth={1.75} />,
     });
   }
 
@@ -152,7 +207,6 @@ export function OrgDashboardScreen(): React.ReactElement {
       value: metrics.pendingReviewsCount,
       delta: metrics.pendingReviewsCount > 0 ? 'Требуется оценка' : 'Очередь разобрана',
       deltaTone: metrics.pendingReviewsCount > 0 ? 'warning' : 'success',
-      icon: <ClipboardCheck size={18} color={theme.colors.warning} strokeWidth={1.75} />,
     });
   }
 
@@ -163,7 +217,6 @@ export function OrgDashboardScreen(): React.ReactElement {
       value: 2,
       delta: 'Ответ в течение 24 ч',
       deltaTone: 'neutral',
-      icon: <Users size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />,
     });
   }
 
@@ -174,7 +227,6 @@ export function OrgDashboardScreen(): React.ReactElement {
       value: metrics.activeStudentsCount,
       delta: can('org:manage_groups') ? '3 инженерных класса' : 'Сводка по потокам',
       deltaTone: 'success',
-      icon: <Users size={18} color={theme.colors.success} strokeWidth={1.75} />,
     });
   }
 
@@ -185,7 +237,6 @@ export function OrgDashboardScreen(): React.ReactElement {
       value: '61%',
       delta: '+6% за месяц',
       deltaTone: 'success',
-      icon: <GraduationCap size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />,
     });
   }
 
@@ -196,7 +247,6 @@ export function OrgDashboardScreen(): React.ReactElement {
       value: metrics.pendingEnrollmentsCount,
       delta: can('org:manage_admissions') ? 'Ожидают решения' : 'Приём 2026',
       deltaTone: metrics.pendingEnrollmentsCount > 0 ? 'warning' : 'neutral',
-      icon: <GraduationCap size={18} color={theme.colors.brandRaspberry} strokeWidth={1.75} />,
     });
   }
 
@@ -207,7 +257,6 @@ export function OrgDashboardScreen(): React.ReactElement {
       value: 6,
       delta: 'Бюджетные квоты 2026',
       deltaTone: 'neutral',
-      icon: <ShieldCheck size={18} color={theme.colors.brandBlue} strokeWidth={1.75} />,
     });
   }
 
@@ -275,19 +324,33 @@ export function OrgDashboardScreen(): React.ReactElement {
   const permittedActions = allPriorityActions.filter((item) => can(item.permission));
 
   const renderActionIcon = (kind: PriorityActionItem['icon']) => {
-    switch (kind) {
-      case 'staff':
-        return <UserCog size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />;
-      case 'courses':
-        return <BookOpen size={20} color={theme.colors.brandBlue} strokeWidth={1.75} />;
-      case 'reviews':
-        return <ClipboardCheck size={20} color={theme.colors.warning} strokeWidth={1.75} />;
-      case 'groups':
-        return <Users size={20} color={theme.colors.success} strokeWidth={1.75} />;
-      case 'admissions':
-      case 'cutoffs':
-        return <GraduationCap size={20} color={theme.colors.brandRaspberry} strokeWidth={1.75} />;
-    }
+    const iconProps = { size: 18, color: theme.colors.textSecondary, strokeWidth: 1.5 };
+    const iconNode =
+      kind === 'staff' ? (
+        <UserCog {...iconProps} />
+      ) : kind === 'courses' ? (
+        <BookOpen {...iconProps} />
+      ) : kind === 'reviews' ? (
+        <ClipboardCheck {...iconProps} />
+      ) : kind === 'groups' ? (
+        <Users {...iconProps} />
+      ) : (
+        <GraduationCap {...iconProps} />
+      );
+    return (
+      <View
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: theme.radii.md,
+          backgroundColor: theme.colors.surfaceSubtle,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {iconNode}
+      </View>
+    );
   };
 
   return (
@@ -299,52 +362,29 @@ export function OrgDashboardScreen(): React.ReactElement {
     >
       <OrgOfflineBanner />
 
-      <Card variant="goal" padding={20} testID="org-dashboard-header-card">
-        <View style={[styles.topRow, { gap: theme.spacing[8] }]}>
-          <Badge
-            testID="org-active-subrole-badge"
-            label={subRoleMeta.label}
-            tone={subRoleMeta.tone}
-            showDot
-          />
-          <Badge
-            label={org.verificationStatus === 'APPROVED' ? 'Верифицирована' : 'На проверке'}
-            tone={org.verificationStatus === 'APPROVED' ? 'success' : 'warning'}
-          />
-        </View>
-
-        <View
-          style={[styles.orgTitleRow, { marginTop: theme.spacing[12], gap: theme.spacing[12] }]}
-        >
-          <View
-            style={[
-              styles.orgIconBox,
-              {
-                backgroundColor: theme.colors.surface,
-                borderRadius: theme.radii.md,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <Building2 size={22} color={theme.colors.brandBlue} strokeWidth={1.75} />
-          </View>
-          <View style={styles.flex}>
-            <Text variant="section" color="textPrimary">
-              {org.shortName}
-            </Text>
-            <Text variant="caption" color="textSecondary" tabular>
-              {`${org.city} • ИНН ${org.inn}`}
-            </Text>
+      <HeroBanner
+        tone="indigo"
+        eyebrow={`${org.city} · ИНН ${org.inn}`}
+        badge={org.verificationStatus === 'APPROVED' ? 'Верифицирована' : 'На проверке'}
+        title={org.shortName}
+        subtitle={subRoleMeta.summary}
+        artwork={<TrialsArt width={96} height={82} />}
+        testID="org-dashboard-header-card"
+      >
+        <View style={styles.heroRoleRow}>
+          <View style={styles.heroBadgeSurface}>
+            <Badge
+              testID="org-active-subrole-badge"
+              label={subRoleMeta.label}
+              tone={subRoleMeta.tone}
+              showDot
+            />
           </View>
         </View>
-
-        <Text variant="bodySmall" color="textSecondary" style={{ marginTop: theme.spacing[12] }}>
-          {subRoleMeta.summary}
-        </Text>
-      </Card>
+      </HeroBanner>
 
       <View style={{ gap: theme.spacing[8] }}>
-        <Text variant="label" color="textSecondary">
+        <Text variant="label" color="textPrimary">
           Быстрое переключение подроли (демо RBAC)
         </Text>
         <FilterChips
@@ -354,6 +394,16 @@ export function OrgDashboardScreen(): React.ReactElement {
           onToggle={handleSubRoleSwitch}
         />
       </View>
+
+      {quickModules.length > 0 ? (
+        <View style={{ gap: theme.spacing[12] }}>
+          <OrgSectionHeader
+            title="Разделы организации"
+            subtitle="Быстрый переход в рабочие модули подроли"
+          />
+          <QuickActionGrid columns={2} items={quickModules} testID="org-quick-grid" />
+        </View>
+      ) : null}
 
       <View style={{ gap: theme.spacing[12] }}>
         <OrgSectionHeader
@@ -369,7 +419,6 @@ export function OrgDashboardScreen(): React.ReactElement {
               value={tile.value}
               delta={tile.delta}
               deltaTone={tile.deltaTone}
-              icon={tile.icon}
               style={styles.tileItem}
             />
           ))}
@@ -402,25 +451,14 @@ export function OrgDashboardScreen(): React.ReactElement {
 }
 
 const styles = StyleSheet.create({
-  topRow: {
+  heroRoleRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  orgTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  orgIconBox: {
-    width: 44,
-    height: 44,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  flex: {
-    flex: 1,
+  heroBadgeSurface: {
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
   },
   tilesGrid: {
     flexDirection: 'row',
