@@ -1,0 +1,2595 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Test, type TestingModule } from '@nestjs/testing';
+import {
+  Prisma,
+  type AdmissionBaseGrade,
+  type AiJobStatus,
+  type AiMessageSender,
+  type AiMessageStatus,
+  type AiPromptPurpose,
+  type AssignmentEvaluationMode,
+  type AuditSeverity,
+  type ChildLinkStatus,
+  type CourseStatus,
+  type DiagnosticAttemptStatus,
+  type EducationStage,
+  type EnrollmentRequestStatus,
+  type FileAssetStatus,
+  type FundingType,
+  type LessonType,
+  type OrgMemberStatus,
+  type OrgSubRole,
+  type OrgVerificationStatus,
+  type RoadmapStepCategory,
+  type RoadmapStepStatus,
+  type SpecialtyLevel,
+  type StudentEnrollmentStatus,
+  type StudyForm,
+  type SubmissionStatus,
+  type TrialEnrollmentStatus,
+  type UserRole,
+  type UserStatus,
+  type VacancyEmployment,
+  type VacancyFormat,
+  type VerificationTokenType,
+  type XpSourceType,
+} from '@prisma/client';
+import { AppModule } from '../../src/app.module';
+import { getEnvConfig } from '../../src/config/env.config';
+import { PrismaService } from '../../src/database/prisma.service';
+import { configureApp } from '../../src/main';
+import type { OpenAPIObject } from '@nestjs/swagger';
+
+export interface UserRecord {
+  id: string;
+  email: string;
+  passwordHash: string;
+  fullName: string;
+  phone: string | null;
+  avatarFileId: string | null;
+  role: UserRole;
+  status: UserStatus;
+  emailVerifiedAt: Date | null;
+  failedLoginAttempts: number;
+  lockedUntil: Date | null;
+  lastLoginAt: Date | null;
+  deletedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface SessionRecord {
+  id: string;
+  userId: string;
+  tokenFamilyId: string;
+  refreshTokenHash: string;
+  parentSessionId: string | null;
+  replacedBySessionId: string | null;
+  mfaVerified: boolean;
+  deviceInfo: string | null;
+  ipHash: string | null;
+  userAgent: string | null;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  revokeReason: string | null;
+  createdAt: Date;
+}
+
+export interface VerificationTokenRecord {
+  id: string;
+  userId: string;
+  type: VerificationTokenType;
+  tokenHash: string;
+  expiresAt: Date;
+  consumedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface StudentProfileRecord {
+  userId: string;
+  birthDate: Date | null;
+  isMinor: boolean;
+  educationStage: EducationStage;
+  gradeOrCourse: string | null;
+  city: string | null;
+  region: string | null;
+  gpaOrExamScore: Prisma.Decimal;
+  interests: Prisma.JsonValue;
+  onboardingCompleted: boolean;
+  enrollmentStatus: StudentEnrollmentStatus;
+  enrolledOrganizationId: string | null;
+  enrolledSpecialtyId: string | null;
+  xp: number;
+  level: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ParentProfileRecord {
+  userId: string;
+  activeChildId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ParentAccessCodeRecord {
+  id: string;
+  code: string;
+  studentId: string;
+  visibilityScope: Prisma.JsonValue;
+  expiresAt: Date;
+  usedAt: Date | null;
+  usedByParentId: string | null;
+  revokedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface ParentChildLinkRecord {
+  id: string;
+  parentId: string;
+  studentId: string;
+  canViewDiagnostics: boolean;
+  canViewTrials: boolean;
+  canViewRoadmap: boolean;
+  status: ChildLinkStatus;
+  linkedAt: Date;
+  revokedAt: Date | null;
+}
+
+export interface OrganizationRecord {
+  id: string;
+  shortName: string;
+  fullName: string;
+  inn: string;
+  ogrn: string | null;
+  city: string;
+  authorityFileId: string | null;
+  verificationStatus: OrgVerificationStatus;
+  verifiedAt: Date | null;
+  deletedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface OrgVerificationRecord {
+  id: string;
+  organizationId: string;
+  submittedByUserId: string;
+  status: OrgVerificationStatus;
+  submittedAt: Date;
+  reviewedByUserId: string | null;
+  reviewComment: string | null;
+  reviewedAt: Date | null;
+}
+
+export interface OrgMemberRecord {
+  id: string;
+  userId: string;
+  organizationId: string;
+  subRoles: OrgSubRole[];
+  activeSubRole: OrgSubRole | null;
+  status: OrgMemberStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface SpecialtyRecord {
+  id: string;
+  organizationId: string;
+  code: string;
+  title: string;
+  level: SpecialtyLevel;
+  directionName: string | null;
+  instituteName: string | null;
+  durationYears: Prisma.Decimal;
+  description: string;
+  requiredExams: Prisma.JsonValue;
+  keySkills: Prisma.JsonValue;
+  averageJuniorSalaryRub: number | null;
+  isActive: boolean;
+  deletedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface SpecialtyPassingScoreRecord {
+  id: string;
+  specialtyId: string;
+  year: number;
+  baseGrade: AdmissionBaseGrade;
+  fundingType: FundingType;
+  studyForm: StudyForm;
+  passingScore: Prisma.Decimal;
+  placesCount: number;
+  tuitionPerYearRub: number | null;
+}
+
+export interface EnrollmentRequestRecord {
+  id: string;
+  studentId: string;
+  organizationId: string;
+  specialtyId: string;
+  baseGrade: AdmissionBaseGrade;
+  fundingType: FundingType;
+  examScore: Prisma.Decimal;
+  documentFileId: string | null;
+  status: EnrollmentRequestStatus;
+  reviewerUserId: string | null;
+  reviewerComment: string | null;
+  submittedAt: Date;
+  decidedAt: Date | null;
+}
+
+export interface DiagnosticRecord {
+  id: string;
+  slug: string;
+  title: string;
+  version: number;
+  estimatedMinutes: number;
+  isActive: boolean;
+  updatedAt: Date;
+}
+
+export interface DiagnosticAttemptRecord {
+  id: string;
+  diagnosticId: string;
+  studentId: string;
+  status: DiagnosticAttemptStatus;
+  currentQuestionIndex: number;
+  startedAt: Date;
+  pausedAt: Date | null;
+  completedAt: Date | null;
+}
+
+export interface DiagnosticResultRecord {
+  id: string;
+  attemptId: string;
+  studentId: string;
+  summary: string;
+  scoresSnapshot: Prisma.JsonValue;
+  dominantTracks: Prisma.JsonValue;
+  recommendedSpecialtyIds: Prisma.JsonValue;
+  recommendedTrialIds: Prisma.JsonValue;
+  calculatedAt: Date;
+}
+
+export interface CareerRoadmapRecord {
+  id: string;
+  studentId: string;
+  currentGoalTitle: string;
+  currentGoalSpecialtyId: string | null;
+  completionPercent: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface RoadmapStepRecord {
+  id: string;
+  roadmapId: string;
+  unitOrder: number;
+  unitTitle: string | null;
+  orderIndex: number;
+  title: string;
+  description: string;
+  category: RoadmapStepCategory;
+  status: RoadmapStepStatus;
+  targetRoute: string;
+  xpReward: number;
+  completedAt: Date | null;
+}
+
+export interface XpTransactionRecord {
+  id: string;
+  studentId: string;
+  amount: number;
+  sourceType: XpSourceType;
+  sourceId: string;
+  description: string | null;
+  createdAt: Date;
+}
+
+export interface StudentStreakRecord {
+  id: string;
+  studentId: string;
+  currentStreakDays: number;
+  longestStreakDays: number;
+  lastActivityDate: Date | null;
+}
+
+export interface CourseRecord {
+  id: string;
+  organizationId: string;
+  createdByUserId: string | null;
+  title: string;
+  shortDescription: string;
+  level: EducationStage;
+  durationHours: Prisma.Decimal;
+  skillTags: Prisma.JsonValue;
+  status: CourseStatus;
+  hasCertificate: boolean;
+  isProTrial: boolean;
+  publishedAt: Date | null;
+  deletedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface LessonRecord {
+  id: string;
+  courseId: string;
+  moduleOrder: number;
+  moduleTitle: string | null;
+  orderIndex: number;
+  title: string;
+  type: LessonType;
+  durationMinutes: number;
+  theoryMarkdown: string | null;
+  videoUrl: string | null;
+  videoTranscript: string | null;
+  checklistItems: Prisma.JsonValue;
+  deletedAt: Date | null;
+}
+
+export interface AssignmentRecord {
+  id: string;
+  courseId: string;
+  lessonId: string;
+  title: string;
+  instructions: string;
+  evaluationMode: AssignmentEvaluationMode;
+  maxScore: Prisma.Decimal;
+  passingScore: Prisma.Decimal;
+  allowFileUpload: boolean;
+  autoTestSchema: Prisma.JsonValue;
+  deletedAt: Date | null;
+}
+
+export interface CourseEnrollmentRecord {
+  id: string;
+  studentId: string;
+  courseId: string;
+  status: TrialEnrollmentStatus;
+  progressPercent: number;
+  startedAt: Date;
+  completedAt: Date | null;
+  updatedAt: Date;
+}
+
+export interface LessonCompletionRecord {
+  id: string;
+  enrollmentId: string;
+  lessonId: string;
+  studentId: string;
+  checklistState: Prisma.JsonValue;
+  completedAt: Date;
+}
+
+export interface AssignmentSubmissionRecord {
+  id: string;
+  assignmentId: string;
+  studentId: string;
+  organizationId: string;
+  attemptNumber: number;
+  idempotencyKey: string | null;
+  textAnswer: string | null;
+  autoTestAnswers: Prisma.JsonValue;
+  attachmentFileIds: Prisma.JsonValue;
+  status: SubmissionStatus;
+  totalScore: Prisma.Decimal | null;
+  feedbackComment: string | null;
+  appealReason: string | null;
+  reviewerUserId: string | null;
+  submittedAt: Date;
+  reviewedAt: Date | null;
+}
+
+export interface CertificateRecord {
+  id: string;
+  enrollmentId: string;
+  studentId: string;
+  courseId: string;
+  organizationId: string;
+  certificateNumber: string;
+  fileAssetId: string | null;
+  issuedAt: Date;
+}
+
+export interface FileAssetRecord {
+  id: string;
+  ownerUserId: string;
+  organizationId: string | null;
+  bucket: string;
+  storageKey: string;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: bigint;
+  sha256: string | null;
+  status: FileAssetStatus;
+  deletedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MarketSnapshotRecord {
+  id: string;
+  region: string;
+  snapshotDate: Date;
+  topDemandTracks: Prisma.JsonValue;
+  source: string;
+  createdAt: Date;
+}
+
+export interface VacancyCacheRecord {
+  id: string;
+  source: string;
+  externalId: string;
+  title: string;
+  employerName: string;
+  city: string;
+  format: VacancyFormat;
+  employmentType: VacancyEmployment;
+  salaryFromRub: number | null;
+  salaryToRub: number | null;
+  specialtyCodes: Prisma.JsonValue;
+  requiredSkills: Prisma.JsonValue;
+  externalUrl: string;
+  isActive: boolean;
+  publishedAt: Date;
+  syncedAt: Date;
+}
+
+export interface SavedVacancyRecord {
+  id: string;
+  studentId: string;
+  vacancyId: string;
+  savedAt: Date;
+}
+
+export interface AiConversationRecord {
+  id: string;
+  studentId: string;
+  title: string;
+  lastMessagePreview: string | null;
+  messageCount: number;
+  deletedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface AiMessageRecord {
+  id: string;
+  conversationId: string;
+  sender: AiMessageSender;
+  content: string;
+  structuredPlan: Prisma.JsonValue | null;
+  status: AiMessageStatus;
+  provider: string | null;
+  model: string | null;
+  latencyMs: number | null;
+  createdAt: Date;
+}
+
+export interface AiToolCallRecord {
+  id: string;
+  messageId: string;
+  toolName: string;
+  argumentsJson: Prisma.JsonValue;
+  resultSummary: Prisma.JsonValue;
+  durationMs: number;
+  isError: boolean;
+  createdAt: Date;
+}
+
+export interface AiUsageLogRecord {
+  id: string;
+  userId: string;
+  purpose: AiPromptPurpose;
+  provider: string;
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  latencyMs: number;
+  status: string;
+  correlationId: string | null;
+  createdAt: Date;
+}
+
+export interface AiSafetyEventRecord {
+  id: string;
+  userId: string | null;
+  conversationId: string | null;
+  category: string;
+  severity: AuditSeverity;
+  actionTaken: string;
+  detailsRedacted: Prisma.JsonValue;
+  createdAt: Date;
+}
+
+export interface AiUserMemoryRecord {
+  id: string;
+  studentId: string;
+  memoryKey: string;
+  memoryValue: string;
+  confidence: Prisma.Decimal;
+  sourceConversationId: string | null;
+  updatedAt: Date;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  actorUserId: string | null;
+  actorRole: UserRole | null;
+  organizationId: string | null;
+  action: string;
+  targetType: string;
+  targetId: string;
+  severity: AuditSeverity;
+  ipHash: string | null;
+  correlationId: string | null;
+  metadata: Prisma.JsonValue;
+  createdAt: Date;
+}
+
+function isObjectRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
+/**
+ * Stateful in-memory PrismaService test double for running full NestJS E2E and
+ * security suites deterministically when Docker PostgreSQL is offline.
+ */
+export class InMemoryPrismaService {
+  readonly users = new Map<string, UserRecord>();
+  readonly sessions = new Map<string, SessionRecord>();
+  readonly verificationTokens = new Map<string, VerificationTokenRecord>();
+  readonly studentProfiles = new Map<string, StudentProfileRecord>();
+  readonly parentProfiles = new Map<string, ParentProfileRecord>();
+  readonly parentAccessCodes = new Map<string, ParentAccessCodeRecord>();
+  readonly parentChildLinks = new Map<string, ParentChildLinkRecord>();
+  readonly organizations = new Map<string, OrganizationRecord>();
+  readonly orgVerifications = new Map<string, OrgVerificationRecord>();
+  readonly orgMembers = new Map<string, OrgMemberRecord>();
+  readonly specialties = new Map<string, SpecialtyRecord>();
+  readonly specialtyPassingScores = new Map<string, SpecialtyPassingScoreRecord>();
+  readonly enrollmentRequests = new Map<string, EnrollmentRequestRecord>();
+  readonly diagnostics = new Map<string, DiagnosticRecord>();
+  readonly diagnosticAttempts = new Map<string, DiagnosticAttemptRecord>();
+  readonly diagnosticResults = new Map<string, DiagnosticResultRecord>();
+  readonly careerRoadmaps = new Map<string, CareerRoadmapRecord>();
+  readonly roadmapSteps = new Map<string, RoadmapStepRecord>();
+  readonly xpTransactions = new Map<string, XpTransactionRecord>();
+  readonly studentStreaks = new Map<string, StudentStreakRecord>();
+  readonly courses = new Map<string, CourseRecord>();
+  readonly lessons = new Map<string, LessonRecord>();
+  readonly assignments = new Map<string, AssignmentRecord>();
+  readonly courseEnrollments = new Map<string, CourseEnrollmentRecord>();
+  readonly lessonCompletions = new Map<string, LessonCompletionRecord>();
+  readonly assignmentSubmissions = new Map<string, AssignmentSubmissionRecord>();
+  readonly certificates = new Map<string, CertificateRecord>();
+  readonly fileAssets = new Map<string, FileAssetRecord>();
+  readonly marketSnapshots = new Map<string, MarketSnapshotRecord>();
+  readonly vacancies = new Map<string, VacancyCacheRecord>();
+  readonly savedVacancies = new Map<string, SavedVacancyRecord>();
+  readonly aiConversations = new Map<string, AiConversationRecord>();
+  readonly aiMessages = new Map<string, AiMessageRecord>();
+  readonly aiToolCalls = new Map<string, AiToolCallRecord>();
+  readonly aiUsageLogs = new Map<string, AiUsageLogRecord>();
+  readonly aiSafetyEvents = new Map<string, AiSafetyEventRecord>();
+  readonly aiMemories = new Map<string, AiUserMemoryRecord>();
+  readonly auditLogs: AuditLogRecord[] = [];
+
+  async $connect(): Promise<void> {
+    return;
+  }
+
+  async $disconnect(): Promise<void> {
+    return;
+  }
+
+  async $queryRaw(_strings: TemplateStringsArray, ..._values: unknown[]): Promise<unknown[]> {
+    return [{ ok: 1 }];
+  }
+
+  async $transaction<T>(
+    arg: ((tx: InMemoryPrismaService) => Promise<T>) | Array<Promise<unknown>>,
+  ): Promise<T> {
+    if (typeof arg === 'function') {
+      return arg(this);
+    }
+    return (await Promise.all(arg)) as unknown as T;
+  }
+
+  private hydrateUser(u: UserRecord) {
+    const studentProfile = this.studentProfiles.get(u.id) ?? null;
+    const parentProfile = this.parentProfiles.get(u.id) ?? null;
+    const orgMemberships = [...this.orgMembers.values()]
+      .filter((m) => m.userId === u.id && m.status === 'ACTIVE')
+      .map((m) => ({
+        ...m,
+        organization: this.organizations.get(m.organizationId) ?? null,
+      }));
+    return {
+      ...u,
+      studentProfile,
+      parentProfile,
+      orgMemberships,
+    };
+  }
+
+  private hydrateStudentProfile(profile: StudentProfileRecord) {
+    const user = this.users.get(profile.userId) ?? null;
+    const streak = this.studentStreaks.get(profile.userId) ?? null;
+    const enrolledOrganization = profile.enrolledOrganizationId
+      ? (this.organizations.get(profile.enrolledOrganizationId) ?? null)
+      : null;
+    const enrolledSpecialty = profile.enrolledSpecialtyId
+      ? (this.specialties.get(profile.enrolledSpecialtyId) ?? null)
+      : null;
+    const parentChildLinks = [...this.parentChildLinks.values()]
+      .filter((l) => l.studentId === profile.userId && l.status === 'ACTIVE')
+      .map((l) => {
+        const parentProf = this.parentProfiles.get(l.parentId) ?? null;
+        const parentUser = this.users.get(l.parentId) ?? null;
+        return {
+          ...l,
+          parent: parentProf ? { ...parentProf, user: parentUser } : { user: parentUser },
+        };
+      });
+
+    return {
+      ...profile,
+      user,
+      streak,
+      enrolledOrganization,
+      enrolledSpecialty,
+      parentChildLinks,
+    };
+  }
+
+  readonly user = {
+    findFirst: async (args: { where?: Record<string, unknown> }) => {
+      const where = args.where ?? {};
+      for (const u of this.users.values()) {
+        if (where.id !== undefined && u.id !== where.id) continue;
+        if (where.email !== undefined && u.email !== where.email) continue;
+        if (where.deletedAt === null && u.deletedAt !== null) continue;
+        return this.hydrateUser(u);
+      }
+      return null;
+    },
+    findUnique: async (args: { where: { id?: string; email?: string } }) => {
+      if (args.where.id) {
+        const u = this.users.get(args.where.id);
+        return u ? this.hydrateUser(u) : null;
+      }
+      if (args.where.email) {
+        for (const u of this.users.values()) {
+          if (u.email === args.where.email) return this.hydrateUser(u);
+        }
+      }
+      return null;
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: UserRecord = {
+        id,
+        email: String(args.data.email),
+        passwordHash: String(args.data.passwordHash),
+        fullName: String(args.data.fullName),
+        phone: (args.data.phone as string | null | undefined) ?? null,
+        avatarFileId: (args.data.avatarFileId as string | null | undefined) ?? null,
+        role: (args.data.role as UserRole | undefined) ?? 'STUDENT',
+        status: (args.data.status as UserStatus | undefined) ?? 'ACTIVE',
+        emailVerifiedAt: (args.data.emailVerifiedAt as Date | null | undefined) ?? null,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        lastLoginAt: null,
+        deletedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.users.set(id, record);
+      return this.hydrateUser(record);
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.users.get(args.where.id);
+      if (!existing) {
+        throw new Error(`User ${args.where.id} not found`);
+      }
+      const updated: UserRecord = {
+        ...existing,
+        ...(args.data.fullName !== undefined ? { fullName: String(args.data.fullName) } : {}),
+        ...(args.data.phone !== undefined
+          ? { phone: (args.data.phone as string | null) ?? null }
+          : {}),
+        ...(args.data.avatarFileId !== undefined
+          ? { avatarFileId: (args.data.avatarFileId as string | null) ?? null }
+          : {}),
+        ...(args.data.passwordHash !== undefined
+          ? { passwordHash: String(args.data.passwordHash) }
+          : {}),
+        ...(args.data.failedLoginAttempts !== undefined
+          ? { failedLoginAttempts: Number(args.data.failedLoginAttempts) }
+          : {}),
+        ...(args.data.lockedUntil !== undefined
+          ? { lockedUntil: (args.data.lockedUntil as Date | null) ?? null }
+          : {}),
+        ...(args.data.lastLoginAt !== undefined
+          ? { lastLoginAt: (args.data.lastLoginAt as Date | null) ?? null }
+          : {}),
+        ...(args.data.emailVerifiedAt !== undefined
+          ? { emailVerifiedAt: (args.data.emailVerifiedAt as Date | null) ?? null }
+          : {}),
+        updatedAt: new Date(),
+      };
+      this.users.set(updated.id, updated);
+      return this.hydrateUser(updated);
+    },
+  };
+
+  readonly session = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: SessionRecord = {
+        id,
+        userId: String(args.data.userId),
+        tokenFamilyId: String(args.data.tokenFamilyId),
+        refreshTokenHash: String(args.data.refreshTokenHash),
+        parentSessionId: (args.data.parentSessionId as string | null | undefined) ?? null,
+        replacedBySessionId: (args.data.replacedBySessionId as string | null | undefined) ?? null,
+        mfaVerified: Boolean(args.data.mfaVerified ?? false),
+        deviceInfo: (args.data.deviceInfo as string | null | undefined) ?? null,
+        ipHash: (args.data.ipHash as string | null | undefined) ?? null,
+        userAgent: (args.data.userAgent as string | null | undefined) ?? null,
+        expiresAt: args.data.expiresAt as Date,
+        revokedAt: (args.data.revokedAt as Date | null | undefined) ?? null,
+        revokeReason: (args.data.revokeReason as string | null | undefined) ?? null,
+        createdAt: new Date(),
+      };
+      this.sessions.set(id, record);
+      return record;
+    },
+    findUnique: async (args: { where: { id?: string; refreshTokenHash?: string } }) => {
+      let found: SessionRecord | undefined;
+      if (args.where.id) {
+        found = this.sessions.get(args.where.id);
+      } else if (args.where.refreshTokenHash) {
+        for (const s of this.sessions.values()) {
+          if (s.refreshTokenHash === args.where.refreshTokenHash) {
+            found = s;
+            break;
+          }
+        }
+      }
+      if (!found) return null;
+      const user = this.users.get(found.userId) ?? null;
+      return { ...found, user };
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.sessions.get(args.where.id);
+      if (!existing) throw new Error(`Session ${args.where.id} not found`);
+      const updated: SessionRecord = {
+        ...existing,
+        ...(args.data.replacedBySessionId !== undefined
+          ? { replacedBySessionId: (args.data.replacedBySessionId as string | null) ?? null }
+          : {}),
+        ...(args.data.revokedAt !== undefined
+          ? { revokedAt: (args.data.revokedAt as Date | null) ?? null }
+          : {}),
+        ...(args.data.revokeReason !== undefined
+          ? { revokeReason: (args.data.revokeReason as string | null) ?? null }
+          : {}),
+      };
+      this.sessions.set(updated.id, updated);
+      return updated;
+    },
+    updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+      let count = 0;
+      for (const s of this.sessions.values()) {
+        if (args.where.id !== undefined && s.id !== args.where.id) continue;
+        if (args.where.userId !== undefined && s.userId !== args.where.userId) continue;
+        if (args.where.tokenFamilyId !== undefined && s.tokenFamilyId !== args.where.tokenFamilyId)
+          continue;
+        if (
+          args.where.refreshTokenHash !== undefined &&
+          s.refreshTokenHash !== args.where.refreshTokenHash
+        )
+          continue;
+        if (args.where.revokedAt === null && s.revokedAt !== null) continue;
+
+        const updated: SessionRecord = {
+          ...s,
+          ...(args.data.revokedAt !== undefined
+            ? { revokedAt: (args.data.revokedAt as Date | null) ?? null }
+            : {}),
+          ...(args.data.revokeReason !== undefined
+            ? { revokeReason: (args.data.revokeReason as string | null) ?? null }
+            : {}),
+        };
+        this.sessions.set(updated.id, updated);
+        count += 1;
+      }
+      return { count };
+    },
+  };
+
+  readonly verificationToken = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = randomUUID();
+      const record: VerificationTokenRecord = {
+        id,
+        userId: String(args.data.userId),
+        type: args.data.type as VerificationTokenType,
+        tokenHash: String(args.data.tokenHash),
+        expiresAt: args.data.expiresAt as Date,
+        consumedAt: null,
+        createdAt: new Date(),
+      };
+      this.verificationTokens.set(id, record);
+      return record;
+    },
+    findUnique: async (args: { where: { id?: string; tokenHash?: string } }) => {
+      if (args.where.id) return this.verificationTokens.get(args.where.id) ?? null;
+      for (const vt of this.verificationTokens.values()) {
+        if (vt.tokenHash === args.where.tokenHash) return vt;
+      }
+      return null;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.verificationTokens.get(args.where.id);
+      if (!existing) throw new Error('VerificationToken not found');
+      const updated: VerificationTokenRecord = {
+        ...existing,
+        consumedAt: (args.data.consumedAt as Date | null | undefined) ?? existing.consumedAt,
+      };
+      this.verificationTokens.set(updated.id, updated);
+      return updated;
+    },
+  };
+
+  readonly studentProfile = {
+    findUnique: async (args: { where: { userId: string } }) => {
+      const profile = this.studentProfiles.get(args.where.userId);
+      return profile ? this.hydrateStudentProfile(profile) : null;
+    },
+    findUniqueOrThrow: async (args: { where: { userId: string } }) => {
+      const profile = this.studentProfiles.get(args.where.userId);
+      if (!profile) throw new Error('StudentProfile not found');
+      return this.hydrateStudentProfile(profile);
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const userId = String(args.data.userId);
+      const record: StudentProfileRecord = {
+        userId,
+        birthDate: (args.data.birthDate as Date | null | undefined) ?? null,
+        isMinor: Boolean(args.data.isMinor ?? false),
+        educationStage: (args.data.educationStage as EducationStage | undefined) ?? 'SCHOOL_10_11',
+        gradeOrCourse: (args.data.gradeOrCourse as string | null | undefined) ?? null,
+        city: (args.data.city as string | null | undefined) ?? 'Санкт-Петербург',
+        region: (args.data.region as string | null | undefined) ?? 'Санкт-Петербург',
+        gpaOrExamScore:
+          (args.data.gpaOrExamScore as Prisma.Decimal | undefined) ?? new Prisma.Decimal('245.00'),
+        interests: (args.data.interests as Prisma.JsonValue | undefined) ?? [],
+        onboardingCompleted: Boolean(args.data.onboardingCompleted ?? false),
+        enrollmentStatus:
+          (args.data.enrollmentStatus as StudentEnrollmentStatus | undefined) ?? 'NOT_APPLIED',
+        enrolledOrganizationId:
+          (args.data.enrolledOrganizationId as string | null | undefined) ?? null,
+        enrolledSpecialtyId: (args.data.enrolledSpecialtyId as string | null | undefined) ?? null,
+        xp: Number(args.data.xp ?? 0),
+        level: Number(args.data.level ?? 1),
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.studentProfiles.set(userId, record);
+      return this.hydrateStudentProfile(record);
+    },
+    update: async (args: { where: { userId: string }; data: Record<string, unknown> }) => {
+      const existing = this.studentProfiles.get(args.where.userId);
+      if (!existing) throw new Error(`StudentProfile ${args.where.userId} not found`);
+      const updated: StudentProfileRecord = {
+        ...existing,
+        ...(args.data.birthDate !== undefined
+          ? { birthDate: (args.data.birthDate as Date | null) ?? null }
+          : {}),
+        ...(args.data.isMinor !== undefined ? { isMinor: Boolean(args.data.isMinor) } : {}),
+        ...(args.data.educationStage !== undefined
+          ? { educationStage: args.data.educationStage as EducationStage }
+          : {}),
+        ...(args.data.gradeOrCourse !== undefined
+          ? { gradeOrCourse: (args.data.gradeOrCourse as string | null) ?? null }
+          : {}),
+        ...(args.data.city !== undefined
+          ? { city: (args.data.city as string | null) ?? null }
+          : {}),
+        ...(args.data.region !== undefined
+          ? { region: (args.data.region as string | null) ?? null }
+          : {}),
+        ...(args.data.gpaOrExamScore !== undefined
+          ? { gpaOrExamScore: args.data.gpaOrExamScore as Prisma.Decimal }
+          : {}),
+        ...(args.data.interests !== undefined
+          ? { interests: args.data.interests as Prisma.JsonValue }
+          : {}),
+        ...(args.data.onboardingCompleted !== undefined
+          ? { onboardingCompleted: Boolean(args.data.onboardingCompleted) }
+          : {}),
+        ...(args.data.enrollmentStatus !== undefined
+          ? { enrollmentStatus: args.data.enrollmentStatus as StudentEnrollmentStatus }
+          : {}),
+        ...(args.data.enrolledOrganizationId !== undefined
+          ? { enrolledOrganizationId: (args.data.enrolledOrganizationId as string | null) ?? null }
+          : {}),
+        ...(args.data.enrolledSpecialtyId !== undefined
+          ? { enrolledSpecialtyId: (args.data.enrolledSpecialtyId as string | null) ?? null }
+          : {}),
+        ...(args.data.xp !== undefined ? { xp: Number(args.data.xp) } : {}),
+        ...(args.data.level !== undefined ? { level: Number(args.data.level) } : {}),
+        updatedAt: new Date(),
+      };
+      this.studentProfiles.set(updated.userId, updated);
+      return this.hydrateStudentProfile(updated);
+    },
+    upsert: async (args: {
+      where: { userId: string };
+      update: Record<string, unknown>;
+      create: Record<string, unknown>;
+    }) => {
+      if (this.studentProfiles.has(args.where.userId)) {
+        return this.studentProfile.update({ where: args.where, data: args.update });
+      }
+      return this.studentProfile.create({ data: args.create });
+    },
+  };
+
+  readonly parentProfile = {
+    findUnique: async (args: { where: { userId: string } }) => {
+      return this.parentProfiles.get(args.where.userId) ?? null;
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const userId = String(args.data.userId);
+      const record: ParentProfileRecord = {
+        userId,
+        activeChildId: (args.data.activeChildId as string | null | undefined) ?? null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.parentProfiles.set(userId, record);
+      return record;
+    },
+    upsert: async (args: {
+      where: { userId: string };
+      update: Record<string, unknown>;
+      create: Record<string, unknown>;
+    }) => {
+      const existing = this.parentProfiles.get(args.where.userId);
+      if (existing) {
+        const updated: ParentProfileRecord = {
+          ...existing,
+          ...(args.update.activeChildId !== undefined
+            ? { activeChildId: (args.update.activeChildId as string | null) ?? null }
+            : {}),
+          updatedAt: new Date(),
+        };
+        this.parentProfiles.set(updated.userId, updated);
+        return updated;
+      }
+      return this.parentProfile.create({ data: args.create });
+    },
+  };
+
+  readonly parentAccessCode = {
+    findUnique: async (args: { where: { id?: string; code?: string } }) => {
+      if (args.where.id) return this.parentAccessCodes.get(args.where.id) ?? null;
+      for (const c of this.parentAccessCodes.values()) {
+        if (c.code === args.where.code) return c;
+      }
+      return null;
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: ParentAccessCodeRecord = {
+        id,
+        code: String(args.data.code),
+        studentId: String(args.data.studentId),
+        visibilityScope: (args.data.visibilityScope as Prisma.JsonValue | undefined) ?? {},
+        expiresAt: args.data.expiresAt as Date,
+        usedAt: null,
+        usedByParentId: null,
+        revokedAt: null,
+        createdAt: new Date(),
+      };
+      this.parentAccessCodes.set(id, record);
+      return record;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.parentAccessCodes.get(args.where.id);
+      if (!existing) throw new Error('ParentAccessCode not found');
+      const updated: ParentAccessCodeRecord = {
+        ...existing,
+        usedAt: (args.data.usedAt as Date | null | undefined) ?? existing.usedAt,
+        usedByParentId:
+          (args.data.usedByParentId as string | null | undefined) ?? existing.usedByParentId,
+      };
+      this.parentAccessCodes.set(updated.id, updated);
+      return updated;
+    },
+    updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+      let count = 0;
+      for (const c of this.parentAccessCodes.values()) {
+        if (args.where.id !== undefined && c.id !== args.where.id) continue;
+        if (args.where.usedAt === null && c.usedAt !== null) continue;
+        if (args.where.revokedAt === null && c.revokedAt !== null) continue;
+        const updated: ParentAccessCodeRecord = {
+          ...c,
+          usedAt: (args.data.usedAt as Date | null | undefined) ?? c.usedAt,
+          usedByParentId:
+            (args.data.usedByParentId as string | null | undefined) ?? c.usedByParentId,
+        };
+        this.parentAccessCodes.set(updated.id, updated);
+        count += 1;
+      }
+      return { count };
+    },
+  };
+
+  readonly parentChildLink = {
+    findUnique: async (args: {
+      where: { id?: string; parentId_studentId?: { parentId: string; studentId: string } };
+    }) => {
+      let found: ParentChildLinkRecord | undefined;
+      if (args.where.id) {
+        found = this.parentChildLinks.get(args.where.id);
+      } else if (args.where.parentId_studentId) {
+        const { parentId, studentId } = args.where.parentId_studentId;
+        for (const l of this.parentChildLinks.values()) {
+          if (l.parentId === parentId && l.studentId === studentId) {
+            found = l;
+            break;
+          }
+        }
+      }
+      if (!found) return null;
+      const studentProf = this.studentProfiles.get(found.studentId);
+      return {
+        ...found,
+        student: studentProf ? this.hydrateStudentProfile(studentProf) : null,
+      };
+    },
+    findMany: async (args: { where?: Record<string, unknown> }) => {
+      const where = args.where ?? {};
+      const items: Array<Record<string, unknown>> = [];
+      for (const l of this.parentChildLinks.values()) {
+        if (where.parentId !== undefined && l.parentId !== where.parentId) continue;
+        if (where.status !== undefined && l.status !== where.status) continue;
+        const studentProf = this.studentProfiles.get(l.studentId);
+        items.push({
+          ...l,
+          student: studentProf ? this.hydrateStudentProfile(studentProf) : null,
+        });
+      }
+      return items;
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: ParentChildLinkRecord = {
+        id,
+        parentId: String(args.data.parentId),
+        studentId: String(args.data.studentId),
+        canViewDiagnostics: Boolean(args.data.canViewDiagnostics ?? true),
+        canViewTrials: Boolean(args.data.canViewTrials ?? true),
+        canViewRoadmap: Boolean(args.data.canViewRoadmap ?? true),
+        status: (args.data.status as ChildLinkStatus | undefined) ?? 'ACTIVE',
+        linkedAt: (args.data.linkedAt as Date | undefined) ?? new Date(),
+        revokedAt: (args.data.revokedAt as Date | null | undefined) ?? null,
+      };
+      this.parentChildLinks.set(id, record);
+      const studentProf = this.studentProfiles.get(record.studentId);
+      return {
+        ...record,
+        student: studentProf ? this.hydrateStudentProfile(studentProf) : null,
+      };
+    },
+    upsert: async (args: {
+      where: { parentId_studentId: { parentId: string; studentId: string } };
+      update: Record<string, unknown>;
+      create: Record<string, unknown>;
+    }) => {
+      const existing = await this.parentChildLink.findUnique({ where: args.where });
+      if (existing) {
+        const updated: ParentChildLinkRecord = {
+          id: existing.id,
+          parentId: existing.parentId,
+          studentId: existing.studentId,
+          canViewDiagnostics: Boolean(
+            args.update.canViewDiagnostics ?? existing.canViewDiagnostics,
+          ),
+          canViewTrials: Boolean(args.update.canViewTrials ?? existing.canViewTrials),
+          canViewRoadmap: Boolean(args.update.canViewRoadmap ?? existing.canViewRoadmap),
+          status: (args.update.status as ChildLinkStatus | undefined) ?? existing.status,
+          linkedAt: (args.update.linkedAt as Date | undefined) ?? existing.linkedAt,
+          revokedAt:
+            args.update.revokedAt !== undefined
+              ? ((args.update.revokedAt as Date | null) ?? null)
+              : existing.revokedAt,
+        };
+        this.parentChildLinks.set(updated.id, updated);
+        const studentProf = this.studentProfiles.get(updated.studentId);
+        return {
+          ...updated,
+          student: studentProf ? this.hydrateStudentProfile(studentProf) : null,
+        };
+      }
+      return this.parentChildLink.create({ data: args.create });
+    },
+  };
+
+  readonly organization = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: OrganizationRecord = {
+        id,
+        shortName: String(args.data.shortName),
+        fullName: String(args.data.fullName),
+        inn: String(args.data.inn),
+        ogrn: (args.data.ogrn as string | null | undefined) ?? null,
+        city: String(args.data.city),
+        authorityFileId: (args.data.authorityFileId as string | null | undefined) ?? null,
+        verificationStatus:
+          (args.data.verificationStatus as OrgVerificationStatus | undefined) ?? 'PENDING',
+        verifiedAt: (args.data.verifiedAt as Date | null | undefined) ?? null,
+        deletedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.organizations.set(id, record);
+      return record;
+    },
+    findFirst: async (args: { where?: Record<string, unknown> }) => {
+      const where = args.where ?? {};
+      for (const org of this.organizations.values()) {
+        if (where.id !== undefined && org.id !== where.id) continue;
+        if (where.deletedAt === null && org.deletedAt !== null) continue;
+        return org;
+      }
+      return null;
+    },
+    findUnique: async (args: { where: { id: string } }) => {
+      return this.organizations.get(args.where.id) ?? null;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      const results: Array<Record<string, unknown>> = [];
+      for (const org of this.organizations.values()) {
+        if (
+          where.verificationStatus !== undefined &&
+          org.verificationStatus !== where.verificationStatus
+        ) {
+          continue;
+        }
+        if (where.deletedAt === null && org.deletedAt !== null) continue;
+        const verifications = [...this.orgVerifications.values()].filter(
+          (v) => v.organizationId === org.id,
+        );
+        const membersCount = [...this.orgMembers.values()].filter(
+          (m) => m.organizationId === org.id,
+        ).length;
+        results.push({
+          ...org,
+          verifications,
+          _count: { members: membersCount },
+        });
+      }
+      return results;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.organizations.get(args.where.id);
+      if (!existing) throw new Error('Organization not found');
+      const updated: OrganizationRecord = {
+        ...existing,
+        ...(args.data.verificationStatus !== undefined
+          ? { verificationStatus: args.data.verificationStatus as OrgVerificationStatus }
+          : {}),
+        ...(args.data.verifiedAt !== undefined
+          ? { verifiedAt: (args.data.verifiedAt as Date | null) ?? null }
+          : {}),
+        updatedAt: new Date(),
+      };
+      this.organizations.set(updated.id, updated);
+      return updated;
+    },
+  };
+
+  readonly orgVerification = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = randomUUID();
+      const record: OrgVerificationRecord = {
+        id,
+        organizationId: String(args.data.organizationId),
+        submittedByUserId: String(args.data.submittedByUserId),
+        status: (args.data.status as OrgVerificationStatus | undefined) ?? 'PENDING',
+        submittedAt: new Date(),
+        reviewedByUserId: null,
+        reviewComment: null,
+        reviewedAt: null,
+      };
+      this.orgVerifications.set(id, record);
+      return record;
+    },
+  };
+
+  readonly orgMember = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: OrgMemberRecord = {
+        id,
+        userId: String(args.data.userId),
+        organizationId: String(args.data.organizationId),
+        subRoles: (args.data.subRoles as OrgSubRole[]) ?? [],
+        activeSubRole: (args.data.activeSubRole as OrgSubRole | null | undefined) ?? null,
+        status: (args.data.status as OrgMemberStatus | undefined) ?? 'ACTIVE',
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.orgMembers.set(id, record);
+      return record;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.orgMembers.values()]
+        .filter((m) => {
+          if (where.userId !== undefined && m.userId !== where.userId) return false;
+          if (where.organizationId !== undefined && m.organizationId !== where.organizationId)
+            return false;
+          if (where.status !== undefined && m.status !== where.status) return false;
+          return true;
+        })
+        .map((m) => ({
+          ...m,
+          organization: this.organizations.get(m.organizationId) ?? null,
+          user: this.users.get(m.userId) ?? null,
+        }));
+    },
+    findUnique: async (args: {
+      where: {
+        id?: string;
+        userId_organizationId?: { userId: string; organizationId: string };
+      };
+    }) => {
+      let found: OrgMemberRecord | undefined;
+      if (args.where.id) {
+        found = this.orgMembers.get(args.where.id);
+      } else if (args.where.userId_organizationId) {
+        const { userId, organizationId } = args.where.userId_organizationId;
+        for (const m of this.orgMembers.values()) {
+          if (m.userId === userId && m.organizationId === organizationId) {
+            found = m;
+            break;
+          }
+        }
+      }
+      if (!found) return null;
+      return {
+        ...found,
+        organization: this.organizations.get(found.organizationId) ?? null,
+        user: this.users.get(found.userId) ?? null,
+      };
+    },
+    findFirst: async (args: { where?: Record<string, unknown> }) => {
+      const where = args.where ?? {};
+      for (const m of this.orgMembers.values()) {
+        if (where.id !== undefined && m.id !== where.id) continue;
+        if (where.organizationId !== undefined && m.organizationId !== where.organizationId)
+          continue;
+        if (where.userId !== undefined && m.userId !== where.userId) continue;
+        return {
+          ...m,
+          organization: this.organizations.get(m.organizationId) ?? null,
+          user: this.users.get(m.userId) ?? null,
+        };
+      }
+      return null;
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      let count = 0;
+      for (const m of this.orgMembers.values()) {
+        if (where.organizationId !== undefined && m.organizationId !== where.organizationId)
+          continue;
+        if (where.status !== undefined && m.status !== where.status) continue;
+        if (isObjectRecord(where.subRoles) && typeof where.subRoles.has === 'string') {
+          if (!m.subRoles.includes(where.subRoles.has as OrgSubRole)) continue;
+        }
+        count += 1;
+      }
+      return count;
+    },
+  };
+
+  readonly specialty = {
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const s of this.specialties.values()) {
+        if (where.deletedAt === null && s.deletedAt !== null) continue;
+        if (where.isActive !== undefined && s.isActive !== where.isActive) continue;
+        if (where.id !== undefined && s.id !== where.id) continue;
+        if (where.organizationId !== undefined && s.organizationId !== where.organizationId)
+          continue;
+        if (typeof where.code === 'string' && s.code !== where.code) continue;
+        if (Array.isArray(where.OR)) {
+          const matchesAny = where.OR.some((clause: unknown) => {
+            if (!isObjectRecord(clause)) return false;
+            if (typeof clause.id === 'string' && s.id === clause.id) return true;
+            if (typeof clause.code === 'string' && s.code === clause.code) return true;
+            return false;
+          });
+          if (!matchesAny) continue;
+        }
+        const passingScores = [...this.specialtyPassingScores.values()]
+          .filter((ps) => ps.specialtyId === s.id)
+          .sort((a, b) => b.year - a.year);
+        return { ...s, passingScores };
+      }
+      return null;
+    },
+    findMany: async () => {
+      return [...this.specialties.values()]
+        .filter((s) => s.isActive && s.deletedAt === null)
+        .map((s) => ({
+          ...s,
+          passingScores: [...this.specialtyPassingScores.values()].filter(
+            (ps) => ps.specialtyId === s.id,
+          ),
+        }));
+    },
+  };
+
+  readonly specialtyPassingScore = {
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.specialtyPassingScores.values()]
+        .filter((ps) => {
+          if (where.baseGrade !== undefined && ps.baseGrade !== where.baseGrade) return false;
+          if (where.specialtyId !== undefined && ps.specialtyId !== where.specialtyId) return false;
+          return true;
+        })
+        .map((ps) => ({
+          ...ps,
+          specialty: this.specialties.get(ps.specialtyId) ?? null,
+        }));
+    },
+  };
+
+  readonly enrollmentRequest = {
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const er of this.enrollmentRequests.values()) {
+        if (where.id !== undefined && er.id !== where.id) continue;
+        if (where.studentId !== undefined && er.studentId !== where.studentId) continue;
+        if (where.organizationId !== undefined && er.organizationId !== where.organizationId)
+          continue;
+        if (where.specialtyId !== undefined && er.specialtyId !== where.specialtyId) continue;
+        if (where.status !== undefined && er.status !== where.status) continue;
+        return {
+          ...er,
+          specialty: this.specialties.get(er.specialtyId) ?? null,
+        };
+      }
+      return null;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.enrollmentRequests.values()]
+        .filter((er) => {
+          if (where.studentId !== undefined && er.studentId !== where.studentId) return false;
+          if (where.organizationId !== undefined && er.organizationId !== where.organizationId)
+            return false;
+          return true;
+        })
+        .map((er) => ({
+          ...er,
+          specialty: this.specialties.get(er.specialtyId) ?? {
+            code: '09.03.04',
+            title: 'Программная инженерия',
+          },
+        }));
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: EnrollmentRequestRecord = {
+        id,
+        studentId: String(args.data.studentId),
+        organizationId: String(args.data.organizationId),
+        specialtyId: String(args.data.specialtyId),
+        baseGrade: (args.data.baseGrade as AdmissionBaseGrade | undefined) ?? 'GRADE_11',
+        fundingType: (args.data.fundingType as FundingType | undefined) ?? 'BUDGET',
+        examScore:
+          (args.data.examScore as Prisma.Decimal | undefined) ?? new Prisma.Decimal('255.00'),
+        documentFileId: (args.data.documentFileId as string | null | undefined) ?? null,
+        status: (args.data.status as EnrollmentRequestStatus | undefined) ?? 'CONFIRMED',
+        reviewerUserId: (args.data.reviewerUserId as string | null | undefined) ?? null,
+        reviewerComment: (args.data.reviewerComment as string | null | undefined) ?? null,
+        submittedAt: (args.data.submittedAt as Date | undefined) ?? new Date(),
+        decidedAt: (args.data.decidedAt as Date | null | undefined) ?? null,
+      };
+      this.enrollmentRequests.set(id, record);
+      return record;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.enrollmentRequests.get(args.where.id);
+      if (!existing) throw new Error('EnrollmentRequest not found');
+      const updated: EnrollmentRequestRecord = {
+        ...existing,
+        ...(args.data.status !== undefined
+          ? { status: args.data.status as EnrollmentRequestStatus }
+          : {}),
+        ...(args.data.reviewerUserId !== undefined
+          ? { reviewerUserId: (args.data.reviewerUserId as string | null) ?? null }
+          : {}),
+        ...(args.data.reviewerComment !== undefined
+          ? { reviewerComment: (args.data.reviewerComment as string | null) ?? null }
+          : {}),
+        ...(args.data.decidedAt !== undefined
+          ? { decidedAt: (args.data.decidedAt as Date | null) ?? null }
+          : {}),
+      };
+      this.enrollmentRequests.set(updated.id, updated);
+      return updated;
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      let count = 0;
+      for (const er of this.enrollmentRequests.values()) {
+        if (where.organizationId !== undefined && er.organizationId !== where.organizationId)
+          continue;
+        if (where.status !== undefined && er.status !== where.status) continue;
+        count += 1;
+      }
+      return count;
+    },
+  };
+
+  readonly diagnostic = {
+    findUnique: async (args: { where: { id: string } }) => {
+      return this.diagnostics.get(args.where.id) ?? null;
+    },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const d of this.diagnostics.values()) {
+        if (where.isActive !== undefined && d.isActive !== where.isActive) continue;
+        return d;
+      }
+      return null;
+    },
+    findMany: async () => [...this.diagnostics.values()],
+  };
+
+  readonly diagnosticAttempt = {
+    findUnique: async (args: { where: { id: string } }) => {
+      const attempt = this.diagnosticAttempts.get(args.where.id);
+      if (!attempt) return null;
+      const diagnostic = this.diagnostics.get(attempt.diagnosticId) ?? null;
+      const result =
+        [...this.diagnosticResults.values()].find((r) => r.attemptId === attempt.id) ?? null;
+      return {
+        ...attempt,
+        diagnostic,
+        answers: [],
+        result,
+      };
+    },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const attempt of this.diagnosticAttempts.values()) {
+        if (where.studentId !== undefined && attempt.studentId !== where.studentId) continue;
+        if (where.diagnosticId !== undefined && attempt.diagnosticId !== where.diagnosticId)
+          continue;
+        return { ...attempt, answers: [] };
+      }
+      return null;
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: DiagnosticAttemptRecord = {
+        id,
+        diagnosticId: String(args.data.diagnosticId),
+        studentId: String(args.data.studentId),
+        status: (args.data.status as DiagnosticAttemptStatus | undefined) ?? 'IN_PROGRESS',
+        currentQuestionIndex: Number(args.data.currentQuestionIndex ?? 0),
+        startedAt: new Date(),
+        pausedAt: null,
+        completedAt: null,
+      };
+      this.diagnosticAttempts.set(id, record);
+      return { ...record, answers: [] };
+    },
+  };
+
+  readonly diagnosticResult = {
+    findUnique: async (args: { where: { id?: string; attemptId?: string } }) => {
+      if (args.where.id) return this.diagnosticResults.get(args.where.id) ?? null;
+      for (const r of this.diagnosticResults.values()) {
+        if (r.attemptId === args.where.attemptId) return r;
+      }
+      return null;
+    },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const r of this.diagnosticResults.values()) {
+        if (where.studentId !== undefined && r.studentId !== where.studentId) continue;
+        return r;
+      }
+      return null;
+    },
+  };
+
+  readonly studentSkillProfile = {
+    findUnique: async () => null,
+  };
+
+  readonly careerRoadmap = {
+    findUnique: async (args: { where: { id?: string; studentId?: string } }) => {
+      let found: CareerRoadmapRecord | undefined;
+      if (args.where.id) {
+        found = this.careerRoadmaps.get(args.where.id);
+      } else if (args.where.studentId) {
+        for (const rm of this.careerRoadmaps.values()) {
+          if (rm.studentId === args.where.studentId) {
+            found = rm;
+            break;
+          }
+        }
+      }
+      if (!found) return null;
+      const steps = [...this.roadmapSteps.values()]
+        .filter((s) => s.roadmapId === found.id)
+        .sort((a, b) => a.orderIndex - b.orderIndex);
+      const currentGoalSpecialty = found.currentGoalSpecialtyId
+        ? (this.specialties.get(found.currentGoalSpecialtyId) ?? null)
+        : null;
+      return {
+        ...found,
+        currentGoalSpecialty,
+        steps,
+      };
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: CareerRoadmapRecord = {
+        id,
+        studentId: String(args.data.studentId),
+        currentGoalTitle: String(args.data.currentGoalTitle),
+        currentGoalSpecialtyId:
+          (args.data.currentGoalSpecialtyId as string | null | undefined) ?? null,
+        completionPercent: Number(args.data.completionPercent ?? 0),
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.careerRoadmaps.set(id, record);
+
+      const stepsInput = args.data.steps as { create?: Array<Record<string, unknown>> } | undefined;
+      const createdSteps: RoadmapStepRecord[] = [];
+      if (stepsInput?.create) {
+        for (const item of stepsInput.create) {
+          const stepId = (item.id as string | undefined) ?? randomUUID();
+          const step: RoadmapStepRecord = {
+            id: stepId,
+            roadmapId: id,
+            unitOrder: Number(item.unitOrder),
+            unitTitle: (item.unitTitle as string | null | undefined) ?? null,
+            orderIndex: Number(item.orderIndex),
+            title: String(item.title),
+            description: String(item.description),
+            category: item.category as RoadmapStepCategory,
+            status: item.status as RoadmapStepStatus,
+            targetRoute: String(item.targetRoute),
+            xpReward: Number(item.xpReward),
+            completedAt: null,
+          };
+          this.roadmapSteps.set(stepId, step);
+          createdSteps.push(step);
+        }
+      }
+      createdSteps.sort((a, b) => a.orderIndex - b.orderIndex);
+      return {
+        ...record,
+        currentGoalSpecialty: null,
+        steps: createdSteps,
+      };
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.careerRoadmaps.get(args.where.id);
+      if (!existing) throw new Error('CareerRoadmap not found');
+      const updated: CareerRoadmapRecord = {
+        ...existing,
+        ...(args.data.completionPercent !== undefined
+          ? { completionPercent: Number(args.data.completionPercent) }
+          : {}),
+        updatedAt: new Date(),
+      };
+      this.careerRoadmaps.set(updated.id, updated);
+      return updated;
+    },
+  };
+
+  readonly roadmapStep = {
+    findUnique: async (args: { where: { id: string } }) => {
+      const step = this.roadmapSteps.get(args.where.id);
+      if (!step) return null;
+      const roadmap = this.careerRoadmaps.get(step.roadmapId);
+      if (!roadmap) return null;
+      const steps = [...this.roadmapSteps.values()]
+        .filter((s) => s.roadmapId === roadmap.id)
+        .sort((a, b) => a.orderIndex - b.orderIndex);
+      return {
+        ...step,
+        roadmap: {
+          ...roadmap,
+          steps,
+        },
+      };
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.roadmapSteps.get(args.where.id);
+      if (!existing) throw new Error('RoadmapStep not found');
+      const updated: RoadmapStepRecord = {
+        ...existing,
+        ...(args.data.status !== undefined
+          ? { status: args.data.status as RoadmapStepStatus }
+          : {}),
+        ...(args.data.completedAt !== undefined
+          ? { completedAt: (args.data.completedAt as Date | null) ?? null }
+          : {}),
+      };
+      this.roadmapSteps.set(updated.id, updated);
+      const roadmap = this.careerRoadmaps.get(updated.roadmapId)!;
+      const steps = [...this.roadmapSteps.values()]
+        .filter((s) => s.roadmapId === roadmap.id)
+        .sort((a, b) => a.orderIndex - b.orderIndex);
+      return {
+        ...updated,
+        roadmap: {
+          ...roadmap,
+          steps,
+        },
+      };
+    },
+  };
+
+  readonly xpTransaction = {
+    findUnique: async (args: {
+      where: {
+        id?: string;
+        studentId_sourceType_sourceId?: {
+          studentId: string;
+          sourceType: XpSourceType;
+          sourceId: string;
+        };
+      };
+    }) => {
+      if (args.where.id) return this.xpTransactions.get(args.where.id) ?? null;
+      const compound = args.where.studentId_sourceType_sourceId;
+      if (compound) {
+        for (const tx of this.xpTransactions.values()) {
+          if (
+            tx.studentId === compound.studentId &&
+            tx.sourceType === compound.sourceType &&
+            tx.sourceId === compound.sourceId
+          ) {
+            return tx;
+          }
+        }
+      }
+      return null;
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = randomUUID();
+      const record: XpTransactionRecord = {
+        id,
+        studentId: String(args.data.studentId),
+        amount: Number(args.data.amount),
+        sourceType: args.data.sourceType as XpSourceType,
+        sourceId: String(args.data.sourceId),
+        description: (args.data.description as string | null | undefined) ?? null,
+        createdAt: new Date(),
+      };
+      this.xpTransactions.set(id, record);
+      return record;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.xpTransactions.values()].filter((tx) => {
+        if (where.studentId !== undefined && tx.studentId !== where.studentId) return false;
+        return true;
+      });
+    },
+  };
+
+  readonly studentStreak = {
+    findUnique: async (args: { where: { studentId: string } }) => {
+      return this.studentStreaks.get(args.where.studentId) ?? null;
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const studentId = String(args.data.studentId);
+      const record: StudentStreakRecord = {
+        id: randomUUID(),
+        studentId,
+        currentStreakDays: Number(args.data.currentStreakDays ?? 1),
+        longestStreakDays: Number(args.data.longestStreakDays ?? 1),
+        lastActivityDate: (args.data.lastActivityDate as Date | null | undefined) ?? null,
+      };
+      this.studentStreaks.set(studentId, record);
+      return record;
+    },
+    update: async (args: { where: { studentId: string }; data: Record<string, unknown> }) => {
+      const existing = this.studentStreaks.get(args.where.studentId);
+      if (!existing) throw new Error('StudentStreak not found');
+      const updated: StudentStreakRecord = {
+        ...existing,
+        currentStreakDays: Number(args.data.currentStreakDays ?? existing.currentStreakDays),
+        longestStreakDays: Number(args.data.longestStreakDays ?? existing.longestStreakDays),
+        lastActivityDate:
+          (args.data.lastActivityDate as Date | null | undefined) ?? existing.lastActivityDate,
+      };
+      this.studentStreaks.set(updated.studentId, updated);
+      return updated;
+    },
+  };
+
+  readonly achievement = {
+    findMany: async () => [],
+  };
+
+  readonly studentAchievement = {
+    findMany: async () => [],
+    create: async () => ({}),
+  };
+
+  readonly course = {
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const c of this.courses.values()) {
+        if (where.id !== undefined && c.id !== where.id) continue;
+        if (where.status !== undefined && c.status !== where.status) continue;
+        if (where.deletedAt === null && c.deletedAt !== null) continue;
+        return {
+          ...c,
+          organization: this.organizations.get(c.organizationId) ?? null,
+          courseSpecialties: [],
+          lessons: [...this.lessons.values()].filter(
+            (l) => l.courseId === c.id && l.deletedAt === null,
+          ),
+        };
+      }
+      return null;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.courses.values()]
+        .filter((c) => {
+          if (where.organizationId !== undefined && c.organizationId !== where.organizationId)
+            return false;
+          if (where.status !== undefined && c.status !== where.status) return false;
+          if (where.deletedAt === null && c.deletedAt !== null) return false;
+          return true;
+        })
+        .map((c) => ({
+          ...c,
+          organization: this.organizations.get(c.organizationId) ?? null,
+          courseSpecialties: [],
+          _count: {
+            lessons: [...this.lessons.values()].filter(
+              (l) => l.courseId === c.id && l.deletedAt === null,
+            ).length,
+          },
+        }));
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const list = await this.course.findMany(args);
+      return list.length;
+    },
+  };
+
+  readonly lesson = {
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.lessons.values()]
+        .filter((l) => {
+          if (where.courseId !== undefined && l.courseId !== where.courseId) return false;
+          if (where.deletedAt === null && l.deletedAt !== null) return false;
+          return true;
+        })
+        .map((l) => ({
+          ...l,
+          assignment:
+            [...this.assignments.values()].find(
+              (a) => a.lessonId === l.id && a.deletedAt === null,
+            ) ?? null,
+        }));
+    },
+  };
+
+  readonly assignment = {
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const a of this.assignments.values()) {
+        if (where.id !== undefined && a.id !== where.id) continue;
+        if (where.deletedAt === null && a.deletedAt !== null) continue;
+        const course = this.courses.get(a.courseId);
+        if (!course) continue;
+        return {
+          ...a,
+          course,
+          rubrics: [],
+        };
+      }
+      return null;
+    },
+  };
+
+  readonly courseEnrollment = {
+    findUnique: async (args: {
+      where: { id?: string; studentId_courseId?: { studentId: string; courseId: string } };
+    }) => {
+      if (args.where.id) return this.courseEnrollments.get(args.where.id) ?? null;
+      if (args.where.studentId_courseId) {
+        const { studentId, courseId } = args.where.studentId_courseId;
+        for (const ce of this.courseEnrollments.values()) {
+          if (ce.studentId === studentId && ce.courseId === courseId) return ce;
+        }
+      }
+      return null;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.courseEnrollments.values()]
+        .filter((ce) => {
+          if (where.studentId !== undefined && ce.studentId !== where.studentId) return false;
+          if (where.status !== undefined && ce.status !== where.status) return false;
+          return true;
+        })
+        .map((ce) => ({
+          ...ce,
+          course: this.courses.get(ce.courseId) ?? {
+            id: ce.courseId,
+            title: 'Профпроба ГУАП',
+            isProTrial: true,
+            durationHours: new Prisma.Decimal('4.0'),
+            hasCertificate: true,
+          },
+        }));
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const id = randomUUID();
+      const record: CourseEnrollmentRecord = {
+        id,
+        studentId: String(args.data.studentId),
+        courseId: String(args.data.courseId),
+        status: (args.data.status as TrialEnrollmentStatus | undefined) ?? 'IN_PROGRESS',
+        progressPercent: Number(args.data.progressPercent ?? 0),
+        startedAt: now,
+        completedAt: null,
+        updatedAt: now,
+      };
+      this.courseEnrollments.set(id, record);
+      return record;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.courseEnrollments.get(args.where.id);
+      if (!existing) throw new Error('CourseEnrollment not found');
+      const updated: CourseEnrollmentRecord = {
+        ...existing,
+        ...(args.data.progressPercent !== undefined
+          ? { progressPercent: Number(args.data.progressPercent) }
+          : {}),
+        ...(args.data.status !== undefined
+          ? { status: args.data.status as TrialEnrollmentStatus }
+          : {}),
+        ...(args.data.completedAt !== undefined
+          ? { completedAt: (args.data.completedAt as Date | null) ?? null }
+          : {}),
+        updatedAt: new Date(),
+      };
+      this.courseEnrollments.set(updated.id, updated);
+      return updated;
+    },
+    upsert: async (args: {
+      where: { studentId_courseId: { studentId: string; courseId: string } };
+      update: Record<string, unknown>;
+      create: Record<string, unknown>;
+    }) => {
+      const existing = await this.courseEnrollment.findUnique({ where: args.where });
+      if (existing) {
+        return this.courseEnrollment.update({ where: { id: existing.id }, data: args.update });
+      }
+      return this.courseEnrollment.create({ data: args.create });
+    },
+    count: async () => this.courseEnrollments.size,
+  };
+
+  readonly lessonCompletion = {
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.lessonCompletions.values()].filter((lc) => {
+        if (where.enrollmentId !== undefined && lc.enrollmentId !== where.enrollmentId)
+          return false;
+        return true;
+      });
+    },
+    upsert: async (args: {
+      where: { enrollmentId_lessonId: { enrollmentId: string; lessonId: string } };
+      update: Record<string, unknown>;
+      create: Record<string, unknown>;
+    }) => {
+      const { enrollmentId, lessonId } = args.where.enrollmentId_lessonId;
+      for (const lc of this.lessonCompletions.values()) {
+        if (lc.enrollmentId === enrollmentId && lc.lessonId === lessonId) {
+          return lc;
+        }
+      }
+      const record: LessonCompletionRecord = {
+        id: randomUUID(),
+        enrollmentId: String(args.create.enrollmentId),
+        lessonId: String(args.create.lessonId),
+        studentId: String(args.create.studentId),
+        checklistState: (args.create.checklistState as Prisma.JsonValue | undefined) ?? null,
+        completedAt: (args.create.completedAt as Date | undefined) ?? new Date(),
+      };
+      this.lessonCompletions.set(record.id, record);
+      return record;
+    },
+  };
+
+  readonly assignmentSubmission = {
+    findUnique: async (args: { where: { id: string } }) => {
+      const sub = this.assignmentSubmissions.get(args.where.id);
+      if (!sub) return null;
+      const assignment = this.assignments.get(sub.assignmentId);
+      const course = assignment ? (this.courses.get(assignment.courseId) ?? null) : null;
+      return {
+        ...sub,
+        assignment: assignment ? { ...assignment, course, rubrics: [] } : null,
+        rubricScores: [],
+        aiGradingJob: null,
+      };
+    },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      const candidates = [...this.assignmentSubmissions.values()].filter((sub) => {
+        if (where.id !== undefined && sub.id !== where.id) return false;
+        if (where.studentId !== undefined && sub.studentId !== where.studentId) return false;
+        if (where.assignmentId !== undefined && sub.assignmentId !== where.assignmentId)
+          return false;
+        if (where.organizationId !== undefined && sub.organizationId !== where.organizationId)
+          return false;
+        if (where.idempotencyKey !== undefined && sub.idempotencyKey !== where.idempotencyKey)
+          return false;
+        if (where.status !== undefined && sub.status !== where.status) return false;
+        return true;
+      });
+      if (candidates.length === 0) return null;
+      candidates.sort((a, b) => b.attemptNumber - a.attemptNumber);
+      const chosen = candidates[0]!;
+      const assignment = this.assignments.get(chosen.assignmentId);
+      const course = assignment ? (this.courses.get(assignment.courseId) ?? null) : null;
+      return {
+        ...chosen,
+        assignment: assignment ? { ...assignment, course, rubrics: [] } : null,
+        rubricScores: [],
+      };
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.assignmentSubmissions.values()]
+        .filter((sub) => {
+          if (where.studentId !== undefined && sub.studentId !== where.studentId) return false;
+          if (where.status !== undefined && sub.status !== where.status) return false;
+          if (isObjectRecord(where.assignment) && typeof where.assignment.courseId === 'string') {
+            const a = this.assignments.get(sub.assignmentId);
+            if (!a || a.courseId !== where.assignment.courseId) return false;
+          }
+          return true;
+        })
+        .map((sub) => {
+          const assignment = this.assignments.get(sub.assignmentId);
+          return {
+            ...sub,
+            assignment: assignment ?? {
+              title: 'Практическое задание',
+              maxScore: new Prisma.Decimal('100.00'),
+            },
+          };
+        });
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: AssignmentSubmissionRecord = {
+        id,
+        assignmentId: String(args.data.assignmentId),
+        studentId: String(args.data.studentId),
+        organizationId: String(args.data.organizationId),
+        attemptNumber: Number(args.data.attemptNumber ?? 1),
+        idempotencyKey: (args.data.idempotencyKey as string | null | undefined) ?? null,
+        textAnswer: (args.data.textAnswer as string | null | undefined) ?? null,
+        autoTestAnswers: (args.data.autoTestAnswers as Prisma.JsonValue | undefined) ?? null,
+        attachmentFileIds: (args.data.attachmentFileIds as Prisma.JsonValue | undefined) ?? [],
+        status: (args.data.status as SubmissionStatus | undefined) ?? 'SUBMITTED',
+        totalScore: (args.data.totalScore as Prisma.Decimal | null | undefined) ?? null,
+        feedbackComment: (args.data.feedbackComment as string | null | undefined) ?? null,
+        appealReason: null,
+        reviewerUserId: null,
+        submittedAt: (args.data.submittedAt as Date | undefined) ?? new Date(),
+        reviewedAt: (args.data.reviewedAt as Date | null | undefined) ?? null,
+      };
+      this.assignmentSubmissions.set(id, record);
+      return record;
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      let count = 0;
+      for (const sub of this.assignmentSubmissions.values()) {
+        if (where.organizationId !== undefined && sub.organizationId !== where.organizationId)
+          continue;
+        if (typeof where.status === 'string' && sub.status !== where.status) continue;
+        if (isObjectRecord(where.status) && Array.isArray(where.status.in)) {
+          if (!where.status.in.includes(sub.status)) continue;
+        }
+        count += 1;
+      }
+      return count;
+    },
+  };
+
+  readonly aiGradingJob = {
+    create: async (args: { data: Record<string, unknown> }) => ({
+      id: randomUUID(),
+      submissionId: String(args.data.submissionId),
+      status: (args.data.status as AiJobStatus | undefined) ?? 'QUEUED',
+    }),
+  };
+
+  readonly certificate = {
+    findUnique: async (args: { where: { id?: string; enrollmentId?: string } }) => {
+      if (args.where.id) return this.certificates.get(args.where.id) ?? null;
+      for (const cert of this.certificates.values()) {
+        if (cert.enrollmentId === args.where.enrollmentId) return cert;
+      }
+      return null;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.certificates.values()].filter((c) => {
+        if (where.studentId !== undefined && c.studentId !== where.studentId) return false;
+        return true;
+      });
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = randomUUID();
+      const record: CertificateRecord = {
+        id,
+        enrollmentId: String(args.data.enrollmentId),
+        studentId: String(args.data.studentId),
+        courseId: String(args.data.courseId),
+        organizationId: String(args.data.organizationId),
+        certificateNumber: String(args.data.certificateNumber),
+        fileAssetId: null,
+        issuedAt: (args.data.issuedAt as Date | undefined) ?? new Date(),
+      };
+      this.certificates.set(id, record);
+      return record;
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      let count = 0;
+      for (const c of this.certificates.values()) {
+        if (where.organizationId !== undefined && c.organizationId !== where.organizationId)
+          continue;
+        if (where.studentId !== undefined && c.studentId !== where.studentId) continue;
+        count += 1;
+      }
+      return count;
+    },
+  };
+
+  readonly studentGroup = {
+    count: async () => 0,
+  };
+
+  readonly groupMembership = {
+    count: async () => 0,
+  };
+
+  readonly fileAsset = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: FileAssetRecord = {
+        id,
+        ownerUserId: String(args.data.ownerUserId),
+        organizationId: (args.data.organizationId as string | null | undefined) ?? null,
+        bucket: String(args.data.bucket),
+        storageKey: String(args.data.storageKey),
+        originalFilename: String(args.data.originalFilename),
+        mimeType: String(args.data.mimeType),
+        sizeBytes: BigInt(args.data.sizeBytes as bigint | number | string),
+        sha256: (args.data.sha256 as string | null | undefined) ?? null,
+        status: (args.data.status as FileAssetStatus | undefined) ?? 'PENDING',
+        deletedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.fileAssets.set(id, record);
+      return record;
+    },
+    findUnique: async (args: { where: { id: string } }) => {
+      return this.fileAssets.get(args.where.id) ?? null;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.fileAssets.get(args.where.id);
+      if (!existing) throw new Error('FileAsset not found');
+      const updated: FileAssetRecord = {
+        ...existing,
+        ...(args.data.status !== undefined ? { status: args.data.status as FileAssetStatus } : {}),
+        ...(args.data.deletedAt !== undefined
+          ? { deletedAt: (args.data.deletedAt as Date | null) ?? null }
+          : {}),
+        updatedAt: new Date(),
+      };
+      this.fileAssets.set(updated.id, updated);
+      return updated;
+    },
+  };
+
+  readonly marketAnalyticsSnapshot = {
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const snap of this.marketSnapshots.values()) {
+        if (where.region !== undefined && snap.region !== where.region) continue;
+        return snap;
+      }
+      return null;
+    },
+  };
+
+  readonly vacancyCache = {
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.vacancies.values()].filter((v) => {
+        if (where.isActive !== undefined && v.isActive !== where.isActive) return false;
+        if (where.city !== undefined && v.city !== where.city) return false;
+        return true;
+      });
+    },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const v of this.vacancies.values()) {
+        if (where.id !== undefined && v.id !== where.id) continue;
+        if (where.isActive !== undefined && v.isActive !== where.isActive) continue;
+        return v;
+      }
+      return null;
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const list = await this.vacancyCache.findMany(args);
+      return list.length;
+    },
+    aggregate: async () => {
+      const active = [...this.vacancies.values()].filter((v) => v.isActive);
+      const fromVals = active
+        .map((v) => v.salaryFromRub)
+        .filter((n): n is number => typeof n === 'number');
+      const toVals = active
+        .map((v) => v.salaryToRub)
+        .filter((n): n is number => typeof n === 'number');
+      return {
+        _count: { id: active.length },
+        _avg: {
+          salaryFromRub:
+            fromVals.length > 0 ? fromVals.reduce((a, b) => a + b, 0) / fromVals.length : null,
+          salaryToRub: toVals.length > 0 ? toVals.reduce((a, b) => a + b, 0) / toVals.length : null,
+        },
+      };
+    },
+  };
+
+  readonly savedVacancy = {
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.savedVacancies.values()].filter((sv) => {
+        if (where.studentId !== undefined && sv.studentId !== where.studentId) return false;
+        return true;
+      });
+    },
+    findUnique: async (args: {
+      where: { studentId_vacancyId: { studentId: string; vacancyId: string } };
+    }) => {
+      const { studentId, vacancyId } = args.where.studentId_vacancyId;
+      for (const sv of this.savedVacancies.values()) {
+        if (sv.studentId === studentId && sv.vacancyId === vacancyId) return sv;
+      }
+      return null;
+    },
+    upsert: async (args: {
+      where: { studentId_vacancyId: { studentId: string; vacancyId: string } };
+      create: Record<string, unknown>;
+    }) => {
+      const existing = await this.savedVacancy.findUnique({ where: args.where });
+      if (existing) return existing;
+      const record: SavedVacancyRecord = {
+        id: randomUUID(),
+        studentId: String(args.create.studentId),
+        vacancyId: String(args.create.vacancyId),
+        savedAt: new Date(),
+      };
+      this.savedVacancies.set(record.id, record);
+      return record;
+    },
+    deleteMany: async (args: { where: { studentId: string; vacancyId: string } }) => {
+      let count = 0;
+      for (const [key, sv] of this.savedVacancies.entries()) {
+        if (sv.studentId === args.where.studentId && sv.vacancyId === args.where.vacancyId) {
+          this.savedVacancies.delete(key);
+          count += 1;
+        }
+      }
+      return { count };
+    },
+  };
+
+  readonly aiConversation = {
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.aiConversations.values()].filter((c) => {
+        if (where.studentId !== undefined && c.studentId !== where.studentId) return false;
+        if (where.deletedAt === null && c.deletedAt !== null) return false;
+        return true;
+      });
+    },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const c of this.aiConversations.values()) {
+        if (where.id !== undefined && c.id !== where.id) continue;
+        if (where.deletedAt === null && c.deletedAt !== null) continue;
+        const messages = [...this.aiMessages.values()]
+          .filter((m) => m.conversationId === c.id)
+          .map((m) => ({
+            ...m,
+            toolCalls: [...this.aiToolCalls.values()].filter((tc) => tc.messageId === m.id),
+          }));
+        return { ...c, messages };
+      }
+      return null;
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: AiConversationRecord = {
+        id,
+        studentId: String(args.data.studentId),
+        title: String(args.data.title),
+        lastMessagePreview: null,
+        messageCount: 0,
+        deletedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.aiConversations.set(id, record);
+      return record;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.aiConversations.get(args.where.id);
+      if (!existing) throw new Error('AiConversation not found');
+      const incObj = isObjectRecord(args.data.messageCount) ? args.data.messageCount : null;
+      const nextCount =
+        incObj && typeof incObj.increment === 'number'
+          ? existing.messageCount + incObj.increment
+          : typeof args.data.messageCount === 'number'
+            ? args.data.messageCount
+            : existing.messageCount;
+      const updated: AiConversationRecord = {
+        ...existing,
+        messageCount: nextCount,
+        ...(args.data.lastMessagePreview !== undefined
+          ? { lastMessagePreview: (args.data.lastMessagePreview as string | null) ?? null }
+          : {}),
+        ...(args.data.deletedAt !== undefined
+          ? { deletedAt: (args.data.deletedAt as Date | null) ?? null }
+          : {}),
+        updatedAt: new Date(),
+      };
+      this.aiConversations.set(updated.id, updated);
+      return updated;
+    },
+  };
+
+  readonly aiMessage = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = randomUUID();
+      const record: AiMessageRecord = {
+        id,
+        conversationId: String(args.data.conversationId),
+        sender: args.data.sender as AiMessageSender,
+        content: String(args.data.content),
+        structuredPlan: (args.data.structuredPlan as Prisma.JsonValue | undefined) ?? null,
+        status: (args.data.status as AiMessageStatus | undefined) ?? 'SENT',
+        provider: (args.data.provider as string | null | undefined) ?? null,
+        model: (args.data.model as string | null | undefined) ?? null,
+        latencyMs: (args.data.latencyMs as number | null | undefined) ?? null,
+        createdAt: new Date(),
+      };
+      this.aiMessages.set(id, record);
+      return record;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.aiMessages.values()].filter((m) => {
+        if (where.conversationId !== undefined && m.conversationId !== where.conversationId)
+          return false;
+        return true;
+      });
+    },
+    deleteMany: async (args: { where: { conversationId: string } }) => {
+      let count = 0;
+      for (const [key, m] of this.aiMessages.entries()) {
+        if (m.conversationId === args.where.conversationId) {
+          this.aiMessages.delete(key);
+          count += 1;
+        }
+      }
+      return { count };
+    },
+  };
+
+  readonly aiToolCall = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = randomUUID();
+      const record: AiToolCallRecord = {
+        id,
+        messageId: String(args.data.messageId),
+        toolName: String(args.data.toolName),
+        argumentsJson: (args.data.argumentsJson as Prisma.JsonValue | undefined) ?? {},
+        resultSummary: (args.data.resultSummary as Prisma.JsonValue | undefined) ?? {},
+        durationMs: Number(args.data.durationMs ?? 1),
+        isError: Boolean(args.data.isError ?? false),
+        createdAt: new Date(),
+      };
+      this.aiToolCalls.set(id, record);
+      return record;
+    },
+    createMany: async (args: { data: Array<Record<string, unknown>> }) => {
+      for (const item of args.data) {
+        await this.aiToolCall.create({ data: item });
+      }
+      return { count: args.data.length };
+    },
+  };
+
+  readonly aiUsageLog = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = randomUUID();
+      const record: AiUsageLogRecord = {
+        id,
+        userId: String(args.data.userId),
+        purpose: args.data.purpose as AiPromptPurpose,
+        provider: String(args.data.provider),
+        model: String(args.data.model),
+        promptTokens: Number(args.data.promptTokens ?? 0),
+        completionTokens: Number(args.data.completionTokens ?? 0),
+        totalTokens: Number(args.data.totalTokens ?? 0),
+        estimatedCostUsd: Number(args.data.estimatedCostUsd ?? 0),
+        latencyMs: Number(args.data.latencyMs ?? 0),
+        status: String(args.data.status ?? 'SUCCESS'),
+        correlationId: (args.data.correlationId as string | null | undefined) ?? null,
+        createdAt: new Date(),
+      };
+      this.aiUsageLogs.set(id, record);
+      return record;
+    },
+    aggregate: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      const logs = [...this.aiUsageLogs.values()].filter((l) => {
+        if (where.userId !== undefined && l.userId !== where.userId) return false;
+        return true;
+      });
+      return {
+        _count: { id: logs.length },
+        _sum: {
+          promptTokens: logs.reduce((acc, l) => acc + l.promptTokens, 0),
+          completionTokens: logs.reduce((acc, l) => acc + l.completionTokens, 0),
+          totalTokens: logs.reduce((acc, l) => acc + l.totalTokens, 0),
+        },
+      };
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.aiUsageLogs.values()].filter((l) => {
+        if (where.userId !== undefined && l.userId !== where.userId) return false;
+        return true;
+      });
+    },
+  };
+
+  readonly aiSafetyEvent = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = randomUUID();
+      const record: AiSafetyEventRecord = {
+        id,
+        userId: (args.data.userId as string | null | undefined) ?? null,
+        conversationId: (args.data.conversationId as string | null | undefined) ?? null,
+        category: String(args.data.category),
+        severity: args.data.severity as AuditSeverity,
+        actionTaken: String(args.data.actionTaken),
+        detailsRedacted: (args.data.detailsRedacted as Prisma.JsonValue | undefined) ?? {},
+        createdAt: new Date(),
+      };
+      this.aiSafetyEvents.set(id, record);
+      return record;
+    },
+  };
+
+  readonly aiPromptTemplate = {
+    findFirst: async () => null,
+  };
+
+  readonly aiUserMemory = {
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.aiMemories.values()].filter((m) => {
+        if (where.studentId !== undefined && m.studentId !== where.studentId) return false;
+        return true;
+      });
+    },
+    findUnique: async (args: {
+      where: { id?: string; studentId_memoryKey?: { studentId: string; memoryKey: string } };
+    }) => {
+      if (args.where.id) return this.aiMemories.get(args.where.id) ?? null;
+      if (args.where.studentId_memoryKey) {
+        const { studentId, memoryKey } = args.where.studentId_memoryKey;
+        for (const m of this.aiMemories.values()) {
+          if (m.studentId === studentId && m.memoryKey === memoryKey) return m;
+        }
+      }
+      return null;
+    },
+    upsert: async (args: {
+      where: { studentId_memoryKey: { studentId: string; memoryKey: string } };
+      update: Record<string, unknown>;
+      create: Record<string, unknown>;
+    }) => {
+      const existing = await this.aiUserMemory.findUnique({ where: args.where });
+      if (existing) {
+        const updated: AiUserMemoryRecord = {
+          ...existing,
+          memoryValue: String(args.update.memoryValue ?? existing.memoryValue),
+          updatedAt: new Date(),
+        };
+        this.aiMemories.set(updated.id, updated);
+        return updated;
+      }
+      const id = randomUUID();
+      const created: AiUserMemoryRecord = {
+        id,
+        studentId: String(args.create.studentId),
+        memoryKey: String(args.create.memoryKey),
+        memoryValue: String(args.create.memoryValue),
+        confidence: new Prisma.Decimal('1.00'),
+        sourceConversationId: null,
+        updatedAt: new Date(),
+      };
+      this.aiMemories.set(id, created);
+      return created;
+    },
+    delete: async (args: { where: { id: string } }) => {
+      const existing = this.aiMemories.get(args.where.id);
+      this.aiMemories.delete(args.where.id);
+      return existing;
+    },
+  };
+
+  readonly auditLog = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const record: AuditLogRecord = {
+        id: randomUUID(),
+        actorUserId: (args.data.actorUserId as string | null | undefined) ?? null,
+        actorRole: (args.data.actorRole as UserRole | null | undefined) ?? null,
+        organizationId: (args.data.organizationId as string | null | undefined) ?? null,
+        action: String(args.data.action),
+        targetType: String(args.data.targetType),
+        targetId: String(args.data.targetId),
+        severity: (args.data.severity as AuditSeverity | undefined) ?? 'INFO',
+        ipHash: (args.data.ipHash as string | null | undefined) ?? null,
+        correlationId: (args.data.correlationId as string | null | undefined) ?? null,
+        metadata: (args.data.metadata as Prisma.JsonValue | undefined) ?? {},
+        createdAt: new Date(),
+      };
+      this.auditLogs.push(record);
+      return record;
+    },
+    findMany: async () => [...this.auditLogs],
+    count: async () => this.auditLogs.length,
+  };
+}
+
+export interface BootstrappedE2eContext {
+  app: INestApplication;
+  moduleRef: TestingModule;
+  prisma: InMemoryPrismaService;
+  jwtService: JwtService;
+  swaggerDocument: OpenAPIObject;
+  signAccessToken: (user: {
+    id: string;
+    email: string;
+    role: UserRole;
+    sessionId?: string;
+  }) => Promise<string>;
+}
+
+/**
+ * Boots the real NestJS AppModule + configureApp() HTTP pipeline (Helmet, CORS,
+ * ValidationPipe, Swagger OpenAPI, ThrottlerGuard, JwtAuthGuard, RolesGuard,
+ * OrgMembershipGuard, ParentChildGuard, EnrolledStudentGuard,
+ * CorrelationIdInterceptor, TransformResponseInterceptor, GlobalExceptionFilter)
+ * backed by a deterministic stateful Prisma test double when Docker PostgreSQL is offline.
+ */
+export async function createE2eTestApp(): Promise<BootstrappedE2eContext> {
+  process.env.NODE_ENV = 'test';
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.GIGACHAT_API_KEY;
+
+  const prisma = new InMemoryPrismaService();
+
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppModule],
+  })
+    .overrideProvider(PrismaService)
+    .useValue(prisma)
+    .compile();
+
+  const app = moduleRef.createNestApplication();
+  const { swaggerDocument } = configureApp(app);
+  await app.init();
+
+  const jwtService = moduleRef.get(JwtService);
+  const env = getEnvConfig();
+
+  const signAccessToken = async (user: {
+    id: string;
+    email: string;
+    role: UserRole;
+    sessionId?: string;
+  }): Promise<string> => {
+    return jwtService.signAsync(
+      {
+        sub: user.id,
+        email: user.email,
+        role: user.role,
+        sid: user.sessionId ?? randomUUID(),
+      },
+      {
+        secret: env.JWT_ACCESS_SECRET,
+        expiresIn: env.JWT_ACCESS_TTL_SECONDS,
+      },
+    );
+  };
+
+  return {
+    app,
+    moduleRef,
+    prisma,
+    jwtService,
+    swaggerDocument,
+    signAccessToken,
+  };
+}
