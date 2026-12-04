@@ -246,7 +246,7 @@ export function OrgAnalyticsScreen(): React.ReactElement {
             />
             <StatTile
               testID="org-analytics-kpi-completed"
-              label="Завершили онлайн-профпробы"
+              label="Завершили профпробы"
               value={snapshot.completedTrials}
               delta={snapshot.deltaCompleted}
               deltaTone="success"
@@ -274,7 +274,7 @@ export function OrgAnalyticsScreen(): React.ReactElement {
         <Card padding={16} testID="org-analytics-specialty-card">
           <OrgSectionHeader
             title="Интерес по специальностям СПО ГУАП"
-            subtitle="Сколько школьников выбрали направление после онлайн-профпроб"
+            subtitle="Сколько школьников выбрали направление после профпроб"
             rightSlot={<TrendingUp size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />}
           />
           <View style={{ marginTop: theme.spacing[12] }}>
@@ -289,7 +289,7 @@ export function OrgAnalyticsScreen(): React.ReactElement {
 
         <View style={{ gap: theme.spacing[12] }} testID="org-analytics-trials-section">
           <OrgSectionHeader
-            title="Завершаемость онлайн-профпроб"
+            title="Завершаемость профпроб"
             subtitle="Доля школьников, дошедших до итогового практического задания"
           />
 

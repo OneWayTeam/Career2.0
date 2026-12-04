@@ -72,6 +72,7 @@ export interface MockDatabase {
   specialties: Specialty[];
   paidSeatsBySpecialtyId: Record<string, number>;
   courseTargetGradesByCourseId: Record<string, '8-9' | '10-11'>;
+  courseFormatByCourseId: Record<string, 'ONLINE' | 'OFFLINE'>;
   enrollmentRequests: EnrollmentRequest[];
   careerMarketOverview: CareerMarketOverview;
   vacancies: Vacancy[];
@@ -413,7 +414,7 @@ export function createSeedDatabase(): MockDatabase {
       organizationName: 'Колледж ГУАП',
       instituteName: 'Факультет СПО — Колледж ГУАП',
       durationYears: 4,
-      budgetPlaces: 75,
+      budgetPlaces: 50,
       cutoffScoreLastYear: 4.68,
       cutoffPaidGpa: 3.85,
       admissionScale: 'COLLEGE_GPA',
@@ -436,7 +437,7 @@ export function createSeedDatabase(): MockDatabase {
       organizationName: 'Колледж ГУАП',
       instituteName: 'Факультет СПО — Колледж ГУАП',
       durationYears: 4,
-      budgetPlaces: 50,
+      budgetPlaces: 25,
       cutoffScoreLastYear: 4.62,
       cutoffPaidGpa: 3.8,
       admissionScale: 'COLLEGE_GPA',
@@ -459,7 +460,7 @@ export function createSeedDatabase(): MockDatabase {
       organizationName: 'Колледж ГУАП',
       instituteName: 'Факультет СПО — Колледж ГУАП',
       durationYears: 4,
-      budgetPlaces: 50,
+      budgetPlaces: 0,
       cutoffScoreLastYear: 4.54,
       cutoffPaidGpa: 3.75,
       admissionScale: 'COLLEGE_GPA',
@@ -500,7 +501,7 @@ export function createSeedDatabase(): MockDatabase {
       organizationName: 'Колледж ГУАП',
       instituteName: 'Факультет СПО — Колледж ГУАП',
       durationYears: 4,
-      budgetPlaces: 40,
+      budgetPlaces: 25,
       cutoffScoreLastYear: 4.48,
       cutoffPaidGpa: 3.7,
       admissionScale: 'COLLEGE_GPA',
@@ -523,7 +524,7 @@ export function createSeedDatabase(): MockDatabase {
       organizationName: 'Колледж ГУАП',
       instituteName: 'Факультет СПО — Колледж ГУАП',
       durationYears: 3,
-      budgetPlaces: 45,
+      budgetPlaces: 0,
       cutoffScoreLastYear: 4.25,
       cutoffPaidGpa: 3.55,
       admissionScale: 'COLLEGE_GPA',
@@ -667,11 +668,11 @@ export function createSeedDatabase(): MockDatabase {
 
   const paidSeatsBySpecialtyId: Record<string, number> = {
     spec_09_02_07: 45,
-    spec_10_02_05: 35,
-    spec_09_02_06: 30,
-    spec_11_02_16: 25,
-    spec_15_02_10: 25,
-    spec_27_02_07: 20,
+    spec_10_02_05: 30,
+    spec_09_02_06: 40,
+    spec_11_02_16: 0,
+    spec_15_02_10: 0,
+    spec_27_02_07: 35,
   };
 
   const courseTargetGradesByCourseId: Record<string, '8-9' | '10-11'> = {
@@ -680,6 +681,14 @@ export function createSeedDatabase(): MockDatabase {
     course_trial_3: '8-9',
     course_trial_4: '10-11',
     course_5_iot: '10-11',
+  };
+
+  const courseFormatByCourseId: Record<string, 'ONLINE' | 'OFFLINE'> = {
+    course_trial_1: 'ONLINE',
+    course_trial_2: 'OFFLINE',
+    course_trial_3: 'ONLINE',
+    course_trial_4: 'ONLINE',
+    course_5_iot: 'OFFLINE',
   };
 
   const diagnostic: Diagnostic = {
@@ -1762,7 +1771,7 @@ export function createSeedDatabase(): MockDatabase {
       id: 'course_trial_1',
       organizationId: DEMO_IDS.ORG_GUAP,
       organizationName: 'Колледж СПО ГУАП',
-      title: 'Онлайн-профпроба: Веб-сервисы и Python-бот для школы',
+      title: 'Профпроба: Веб-сервисы и Python-бот для школы',
       shortDescription:
         'Соберите прототип учебного сервиса и Python-бота, проверьте сценарии работы и получите обратную связь от преподавателя Колледжа ГУАП.',
       level: 'SCHOOL',
@@ -1778,7 +1787,7 @@ export function createSeedDatabase(): MockDatabase {
       id: 'course_trial_2',
       organizationId: DEMO_IDS.ORG_GUAP,
       organizationName: 'Колледж СПО ГУАП',
-      title: 'Онлайн-профпроба: Робототехника и схема управления БПЛА',
+      title: 'Профпроба: Робототехника и схема управления БПЛА',
       shortDescription:
         'Спроектируйте схему датчиков и маршрут облёта территории, чтобы примерить профессию специалиста по мехатронике и робототехнике.',
       level: 'SCHOOL',
@@ -1794,7 +1803,7 @@ export function createSeedDatabase(): MockDatabase {
       id: 'course_trial_3',
       organizationId: DEMO_IDS.ORG_GUAP,
       organizationName: 'Колледж СПО ГУАП',
-      title: 'Онлайн-профпроба: Аудит защищённости школьной сети',
+      title: 'Профпроба: Аудит защищённости школьной сети',
       shortDescription:
         'Разберите учебный инцидент безопасности, найдите уязвимости в конфигурации и подготовьте краткий отчёт киберзащитника.',
       level: 'SCHOOL',
@@ -1810,7 +1819,7 @@ export function createSeedDatabase(): MockDatabase {
       id: 'course_trial_4',
       organizationId: DEMO_IDS.ORG_GUAP,
       organizationName: 'Колледж СПО ГУАП',
-      title: 'Онлайн-профпроба: Анализ данных и контроль качества систем',
+      title: 'Профпроба: Анализ данных и контроль качества систем',
       shortDescription:
         'Изучите показатели работы цифрового сервиса, найдите отклонения и предложите план повышения качества.',
       level: 'SCHOOL',
@@ -1826,7 +1835,7 @@ export function createSeedDatabase(): MockDatabase {
       id: 'course_5_iot',
       organizationId: DEMO_IDS.ORG_GUAP,
       organizationName: 'Колледж СПО ГУАП',
-      title: 'Онлайн-профпроба: Умный класс и настройка сетевых узлов',
+      title: 'Профпроба: Умный класс и настройка сетевых узлов',
       shortDescription:
         'Черновик практической пробы по сборке сетевой схемы, диагностике датчиков и контролю передачи данных.',
       level: 'SCHOOL',
@@ -2481,7 +2490,7 @@ export function createSeedDatabase(): MockDatabase {
       id: 'notif_4',
       userId: DEMO_IDS.STUDENT_ARTEM,
       category: 'PARENT_CONSENT',
-      title: 'Родитель подписал согласие 152-ФЗ',
+      title: 'Родитель подписал согласие',
       body: 'Елена Соколова подтвердила согласие на обработку данных несовершеннолетнего.',
       status: 'READ',
       createdAt: '2026-02-11T19:15:00.000Z',
@@ -2701,8 +2710,7 @@ export function createSeedDatabase(): MockDatabase {
       examScore: 4.65,
       status: 'CONFIRMED',
       documentUrl: 'https://navigator.guap.ru/uploads/artem-attestat-9.pdf',
-      reviewerComment:
-        'Подтверждён средний балл аттестата и завершение онлайн-профпробы Колледжа ГУАП.',
+      reviewerComment: 'Подтверждён средний балл аттестата и завершение профпробы Колледжа ГУАП.',
       submittedAt: '2026-02-13T10:00:00.000Z',
       decidedAt: '2026-02-14T11:00:00.000Z',
     },
@@ -2726,7 +2734,7 @@ export function createSeedDatabase(): MockDatabase {
       id: 'leg_privacy_v2',
       type: 'PRIVACY_POLICY',
       version: '2.1',
-      title: 'Политика обработки персональных данных (152-ФЗ)',
+      title: 'Политика обработки данных',
       contentMarkdown:
         '# Политика обработки ПДн\nОпределяет порядок сбора, хранения и защиты персональных данных пользователей платформы «Карьерный навигатор ГУАП».',
       effectiveFrom: '2026-01-01T00:00:00.000Z',
@@ -2974,6 +2982,7 @@ export function createSeedDatabase(): MockDatabase {
     specialties,
     paidSeatsBySpecialtyId,
     courseTargetGradesByCourseId,
+    courseFormatByCourseId,
     enrollmentRequests,
     careerMarketOverview,
     vacancies,

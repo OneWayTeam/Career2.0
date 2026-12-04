@@ -29,8 +29,11 @@ import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
 import {
   buildSkillProfileFromWeights,
+  getSpecialtyAvailabilityBadge,
   INTEREST_DOMAINS,
   resolveCollegeBudgetGpa,
+  resolveCollegePaidGpa,
+  resolveSpecialtyPaidSeats,
   type InterestWeightLevel,
 } from './careerData';
 import { CAREER_HUB_ITEMS, navigateCareerHub, useSafeNavigation } from './navigationHelpers';
@@ -262,6 +265,13 @@ export function SpecialtyMatchingScreen({
             {rankedMatches.map((match, index) => {
               const { specialty, matchPercent, matchingSkills, gapSkills } = match;
               const rankNumber = index + 1;
+              const paidSeats = resolveSpecialtyPaidSeats(specialty);
+              const hasBudget = specialty.budgetPlaces > 0;
+              const hasPaid = paidSeats > 0;
+              const availabilityBadge = getSpecialtyAvailabilityBadge(
+                specialty.budgetPlaces,
+                paidSeats,
+              );
 
               return (
                 <AnimatedStaggerItem key={specialty.id} index={index + 2}>
@@ -275,6 +285,9 @@ export function SpecialtyMatchingScreen({
                       <View style={[styles.badgesWrap, { gap: theme.spacing[8] }]}>
                         <Badge label={`#${rankNumber}`} tone={index === 0 ? 'brand' : 'neutral'} />
                         <Badge label={specialty.code} tone="neutral" />
+                        {availabilityBadge ? (
+                          <Badge label={availabilityBadge.label} tone={availabilityBadge.tone} />
+                        ) : null}
                       </View>
                       <Badge
                         label={`${matchPercent}%`}
@@ -299,8 +312,11 @@ export function SpecialtyMatchingScreen({
                       style={{ marginTop: theme.spacing[4] }}
                       tabular
                     >
-                      {specialty.instituteName} • Проходной аттестата{' '}
-                      {resolveCollegeBudgetGpa(specialty).toFixed(2)}
+                      {hasBudget
+                        ? `${specialty.instituteName} • Бюджет ${resolveCollegeBudgetGpa(specialty).toFixed(2)}`
+                        : hasPaid
+                          ? `${specialty.instituteName} • Только контракт · ${resolveCollegePaidGpa(specialty).toFixed(2)}`
+                          : `${specialty.instituteName} • Набор закрыт`}
                     </Text>
 
                     <ProgressBar
@@ -367,6 +383,8 @@ const styles = StyleSheet.create({
   },
   badgesWrap: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    flex: 1,
   },
 });

@@ -130,10 +130,28 @@ export function OrgAdmissionsScreen(): React.ReactElement {
     if (!editingItem || !canEditQuotas) {
       return;
     }
-    const parsedBudgetGpa = Number(cutoffBudgetInput.replace(',', '.'));
-    const parsedPaidGpa = Number(cutoffPaidInput.replace(',', '.'));
     const parsedBudgetSeats = Number(budgetSeatsInput);
     const parsedPaidSeats = Number(paidSeatsInput);
+
+    if (!Number.isInteger(parsedBudgetSeats) || parsedBudgetSeats < 0 || parsedBudgetSeats > 500) {
+      setQuotaError('Введите целое количество бюджетных мест (0–500)');
+      return;
+    }
+    if (!Number.isInteger(parsedPaidSeats) || parsedPaidSeats < 0 || parsedPaidSeats > 500) {
+      setQuotaError('Введите целое количество платных мест (0–500)');
+      return;
+    }
+
+    const rawBudgetGpa = cutoffBudgetInput.trim().replace(',', '.');
+    const rawPaidGpa = cutoffPaidInput.trim().replace(',', '.');
+    const parsedBudgetGpa =
+      parsedBudgetSeats === 0 && rawBudgetGpa === ''
+        ? editingItem.specialty.cutoffScoreLastYear
+        : Number(rawBudgetGpa);
+    const parsedPaidGpa =
+      parsedPaidSeats === 0 && rawPaidGpa === ''
+        ? (editingItem.specialty.cutoffPaidGpa ?? 3.7)
+        : Number(rawPaidGpa);
 
     if (!Number.isFinite(parsedBudgetGpa) || parsedBudgetGpa < 3.0 || parsedBudgetGpa > 5.0) {
       setQuotaError('Введите проходной балл аттестата (бюджет) от 3.00 до 5.00');
@@ -141,14 +159,6 @@ export function OrgAdmissionsScreen(): React.ReactElement {
     }
     if (!Number.isFinite(parsedPaidGpa) || parsedPaidGpa < 3.0 || parsedPaidGpa > 5.0) {
       setQuotaError('Введите проходной балл аттестата (платное) от 3.00 до 5.00');
-      return;
-    }
-    if (!Number.isInteger(parsedBudgetSeats) || parsedBudgetSeats < 0 || parsedBudgetSeats > 500) {
-      setQuotaError('Введите целое количество бюджетных мест (0–500)');
-      return;
-    }
-    if (!Number.isInteger(parsedPaidSeats) || parsedPaidSeats < 0 || parsedPaidSeats > 500) {
-      setQuotaError('Введите целое количество платных мест (0–500)');
       return;
     }
 
@@ -422,10 +432,21 @@ export function OrgAdmissionsScreen(): React.ReactElement {
           }
           renderItem={({ item }) => {
             const { specialty, paidSeats } = item;
+            const hasBudget = specialty.budgetPlaces > 0;
+            const hasPaid = paidSeats > 0;
             return (
               <Card testID={`org-specialty-cutoff-${specialty.id}`} padding={16}>
                 <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                  <Badge label={specialty.code} tone="brand" />
+                  <View style={[styles.badgeGroup, { gap: theme.spacing[8] }]}>
+                    <Badge label={specialty.code} tone="brand" />
+                    {!hasBudget && hasPaid ? (
+                      <Badge label="Только контракт" tone="warning" />
+                    ) : !hasPaid && hasBudget ? (
+                      <Badge label="Только бюджет" tone="info" />
+                    ) : !hasBudget && !hasPaid ? (
+                      <Badge label="Набор закрыт" tone="neutral" />
+                    ) : null}
+                  </View>
                   <Text
                     variant="caption"
                     color="textSecondary"
@@ -453,10 +474,10 @@ export function OrgAdmissionsScreen(): React.ReactElement {
                     <Text
                       testID={`org-cutoff-value-${specialty.id}`}
                       variant="title"
-                      color="brandBlue"
+                      color={hasBudget ? 'brandBlue' : 'textSecondary'}
                       tabular
                     >
-                      {formatOrgGpa(specialty.cutoffScoreLastYear)}
+                      {hasBudget ? formatOrgGpa(specialty.cutoffScoreLastYear) : 'Нет мест'}
                     </Text>
                   </View>
                   <View style={styles.metricCell}>
@@ -466,10 +487,10 @@ export function OrgAdmissionsScreen(): React.ReactElement {
                     <Text
                       testID={`org-cutoff-paid-value-${specialty.id}`}
                       variant="title"
-                      color="textPrimary"
+                      color={hasPaid ? 'textPrimary' : 'textSecondary'}
                       tabular
                     >
-                      {formatOrgGpa(specialty.cutoffPaidGpa ?? 3.7)}
+                      {hasPaid ? formatOrgGpa(specialty.cutoffPaidGpa ?? 3.7) : 'Нет мест'}
                     </Text>
                   </View>
                   <View style={styles.metricCell}>
@@ -479,10 +500,10 @@ export function OrgAdmissionsScreen(): React.ReactElement {
                     <Text
                       testID={`org-budget-seats-value-${specialty.id}`}
                       variant="title"
-                      color="textPrimary"
+                      color={hasBudget ? 'textPrimary' : 'textSecondary'}
                       tabular
                     >
-                      {specialty.budgetPlaces}
+                      {hasBudget ? specialty.budgetPlaces : 'Нет мест (0)'}
                     </Text>
                   </View>
                   <View style={styles.metricCell}>
@@ -492,10 +513,10 @@ export function OrgAdmissionsScreen(): React.ReactElement {
                     <Text
                       testID={`org-paid-seats-value-${specialty.id}`}
                       variant="title"
-                      color="textPrimary"
+                      color={hasPaid ? 'textPrimary' : 'textSecondary'}
                       tabular
                     >
-                      {paidSeats}
+                      {hasPaid ? paidSeats : 'Нет мест (0)'}
                     </Text>
                   </View>
                 </View>
@@ -581,7 +602,7 @@ export function OrgAdmissionsScreen(): React.ReactElement {
           />
           <Input
             testID="org-budget-seats-input"
-            label="Бюджетных мест"
+            label="Бюджетных мест (0 = нет мест)"
             keyboardType="numeric"
             value={budgetSeatsInput}
             onChangeText={(val) => {
@@ -593,7 +614,7 @@ export function OrgAdmissionsScreen(): React.ReactElement {
           />
           <Input
             testID="org-paid-seats-input"
-            label="Платных мест"
+            label="Платных мест (0 = нет мест)"
             keyboardType="numeric"
             value={paidSeatsInput}
             onChangeText={(val) => {
@@ -603,7 +624,7 @@ export function OrgAdmissionsScreen(): React.ReactElement {
               }
             }}
             error={quotaError ?? undefined}
-            helper="Изменения сразу отразятся в каталоге специальностей и калькуляторе абитуриента"
+            helper="Можно указать 0, если бюджетных или платных мест нет. Изменения сразу отразятся у абитуриентов"
           />
         </ScrollView>
       </BottomSheet>
@@ -616,6 +637,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  badgeGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
   },
   actionsRow: {
     flexDirection: 'row',

@@ -17,6 +17,7 @@ import {
 } from '@/components/ui';
 import { repositories } from '@/services/api';
 import { enrollStudentInTrial } from '@/services/mock';
+import { getCourseFormatMeta } from '@/services/mock/organizationRepo';
 import { useTheme } from '@/theme';
 import {
   AsyncBoundary,
@@ -104,6 +105,7 @@ function TrialDetailBody({
   const { trial, lessons } = data;
   const mentor = getMentorForCourse(trial.id, trial.organizationName);
   const statusMeta = getTrialStatusMeta(trial.studentStatus);
+  const formatMeta = getCourseFormatMeta(trial.id);
 
   const [checkedTasks, setCheckedTasks] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -182,12 +184,19 @@ function TrialDetailBody({
       <Card variant="goal" padding={20} testID="trial-overview-card">
         <View style={{ gap: theme.spacing[12] }}>
           <View style={[styles.rowBetween, { gap: theme.spacing[8] }]}>
-            <Badge
-              testID="trial-detail-status"
-              tone={statusMeta.tone}
-              showDot
-              label={statusMeta.label}
-            />
+            <View style={[styles.badgeGroup, { gap: theme.spacing[8] }]}>
+              <Badge
+                testID="trial-detail-status"
+                tone={statusMeta.tone}
+                showDot
+                label={statusMeta.label}
+              />
+              <Badge
+                testID="trial-detail-format"
+                tone={formatMeta.isOnline ? 'info' : 'warning'}
+                label={formatMeta.badgeLabel}
+              />
+            </View>
             <Badge tone="neutral" label={getEducationStageLabel(trial.level)} />
           </View>
 
@@ -205,7 +214,7 @@ function TrialDetailBody({
             <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
               <MonitorPlay size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
               <Text variant="caption" color="textSecondary">
-                {mentor.format}
+                {`${formatMeta.detailLabel} · ${mentor.format}`}
               </Text>
             </View>
             <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
@@ -344,8 +353,14 @@ function TrialDetailBody({
 const styles = StyleSheet.create({
   rowBetween: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  badgeGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
   },
   metaStrip: {
     flexDirection: 'row',

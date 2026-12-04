@@ -29,9 +29,11 @@ import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
 import {
   formatRubles,
+  getSpecialtyAvailabilityBadge,
   getSpecialtyEnrichment,
   resolveCollegeBudgetGpa,
   resolveCollegePaidGpa,
+  resolveSpecialtyPaidSeats,
 } from './careerData';
 import { useCareerStore } from './careerStore';
 import { CAREER_HUB_ITEMS, navigateCareerHub, useSafeNavigation } from './navigationHelpers';
@@ -78,7 +80,7 @@ function resolveMatchBadgeTone(matchPercent: number): BadgeTone {
 export function SpecialtiesListScreen({
   navigation: propNavigation,
 }: SpecialtiesListScreenProps): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const nav = useSafeNavigation(propNavigation);
   const isOfflineDemo = useAppStore((state) => state.isOfflineDemo);
   const favoriteSpecialtyIds = useCareerStore((state) => state.favoriteSpecialtyIds);
@@ -135,8 +137,14 @@ export function SpecialtiesListScreen({
       if (matchFilter === 'high_match' && item.matchPercent < 75) {
         return false;
       }
-      if (matchFilter === 'accessible_cutoff' && resolveCollegeBudgetGpa(item.specialty) > 4.5) {
-        return false;
+      if (matchFilter === 'accessible_cutoff') {
+        const effectiveGpa =
+          item.specialty.budgetPlaces > 0
+            ? resolveCollegeBudgetGpa(item.specialty)
+            : resolveCollegePaidGpa(item.specialty);
+        if (effectiveGpa > 4.5) {
+          return false;
+        }
       }
       if (matchFilter === 'favorites' && !favoriteSpecialtyIds.includes(item.specialty.id)) {
         return false;
@@ -239,10 +247,18 @@ export function SpecialtiesListScreen({
               accessibilityRole="button"
               accessibilityLabel="Калькулятор аттестата"
               testID="specialties-cta-calculator"
-              style={({ pressed }) => [styles.heroWhitePill, { opacity: pressed ? 0.88 : 1 }]}
+              style={({ pressed }) => [
+                styles.heroWhitePill,
+                {
+                  backgroundColor: isDark ? 'rgba(15, 23, 42, 0.84)' : '#FFFFFF',
+                  borderWidth: isDark ? 1 : 0,
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.22)' : 'transparent',
+                  opacity: pressed ? 0.88 : 1,
+                },
+              ]}
             >
-              <Calculator size={15} color="#005AAA" strokeWidth={1.8} />
-              <Text variant="label" style={styles.heroCobaltText}>
+              <Calculator size={15} color={isDark ? '#FFFFFF' : '#005AAA'} strokeWidth={1.8} />
+              <Text variant="label" style={{ color: isDark ? '#FFFFFF' : '#005AAA' }}>
                 Калькулятор аттестата
               </Text>
             </Pressable>
@@ -326,6 +342,13 @@ export function SpecialtiesListScreen({
           renderItem={({ item, index }) => {
             const { specialty, matchPercent } = item;
             const isFavorite = favoriteSpecialtyIds.includes(specialty.id);
+            const paidSeats = resolveSpecialtyPaidSeats(specialty);
+            const hasBudget = specialty.budgetPlaces > 0;
+            const hasPaid = paidSeats > 0;
+            const availabilityBadge = getSpecialtyAvailabilityBadge(
+              specialty.budgetPlaces,
+              paidSeats,
+            );
 
             return (
               <AnimatedStaggerItem index={index + 2}>
@@ -345,6 +368,13 @@ export function SpecialtiesListScreen({
                         showDot
                         testID={`specialty-match-badge-${specialty.id}`}
                       />
+                      {availabilityBadge ? (
+                        <Badge
+                          label={availabilityBadge.label}
+                          tone={availabilityBadge.tone}
+                          testID={`specialty-availability-badge-${specialty.id}`}
+                        />
+                      ) : null}
                     </View>
 
                     {isFavorite ? (
@@ -373,31 +403,35 @@ export function SpecialtiesListScreen({
                   <View style={[styles.metricsRow, { gap: theme.spacing[12] }]}>
                     <View style={styles.metricCell}>
                       <Text variant="caption" color="textSecondary">
-                        Аттестат (бюджет)
+                        Бюджет (аттестат)
                       </Text>
                       <Text
                         variant="action"
-                        color="textPrimary"
+                        color={hasBudget ? 'textPrimary' : 'textSecondary'}
                         tabular
                         style={{ marginTop: theme.spacing[2] }}
                         testID={`specialty-cutoff-${specialty.id}`}
                       >
-                        {resolveCollegeBudgetGpa(specialty).toFixed(2)}
+                        {hasBudget
+                          ? `${resolveCollegeBudgetGpa(specialty).toFixed(2)} · ${specialty.budgetPlaces} м.`
+                          : 'Нет мест'}
                       </Text>
                     </View>
 
                     <View style={styles.metricCell}>
                       <Text variant="caption" color="textSecondary">
-                        Контракт / Мест
+                        Контракт (аттестат)
                       </Text>
                       <Text
                         variant="action"
-                        color="textPrimary"
+                        color={hasPaid ? 'textPrimary' : 'textSecondary'}
                         tabular
                         style={{ marginTop: theme.spacing[2] }}
                         testID={`specialty-budget-${specialty.id}`}
                       >
-                        {`${resolveCollegePaidGpa(specialty).toFixed(2)} · ${specialty.budgetPlaces}`}
+                        {hasPaid
+                          ? `${resolveCollegePaidGpa(specialty).toFixed(2)} · ${paidSeats} м.`
+                          : 'Нет мест'}
                       </Text>
                     </View>
 
@@ -439,10 +473,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-  },
-  heroCobaltText: {
-    color: '#005AAA',
   },
   heroGlassPill: {
     flexDirection: 'row',

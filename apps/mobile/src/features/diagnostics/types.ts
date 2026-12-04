@@ -6,7 +6,6 @@ export type DiagnosticsHubKey = 'Trials' | 'Courses' | 'Diagnostics' | 'Skills';
 
 export const DIAGNOSTICS_HUB_ITEMS: readonly HubSwitcherItem<DiagnosticsHubKey>[] = [
   { key: 'Trials', label: 'Профпробы' },
-  { key: 'Courses', label: 'Курсы' },
   { key: 'Diagnostics', label: 'Диагностика' },
   { key: 'Skills', label: 'Навыки' },
 ];

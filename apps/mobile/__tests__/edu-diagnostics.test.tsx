@@ -67,6 +67,8 @@ describe('Diagnostics & Education Screens', () => {
       });
       expect(hub.getByText('Комплексная инженерно-цифровая диагностика ГУАП')).toBeTruthy();
       expect(hub.getByTestId('diagnostic-view-results')).toBeTruthy();
+      expect(hub.getByText('Профпробы')).toBeTruthy();
+      expect(hub.queryByText('Курсы')).toBeNull();
       hub.unmount();
 
       const results = renderWithProviders(<DiagnosticResultsScreen navigation={nav} />, themeMode);
@@ -84,6 +86,7 @@ describe('Diagnostics & Education Screens', () => {
       await waitFor(() => {
         expect(skills.getByTestId('hard-skills-list')).toBeTruthy();
       });
+      expect(skills.queryByText('Курсы')).toBeNull();
       fireEvent.press(skills.getByTestId('skills-tabs-tab-soft'));
       await waitFor(() => {
         expect(skills.getByTestId('soft-skills-list')).toBeTruthy();
@@ -105,6 +108,10 @@ describe('Diagnostics & Education Screens', () => {
         expect(trials.getByTestId('trial-card-course_trial_1')).toBeTruthy();
       });
       expect(trials.getByTestId('trial-enrolled-course_trial_1')).toBeTruthy();
+      expect(trials.getByTestId('trial-format-course_trial_1')).toBeTruthy();
+      expect(trials.getByTestId('trial-format-course_trial_2')).toBeTruthy();
+      expect(trials.queryByText('Онлайн-профпробы')).toBeNull();
+      expect(trials.queryByText('Курсы')).toBeNull();
       trials.unmount();
 
       const trialDetail = renderWithProviders(
@@ -114,6 +121,7 @@ describe('Diagnostics & Education Screens', () => {
       await waitFor(() => {
         expect(trialDetail.getByTestId('trial-overview-card')).toBeTruthy();
       });
+      expect(trialDetail.getByTestId('trial-detail-format')).toBeTruthy();
       expect(trialDetail.getByTestId('trial-mentor-card')).toBeTruthy();
       expect(trialDetail.getByTestId('trial-enroll-button')).toBeTruthy();
       fireEvent.press(trialDetail.getByTestId('trial-enroll-button'));

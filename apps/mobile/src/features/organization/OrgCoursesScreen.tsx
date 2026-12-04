@@ -37,7 +37,9 @@ import {
 import { normalizeError, repositories } from '@/services/api';
 import {
   getCourseEditorBundle,
+  getCourseFormatMeta,
   saveCourseConstructor,
+  type CourseDeliveryFormat,
   type CourseTargetGrades,
 } from '@/services/mock/organizationRepo';
 import { useTheme } from '@/theme';
@@ -95,6 +97,11 @@ const SPO_GUAP_SPECIALTIES: readonly SpoSpecialtyOption[] = [
 const TARGET_GRADE_OPTIONS: FilterChipOption<CourseTargetGrades>[] = [
   { value: '8-9', label: '8–9 класс' },
   { value: '10-11', label: '10–11 класс' },
+];
+
+const DELIVERY_FORMAT_OPTIONS: FilterChipOption<CourseDeliveryFormat>[] = [
+  { value: 'ONLINE', label: 'Онлайн' },
+  { value: 'OFFLINE', label: 'Офлайн · Кампус ГУАП' },
 ];
 
 const LESSON_TYPE_OPTIONS: FilterChipOption<LessonType>[] = [
@@ -194,6 +201,7 @@ export function OrgCoursesScreen(): React.ReactElement {
   const [descriptionInput, setDescriptionInput] = useState<string>('');
   const [specialtyId, setSpecialtyId] = useState<string>('spec_09_02_07');
   const [targetGrades, setTargetGrades] = useState<CourseTargetGrades>('8-9');
+  const [deliveryFormat, setDeliveryFormat] = useState<CourseDeliveryFormat>('ONLINE');
   const [durationHoursInput, setDurationHoursInput] = useState<string>('4');
   const [lessonDrafts, setLessonDrafts] = useState<LessonDraftState[]>(makeDefaultLessons);
   const [assignmentDrafts, setAssignmentDrafts] =
@@ -266,6 +274,7 @@ export function OrgCoursesScreen(): React.ReactElement {
     setDescriptionInput('');
     setSpecialtyId('spec_09_02_07');
     setTargetGrades('8-9');
+    setDeliveryFormat('ONLINE');
     setDurationHoursInput('4');
     setLessonDrafts(makeDefaultLessons());
     setAssignmentDrafts(makeDefaultAssignments());
@@ -283,6 +292,7 @@ export function OrgCoursesScreen(): React.ReactElement {
     );
     setSpecialtyId(matchingSpo ?? 'spec_09_02_07');
     setTargetGrades(bundle?.targetGrades ?? '8-9');
+    setDeliveryFormat(bundle?.deliveryFormat ?? 'ONLINE');
     setDurationHoursInput(String(course.durationHours));
 
     if (bundle && bundle.lessons.length > 0) {
@@ -370,7 +380,7 @@ export function OrgCoursesScreen(): React.ReactElement {
           {
             id: `rub_${Date.now()}_1`,
             title: 'Точность выполнения задания',
-            description: 'Соответствие требованиям онлайн-профпробы',
+            description: 'Соответствие требованиям профпробы',
             maxScore: '100',
           },
         ],
@@ -433,6 +443,7 @@ export function OrgCoursesScreen(): React.ReactElement {
           shortDescription: descriptionInput,
           specialtyId,
           targetGrades,
+          deliveryFormat,
           durationHours: parsedHours,
           status: targetStatus,
           lessons: lessonDrafts.map((les) => ({
@@ -476,10 +487,10 @@ export function OrgCoursesScreen(): React.ReactElement {
         toast.showToast({
           message:
             targetStatus === 'PUBLISHED'
-              ? 'Онлайн-профпроба сохранена и опубликована'
+              ? 'Профпроба сохранена и опубликована'
               : editingCourseId
-                ? 'Изменения онлайн-профпробы сохранены в черновик'
-                : 'Черновик онлайн-профпробы создан',
+                ? 'Изменения профпробы сохранены в черновик'
+                : 'Черновик профпробы создан',
           tone: 'success',
         });
       } catch (error) {
@@ -495,6 +506,7 @@ export function OrgCoursesScreen(): React.ReactElement {
       assignmentDrafts,
       canAuthorCourses,
       coursesResource,
+      deliveryFormat,
       descriptionInput,
       durationHoursInput,
       editingCourseId,
@@ -535,8 +547,8 @@ export function OrgCoursesScreen(): React.ReactElement {
         toast.showToast({
           message:
             updated.status === 'PUBLISHED'
-              ? 'Онлайн-профпроба опубликована в каталоге'
-              : 'Онлайн-профпроба снята с публикации',
+              ? 'Профпроба опубликована в каталоге'
+              : 'Профпроба снята с публикации',
           tone: 'success',
         });
       } catch (error) {
@@ -574,8 +586,8 @@ export function OrgCoursesScreen(): React.ReactElement {
   return (
     <Screen testID="org-courses-screen">
       <AppHeader
-        title="Онлайн-профпробы"
-        subtitle="Курсы = Онлайн-профпробы Колледжа СПО ГУАП для школьников"
+        title="Профпробы"
+        subtitle="Профпробы Колледжа СПО ГУАП для школьников"
         rightAction={<OrgSubRoleHeaderBadge />}
       />
       <AnimatedScreen style={{ flex: 1 }}>
@@ -607,7 +619,7 @@ export function OrgCoursesScreen(): React.ReactElement {
               {canAuthorCourses ? (
                 <Button
                   testID="org-courses-create-open"
-                  label="Создать онлайн-профпробу"
+                  label="Создать профпробу"
                   variant="primary"
                   leftIcon={<Plus size={18} color={theme.colors.textInverse} strokeWidth={1.5} />}
                   onPress={handleOpenCreateEditor}
@@ -631,18 +643,26 @@ export function OrgCoursesScreen(): React.ReactElement {
           }
           renderItem={({ item }) => {
             const statusMeta = resolveCourseBadge(item.status);
+            const formatMeta = getCourseFormatMeta(item.id);
             const isPublished = item.status === 'PUBLISHED';
             const specCode = getSpecialtyCodeLabel(item.specialtyIds);
 
             return (
               <Card testID={`org-course-card-${item.id}`} padding={16}>
                 <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                  <Badge
-                    testID={`org-course-status-${item.id}`}
-                    label={statusMeta.label}
-                    tone={statusMeta.tone}
-                    showDot
-                  />
+                  <View style={[styles.badgeGroup, { gap: theme.spacing[8] }]}>
+                    <Badge
+                      testID={`org-course-status-${item.id}`}
+                      label={statusMeta.label}
+                      tone={statusMeta.tone}
+                      showDot
+                    />
+                    <Badge
+                      testID={`org-course-format-${item.id}`}
+                      label={formatMeta.badgeLabel}
+                      tone={formatMeta.isOnline ? 'info' : 'warning'}
+                    />
+                  </View>
                   <Text variant="caption" color="textSecondary" tabular>
                     {`Обновлено ${formatShortDate(item.updatedAt)}`}
                   </Text>
@@ -722,7 +742,7 @@ export function OrgCoursesScreen(): React.ReactElement {
           ListEmptyComponent={
             <EmptyState
               testID="org-courses-empty"
-              title="Онлайн-профпробы не найдены"
+              title="Профпробы не найдены"
               description="Сбросьте параметры поиска, чтобы увидеть все программы Колледжа СПО ГУАП"
               actionLabel="Показать все профпробы"
               onAction={() => {
@@ -738,7 +758,7 @@ export function OrgCoursesScreen(): React.ReactElement {
         testID="org-course-editor-sheet"
         visible={editorOpen}
         onClose={() => setEditorOpen(false)}
-        title={editingCourseId ? 'Редактор онлайн-профпробы' : 'Новая онлайн-профпроба'}
+        title={editingCourseId ? 'Редактор профпробы' : 'Новая профпроба'}
         subtitle="Колледж СПО ГУАП · Конструктор уроков и практических заданий"
         footer={
           <View style={[styles.actionsRow, { gap: theme.spacing[8] }]}>
@@ -774,10 +794,10 @@ export function OrgCoursesScreen(): React.ReactElement {
             </Text>
             <Input
               testID="org-course-title-input"
-              label="Название онлайн-профпробы"
+              label="Название профпробы"
               value={titleInput}
               onChangeText={setTitleInput}
-              placeholder="Например, Онлайн-профпроба: Веб-сервисы на Python"
+              placeholder="Например, Профпроба: Веб-сервисы на Python"
             />
             <Input
               testID="org-course-desc-input"
@@ -796,6 +816,17 @@ export function OrgCoursesScreen(): React.ReactElement {
                 options={specialtyChipOptions}
                 selected={[specialtyId]}
                 onToggle={(val) => setSpecialtyId(val)}
+              />
+            </View>
+            <View style={{ gap: theme.spacing[8] }}>
+              <Text variant="caption" color="textSecondary">
+                Формат проведения
+              </Text>
+              <FilterChips
+                testID="org-course-format-picker"
+                options={DELIVERY_FORMAT_OPTIONS}
+                selected={[deliveryFormat]}
+                onToggle={(val) => setDeliveryFormat(val)}
               />
             </View>
             <View style={{ gap: theme.spacing[8] }}>
@@ -1062,6 +1093,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  badgeGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
   },
   metaStrip: {
     flexDirection: 'row',

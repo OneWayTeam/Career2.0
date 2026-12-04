@@ -19,6 +19,7 @@ import {
   Text,
 } from '@/components/ui';
 import { repositories } from '@/services/api';
+import { getCourseFormatMeta } from '@/services/mock/organizationRepo';
 import { useTheme } from '@/theme';
 import {
   AsyncBoundary,
@@ -92,8 +93,8 @@ export function TrialsListScreen({
   return (
     <Screen testID="trials-list-screen">
       <AppHeader
-        title="Онлайн-профпробы"
-        subtitle="Интерактивные онлайн-профпробы Колледжа ГУАП для школьников 8–11 классов"
+        title="Профпробы"
+        subtitle="Практические профпробы Колледжа ГУАП для школьников 8–11 классов"
         showLogo
       />
 
@@ -190,8 +191,8 @@ function TrialsCatalogBody({
                 backgroundImage={HERO_IMAGES.trials}
                 eyebrow="Колледж ГУАП · 8–11 классы"
                 badge={`${trials.length} программ`}
-                title="Онлайн-профпробы"
-                subtitle="Интерактивные онлайн-профпробы Колледжа ГУАП для школьников 8–11 классов"
+                title="Профпробы"
+                subtitle="Онлайн и очные профпробы Колледжа ГУАП для школьников 8–11 классов"
                 testID="trials-hero-banner"
               />
             </AnimatedStaggerItem>
@@ -201,7 +202,7 @@ function TrialsCatalogBody({
                 testID="trials-search-input"
                 value={searchQuery}
                 onChangeText={onSearchChange}
-                placeholder="Поиск онлайн-профпробы или лаборатории"
+                placeholder="Поиск профпробы или лаборатории"
               />
               <FilterChips
                 testID="trials-category-chips"
@@ -220,7 +221,7 @@ function TrialsCatalogBody({
         ListEmptyComponent={
           <EmptyState
             testID="trials-empty-state"
-            title="Онлайн-профпробы не найдены"
+            title="Профпробы не найдены"
             description="Попробуйте изменить поисковый запрос или выбрать другое инженерное направление"
             actionLabel="Сбросить фильтры"
             onAction={resetFilters}
@@ -228,6 +229,7 @@ function TrialsCatalogBody({
         }
         renderItem={({ item, index }) => {
           const statusMeta = getTrialStatusMeta(item.studentStatus);
+          const formatMeta = getCourseFormatMeta(item.id);
           const enrolledCount = getEnrollmentCount(item.id);
           const isStarted =
             item.studentStatus === 'IN_PROGRESS' || item.studentStatus === 'COMPLETED';
@@ -242,18 +244,27 @@ function TrialsCatalogBody({
               >
                 <View style={{ gap: theme.spacing[12] }}>
                   <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
-                    <Badge
-                      testID={`trial-status-${item.id}`}
-                      tone={statusMeta.tone}
-                      showDot
-                      label={statusMeta.label}
-                    />
+                    <View style={[styles.badgeGroup, { gap: theme.spacing[8] }]}>
+                      <Badge
+                        testID={`trial-status-${item.id}`}
+                        tone={statusMeta.tone}
+                        showDot
+                        label={statusMeta.label}
+                      />
+                      <Badge
+                        testID={`trial-format-${item.id}`}
+                        tone={formatMeta.isOnline ? 'info' : 'warning'}
+                        label={formatMeta.badgeLabel}
+                      />
+                    </View>
                     <Badge tone="neutral" label={getEducationStageLabel(item.level)} />
                   </View>
 
                   <View style={{ gap: theme.spacing[4] }}>
                     <Text variant="caption" color="textSecondary">
-                      {item.organizationName}
+                      {formatMeta.isOnline
+                        ? item.organizationName
+                        : `${item.organizationName} · Кампус ГУАП`}
                     </Text>
                     <Text variant="title" color="textPrimary">
                       {item.title}
@@ -337,6 +348,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  badgeGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
   },
   metaRow: {
     flexDirection: 'row',

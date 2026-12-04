@@ -6,6 +6,7 @@ import type {
   VacancyFormat,
 } from '@career-nav/shared-types';
 import type { BadgeTone } from '@/components/ui';
+import { getMockDb } from '@/services/mock/seedData';
 
 export interface CutoffYearPoint {
   year: '2023' | '2024' | '2025' | '2026';
@@ -34,7 +35,7 @@ const SPECIALTY_ENRICHMENT_MAP: Record<string, SpecialtyEnrichment> = {
     instituteShort: 'Колледж ГУАП',
     description:
       'Разработка веб- и мобильных приложений, серверных сервисов и баз данных в Колледже ГУАП на базе 9 и 11 классов с проектной практикой у ИТ-партнёров Санкт-Петербурга.',
-    contractPlaces: 75,
+    contractPlaces: 45,
     contractCutoffScore: 3.85,
     tuitionPerYearRub: 168000,
     competitionPerSeat: 9.8,
@@ -61,7 +62,7 @@ const SPECIALTY_ENRICHMENT_MAP: Record<string, SpecialtyEnrichment> = {
     instituteShort: 'Колледж ГУАП',
     description:
       'Практическая защита автоматизированных систем, настройка средств криптозащиты, межсетевых экранов и мониторинг инцидентов информационной безопасности.',
-    contractPlaces: 55,
+    contractPlaces: 30,
     contractCutoffScore: 3.8,
     tuitionPerYearRub: 164000,
     competitionPerSeat: 8.6,
@@ -88,7 +89,7 @@ const SPECIALTY_ENRICHMENT_MAP: Record<string, SpecialtyEnrichment> = {
     instituteShort: 'Колледж ГУАП',
     description:
       'Построение корпоративных сетей, администрирование Linux-серверов, облачной инфраструктуры, виртуализации и отказоустойчивых узлов связи.',
-    contractPlaces: 60,
+    contractPlaces: 40,
     contractCutoffScore: 3.75,
     tuitionPerYearRub: 158000,
     competitionPerSeat: 7.4,
@@ -115,7 +116,7 @@ const SPECIALTY_ENRICHMENT_MAP: Record<string, SpecialtyEnrichment> = {
     instituteShort: 'Колледж ГУАП',
     description:
       'Сборка, диагностика, пайка и стендовая настройка современных электронных модулей, бортовой телеметрии и микропроцессорных устройств.',
-    contractPlaces: 50,
+    contractPlaces: 0,
     contractCutoffScore: 3.6,
     tuitionPerYearRub: 148000,
     competitionPerSeat: 5.9,
@@ -137,7 +138,7 @@ const SPECIALTY_ENRICHMENT_MAP: Record<string, SpecialtyEnrichment> = {
     instituteShort: 'Колледж ГУАП',
     description:
       'Проектирование и программирование мехатронных узлов, промышленных манипуляторов, контроллеров ПЛК и автономных робототехнических платформ.',
-    contractPlaces: 45,
+    contractPlaces: 0,
     contractCutoffScore: 3.7,
     tuitionPerYearRub: 156000,
     competitionPerSeat: 6.8,
@@ -159,7 +160,7 @@ const SPECIALTY_ENRICHMENT_MAP: Record<string, SpecialtyEnrichment> = {
     instituteShort: 'Колледж ГУАП',
     description:
       'Контроль качества наукоёмкой продукции, метрологическая экспертиза, стандартизация процессов и аудит производственных и ИТ-систем.',
-    contractPlaces: 50,
+    contractPlaces: 35,
     contractCutoffScore: 3.55,
     tuitionPerYearRub: 144000,
     competitionPerSeat: 5.2,
@@ -409,6 +410,31 @@ export function resolveCollegePaidGpa(specialty: Specialty): number {
     return Math.round(enrichment.contractCutoffScore * 100) / 100;
   }
   return Math.round(Math.max(3.5, resolveCollegeBudgetGpa(specialty) - 0.82) * 100) / 100;
+}
+
+export function resolveSpecialtyPaidSeats(specialty: Specialty): number {
+  const db = getMockDb();
+  const livePaid = db.paidSeatsBySpecialtyId[specialty.id];
+  if (livePaid !== undefined) {
+    return livePaid;
+  }
+  return getSpecialtyEnrichment(specialty).contractPlaces;
+}
+
+export function getSpecialtyAvailabilityBadge(
+  budgetPlaces: number,
+  paidSeats: number,
+): { label: string; tone: BadgeTone } | null {
+  if (budgetPlaces <= 0 && paidSeats > 0) {
+    return { label: 'Только контракт', tone: 'warning' };
+  }
+  if (paidSeats <= 0 && budgetPlaces > 0) {
+    return { label: 'Только бюджет', tone: 'info' };
+  }
+  if (budgetPlaces <= 0 && paidSeats <= 0) {
+    return { label: 'Набор закрыт', tone: 'neutral' };
+  }
+  return null;
 }
 
 export function resolveGpaCutoffHistory(specialty: Specialty): readonly CutoffYearPoint[] {

@@ -19,6 +19,7 @@ import {
   Text,
 } from '@/components/ui';
 import { repositories } from '@/services/api';
+import { getCourseFormatMeta } from '@/services/mock/organizationRepo';
 import { useTheme } from '@/theme';
 import {
   AsyncBoundary,
@@ -87,8 +88,8 @@ export function CoursesCatalogScreen({
   return (
     <Screen testID="courses-catalog-screen">
       <AppHeader
-        title="Онлайн-профпробы"
-        subtitle="Интерактивные онлайн-профпробы Колледжа ГУАП для школьников 8–11 классов"
+        title="Профпробы"
+        subtitle="Практические профпробы Колледжа ГУАП для школьников 8–11 классов"
         showLogo
       />
 
@@ -213,8 +214,8 @@ function CoursesCatalogBody({
                     ? `Активно: ${enrolledSummary.count}`
                     : `${courses.length} программ`
                 }
-                title="Онлайн-профпробы"
-                subtitle="Интерактивные онлайн-профпробы Колледжа ГУАП для школьников 8–11 классов"
+                title="Профпробы"
+                subtitle="Онлайн и очные профпробы Колледжа ГУАП для школьников 8–11 классов"
                 testID="courses-hero-banner"
               />
             </AnimatedStaggerItem>
@@ -245,7 +246,7 @@ function CoursesCatalogBody({
                 testID="courses-search-input"
                 value={searchQuery}
                 onChangeText={onSearchChange}
-                placeholder="Поиск онлайн-профпробы или навыка"
+                placeholder="Поиск профпробы или навыка"
               />
 
               <FilterChips
@@ -267,7 +268,7 @@ function CoursesCatalogBody({
         ListEmptyComponent={
           <EmptyState
             testID="courses-empty-state"
-            title="Онлайн-профпробы не найдены"
+            title="Профпробы не найдены"
             description="Измените параметры поиска или сбросьте фильтры уровня и направления"
             actionLabel="Сбросить фильтры"
             onAction={resetFilters}
@@ -275,6 +276,7 @@ function CoursesCatalogBody({
         }
         renderItem={({ item, index }) => {
           const statusMeta = getTrialStatusMeta(item.studentStatus);
+          const formatMeta = getCourseFormatMeta(item.id);
           const isEnrolled =
             item.studentStatus === 'IN_PROGRESS' || item.studentStatus === 'COMPLETED';
 
@@ -288,7 +290,14 @@ function CoursesCatalogBody({
               >
                 <View style={{ gap: theme.spacing[12] }}>
                   <View style={[styles.rowBetween, { gap: theme.spacing[8] }]}>
-                    <Badge tone="brand" label={getEducationStageLabel(item.level)} />
+                    <View style={[styles.badgeGroup, { gap: theme.spacing[8] }]}>
+                      <Badge tone="brand" label={getEducationStageLabel(item.level)} />
+                      <Badge
+                        testID={`course-format-${item.id}`}
+                        tone={formatMeta.isOnline ? 'info' : 'warning'}
+                        label={formatMeta.badgeLabel}
+                      />
+                    </View>
                     <Badge tone={statusMeta.tone} showDot label={statusMeta.label} />
                   </View>
 
@@ -349,8 +358,14 @@ function CoursesCatalogBody({
 const styles = StyleSheet.create({
   rowBetween: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  badgeGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
   },
   metaRow: {
     flexDirection: 'row',

@@ -492,6 +492,30 @@ export const mockOrganizationRepository: OrganizationRepository = {
 };
 
 export type CourseTargetGrades = '8-9' | '10-11';
+export type CourseDeliveryFormat = 'ONLINE' | 'OFFLINE';
+
+export interface CourseFormatMeta {
+  format: CourseDeliveryFormat;
+  isOnline: boolean;
+  badgeLabel: 'Онлайн' | 'Офлайн';
+  detailLabel: string;
+}
+
+export function getCourseDeliveryFormat(courseId: string): CourseDeliveryFormat {
+  const db = getMockDb();
+  return db.courseFormatByCourseId[courseId] ?? 'ONLINE';
+}
+
+export function getCourseFormatMeta(courseId: string): CourseFormatMeta {
+  const format = getCourseDeliveryFormat(courseId);
+  const isOnline = format === 'ONLINE';
+  return {
+    format,
+    isOnline,
+    badgeLabel: isOnline ? 'Онлайн' : 'Офлайн',
+    detailLabel: isOnline ? 'Онлайн' : 'Офлайн · Кампус ГУАП',
+  };
+}
 
 export interface CourseEditorLessonDraft {
   id?: string;
@@ -515,6 +539,7 @@ export interface CourseConstructorInput {
   shortDescription: string;
   specialtyId: string;
   targetGrades: CourseTargetGrades;
+  deliveryFormat?: CourseDeliveryFormat;
   durationHours: number;
   status?: CourseStatus;
   lessons: CourseEditorLessonDraft[];
@@ -524,6 +549,7 @@ export interface CourseConstructorInput {
 export interface CourseEditorBundle {
   course: Course;
   targetGrades: CourseTargetGrades;
+  deliveryFormat: CourseDeliveryFormat;
   lessons: Lesson[];
   assignments: Assignment[];
 }
@@ -551,6 +577,7 @@ export function getCourseEditorBundle(courseId: string): CourseEditorBundle | nu
       skillTags: [...course.skillTags],
     },
     targetGrades: db.courseTargetGradesByCourseId[courseId] ?? '8-9',
+    deliveryFormat: db.courseFormatByCourseId[courseId] ?? 'ONLINE',
     lessons,
     assignments,
   };
@@ -561,7 +588,7 @@ export async function saveCourseConstructor(input: CourseConstructorInput): Prom
   if (trimmedTitle.length < 3) {
     throw new ApiError({
       code: 'VALIDATION_ERROR',
-      message: 'Название онлайн-профпробы должно содержать не менее 3 символов',
+      message: 'Название профпробы должно содержать не менее 3 символов',
       statusCode: 400,
     });
   }
@@ -586,14 +613,13 @@ export async function saveCourseConstructor(input: CourseConstructorInput): Prom
     if (!targetCourse) {
       throw new ApiError({
         code: 'NOT_FOUND',
-        message: 'Онлайн-профпроба не найдена',
+        message: 'Профпроба не найдена',
         statusCode: 404,
       });
     }
     targetCourse.title = trimmedTitle;
     targetCourse.shortDescription =
-      input.shortDescription.trim() ||
-      'Практическая онлайн-профпроба Колледжа СПО ГУАП для школьников.';
+      input.shortDescription.trim() || 'Практическая профпроба Колледжа СПО ГУАП для школьников.';
     targetCourse.durationHours = durationHours;
     targetCourse.specialtyIds = specialtyIds;
     targetCourse.skillTags = defaultSkillTags;
@@ -611,8 +637,7 @@ export async function saveCourseConstructor(input: CourseConstructorInput): Prom
       organizationName: 'Колледж СПО ГУАП',
       title: trimmedTitle,
       shortDescription:
-        input.shortDescription.trim() ||
-        'Практическая онлайн-профпроба Колледжа СПО ГУАП для школьников.',
+        input.shortDescription.trim() || 'Практическая профпроба Колледжа СПО ГУАП для школьников.',
       level: 'SCHOOL',
       durationHours,
       specialtyIds,
@@ -636,7 +661,7 @@ export async function saveCourseConstructor(input: CourseConstructorInput): Prom
           durationMinutes: draft.durationMinutes ?? (draft.type === 'ASSIGNMENT' ? 35 : 20),
           theoryMarkdown:
             draft.type === 'THEORY'
-              ? `# ${draft.title.trim() || `Урок ${index + 1}`}\nУчебный материал онлайн-профпробы Колледжа СПО ГУАП.`
+              ? `# ${draft.title.trim() || `Урок ${index + 1}`}\nУчебный материал профпробы Колледжа СПО ГУАП.`
               : undefined,
           videoUrl:
             draft.type === 'VIDEO'
@@ -652,7 +677,7 @@ export async function saveCourseConstructor(input: CourseConstructorInput): Prom
             title: 'Знакомство с профессией',
             type: 'THEORY',
             durationMinutes: 20,
-            theoryMarkdown: `# ${trimmedTitle}\nВводный урок онлайн-профпробы Колледжа СПО ГУАП.`,
+            theoryMarkdown: `# ${trimmedTitle}\nВводный урок профпробы Колледжа СПО ГУАП.`,
             isCompleted: false,
           },
         ];
@@ -660,6 +685,8 @@ export async function saveCourseConstructor(input: CourseConstructorInput): Prom
   db.lessonsByCourseId[courseId] = normalizedLessons;
   targetCourse.lessonsCount = normalizedLessons.length;
   db.courseTargetGradesByCourseId[courseId] = input.targetGrades;
+  db.courseFormatByCourseId[courseId] =
+    input.deliveryFormat ?? db.courseFormatByCourseId[courseId] ?? 'ONLINE';
 
   const firstPracticeLessonId =
     normalizedLessons.find((l) => l.type === 'ASSIGNMENT')?.id ?? normalizedLessons[0]?.id ?? '';
@@ -697,7 +724,7 @@ export async function saveCourseConstructor(input: CourseConstructorInput): Prom
       title: draft.title.trim() || `Практическое задание ${idx + 1}`,
       instructions:
         draft.instructions?.trim() ||
-        'Выполните практический шаг онлайн-профпробы и прикрепите результат на проверку.',
+        'Выполните практический шаг профпробы и прикрепите результат на проверку.',
       checkMode: draft.checkMode,
       maxScore,
       passingScore,

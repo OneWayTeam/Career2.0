@@ -32,9 +32,11 @@ import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
 import {
   formatRubles,
+  getSpecialtyAvailabilityBadge,
   getSpecialtyEnrichment,
   resolveCollegeBudgetGpa,
   resolveCollegePaidGpa,
+  resolveSpecialtyPaidSeats,
 } from './careerData';
 import { useCareerStore } from './careerStore';
 import { useSafeNavigation, useSafeRouteParams, useSafeToast } from './navigationHelpers';
@@ -147,6 +149,10 @@ export function SpecialtyDetailScreen({
   const enrichment = getSpecialtyEnrichment(specialty);
   const budgetGpa = resolveCollegeBudgetGpa(specialty);
   const paidGpa = resolveCollegePaidGpa(specialty);
+  const paidSeats = resolveSpecialtyPaidSeats(specialty);
+  const hasBudget = specialty.budgetPlaces > 0;
+  const hasPaid = paidSeats > 0;
+  const availabilityBadge = getSpecialtyAvailabilityBadge(specialty.budgetPlaces, paidSeats);
   const levelLabel = specialty.level === 'SPO' ? 'Колледж ГУАП (СПО)' : 'Программа ГУАП';
   const admissionConditions =
     specialty.level === 'SPO'
@@ -202,6 +208,13 @@ export function SpecialtyDetailScreen({
           <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
             <Badge label={specialty.code} tone="brand" />
             <Badge label={`${levelLabel} • ${specialty.durationYears} года`} tone="neutral" />
+            {availabilityBadge ? (
+              <Badge
+                label={availabilityBadge.label}
+                tone={availabilityBadge.tone}
+                testID="specialty-detail-availability-badge"
+              />
+            ) : null}
             {matchInfo ? (
               <Badge
                 label={`Совпадение ${matchInfo.matchPercent}%`}
@@ -261,16 +274,20 @@ export function SpecialtyDetailScreen({
           <View style={[styles.statsGrid, { gap: theme.spacing[12] }]}>
             <StatTile
               label="Бюджет (аттестат)"
-              value={budgetGpa.toFixed(2)}
-              delta={`${specialty.budgetPlaces} бюджетных мест`}
-              deltaTone="success"
+              value={hasBudget ? budgetGpa.toFixed(2) : 'Нет мест'}
+              delta={hasBudget ? `${specialty.budgetPlaces} бюджетных мест` : 'Только контракт'}
+              deltaTone={hasBudget ? 'success' : 'neutral'}
               style={styles.statHalf}
               testID="specialty-budget-tile"
             />
             <StatTile
               label="Контракт (аттестат)"
-              value={paidGpa.toFixed(2)}
-              delta={`${enrichment.contractPlaces} мест • ${formatRubles(enrichment.tuitionPerYearRub)}/год`}
+              value={hasPaid ? paidGpa.toFixed(2) : 'Нет мест'}
+              delta={
+                hasPaid
+                  ? `${paidSeats} мест • ${formatRubles(enrichment.tuitionPerYearRub)}/год`
+                  : 'Только бюджет'
+              }
               deltaTone="neutral"
               style={styles.statHalf}
               testID="specialty-contract-tile"

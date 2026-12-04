@@ -34,9 +34,11 @@ import { useTheme } from '@/theme';
 import {
   formatRubles,
   formatSignedGpaDelta,
+  getSpecialtyAvailabilityBadge,
   getSpecialtyEnrichment,
   resolveCollegeBudgetGpa,
   resolveCollegePaidGpa,
+  resolveSpecialtyPaidSeats,
 } from './careerData';
 import { useCareerStore } from './careerStore';
 import {
@@ -78,6 +80,22 @@ function parseCertificateGpa(raw: string): { numeric: number; error?: string } {
     };
   }
   return { numeric: Math.round(parsed * 100) / 100 };
+}
+
+function resolveContractChance(paidGap: number): {
+  band: AdmissionChanceBand;
+  probabilityPercent: number;
+} {
+  if (paidGap >= 0.1) {
+    return { band: 'HIGH', probabilityPercent: 92 };
+  }
+  if (paidGap >= 0) {
+    return { band: 'HIGH', probabilityPercent: 82 };
+  }
+  if (paidGap >= -0.15) {
+    return { band: 'BORDERLINE', probabilityPercent: 56 };
+  }
+  return { band: 'BELOW', probabilityPercent: 24 };
 }
 
 function getBandPresentation(band: AdmissionChanceBand): {
@@ -260,11 +278,22 @@ export function AdmissionCalculatorScreen({
 
   const specialtyOptions = useMemo<SelectOption[]>(
     () =>
-      selectableSpecialties.map((s) => ({
-        value: s.id,
-        label: `${s.code} — ${s.title}`,
-        description: `Бюджет ${resolveCollegeBudgetGpa(s).toFixed(2)} • Контракт ${resolveCollegePaidGpa(s).toFixed(2)} • ${s.budgetPlaces} мест`,
-      })),
+      selectableSpecialties.map((s) => {
+        const sPaidSeats = resolveSpecialtyPaidSeats(s);
+        const budgetPart =
+          s.budgetPlaces > 0
+            ? `Бюджет ${resolveCollegeBudgetGpa(s).toFixed(2)} (${s.budgetPlaces} м.)`
+            : 'Бюджет: нет мест';
+        const paidPart =
+          sPaidSeats > 0
+            ? `Контракт ${resolveCollegePaidGpa(s).toFixed(2)} (${sPaidSeats} м.)`
+            : 'Контракт: нет мест';
+        return {
+          value: s.id,
+          label: `${s.code} — ${s.title}`,
+          description: `${budgetPart} • ${paidPart}`,
+        };
+      }),
     [selectableSpecialties],
   );
 
@@ -427,8 +456,31 @@ export function AdmissionCalculatorScreen({
   }
 
   const enrichment = getSpecialtyEnrichment(selectedSpecialty);
-  const bandUi = getBandPresentation(liveCalculation.band);
+  const selectedPaidSeats = resolveSpecialtyPaidSeats(selectedSpecialty);
+  const hasBudgetSeats = selectedSpecialty.budgetPlaces > 0;
+  const hasPaidSeats = selectedPaidSeats > 0;
+  const availabilityBadge = getSpecialtyAvailabilityBadge(
+    selectedSpecialty.budgetPlaces,
+    selectedPaidSeats,
+  );
+  const contractChance = resolveContractChance(liveCalculation.paidGap);
+  const activeBand = hasBudgetSeats ? liveCalculation.band : contractChance.band;
+  const activeProbability = hasBudgetSeats
+    ? liveCalculation.budgetProbabilityPercent
+    : hasPaidSeats
+      ? contractChance.probabilityPercent
+      : 0;
+  const bandUi = getBandPresentation(activeBand);
   const passesContract = liveCalculation.paidGap >= 0;
+  const explanationText = hasBudgetSeats
+    ? liveCalculation.explanation
+    : hasPaidSeats
+      ? `Бюджетных мест нет — поступление только по контракту. ${
+          passesContract
+            ? `Ваш средний балл аттестата выше проходного на контракт на ${formatSignedGpaDelta(liveCalculation.paidGap)}.`
+            : `До проходного балла на контракт не хватает ${Math.abs(liveCalculation.paidGap).toFixed(2)}.`
+        }`
+      : 'Набор на выбранную специальность временно закрыт.';
 
   return (
     <Screen keyboardAvoiding testID="admission-calculator-screen">
@@ -597,7 +649,7 @@ export function AdmissionCalculatorScreen({
                     color="textSecondary"
                     style={{ marginBottom: theme.spacing[4] }}
                   >
-                    Шанс на бюджет
+                    {hasBudgetSeats ? 'Шанс на бюджет' : 'Шанс на контракт'}
                   </Text>
                   <Badge
                     label={bandUi.label}
@@ -608,10 +660,24 @@ export function AdmissionCalculatorScreen({
                 </View>
               </View>
 
+              {availabilityBadge ? (
+                <View style={{ marginTop: theme.spacing[8], alignItems: 'flex-start' }}>
+                  <Badge
+                    label={availabilityBadge.label}
+                    tone={availabilityBadge.tone}
+                    testID="calculator-availability-badge"
+                  />
+                </View>
+              ) : null}
+
               <ProgressBar
-                value={liveCalculation.budgetProbabilityPercent}
+                value={activeProbability}
                 tone={bandUi.progressTone}
-                label={`Вероятность прохождения на бюджет ${selectedSpecialty.code}`}
+                label={
+                  hasBudgetSeats
+                    ? `Вероятность прохождения на бюджет ${selectedSpecialty.code}`
+                    : `Вероятность поступления на контракт ${selectedSpecialty.code}`
+                }
                 showValue
                 style={{ marginTop: theme.spacing[16] }}
               />
@@ -620,8 +686,9 @@ export function AdmissionCalculatorScreen({
                 variant="bodySmall"
                 color="textSecondary"
                 style={{ marginTop: theme.spacing[12] }}
+                testID="calculator-explanation"
               >
-                {liveCalculation.explanation}
+                {explanationText}
               </Text>
 
               <Divider spacing={16} />
@@ -634,64 +701,73 @@ export function AdmissionCalculatorScreen({
                 <View style={[styles.breakdownRow, { gap: theme.spacing[12] }]}>
                   <Card variant="surface" padding={12} style={styles.breakdownCard}>
                     <Text variant="caption" color="textSecondary">
-                      Бюджет ({selectedSpecialty.budgetPlaces} мест)
+                      {hasBudgetSeats
+                        ? `Бюджет (${selectedSpecialty.budgetPlaces} мест)`
+                        : 'Бюджет: нет мест'}
                     </Text>
                     <Text
                       variant="title"
-                      color="textPrimary"
+                      color={hasBudgetSeats ? 'textPrimary' : 'textSecondary'}
                       tabular
                       style={{ marginTop: theme.spacing[4] }}
                     >
-                      {liveCalculation.cutoffBudgetGpa.toFixed(2)}
+                      {hasBudgetSeats ? liveCalculation.cutoffBudgetGpa.toFixed(2) : 'Нет мест'}
                     </Text>
                     <Text
                       variant="caption"
                       color={
-                        liveCalculation.budgetGap >= 0.05
-                          ? 'success'
-                          : liveCalculation.budgetGap >= -0.15
-                            ? 'warning'
-                            : 'error'
+                        !hasBudgetSeats
+                          ? 'textSecondary'
+                          : liveCalculation.budgetGap >= 0.05
+                            ? 'success'
+                            : liveCalculation.budgetGap >= -0.15
+                              ? 'warning'
+                              : 'error'
                       }
                       tabular
                       style={{ marginTop: theme.spacing[4] }}
                       testID="calculator-budget-delta"
                     >
-                      {liveCalculation.budgetGap >= 0
-                        ? `Запас ${formatSignedGpaDelta(liveCalculation.budgetGap)}`
-                        : `Дефицит ${formatSignedGpaDelta(liveCalculation.budgetGap)}`}
+                      {!hasBudgetSeats
+                        ? 'Только контракт'
+                        : liveCalculation.budgetGap >= 0
+                          ? `Запас ${formatSignedGpaDelta(liveCalculation.budgetGap)}`
+                          : `Дефицит ${formatSignedGpaDelta(liveCalculation.budgetGap)}`}
                     </Text>
                   </Card>
 
                   <Card variant="surface" padding={12} style={styles.breakdownCard}>
                     <Text variant="caption" color="textSecondary">
-                      Контракт ({enrichment.contractPlaces} мест)
+                      {hasPaidSeats ? `Контракт (${selectedPaidSeats} мест)` : 'Контракт: нет мест'}
                     </Text>
                     <Text
                       variant="title"
-                      color="textPrimary"
+                      color={hasPaidSeats ? 'textPrimary' : 'textSecondary'}
                       tabular
                       style={{ marginTop: theme.spacing[4] }}
                     >
-                      {liveCalculation.cutoffPaidGpa.toFixed(2)}
+                      {hasPaidSeats ? liveCalculation.cutoffPaidGpa.toFixed(2) : 'Нет мест'}
                     </Text>
                     <Text
                       variant="caption"
-                      color={passesContract ? 'success' : 'error'}
+                      color={!hasPaidSeats ? 'textSecondary' : passesContract ? 'success' : 'error'}
                       tabular
                       style={{ marginTop: theme.spacing[4] }}
                       testID="calculator-contract-status"
                     >
-                      {passesContract
-                        ? `Запас ${formatSignedGpaDelta(liveCalculation.paidGap)}`
-                        : `Дефицит ${formatSignedGpaDelta(liveCalculation.paidGap)}`}
+                      {!hasPaidSeats
+                        ? 'Только бюджет'
+                        : passesContract
+                          ? `Запас ${formatSignedGpaDelta(liveCalculation.paidGap)}`
+                          : `Дефицит ${formatSignedGpaDelta(liveCalculation.paidGap)}`}
                     </Text>
                   </Card>
                 </View>
 
                 <Text variant="caption" color="textSecondary" tabular>
-                  Стоимость договорного обучения СПО: {formatRubles(enrichment.tuitionPerYearRub)} в
-                  год
+                  {hasPaidSeats
+                    ? `Стоимость договорного обучения СПО: ${formatRubles(enrichment.tuitionPerYearRub)} в год`
+                    : 'Обучение по этой специальности проводится только на бюджетной основе'}
                 </Text>
               </View>
 
@@ -762,14 +838,25 @@ export function AdmissionCalculatorScreen({
 
               <Card padding={0} style={{ marginTop: theme.spacing[4] }}>
                 {allCollegeComparisons.map(({ specialty, calc }, idx) => {
-                  const rowBand = getBandPresentation(calc.band);
+                  const rowPaidSeats = resolveSpecialtyPaidSeats(specialty);
+                  const rowHasBudget = specialty.budgetPlaces > 0;
+                  const rowHasPaid = rowPaidSeats > 0;
+                  const rowBand = getBandPresentation(
+                    rowHasBudget ? calc.band : resolveContractChance(calc.paidGap).band,
+                  );
+                  const budgetText = rowHasBudget
+                    ? `Бюджет ${calc.cutoffBudgetGpa.toFixed(2)} (${formatSignedGpaDelta(calc.budgetGap)})`
+                    : 'Бюджет: нет мест';
+                  const paidText = rowHasPaid
+                    ? `Контракт ${calc.cutoffPaidGpa.toFixed(2)}`
+                    : 'Контракт: нет мест';
                   return (
                     <ListItem
                       key={specialty.id}
                       testID={`college-compare-row-${specialty.id}`}
                       selected={specialty.id === selectedSpecialty.id}
                       title={`${specialty.code} · ${specialty.title}`}
-                      subtitle={`Бюджет ${calc.cutoffBudgetGpa.toFixed(2)} (${formatSignedGpaDelta(calc.budgetGap)}) · Контракт ${calc.cutoffPaidGpa.toFixed(2)}`}
+                      subtitle={`${budgetText} · ${paidText}`}
                       trailing={<Badge label={rowBand.label} tone={rowBand.tone} showDot />}
                       bordered={idx < allCollegeComparisons.length - 1}
                       onPress={() => setSelectedSpecialtyId(specialty.id)}

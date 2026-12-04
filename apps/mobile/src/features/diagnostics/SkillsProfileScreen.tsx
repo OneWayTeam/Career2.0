@@ -248,7 +248,7 @@ function SkillsBody({
                           <ListItem
                             testID={`skill-course-${skill.id}`}
                             title={recommended.title}
-                            subtitle={`Курс для развития навыка · ${recommended.durationHours} ч`}
+                            subtitle={`Профпроба для развития навыка · ${recommended.durationHours} ч`}
                             leading={
                               <BookOpen
                                 size={18}

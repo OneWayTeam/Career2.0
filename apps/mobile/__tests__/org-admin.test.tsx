@@ -369,12 +369,13 @@ describe('Organization (5 Sub-Roles RBAC) & Platform Admin Experience', () => {
 
     fireEvent.changeText(
       view.getByTestId('org-course-title-input'),
-      'Онлайн-профпроба: Сборка стенда электроники',
+      'Профпроба: Сборка стенда электроники',
     );
     fireEvent.changeText(
       view.getByTestId('org-course-desc-input'),
       'Практическая проба по диагностике датчиков и плат в Колледже ГУАП',
     );
+    fireEvent.press(view.getByTestId('org-course-format-picker-chip-OFFLINE'));
     fireEvent.changeText(view.getByTestId('org-course-hours-input'), '5');
 
     // Add a third lesson and move it up
@@ -397,13 +398,14 @@ describe('Organization (5 Sub-Roles RBAC) & Platform Admin Experience', () => {
 
     await waitFor(() => {
       const created = getMockDb().courses.find(
-        (c) => c.title === 'Онлайн-профпроба: Сборка стенда электроники',
+        (c) => c.title === 'Профпроба: Сборка стенда электроники',
       );
       expect(created).toBeTruthy();
       expect(created?.status).toBe('DRAFT');
       expect(created?.durationHours).toBe(5);
       expect(created?.lessonsCount).toBe(3);
       if (created) {
+        expect(getMockDb().courseFormatByCourseId[created.id]).toBe('OFFLINE');
         const lessons = getMockDb().lessonsByCourseId[created.id] ?? [];
         expect(lessons).toHaveLength(3);
         expect(lessons[1]?.title).toBe('Видеоразбор схемы');
@@ -413,20 +415,20 @@ describe('Organization (5 Sub-Roles RBAC) & Platform Admin Experience', () => {
       }
     });
 
-    // Open EXISTING online-trial in editor and update title + publish
+    // Open EXISTING trial in editor and update title + publish
     fireEvent.press(view.getByTestId('org-course-edit-course_5_iot'));
     await waitFor(() => {
       expect(view.getByTestId('org-course-editor-sheet')).toBeTruthy();
     });
     fireEvent.changeText(
       view.getByTestId('org-course-title-input'),
-      'Онлайн-профпроба: Умный класс и сети (обновлено)',
+      'Профпроба: Умный класс и сети (обновлено)',
     );
     fireEvent.press(view.getByTestId('org-course-publish-btn'));
 
     await waitFor(() => {
       const updated = getMockDb().courses.find((c) => c.id === 'course_5_iot');
-      expect(updated?.title).toBe('Онлайн-профпроба: Умный класс и сети (обновлено)');
+      expect(updated?.title).toBe('Профпроба: Умный класс и сети (обновлено)');
       expect(updated?.status).toBe('PUBLISHED');
     });
 
@@ -444,6 +446,13 @@ describe('Organization (5 Sub-Roles RBAC) & Platform Admin Experience', () => {
     // Strictly 6 СПО ГУАП specialties (no VO_BACHELOR clutter)
     expect(view.queryByTestId('org-specialty-cutoff-spec_09_03_04')).toBeNull();
     expect(view.getByTestId('org-specialty-cutoff-spec_27_02_07')).toBeTruthy();
+    // Distinct budget=0 (only contract) and paid=0 (only budget) indicators
+    expect(view.getByTestId('org-budget-seats-value-spec_09_02_06').props.children).toBe(
+      'Нет мест (0)',
+    );
+    expect(view.getByTestId('org-paid-seats-value-spec_11_02_16').props.children).toBe(
+      'Нет мест (0)',
+    );
 
     fireEvent.press(view.getByTestId('org-cutoff-edit-spec_09_02_07'));
     await waitFor(() => {
@@ -453,7 +462,7 @@ describe('Organization (5 Sub-Roles RBAC) & Platform Admin Experience', () => {
     fireEvent.changeText(view.getByTestId('org-cutoff-input'), '4.74');
     fireEvent.changeText(view.getByTestId('org-cutoff-paid-input'), '3.95');
     fireEvent.changeText(view.getByTestId('org-budget-seats-input'), '80');
-    fireEvent.changeText(view.getByTestId('org-paid-seats-input'), '55');
+    fireEvent.changeText(view.getByTestId('org-paid-seats-input'), '0');
     fireEvent.press(view.getByTestId('org-cutoff-save-btn'));
 
     await waitFor(() => {
@@ -461,7 +470,7 @@ describe('Organization (5 Sub-Roles RBAC) & Platform Admin Experience', () => {
       expect(spec?.cutoffScoreLastYear).toBe(4.74);
       expect(spec?.cutoffPaidGpa).toBe(3.95);
       expect(spec?.budgetPlaces).toBe(80);
-      expect(getMockDb().paidSeatsBySpecialtyId.spec_09_02_07).toBe(55);
+      expect(getMockDb().paidSeatsBySpecialtyId.spec_09_02_07).toBe(0);
     });
 
     view.unmount();
@@ -507,7 +516,7 @@ describe('Organization (5 Sub-Roles RBAC) & Platform Admin Experience', () => {
 
     fireEvent.changeText(
       view.getByTestId('org-student-note-input'),
-      'Рекомендовал пройти онлайн-профпробу по сетевому администрированию',
+      'Рекомендовал пройти профпробу по сетевому администрированию',
     );
     fireEvent.press(view.getByTestId('org-student-save-note'));
 
