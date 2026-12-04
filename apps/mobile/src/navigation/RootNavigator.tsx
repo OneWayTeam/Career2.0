@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import {
   DarkTheme,
   DefaultTheme,
@@ -7,7 +8,6 @@ import {
   type NavigationState,
   type Theme as NavigationTheme,
 } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { Session, User } from '@career-nav/shared-types';
 import { SplashScreen } from '@/features/auth';
 import { preferencesStorage } from '@/storage/preferencesStorage';
@@ -22,8 +22,6 @@ import { StudentNavigator } from './StudentNavigator';
 import type { RootStackParamList } from './types';
 
 export type ActiveRootBranch = keyof RootStackParamList;
-
-const RootStack = createNativeStackNavigator<RootStackParamList>();
 
 export function resolveRootBranch(session: Session | null, user: User | null): ActiveRootBranch {
   if (!session || !user) {
@@ -132,29 +130,26 @@ export function RootNavigator(): React.ReactElement {
   }
 
   return (
-    <NavigationContainer
-      theme={navigationTheme}
-      linking={linking}
-      initialState={initialState}
-      onStateChange={handleStateChange}
-    >
-      <RootStack.Navigator screenOptions={{ headerShown: false }}>
-        {activeBranch === 'Auth' ? (
-          <RootStack.Screen name="Auth" component={AuthNavigator} />
-        ) : null}
-        {activeBranch === 'Student' ? (
-          <RootStack.Screen name="Student" component={StudentNavigator} />
-        ) : null}
-        {activeBranch === 'Parent' ? (
-          <RootStack.Screen name="Parent" component={ParentNavigator} />
-        ) : null}
-        {activeBranch === 'Organization' ? (
-          <RootStack.Screen name="Organization" component={OrgNavigator} />
-        ) : null}
-        {activeBranch === 'Admin' ? (
-          <RootStack.Screen name="Admin" component={AdminNavigator} />
-        ) : null}
-      </RootStack.Navigator>
-    </NavigationContainer>
+    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+      <NavigationContainer
+        key={activeBranch}
+        theme={navigationTheme}
+        linking={linking}
+        initialState={initialState}
+        onStateChange={handleStateChange}
+      >
+        {activeBranch === 'Auth' ? <AuthNavigator /> : null}
+        {activeBranch === 'Student' ? <StudentNavigator /> : null}
+        {activeBranch === 'Parent' ? <ParentNavigator /> : null}
+        {activeBranch === 'Organization' ? <OrgNavigator /> : null}
+        {activeBranch === 'Admin' ? <AdminNavigator /> : null}
+      </NavigationContainer>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});
