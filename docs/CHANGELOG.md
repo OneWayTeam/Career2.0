@@ -4,10 +4,106 @@
 
 ---
 
+## [Phase 6 — Backend Modular Monolith, PostgreSQL 16, AI Infrastructure & Technical Report] — 2026-12-04
+
+### 6.11 Итоговый технический отчёт (DOCX + Markdown + ER-диаграмма), обновление README и CHANGELOG
+- **Commit:** *(текущий коммит — `docs(report): generate backend technical report docx and update changelog`)*
+- **Резюме:** Сгенерирована высокоразрешающая ER-диаграмма базы данных (`docs/reports/er_diagram.png`, 65 таблиц, 40 ENUM, 11 предметных доменов A–K), подготовлен итоговый технический отчёт для защиты проекта в форматах Markdown (`docs/reports/Career_Navigator_2_Backend_Report.md`) и Microsoft Word (`docs/reports/Career_Navigator_2_Backend_Report.docx`, титульный лист, автооглавление TOC, 7 таблиц с повторяющимися шапками, встроенная ER-диаграмма, нумерация страниц), обновлены `README.md` (Full-Stack Monorepo, Docker Compose, `db:*`, Swagger `/api/docs`, ссылки на отчёт) и `docs/CHANGELOG.md`.
+- **Затронутые модули / файлы:**
+  - `docs/reports/er_diagram.png`
+  - `docs/reports/Career_Navigator_2_Backend_Report.md`
+  - `docs/reports/Career_Navigator_2_Backend_Report.docx`
+  - `docs/CHANGELOG.md`
+  - `README.md`
+- **Проверки:** Программная верификация `.docx` (`python-docx`: 97 параграфов, 7 таблиц, 65 строк таблиц БД, 135 строк REST API, 1 встроенное изображение ER-диаграммы, 0 плейсхолдеров), `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run test`.
+
+---
+
+### 6.10 Полный комплект инженерной документации серверной части (`docs/backend/`)
+- **Commit:** `96cda4c` (`docs(backend): add complete backend, database, api, ai, and security documentation`)
+- **Резюме:** Подготовлены 14 документов серверной документации в `docs/backend/`: индекс `README.md`, справочник всех 65 таблиц и 40 ENUM (`DATABASE_TABLES.md`), матрица 90 внешних ключей и Mermaid ER (`DATABASE_RELATIONS.md`), полный реестр REST API (`API_REFERENCE.md`), документация ИИ и промптов (`AI_MODULE.md`, `AI_PROMPTS.md`), интеграции/очереди/хранилище (`INTEGRATIONS.md`, `QUEUES_AND_WORKERS.md`, `STORAGE.md`), безопасность 152-ФЗ и OWASP (`SECURITY.md`), тестирование (`TESTING.md`), развёртывание и окружение (`DEPLOYMENT.md`, `ENVIRONMENT.md`) и интеграция мобильного клиента (`FRONTEND_INTEGRATION.md`).
+- **Затронутые модули / файлы:**
+  - `docs/backend/{README,DATABASE_TABLES,DATABASE_RELATIONS,API_REFERENCE,AI_MODULE,AI_PROMPTS,INTEGRATIONS,QUEUES_AND_WORKERS,STORAGE,SECURITY,TESTING,DEPLOYMENT,ENVIRONMENT,FRONTEND_INTEGRATION}.md`
+
+---
+
+### 6.9 Security & HTTP E2E тестирование серверного API
+- **Commit:** `1ed9b0d` (`test(api): add security and e2e test coverage for nestjs api`)
+- **Резюме:** Реализованы детерминированный in-memory Prisma-харнесс (`apps/api/test/helpers/in-memory-prisma.ts`), набор безопасности `security.e2e-spec.ts` (10 тестов, покрывающих все 9 кейсов Section 13: IDOR между студентами, `ParentChildGuard`, кросс-тенантная изоляция `OrgMembershipGuard`, `RolesGuard`, изоляция подролей `CURATOR`/`TEACHER_REVIEWER`, `EnrollmentGateGuard` 403/200, IDOR приватных файлов `FileAsset`, `Idempotency-Key` и антидублирование XP) и набор сквозных сценариев `flows.e2e-spec.ts` (5 тестов: health, OpenAPI, ротация Refresh-токенов + reuse detection, подтверждение зачисления -> разблокировка вакансий, AI prompt-injection блок + структурированные action cards).
+- **Затронутые модули / файлы:**
+  - `apps/api/test/{helpers/in-memory-prisma.ts,security.e2e-spec.ts,flows.e2e-spec.ts}`
+
+---
+
+### 6.8 Сборка NestJS AppModule со Swagger/OpenAPI и подключение мобильного HTTP-клиента
+- **Commit:** `b028700` (`feat(integration): wire nestjs app with swagger and connect mobile http api client`)
+- **Резюме:** Подключены все 19 модулей в `AppModule`, настроены Swagger UI (`/api/docs`, `/api/docs-json`), `Helmet`, `CORS`, глобальный `ValidationPipe`, `CorrelationIdInterceptor`, `TransformResponseInterceptor` и `GlobalExceptionFilter`; в `apps/mobile` реализован `HttpApiClient` с single-flight обновлением 401 токена, очередью офлайн-запросов и 10 HTTP-репозиториями.
+- **Затронутые модули / файлы:**
+  - `apps/api/src/{app.module.ts,main.ts}`
+  - `apps/mobile/src/services/http/*`, `apps/mobile/src/services/api.ts`
+
+---
+
+### 6.7 Доменные модули REST API (студент, родитель, диагностика, поступление, обучение, организации)
+- **Commit:** `8888170` (`feat(api): implement student, parent, diagnostics, admission, learning, and org modules`)
+- **Резюме:** Реализованы доменные модули NestJS: `student`, `parent`, `diagnostics` (104 вопроса + расчёт по матрице весов), `specialties`, `admission` (калькулятор 9/11 + подтверждение `ENROLLED`), `roadmap`, `gamification`, `learning` (профпробы, курсы, уроки, задания, рубрики, проверки, сертификаты), `organizations` (5 подролей RBAC, учебные группы, заметки куратора), `labor-market` и `career` (с `EnrollmentGateGuard`).
+- **Затронутые модули / файлы:**
+  - `apps/api/src/modules/{student,parent,diagnostics,specialties,admission,roadmap,gamification,learning,organizations,labor-market,career}/*`
+
+---
+
+### 6.6 Инфраструктурные интеграции: Redis, BullMQ, MinIO S3, hh.ru и уведомления
+- **Commit:** `ea53446` (`feat(integrations): implement redis cache, bullmq queues, minio storage, hh.ru, and notifications`)
+- **Резюме:** Внедрены кэширование `ioredis`, очереди и воркеры `BullMQ`, приватное S3-хранилище MinIO с presigned URLs и контролем владельца (`file_assets`), интеграция с API `hh.ru` и мультиканальные уведомления (in-app, push, email, Telegram).
+- **Затронутые модули / файлы:**
+  - `apps/api/src/{cache,queue,storage,integrations/hh,integrations/notifications,modules/notifications}/*`
+
+---
+
+### 6.5 Модуль искусственного интеллекта «Нави» и рубричное ИИ-оценивание
+- **Commit:** `7d6ef76` (`feat(ai): add multi-provider llm adapters, navigator, tools, safety, and grading pipeline`)
+- **Резюме:** Реализованы мульти-провайдерные адаптеры (`OpenAiAdapter`, `GeminiAdapter`, `GigaChatAdapter`, `FallbackMockAdapter`), `StudentContextBuilder` с PII-редакцией, управляемая память (`ai_user_memory`), версионируемые промпты (`ai_prompt_templates`), 8 инструментов с allowlist маршрутов, конвейер рубричной проверки (`AiGradingService`) и защита от prompt-injection / защита несовершеннолетних (`AiSafetyService`).
+- **Затронутые модули / файлы:**
+  - `apps/api/src/integrations/llm/*`, `apps/api/src/modules/ai/*`
+
+---
+
+### 6.4 Аутентификация, guards RBAC/ABAC, юридический контур 152-ФЗ, аудит и администрирование
+- **Commit:** `883cf02` (`feat(auth): implement common guards, auth with refresh rotation, users, legal, audit, and admin`)
+- **Резюме:** Реализованы глобальные `JwtAuthGuard`, `RolesGuard`, `OrgMembershipGuard`, `ParentChildGuard`, хэширование `scrypt`, JWT Access/Refresh rotation + reuse detection, TOTP 2FA (AES-256-GCM), модули `users`, `legal`, `audit` и `admin`.
+- **Затронутые модули / файлы:**
+  - `apps/api/src/common/*`, `apps/api/src/modules/{auth,users,legal,audit,admin}/*`
+
+---
+
+### 6.3 Схема PostgreSQL 16 (Prisma), начальная миграция и идемпотентный seed на 104 вопроса
+- **Commit:** `3fd061f` (`feat(database): implement postgres prisma schema, initial migration, and idempotent seed`)
+- **Резюме:** Создана полная схема `apps/api/prisma/schema.prisma` (65 таблиц, 40 ENUM, 90 FK), сгенерирована начальная SQL-миграция PostgreSQL 16 и реализован идемпотентный seed (`seed.ts`, `seed-data.ts`) с банком из 104 вопросов диагностики, специальностями ГУАП и демо-пользователями всех ролей.
+- **Затронутые модули / файлы:**
+  - `apps/api/prisma/{schema.prisma,seed.ts,seed-data.ts,migrations/*}`
+
+---
+
+### 6.2 Инициализация воркспейса `@career-nav/api` и Docker Compose инфраструктуры
+- **Commit:** `58634e2` (`chore(api): initialize nestjs backend workspace and docker compose infrastructure`)
+- **Резюме:** Создан воркспейс `apps/api` (NestJS 11 + TypeScript strict), `apps/api/Dockerfile` (таргеты `api` и `worker`), корневой `docker-compose.yml` (6 сервисов: `postgres`, `redis`, `minio`, `minio-init`, `api`, `worker`), health-пробы и Zod-валидация ENV.
+- **Затронутые модули / файлы:**
+  - `docker-compose.yml`, `.env.example`, `apps/api/{Dockerfile,package.json,tsconfig.json,src/health/*,src/config/*}`
+
+---
+
+### 6.1 Архитектура серверной части, ER-модель PostgreSQL и backend ADR
+- **Commit:** `cd6de11` (`docs(backend): add backend architecture, postgres er design, and ADRs`)
+- **Резюме:** Зафиксированы архитектурные решения серверного модульного монолита, схема 11 предметных доменов PostgreSQL 16 и записи `ADR-B01..B05`.
+- **Затронутые модули / файлы:**
+  - `docs/backend/*`
+
+---
+
 ## [Phase 5 — Multi-Role Integration, QA Audit & Release Readiness] — 2026-12-04
 
 ### 5.2 Независимый QA-аудит, Anti-Slop верификация и финальная синхронизация документации
-- **Commit:** *(текущий коммит — `docs: update implementation matrix, testing report, and changelog for release`)*
+- **Commit:** `c813260` (`docs: update implementation matrix, testing report, and changelog for release`)
 - **Резюме:** Выполнен полный независимый QA-аудит приложения на коммите `7120ec4` (`npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run test` — 10/10 наборов, 82/82 тестов, а также программный скан 170 файлов на Anti-Slop и утечки секретов — `0` нарушений). Оформлен итоговый отчёт `docs/TESTING_REPORT.md`, синхронизированы `docs/SCREEN_IMPLEMENTATION_MATRIX.md` и `docs/FIGMA_SCREEN_INVENTORY.md` (`131` мобильный узел переведён в `Tested`), обновлены корневой `README.md`, индекс `docs/README.md` и архитектурные заметки по `npm workspaces`.
 - **Затронутые модули / файлы:**
   - `README.md`
