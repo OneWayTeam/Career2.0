@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Карьерный навигатор ГУАП",
+    "slug": "career-navigator-guap",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "scheme": "careernav",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ru.guap.careernav"
+    },
+    "android": {
+      "package": "ru.guap.careernav",
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": ["expo-font", "expo-secure-store"]
+  }
+}
