@@ -107,6 +107,7 @@ export type ParentHomeStackParamList = {
 };
 
 export type ParentProgressStackParamList = {
+  Progress: { childId?: string } | undefined;
   Reports: { childId?: string } | undefined;
   Diagnostics: { childId?: string } | undefined;
   Trials: { childId?: string } | undefined;
@@ -119,8 +120,10 @@ export type ParentConsentsStackParamList = {
 };
 
 export type ParentMoreStackParamList = {
+  MoreMenu: undefined;
   Notifications: undefined;
   Settings: undefined;
+  Profile: undefined;
 };
 
 export type ParentTabParamList = {
@@ -169,6 +172,7 @@ export type OrgAnalyticsStackParamList = {
 
 export type OrgMoreStackParamList = {
   Settings: undefined;
+  Profile: undefined;
   Staff: undefined;
   Notifications: undefined;
 };
@@ -188,6 +192,8 @@ export type AdminOverviewStackParamList = {
   SystemAnalytics: undefined;
   Users: undefined;
   Settings: undefined;
+  Profile: undefined;
+  Notifications: undefined;
 };
 
 export type AdminOrgsStackParamList = {
@@ -213,6 +219,8 @@ export type AdminAiStackParamList = {
 export type AdminAuditStackParamList = {
   AuditLogs: undefined;
   Settings: undefined;
+  Profile: undefined;
+  Notifications: undefined;
 };
 
 export type AdminTabParamList = {

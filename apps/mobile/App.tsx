@@ -1,20 +1,58 @@
 import React from 'react';
-import { useColorScheme } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
+import { Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { BootstrapScreen } from '@/app/BootstrapScreen';
+import { ErrorBoundary } from '@/app/ErrorBoundary';
+import { ToastProvider } from '@/components/ui';
+import { RootNavigator } from '@/navigation';
+import { queryClient } from '@/services/api';
+import { ThemeProvider, useTheme } from '@/theme';
 
-export default function App(): React.JSX.Element {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+const APP_FONTS = {
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+};
+
+function AppShell(): React.JSX.Element {
+  const { isDark } = useTheme();
+  useFonts(APP_FONTS);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <RootNavigator />
+    </>
+  );
+}
+
+export default function App(): React.JSX.Element {
+  return (
+    <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
-        <BootstrapScreen />
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <ToastProvider>
+              <ErrorBoundary>
+                <AppShell />
+              </ErrorBoundary>
+            </ToastProvider>
+          </ThemeProvider>
+        </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});

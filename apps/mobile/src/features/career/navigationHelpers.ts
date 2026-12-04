@@ -13,6 +13,7 @@ interface RawNavLike {
   goBack?: () => void;
   canGoBack?: () => boolean;
   getParent?: () => RawNavLike | undefined;
+  getState?: () => { routeNames?: string[] } | undefined;
 }
 
 const CATALOG_ROUTES = new Set([
@@ -56,10 +57,26 @@ export function useSafeNavigation(propNavigation?: unknown): SafeNavigationHandl
       }
 
       const parentNav = activeNav.getParent?.();
+      const currentRouteNames = activeNav.getState?.()?.routeNames;
+      const hasRouteLocally =
+        Array.isArray(currentRouteNames) && currentRouteNames.includes(routeName);
 
-      // Attempt direct stack navigation first; if cross-tab route is known and parent tab navigator exists, support both
+      if (hasRouteLocally) {
+        if (params !== undefined) {
+          activeNav.navigate(routeName, params);
+        } else {
+          activeNav.navigate(routeName);
+        }
+        return;
+      }
+
+      // Cross-tab routing when inside a nested stack navigator
       if (parentNav?.navigate) {
         if (CATALOG_ROUTES.has(routeName)) {
+          if (Array.isArray(currentRouteNames)) {
+            parentNav.navigate('CatalogTab', { screen: routeName, params });
+            return;
+          }
           try {
             activeNav.navigate(routeName, params);
             return;
@@ -69,6 +86,10 @@ export function useSafeNavigation(propNavigation?: unknown): SafeNavigationHandl
           }
         }
         if (MORE_ROUTES.has(routeName)) {
+          if (Array.isArray(currentRouteNames)) {
+            parentNav.navigate('MoreTab', { screen: routeName, params });
+            return;
+          }
           try {
             activeNav.navigate(routeName, params);
             return;

@@ -125,6 +125,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
           },
           ParentProgressTab: {
             screens: {
+              Progress: 'parent/progress',
               Reports: 'parent/reports',
               Diagnostics: 'parent/diagnostics',
               Trials: 'parent/trials',
@@ -145,8 +146,10 @@ export const linking: LinkingOptions<RootStackParamList> = {
           },
           ParentMoreTab: {
             screens: {
+              MoreMenu: 'parent/more',
               Notifications: 'parent/notifications',
               Settings: 'parent/settings',
+              Profile: 'parent/profile',
             },
           },
         },
@@ -189,6 +192,8 @@ export const linking: LinkingOptions<RootStackParamList> = {
           OrgMoreTab: {
             screens: {
               Settings: 'org/settings',
+              Profile: 'org/profile',
+              Notifications: 'org/notifications',
             },
           },
         },
@@ -200,6 +205,8 @@ export const linking: LinkingOptions<RootStackParamList> = {
               Overview: 'admin/overview',
               Users: 'admin/users',
               Settings: 'admin/settings',
+              Profile: 'admin/profile',
+              Notifications: 'admin/notifications',
             },
           },
           AdminOrgsTab: {

@@ -74,11 +74,27 @@ jest.mock('expo-secure-store', () => {
 });
 
 jest.mock('react-native-safe-area-context', () => {
+  const mockReact = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   const inset = { top: 0, right: 0, bottom: 0, left: 0 };
   const frame = { x: 0, y: 0, width: 393, height: 852 };
+  const SafeAreaInsetsContext = mockReact.createContext(inset);
+  const SafeAreaFrameContext = mockReact.createContext(frame);
   return {
-    SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
-    SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
+    SafeAreaProvider: ({ children }: { children: React.ReactNode }) =>
+      mockReact.createElement(
+        SafeAreaFrameContext.Provider,
+        { value: frame },
+        mockReact.createElement(SafeAreaInsetsContext.Provider, { value: inset }, children),
+      ),
+    SafeAreaView: ({
+      children,
+      ...rest
+    }: { children?: React.ReactNode } & Record<string, unknown>) =>
+      mockReact.createElement(View, rest, children),
+    SafeAreaInsetsContext,
+    SafeAreaFrameContext,
+    SafeAreaContext: SafeAreaInsetsContext,
     useSafeAreaInsets: () => inset,
     useSafeAreaFrame: () => frame,
     initialWindowMetrics: { frame, insets: inset },
