@@ -1,8 +1,13 @@
 import React from 'react';
+import { Keyboard } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { darkColors, lightColors, type ThemeMode } from '@career-nav/design-tokens';
 import { ToastProvider } from '@/components/ui';
 import { AiAssistantScreen } from '@/features/assistant';
+import {
+  matchLocalNavigationScript,
+  normalizeNaviQuery,
+} from '@/features/assistant/naviLocalRouter';
 import {
   AdmissionAnalyticsScreen,
   AdmissionCalculatorScreen,
@@ -15,7 +20,7 @@ import {
   VacanciesListScreen,
   VacancyDetailScreen,
 } from '@/features/career';
-import { resetRepositoriesToMock } from '@/services/api';
+import { repositories, resetRepositoriesToMock } from '@/services/api';
 import { resetMockDatabase } from '@/services/mock';
 import { useAppStore } from '@/store';
 import { ThemeProvider } from '@/theme';
@@ -128,9 +133,9 @@ describe('Career, Admission & AI Assistant Screens', () => {
           expect(aiRender.getByTestId('navi-quick-prompts')).toBeTruthy();
         });
         const headerView = aiRender.getByTestId('navi-contrast-header');
-        const expectedAssistantBg =
-          themeMode === 'dark' ? darkColors.surfaceAssistant : lightColors.surfaceAssistant;
-        expect(JSON.stringify(headerView.props.style)).toContain(expectedAssistantBg);
+        const expectedHeaderBg = themeMode === 'dark' ? darkColors.surface : lightColors.surface;
+        expect(JSON.stringify(headerView.props.style)).toContain(expectedHeaderBg);
+        expect(aiRender.getByTestId('navi-quick-commands-bar')).toBeTruthy();
         expect(aiRender.getByText('Какие специальности ГУАП мне подходят?')).toBeTruthy();
         expect(aiRender.getByText('Как повысить шансы на бюджет?')).toBeTruthy();
         expect(
@@ -264,5 +269,77 @@ describe('Career, Admission & AI Assistant Screens', () => {
     expect(useCareerStore.getState().favoriteSpecialtyIds).not.toContain('spec_10_03_01');
     fireEvent.press(detail.getByTestId('specialty-favorite-btn'));
     expect(useCareerStore.getState().favoriteSpecialtyIds).toContain('spec_10_03_01');
+  });
+
+  it('routes app-navigation queries locally on 1st and 2nd tries, escalates 3rd identical query to LLM, and dismisses keyboard', async () => {
+    expect(normalizeNaviQuery('  Открой   калькулятор аттестата?!  ')).toBe(
+      'открой калькулятор аттестата',
+    );
+    expect(
+      matchLocalNavigationScript('Открой калькулятор аттестата', 1)?.structuredPlan[0]?.actionRoute,
+    ).toBe('AdmissionCalculator');
+    expect(
+      matchLocalNavigationScript('Где пройти профпробы?', 1)?.structuredPlan[0]?.actionRoute,
+    ).toBe('Trials');
+    expect(
+      matchLocalNavigationScript('Пройти диагностику', 1)?.structuredPlan[0]?.actionRoute,
+    ).toBe('Diagnostics');
+    expect(
+      matchLocalNavigationScript('Покажи каталог специальностей', 1)?.structuredPlan[0]
+        ?.actionRoute,
+    ).toBe('Specialties');
+    expect(
+      matchLocalNavigationScript('Открой карьерный маршрут', 1)?.structuredPlan[0]?.actionRoute,
+    ).toBe('Roadmap');
+    expect(
+      matchLocalNavigationScript('Какие есть стажировки и вакансии', 1)?.structuredPlan[0]
+        ?.actionRoute,
+    ).toBe('Vacancies');
+    expect(
+      matchLocalNavigationScript('Где настройки и смена темы', 1)?.structuredPlan[0]?.actionRoute,
+    ).toBe('Settings');
+    expect(matchLocalNavigationScript('Открой калькулятор аттестата', 3)).toBeNull();
+    expect(
+      matchLocalNavigationScript('Составь мой план подготовки к ЕГЭ для поступления в ГУАП', 1),
+    ).toBeNull();
+
+    const sendSpy = jest.spyOn(repositories.aiAssistant, 'sendMessage');
+    const dismissSpy = jest.spyOn(Keyboard, 'dismiss');
+
+    const { getByTestId, getAllByText } = renderWithProviders(<AiAssistantScreen />, 'light');
+    await waitFor(() => {
+      expect(getByTestId('navi-message-input')).toBeTruthy();
+    });
+
+    const navQuery = 'Открой калькулятор аттестата';
+
+    // 1st identical navigation query -> handled locally, no LLM call, keyboard dismissed
+    fireEvent.changeText(getByTestId('navi-message-input'), navQuery);
+    fireEvent.press(getByTestId('navi-send-button'));
+    await waitFor(() => {
+      expect(getAllByText('Открыть калькулятор аттестата Колледжа ГУАП').length).toBe(1);
+    });
+    expect(sendSpy).toHaveBeenCalledTimes(0);
+    expect(dismissSpy).toHaveBeenCalledTimes(1);
+
+    // 2nd identical navigation query (different punctuation/casing) -> still handled locally
+    fireEvent.changeText(getByTestId('navi-message-input'), '  открой калькулятор аттестата? ');
+    fireEvent.press(getByTestId('navi-send-button'));
+    await waitFor(() => {
+      expect(getAllByText('Открыть калькулятор аттестата Колледжа ГУАП').length).toBe(2);
+    });
+    expect(sendSpy).toHaveBeenCalledTimes(0);
+    expect(dismissSpy).toHaveBeenCalledTimes(2);
+
+    // 3rd identical query -> escalates to LLM (repositories.aiAssistant.sendMessage)
+    fireEvent.changeText(getByTestId('navi-message-input'), navQuery);
+    fireEvent.press(getByTestId('navi-send-button'));
+    await waitFor(() => {
+      expect(sendSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(dismissSpy).toHaveBeenCalledTimes(3);
+
+    sendSpy.mockRestore();
+    dismissSpy.mockRestore();
   });
 });

@@ -1,5 +1,13 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Keyboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import {
   ArrowRight,
@@ -37,6 +45,7 @@ import type { StudentAssistantScreenProps } from '@/navigation';
 import { normalizeError, repositories } from '@/services/api';
 import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
+import { matchLocalNavigationScript, normalizeNaviQuery } from './naviLocalRouter';
 
 export type AiAssistantScreenProps = Partial<StudentAssistantScreenProps<'AiAssistant'>> & {
   threadId?: string;
@@ -89,6 +98,20 @@ export function AiAssistantScreen({
   const [isClearModalOpen, setIsClearModalOpen] = useState<boolean>(false);
 
   const listRef = useRef<FlatList<AiChatMessage> | null>(null);
+  const queryRepeatMapRef = useRef<Map<string, number>>(new Map());
+  const localMsgSeqRef = useRef<number>(0);
+  const shouldScrollToEndRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (!shouldScrollToEndRef.current || messages.length === 0) {
+      return undefined;
+    }
+    shouldScrollToEndRef.current = false;
+    const timer = setTimeout(() => {
+      listRef.current?.scrollToEnd({ animated: true });
+    }, 40);
+    return () => clearTimeout(timer);
+  }, [messages.length]);
 
   const loadInitialConversation = useCallback(async () => {
     setIsInitialLoading(true);
@@ -127,10 +150,48 @@ export function AiAssistantScreen({
         return;
       }
 
+      Keyboard.dismiss();
       setInputError(undefined);
       if (!overridePrompt) {
         setInputValue('');
       }
+
+      const normalizedQuery = normalizeNaviQuery(textToSend);
+      const nextRepeatCount = (queryRepeatMapRef.current.get(normalizedQuery) ?? 0) + 1;
+      queryRepeatMapRef.current.set(normalizedQuery, nextRepeatCount);
+
+      const localReply = matchLocalNavigationScript(textToSend, nextRepeatCount);
+      if (localReply) {
+        localMsgSeqRef.current += 1;
+        const seq = localMsgSeqRef.current;
+        const timestamp = new Date().toISOString();
+        const threadKey = activeThreadId ?? 'local_nav_thread';
+
+        const localUserMessage: AiChatMessage = {
+          id: `local_user_${Date.now()}_${seq}`,
+          threadId: threadKey,
+          sender: 'USER',
+          content: textToSend,
+          status: 'SENT',
+          createdAt: timestamp,
+        };
+
+        const localAssistantMessage: AiChatMessage = {
+          id: `local_assistant_${Date.now()}_${seq}`,
+          threadId: threadKey,
+          sender: 'ASSISTANT',
+          content: localReply.content,
+          structuredPlan: localReply.structuredPlan,
+          status: 'SENT',
+          latencyMs: 0,
+          createdAt: timestamp,
+        };
+
+        shouldScrollToEndRef.current = true;
+        setMessages((prev) => [...prev, localUserMessage, localAssistantMessage]);
+        return;
+      }
+
       setIsSending(true);
 
       try {
@@ -140,6 +201,7 @@ export function AiAssistantScreen({
         });
 
         setActiveThreadId(result.thread.id);
+        shouldScrollToEndRef.current = true;
         setMessages((prev) => [...prev, result.userMessage, result.assistantMessage]);
       } catch (err) {
         const normalized = normalizeError(err);
@@ -157,6 +219,7 @@ export function AiAssistantScreen({
   const handleConfirmClear = useCallback(() => {
     setMessages([]);
     setActiveThreadId(undefined);
+    queryRepeatMapRef.current.clear();
     setIsClearModalOpen(false);
     showToast({
       message: 'История текущего диалога с Нави очищена',
@@ -170,7 +233,7 @@ export function AiAssistantScreen({
       style={[
         styles.assistantHeaderWrap,
         {
-          backgroundColor: theme.colors.surfaceAssistant,
+          backgroundColor: theme.colors.surface,
           paddingHorizontal: theme.spacing[16],
           paddingVertical: theme.spacing[8],
           borderBottomWidth: StyleSheet.hairlineWidth,
@@ -185,7 +248,7 @@ export function AiAssistantScreen({
             <Text variant="title" color="textPrimary">
               Нави
             </Text>
-            <View style={styles.onlineDot} />
+            <View style={[styles.onlineDot, { backgroundColor: theme.colors.success }]} />
           </View>
           <Text variant="micro" color="textSecondary" numberOfLines={1}>
             Консультант Колледжа ГУАП
@@ -256,117 +319,6 @@ export function AiAssistantScreen({
       <AnimatedScreen style={styles.flex}>
         {renderAssistantHeader}
 
-        <View
-          style={{
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: theme.colors.border,
-            backgroundColor: theme.colors.surface,
-            paddingVertical: theme.spacing[8],
-          }}
-        >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{
-              paddingHorizontal: theme.spacing[16],
-              gap: theme.spacing[8],
-              alignItems: 'center',
-            }}
-            testID="navi-quick-prompts"
-          >
-            <Pressable
-              testID="navi-jump-calculator"
-              onPress={() => nav.navigate('AdmissionCalculator')}
-              accessibilityRole="button"
-              accessibilityLabel="Открыть калькулятор аттестата"
-              style={({ pressed }) => [
-                styles.jumpChip,
-                {
-                  borderRadius: theme.radii.md,
-                  borderColor: pressed ? theme.colors.primary : theme.colors.border,
-                  backgroundColor: theme.colors.surfaceSubtle,
-                },
-              ]}
-            >
-              <Calculator size={14} color={theme.colors.brandBlue} strokeWidth={1.8} />
-              <Text variant="caption" color="brandBlue">
-                Калькулятор аттестата
-              </Text>
-            </Pressable>
-
-            <Pressable
-              testID="navi-jump-trials"
-              onPress={() => nav.navigate('Trials')}
-              accessibilityRole="button"
-              accessibilityLabel="Открыть онлайн-профпробы"
-              style={({ pressed }) => [
-                styles.jumpChip,
-                {
-                  borderRadius: theme.radii.md,
-                  borderColor: pressed ? theme.colors.primary : theme.colors.border,
-                  backgroundColor: theme.colors.surfaceSubtle,
-                },
-              ]}
-            >
-              <Cpu size={14} color={theme.colors.brandBlue} strokeWidth={1.8} />
-              <Text variant="caption" color="brandBlue">
-                Онлайн-профпробы
-              </Text>
-            </Pressable>
-
-            <Pressable
-              testID="navi-jump-matching"
-              onPress={() => nav.navigate('SpecialtyMatching')}
-              accessibilityRole="button"
-              accessibilityLabel="Открыть подбор специальностей СПО"
-              style={({ pressed }) => [
-                styles.jumpChip,
-                {
-                  borderRadius: theme.radii.md,
-                  borderColor: pressed ? theme.colors.primary : theme.colors.border,
-                  backgroundColor: theme.colors.surfaceSubtle,
-                },
-              ]}
-            >
-              <SlidersHorizontal size={14} color={theme.colors.brandBlue} strokeWidth={1.8} />
-              <Text variant="caption" color="brandBlue">
-                Подбор СПО
-              </Text>
-            </Pressable>
-
-            <View style={[styles.stripDivider, { backgroundColor: theme.colors.border }]} />
-
-            {NAVI_QUICK_PROMPTS.map((promptText, idx) => (
-              <Pressable
-                key={promptText}
-                disabled={isSending}
-                onPress={() => {
-                  void handleSendPrompt(promptText);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={promptText}
-                testID={`navi-prompt-chip-${idx}`}
-                style={({ pressed }) => [
-                  styles.promptChip,
-                  {
-                    minHeight: 36,
-                    paddingHorizontal: theme.spacing[12],
-                    paddingVertical: theme.spacing[8],
-                    borderRadius: theme.radii.md,
-                    borderWidth: 1,
-                    borderColor: pressed ? theme.colors.primary : theme.colors.border,
-                    backgroundColor: theme.colors.surface,
-                  },
-                ]}
-              >
-                <Text variant="caption" color="textPrimary">
-                  {promptText}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-
         <FlatList
           ref={listRef}
           testID="navi-messages-list"
@@ -387,7 +339,7 @@ export function AiAssistantScreen({
               <EmptyState
                 testID="navi-empty-state"
                 title="Начните диалог с Нави"
-                description="Выберите быстрый запрос выше или напишите вопрос о специальностях Колледжа ГУАП, среднем балле аттестата и стажировках"
+                description="Выберите быстрый запрос ниже или напишите вопрос о специальностях Колледжа ГУАП, среднем балле аттестата и стажировках"
                 actionLabel="Подобрать специальности ГУАП"
                 onAction={() => {
                   void handleSendPrompt(NAVI_QUICK_PROMPTS[0]);
@@ -552,6 +504,128 @@ export function AiAssistantScreen({
             );
           }}
         />
+
+        <View
+          testID="navi-quick-commands-bar"
+          style={{
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: theme.colors.border,
+            backgroundColor: theme.colors.background,
+            paddingVertical: theme.spacing[8],
+          }}
+        >
+          <ScrollView
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{
+              paddingHorizontal: theme.spacing[16],
+              gap: theme.spacing[8],
+              alignItems: 'center',
+            }}
+            testID="navi-quick-prompts"
+          >
+            <Pressable
+              testID="navi-jump-calculator"
+              onPress={() => {
+                Keyboard.dismiss();
+                nav.navigate('AdmissionCalculator');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Открыть калькулятор аттестата"
+              style={({ pressed }) => [
+                styles.jumpChip,
+                {
+                  borderRadius: theme.radii.md,
+                  borderColor: pressed ? theme.colors.primary : theme.colors.border,
+                  backgroundColor: theme.colors.surfaceSubtle,
+                },
+              ]}
+            >
+              <Calculator size={14} color={theme.colors.brandBlue} strokeWidth={1.8} />
+              <Text variant="caption" color="brandBlue">
+                Калькулятор аттестата
+              </Text>
+            </Pressable>
+
+            <Pressable
+              testID="navi-jump-trials"
+              onPress={() => {
+                Keyboard.dismiss();
+                nav.navigate('Trials');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Открыть профпробы"
+              style={({ pressed }) => [
+                styles.jumpChip,
+                {
+                  borderRadius: theme.radii.md,
+                  borderColor: pressed ? theme.colors.primary : theme.colors.border,
+                  backgroundColor: theme.colors.surfaceSubtle,
+                },
+              ]}
+            >
+              <Cpu size={14} color={theme.colors.brandBlue} strokeWidth={1.8} />
+              <Text variant="caption" color="brandBlue">
+                Профпробы
+              </Text>
+            </Pressable>
+
+            <Pressable
+              testID="navi-jump-matching"
+              onPress={() => {
+                Keyboard.dismiss();
+                nav.navigate('SpecialtyMatching');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Открыть подбор специальностей СПО"
+              style={({ pressed }) => [
+                styles.jumpChip,
+                {
+                  borderRadius: theme.radii.md,
+                  borderColor: pressed ? theme.colors.primary : theme.colors.border,
+                  backgroundColor: theme.colors.surfaceSubtle,
+                },
+              ]}
+            >
+              <SlidersHorizontal size={14} color={theme.colors.brandBlue} strokeWidth={1.8} />
+              <Text variant="caption" color="brandBlue">
+                Подбор СПО
+              </Text>
+            </Pressable>
+
+            <View style={[styles.stripDivider, { backgroundColor: theme.colors.border }]} />
+
+            {NAVI_QUICK_PROMPTS.map((promptText, idx) => (
+              <Pressable
+                key={promptText}
+                disabled={isSending}
+                onPress={() => {
+                  void handleSendPrompt(promptText);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={promptText}
+                testID={`navi-prompt-chip-${idx}`}
+                style={({ pressed }) => [
+                  styles.promptChip,
+                  {
+                    minHeight: 36,
+                    paddingHorizontal: theme.spacing[12],
+                    paddingVertical: theme.spacing[8],
+                    borderRadius: theme.radii.md,
+                    borderWidth: 1,
+                    borderColor: pressed ? theme.colors.primary : theme.colors.border,
+                    backgroundColor: theme.colors.surface,
+                  },
+                ]}
+              >
+                <Text variant="caption" color="textPrimary">
+                  {promptText}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
 
         <View
           style={[
