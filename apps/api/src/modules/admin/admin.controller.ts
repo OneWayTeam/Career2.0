@@ -1,0 +1,160 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import {
+  AuthenticatedUser,
+  CurrentUser,
+  RequestWithUser,
+  Roles,
+  ZodValidationPipe,
+} from '../../common';
+import {
+  CreateDiagnosticQuestionDto,
+  createDiagnosticQuestionSchema,
+  CreateLegalDocumentDto,
+  createLegalDocumentSchema,
+  ImportDiagnosticQuestionsDto,
+  importDiagnosticQuestionsSchema,
+  ListAuditLogsQueryDto,
+  listAuditLogsQuerySchema,
+  ListDiagnosticQuestionsQueryDto,
+  listDiagnosticQuestionsQuerySchema,
+  UpdateDiagnosticQuestionDto,
+  updateDiagnosticQuestionSchema,
+  UpdateLegalDocumentDto,
+  updateLegalDocumentSchema,
+  VerifyOrganizationDto,
+  verifyOrganizationSchema,
+} from './admin.dto';
+import { AdminActorContext, AdminService } from './admin.service';
+
+function buildAdminContext(user: AuthenticatedUser, req: RequestWithUser): AdminActorContext {
+  return {
+    adminUserId: user.id,
+    ipAddress: req.ip ?? req.socket?.remoteAddress,
+    correlationId: req.correlationId,
+  };
+}
+
+@Controller('admin')
+@Roles('PLATFORM_ADMIN')
+export class AdminController {
+  constructor(private readonly adminService: AdminService) {}
+
+  @Get('organizations/pending')
+  async listPendingOrganizations() {
+    return this.adminService.listPendingOrganizations();
+  }
+
+  @Patch('organizations/:id/verify')
+  async verifyOrganization(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(verifyOrganizationSchema)) dto: VerifyOrganizationDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.verifyOrganization(id, dto, buildAdminContext(user, req));
+  }
+
+  @Get('diagnostic-questions')
+  async listDiagnosticQuestions(
+    @Query(new ZodValidationPipe(listDiagnosticQuestionsQuerySchema))
+    query: ListDiagnosticQuestionsQueryDto,
+  ) {
+    return this.adminService.listDiagnosticQuestions(query);
+  }
+
+  @Post('diagnostic-questions')
+  async createDiagnosticQuestion(
+    @Body(new ZodValidationPipe(createDiagnosticQuestionSchema))
+    dto: CreateDiagnosticQuestionDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.createDiagnosticQuestion(dto, buildAdminContext(user, req));
+  }
+
+  @Patch('diagnostic-questions/:id')
+  async updateDiagnosticQuestion(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateDiagnosticQuestionSchema))
+    dto: UpdateDiagnosticQuestionDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.updateDiagnosticQuestion(id, dto, buildAdminContext(user, req));
+  }
+
+  @Delete('diagnostic-questions/:id')
+  async deleteDiagnosticQuestion(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.deleteDiagnosticQuestion(id, buildAdminContext(user, req));
+  }
+
+  @Post('diagnostic-questions/import')
+  async importDiagnosticQuestions(
+    @Body(new ZodValidationPipe(importDiagnosticQuestionsSchema))
+    dto: ImportDiagnosticQuestionsDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.importDiagnosticQuestions(dto, buildAdminContext(user, req));
+  }
+
+  @Get('legal-documents')
+  async listLegalDocuments() {
+    return this.adminService.listLegalDocuments();
+  }
+
+  @Post('legal-documents')
+  async createLegalDocument(
+    @Body(new ZodValidationPipe(createLegalDocumentSchema)) dto: CreateLegalDocumentDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.createLegalDocument(dto, buildAdminContext(user, req));
+  }
+
+  @Patch('legal-documents/:id')
+  async updateLegalDocument(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateLegalDocumentSchema)) dto: UpdateLegalDocumentDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.updateLegalDocument(id, dto, buildAdminContext(user, req));
+  }
+
+  @Delete('legal-documents/:id')
+  async deleteLegalDocument(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.deleteLegalDocument(id, buildAdminContext(user, req));
+  }
+
+  @Get('audit-logs')
+  async listAuditLogs(
+    @Query(new ZodValidationPipe(listAuditLogsQuerySchema)) query: ListAuditLogsQueryDto,
+  ) {
+    return this.adminService.listAuditLogs(query);
+  }
+
+  @Get('metrics/system')
+  async getSystemMetrics() {
+    return this.adminService.getSystemMetrics();
+  }
+}

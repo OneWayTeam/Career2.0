@@ -1,0 +1,108 @@
+import { z } from 'zod';
+
+export const verifyOrganizationSchema = z.object({
+  decision: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']),
+  comment: z.string().trim().max(1000).optional(),
+});
+
+export type VerifyOrganizationDto = z.infer<typeof verifyOrganizationSchema>;
+
+export const diagnosticOptionWeightSchema = z.object({
+  skillId: z.string().uuid(),
+  weight: z.number().min(-100).max(100),
+});
+
+export const diagnosticOptionInputSchema = z.object({
+  orderIndex: z.number().int().min(0),
+  label: z.string().trim().min(1).max(500),
+  description: z.string().trim().max(1000).optional(),
+  weights: z.array(diagnosticOptionWeightSchema).optional(),
+});
+
+export const createDiagnosticQuestionSchema = z.object({
+  diagnosticId: z.string().uuid(),
+  orderIndex: z.number().int().min(0),
+  category: z.enum(['CORE', 'CROSS', 'SPECIALTY_DEEP', 'SOFT_SKILL']).default('CORE'),
+  type: z.enum(['SINGLE', 'MULTI', 'SCALE', 'CASE', 'SCENARIO']),
+  prompt: z.string().trim().min(3).max(4000),
+  caseContext: z.string().trim().max(4000).nullable().optional(),
+  scaleMin: z.number().int().nullable().optional(),
+  scaleMax: z.number().int().nullable().optional(),
+  scaleMinLabel: z.string().trim().max(120).nullable().optional(),
+  scaleMaxLabel: z.string().trim().max(120).nullable().optional(),
+  primarySkillId: z.string().uuid().nullable().optional(),
+  isPublished: z.boolean().default(true),
+  options: z.array(diagnosticOptionInputSchema).optional(),
+});
+
+export type CreateDiagnosticQuestionDto = z.infer<typeof createDiagnosticQuestionSchema>;
+
+export const updateDiagnosticQuestionSchema = z.object({
+  orderIndex: z.number().int().min(0).optional(),
+  category: z.enum(['CORE', 'CROSS', 'SPECIALTY_DEEP', 'SOFT_SKILL']).optional(),
+  type: z.enum(['SINGLE', 'MULTI', 'SCALE', 'CASE', 'SCENARIO']).optional(),
+  prompt: z.string().trim().min(3).max(4000).optional(),
+  caseContext: z.string().trim().max(4000).nullable().optional(),
+  scaleMin: z.number().int().nullable().optional(),
+  scaleMax: z.number().int().nullable().optional(),
+  scaleMinLabel: z.string().trim().max(120).nullable().optional(),
+  scaleMaxLabel: z.string().trim().max(120).nullable().optional(),
+  primarySkillId: z.string().uuid().nullable().optional(),
+  isPublished: z.boolean().optional(),
+});
+
+export type UpdateDiagnosticQuestionDto = z.infer<typeof updateDiagnosticQuestionSchema>;
+
+export const importDiagnosticQuestionsSchema = z.object({
+  diagnosticId: z.string().uuid(),
+  questions: z
+    .array(createDiagnosticQuestionSchema.omit({ diagnosticId: true }))
+    .min(1)
+    .max(500),
+});
+
+export type ImportDiagnosticQuestionsDto = z.infer<typeof importDiagnosticQuestionsSchema>;
+
+export const listDiagnosticQuestionsQuerySchema = z.object({
+  diagnosticId: z.string().uuid().optional(),
+  category: z.enum(['CORE', 'CROSS', 'SPECIALTY_DEEP', 'SOFT_SKILL']).optional(),
+  isPublished: z.enum(['true', 'false']).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export type ListDiagnosticQuestionsQueryDto = z.infer<typeof listDiagnosticQuestionsQuerySchema>;
+
+export const createLegalDocumentSchema = z.object({
+  type: z.enum(['PRIVACY_POLICY', 'TERMS_OF_USE', 'MINOR_DATA_CONSENT', 'AI_PROCESSING_NOTICE']),
+  version: z.string().trim().min(1).max(32),
+  title: z.string().trim().min(2).max(255),
+  contentMarkdown: z.string().trim().min(10),
+  effectiveFrom: z.coerce.date(),
+  isCurrent: z.boolean().default(false),
+});
+
+export type CreateLegalDocumentDto = z.infer<typeof createLegalDocumentSchema>;
+
+export const updateLegalDocumentSchema = z.object({
+  title: z.string().trim().min(2).max(255).optional(),
+  contentMarkdown: z.string().trim().min(10).optional(),
+  effectiveFrom: z.coerce.date().optional(),
+  isCurrent: z.boolean().optional(),
+});
+
+export type UpdateLegalDocumentDto = z.infer<typeof updateLegalDocumentSchema>;
+
+export const listAuditLogsQuerySchema = z.object({
+  action: z.string().trim().max(96).optional(),
+  severity: z.enum(['INFO', 'WARNING', 'CRITICAL']).optional(),
+  actorUserId: z.string().uuid().optional(),
+  entityType: z.string().trim().max(64).optional(),
+  organizationId: z.string().uuid().optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export type ListAuditLogsQueryDto = z.infer<typeof listAuditLogsQuerySchema>;
