@@ -2,17 +2,38 @@ import { QueryClient } from '@tanstack/react-query';
 import { ApiError, type ApiErrorCode, type Repositories } from '@career-nav/api-contracts';
 import { ZodError } from 'zod';
 import { getErrorMessageByCode } from '@/localization';
+import { httpRepositories } from './http';
 import { mockRepositories } from './mock';
 
 export type DataSourceMode = 'mock' | 'api';
 
 /**
- * Explicit data source marker.
- * Currently backed by stateful in-memory GUAP mock repositories (`mockRepositories`).
- * Never pretends a remote server was called when running in `'mock'` mode.
+ * Resolves whether the mobile app should talk to the live HTTP backend (`'api'`)
+ * or the in-memory GUAP mock repositories (`'mock'`).
+ *
+ * - Uses `'api'` when `EXPO_PUBLIC_API_URL` is configured (or `EXPO_PUBLIC_DATA_SOURCE === 'api'`)
+ *   and `EXPO_PUBLIC_USE_MOCKS !== 'true'` and `NODE_ENV !== 'test'`.
+ * - Defaults to `'mock'` in Jest (`NODE_ENV === 'test'`) or when `EXPO_PUBLIC_USE_MOCKS === 'true'`.
  */
-export const DATA_SOURCE_MODE: DataSourceMode =
-  process.env.EXPO_PUBLIC_DATA_SOURCE === 'api' ? 'api' : 'mock';
+export function resolveDataSourceMode(
+  env: Record<string, string | undefined> = process.env,
+): DataSourceMode {
+  if (env.EXPO_PUBLIC_USE_MOCKS === 'true') {
+    return 'mock';
+  }
+  if (env.EXPO_PUBLIC_DATA_SOURCE === 'api') {
+    return 'api';
+  }
+  if (env.NODE_ENV === 'test') {
+    return 'mock';
+  }
+  if (env.EXPO_PUBLIC_API_URL && env.EXPO_PUBLIC_API_URL.trim().length > 0) {
+    return 'api';
+  }
+  return 'mock';
+}
+
+export const DATA_SOURCE_MODE: DataSourceMode = resolveDataSourceMode();
 
 export const IS_MOCK_MODE: boolean = DATA_SOURCE_MODE === 'mock';
 
@@ -131,10 +152,10 @@ export function normalizeError(err: unknown): ApiError {
 
 /**
  * Active repository container.
- * Uses `mockRepositories` by default and can be swapped via DI (`configureRepositories`)
- * when an HTTP backend implementation is attached.
+ * Uses `httpRepositories` when `DATA_SOURCE_MODE === 'api'` (production with `EXPO_PUBLIC_API_URL`
+ * and `EXPO_PUBLIC_USE_MOCKS !== 'true'`), and `mockRepositories` in test/mock mode.
  */
-export let repositories: Repositories = mockRepositories;
+export let repositories: Repositories = IS_MOCK_MODE ? mockRepositories : httpRepositories;
 
 export function configureRepositories(nextRepositories: Repositories): void {
   repositories = nextRepositories;
@@ -142,6 +163,10 @@ export function configureRepositories(nextRepositories: Repositories): void {
 
 export function resetRepositoriesToMock(): void {
   repositories = mockRepositories;
+}
+
+export function resetRepositoriesToHttp(): void {
+  repositories = httpRepositories;
 }
 
 export function createAppQueryClient(): QueryClient {
