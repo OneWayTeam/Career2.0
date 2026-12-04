@@ -16,6 +16,7 @@ export default tseslint.config(
       'apps/mobile/babel.config.js',
       'apps/mobile/metro.config.js',
       'apps/mobile/jest.config.js',
+      'apps/api/jest.config.js',
     ],
   },
   js.configs.recommended,
@@ -47,7 +48,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.test.ts', '**/*.test.tsx', '**/jest.setup.ts'],
+    files: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts', '**/jest.setup.ts'],
     languageOptions: {
       globals: {
         ...globals.jest,

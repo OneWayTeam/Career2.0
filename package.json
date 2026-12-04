@@ -12,7 +12,12 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "db:generate": "npm run db:generate --workspace=@career-nav/api",
+    "db:migrate": "npm run db:migrate --workspace=@career-nav/api",
+    "db:seed": "npm run db:seed --workspace=@career-nav/api",
+    "db:studio": "npm run db:studio --workspace=@career-nav/api",
+    "db:reset": "npm run db:reset --workspace=@career-nav/api"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
