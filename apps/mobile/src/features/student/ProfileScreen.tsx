@@ -34,6 +34,33 @@ import {
   useStudentNavigation,
 } from './support';
 
+function normalizeCertificateGpa(score: number | undefined): number {
+  if (score === undefined || !Number.isFinite(score)) {
+    return 4.5;
+  }
+  if (score >= 3 && score <= 5) {
+    return Math.round(score * 100) / 100;
+  }
+  if (score > 5) {
+    const scale = score <= 100 ? 100 : 300;
+    const normalized = 3 + (Math.min(score, scale) / scale) * 2;
+    return Math.round(Math.min(5, Math.max(3, normalized)) * 100) / 100;
+  }
+  return 3;
+}
+
+function parseCertificateGpa(raw: string): number | null {
+  const normalized = raw.trim().replace(',', '.');
+  if (!/^\d+(?:\.\d+)?$/.test(normalized)) {
+    return null;
+  }
+  const value = Number(normalized);
+  if (!Number.isFinite(value) || value < 3 || value > 5) {
+    return null;
+  }
+  return Math.round(value * 100) / 100;
+}
+
 const editProfileFormSchema = z.object({
   fullName: z.string().trim().min(2, 'Введите имя и фамилию').max(120, 'Слишком длинное имя'),
   phone: z
@@ -44,6 +71,12 @@ const editProfileFormSchema = z.object({
     }),
   city: z.string().trim().min(2, 'Укажите город').max(100, 'Слишком длинное название'),
   gradeOrCourse: z.string().trim().min(1, 'Укажите класс или курс').max(40, 'Максимум 40 символов'),
+  gpaText: z
+    .string()
+    .trim()
+    .refine((val) => val.length === 0 || parseCertificateGpa(val) !== null, {
+      message: 'Введите балл аттестата от 3.00 до 5.00',
+    }),
 });
 
 type EditProfileFormValues = z.infer<typeof editProfileFormSchema>;
@@ -157,6 +190,19 @@ export function ProfileScreen(): React.ReactElement {
     setCodeExpiresAt(resolved.expiresAt);
   }, [user?.id]);
 
+  const buildEditDefaults = useCallback((): EditProfileFormValues => {
+    return {
+      fullName: user?.fullName ?? 'Артём Соколов',
+      phone: user?.phone ?? '',
+      city: profile?.city ?? 'Санкт-Петербург',
+      gradeOrCourse: profile?.gradeOrCourse ?? '11 класс',
+      gpaText:
+        profile?.gpaOrExamScore !== undefined
+          ? normalizeCertificateGpa(profile.gpaOrExamScore).toFixed(2)
+          : '',
+    };
+  }, [profile, user]);
+
   const {
     control,
     handleSubmit,
@@ -164,24 +210,19 @@ export function ProfileScreen(): React.ReactElement {
     formState: { errors, isSubmitting },
   } = useForm<EditProfileFormValues>({
     resolver: zodResolver(editProfileFormSchema),
-    defaultValues: {
-      fullName: user?.fullName ?? 'Артём Соколов',
-      phone: user?.phone ?? '',
-      city: profile?.city ?? 'Санкт-Петербург',
-      gradeOrCourse: profile?.gradeOrCourse ?? '11 класс',
-    },
+    defaultValues: buildEditDefaults(),
   });
 
   useEffect(() => {
     if (profile || user) {
-      reset({
-        fullName: user?.fullName ?? 'Артём Соколов',
-        phone: user?.phone ?? '',
-        city: profile?.city ?? 'Санкт-Петербург',
-        gradeOrCourse: profile?.gradeOrCourse ?? '11 класс',
-      });
+      reset(buildEditDefaults());
     }
-  }, [profile, reset, user]);
+  }, [buildEditDefaults, profile, reset, user]);
+
+  const handleOpenEdit = useCallback(() => {
+    reset(buildEditDefaults());
+    setEditOpen(true);
+  }, [buildEditDefaults, reset]);
 
   const handleCopyCode = useCallback(() => {
     setCopied(true);
@@ -210,12 +251,19 @@ export function ProfileScreen(): React.ReactElement {
 
   const onSubmitProfile = handleSubmit(async (values) => {
     try {
-      await updateUserProfile({
+      const trimmedGpa = values.gpaText.trim();
+      const parsedGpa = trimmedGpa.length > 0 ? parseCertificateGpa(trimmedGpa) : null;
+      const profilePatch = {
         fullName: values.fullName.trim(),
         phone: values.phone.trim() ? values.phone.trim() : undefined,
         city: values.city.trim(),
         gradeOrCourse: values.gradeOrCourse.trim(),
-      });
+        ...(parsedGpa !== null ? { gpaOrExamScore: parsedGpa } : {}),
+      };
+      await updateUserProfile(profilePatch);
+      if (user?.role !== 'STUDENT' && parsedGpa !== null) {
+        await repositories.student.updateProfile({ gpaOrExamScore: parsedGpa });
+      }
       const updated = await repositories.student.getProfile();
       profileResource.setData(updated);
       setEditOpen(false);
@@ -257,7 +305,7 @@ export function ProfileScreen(): React.ReactElement {
             variant="ghost"
             size="sm"
             leftIcon={<Pencil size={16} color={theme.colors.textLink} strokeWidth={1.5} />}
-            onPress={() => setEditOpen(true)}
+            onPress={handleOpenEdit}
           />
         }
       />
@@ -307,11 +355,7 @@ export function ProfileScreen(): React.ReactElement {
               <StatTile
                 testID="profile-stat-score"
                 label="Средний балл аттестата"
-                value={
-                  profile.gpaOrExamScore <= 5
-                    ? profile.gpaOrExamScore.toFixed(2)
-                    : profile.gpaOrExamScore
-                }
+                value={normalizeCertificateGpa(profile.gpaOrExamScore).toFixed(2)}
                 delta={profile.gradeOrCourse}
                 style={styles.flex}
               />
@@ -412,6 +456,15 @@ export function ProfileScreen(): React.ReactElement {
                   trailing={<Text variant="bodySmall">{profile.gradeOrCourse}</Text>}
                 />
                 <ListItem
+                  testID="profile-info-gpa"
+                  title="Балл аттестата"
+                  trailing={
+                    <Text variant="bodySmall" tabular>
+                      {normalizeCertificateGpa(profile.gpaOrExamScore).toFixed(2)}
+                    </Text>
+                  }
+                />
+                <ListItem
                   title="Телефон"
                   bordered={false}
                   trailing={<Text variant="bodySmall">{user?.phone ?? 'Не указан'}</Text>}
@@ -483,7 +536,15 @@ export function ProfileScreen(): React.ReactElement {
           </View>
         }
       >
-        <View style={{ gap: theme.spacing[12] }}>
+        <ScrollView
+          style={styles.editFormScroll}
+          contentContainerStyle={{
+            gap: theme.spacing[12],
+            paddingBottom: theme.spacing[16],
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <Controller
             control={control}
             name="fullName"
@@ -542,7 +603,23 @@ export function ProfileScreen(): React.ReactElement {
               />
             )}
           />
-        </View>
+          <Controller
+            control={control}
+            name="gpaText"
+            render={({ field: { value, onChange, onBlur } }) => (
+              <Input
+                testID="profile-input-gpa"
+                label="Средний балл аттестата (3.00 – 5.00)"
+                placeholder="Например, 4.65"
+                keyboardType="decimal-pad"
+                value={value}
+                onChangeText={onChange}
+                onBlur={onBlur}
+                error={errors.gpaText?.message}
+              />
+            )}
+          />
+        </ScrollView>
       </BottomSheet>
 
       <BottomSheet
@@ -617,6 +694,9 @@ const styles = StyleSheet.create({
   },
   sheetFooter: {
     flexDirection: 'row',
+  },
+  editFormScroll: {
+    maxHeight: 420,
   },
   roleScroll: {
     maxHeight: 400,

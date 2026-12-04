@@ -306,7 +306,7 @@ export function SettingsScreen(): React.ReactElement {
 
           <View>
             <Text variant="label" color="textSecondary" style={{ marginBottom: theme.spacing[8] }}>
-              Доступность
+              Анимации и комфорт
             </Text>
             <Card padding={16} testID="reduce-motion-card">
               <View style={[styles.accessibilityRow, { gap: theme.spacing[12] }]}>
@@ -314,13 +314,14 @@ export function SettingsScreen(): React.ReactElement {
                   <Eye size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
                 </View>
                 <View style={styles.flex}>
-                  <Text variant="label">Уменьшение движения</Text>
+                  <Text variant="label">Уменьшение анимаций</Text>
                   <Text
                     variant="caption"
                     color="textSecondary"
                     style={{ marginTop: theme.spacing[2] }}
                   >
-                    Определяется системными настройками устройства
+                    Если в настройках телефона включён режим «Уменьшение движения», приложение
+                    автоматически отключает плавные переходы и эффекты
                   </Text>
                 </View>
                 <Badge

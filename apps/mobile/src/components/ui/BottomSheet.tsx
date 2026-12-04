@@ -53,7 +53,7 @@ export function BottomSheet({
     >
       <KeyboardAvoidingView
         style={styles.root}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <Pressable
           testID={testID ? `${testID}-backdrop` : undefined}
@@ -196,6 +196,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flexShrink: 1,
+    minHeight: 0,
   },
   footer: {
     marginTop: 12,
