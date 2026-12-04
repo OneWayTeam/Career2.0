@@ -50,7 +50,7 @@ const DEMO_ROLES: readonly DemoRoleOption[] = [
   {
     key: 'parent',
     label: 'Родитель',
-    subtitle: 'Прогресс детей и 152-ФЗ',
+    subtitle: 'Прогресс и успехи ребёнка',
     role: 'PARENT',
     tone: 'emerald',
     Icon: Users,
@@ -81,7 +81,7 @@ const PREVIEW_ROUTE_STEPS = [
 ] as const;
 
 export function WelcomeScreen(): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const navigation = useAuthNavigation();
   const switchDemoRole = useAuthStore((state) => state.switchDemoRole);
   const [pendingRole, setPendingRole] = useState<string | null>(null);
@@ -154,7 +154,15 @@ export function WelcomeScreen(): React.ReactElement {
               </View>
 
               <View style={styles.frostedTrack}>
-                <View style={[styles.frostedFill, { width: '96%' }]} />
+                <View
+                  style={[
+                    styles.frostedFill,
+                    {
+                      width: '96%',
+                      backgroundColor: isDark ? 'rgba(96, 165, 250, 0.92)' : '#FFFFFF',
+                    },
+                  ]}
+                />
               </View>
 
               <View style={styles.routeStrip}>
@@ -168,13 +176,27 @@ export function WelcomeScreen(): React.ReactElement {
                           style={[
                             styles.routeDot,
                             isDone
-                              ? styles.routeDotDone
+                              ? {
+                                  backgroundColor: isDark ? 'rgba(15, 23, 42, 0.88)' : '#FFFFFF',
+                                  borderWidth: isDark ? 1 : 0,
+                                  borderColor: isDark ? 'rgba(255, 255, 255, 0.35)' : 'transparent',
+                                }
                               : isActive
-                                ? styles.routeDotActive
+                                ? {
+                                    borderWidth: 2,
+                                    borderColor: isDark ? 'rgba(255, 255, 255, 0.72)' : '#FFFFFF',
+                                    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+                                  }
                                 : styles.routeDotUpcoming,
                           ]}
                         >
-                          {isDone ? <Check size={9} color="#005AAA" strokeWidth={2.5} /> : null}
+                          {isDone ? (
+                            <Check
+                              size={9}
+                              color={isDark ? '#FFFFFF' : '#005AAA'}
+                              strokeWidth={2.5}
+                            />
+                          ) : null}
                         </View>
                         <Text
                           variant="micro"
@@ -288,7 +310,6 @@ const styles = StyleSheet.create({
   frostedFill: {
     height: '100%',
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
   },
   routeStrip: {
     flexDirection: 'row',
@@ -306,14 +327,6 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  routeDotDone: {
-    backgroundColor: '#FFFFFF',
-  },
-  routeDotActive: {
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
   routeDotUpcoming: {
     borderWidth: 1.5,

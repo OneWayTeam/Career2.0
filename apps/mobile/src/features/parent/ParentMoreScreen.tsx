@@ -1,8 +1,10 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import {
   Bell,
   FileText,
+  LogOut,
   Repeat,
   Settings,
   ShieldCheck,
@@ -17,7 +19,9 @@ import {
   BottomSheet,
   Button,
   Card,
+  Divider,
   ListItem,
+  ModalDialog,
   Screen,
   Text,
 } from '@/components/ui';
@@ -50,14 +54,22 @@ function RowIcon({ Icon }: { Icon: LucideIcon }): React.ReactElement {
 export function ParentMoreScreen(): React.ReactElement {
   const { theme } = useTheme();
   const nav = useParentNavigation();
+  const rawNav = useContext(NavigationContext);
   const { showToast } = useSafeToast();
 
   const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const switchDemoRole = useAuthStore((state) => state.switchDemoRole);
   const storeUnread = useAppStore((state) => state.unreadNotificationsCount);
+  const hasSyncedUnread = useAppStore(
+    (state) => (state as { hasSyncedUnreadCount?: boolean }).hasSyncedUnreadCount ?? false,
+  );
+  const setUnreadCount = useAppStore((state) => state.setUnreadCount);
 
   const [roleSheetOpen, setRoleSheetOpen] = useState(false);
   const [switchingKey, setSwitchingKey] = useState<string | null>(null);
+  const [logoutVisible, setLogoutVisible] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const loadSummary = useCallback(async (): Promise<ParentMoreSummary> => {
     const [children, notificationsPage, consents] = await Promise.all([
@@ -74,7 +86,48 @@ export function ParentMoreScreen(): React.ReactElement {
   }, []);
 
   const summaryResource = useAsyncResource<ParentMoreSummary>(loadSummary);
-  const unreadCount = summaryResource.data?.unreadCount ?? storeUnread;
+
+  useEffect(() => {
+    if (!summaryResource.data) {
+      return;
+    }
+    const synced =
+      (useAppStore.getState() as { hasSyncedUnreadCount?: boolean }).hasSyncedUnreadCount ?? false;
+    if (!synced) {
+      setUnreadCount(summaryResource.data.unreadCount);
+    }
+  }, [summaryResource.data, setUnreadCount]);
+
+  useEffect(() => {
+    if (!rawNav || typeof rawNav.addListener !== 'function') {
+      return undefined;
+    }
+    return rawNav.addListener('focus', () => {
+      void repositories.notifications
+        .listNotifications({ page: 1, pageSize: 50 })
+        .then((page) => {
+          setUnreadCount(page.items.filter((n) => n.status !== 'READ').length);
+        })
+        .catch(() => undefined);
+    });
+  }, [rawNav, setUnreadCount]);
+
+  const handleConfirmLogout = useCallback(() => {
+    setLoggingOut(true);
+    logout()
+      .then(() => {
+        setLogoutVisible(false);
+        showToast({ message: 'Вы вышли из аккаунта', tone: 'info' });
+      })
+      .catch(() => {
+        showToast({ message: 'Не удалось завершить сессию', tone: 'error' });
+      })
+      .finally(() => setLoggingOut(false));
+  }, [logout, showToast]);
+
+  const unreadCount = hasSyncedUnread
+    ? storeUnread
+    : (summaryResource.data?.unreadCount ?? storeUnread);
   const childrenCount = summaryResource.data?.childrenCount ?? 0;
   const pendingConsents = summaryResource.data?.pendingConsentsCount ?? 0;
 
@@ -171,8 +224,8 @@ export function ParentMoreScreen(): React.ReactElement {
                 />
                 <ListItem
                   testID="parent-more-consents"
-                  title="Согласия 152-ФЗ"
-                  subtitle="Подписание и отзыв согласий законного представителя"
+                  title="Согласия родителей"
+                  subtitle="Подписание и отзыв согласий родителя"
                   leading={<RowIcon Icon={ShieldCheck} />}
                   trailing={
                     pendingConsents > 0 ? (
@@ -235,9 +288,40 @@ export function ParentMoreScreen(): React.ReactElement {
                 onPress={() => setRoleSheetOpen(true)}
               />
             </Card>
+
+            <Divider />
+
+            <Button
+              testID="parent-more-logout-button"
+              label="Выйти из аккаунта"
+              variant="danger"
+              fullWidth
+              leftIcon={<LogOut size={18} color={theme.colors.textInverse} strokeWidth={1.5} />}
+              onPress={() => setLogoutVisible(true)}
+            />
           </ScrollView>
         </AnimatedScreen>
       ) : null}
+
+      <ModalDialog
+        testID="parent-more-logout-dialog"
+        visible={logoutVisible}
+        onClose={() => setLogoutVisible(false)}
+        title="Выйти из аккаунта"
+        description="Сессия на этом устройстве будет завершена. Вы сможете снова войти в любой момент"
+        secondaryAction={{
+          label: 'Отмена',
+          onPress: () => setLogoutVisible(false),
+          testID: 'parent-more-logout-cancel',
+        }}
+        primaryAction={{
+          label: 'Выйти',
+          variant: 'danger',
+          loading: loggingOut,
+          onPress: handleConfirmLogout,
+          testID: 'parent-more-logout-confirm',
+        }}
+      />
 
       <BottomSheet
         visible={roleSheetOpen}

@@ -468,17 +468,17 @@ export interface ConsentDocumentMeta {
 
 export const CONSENT_DOCUMENT_META: Record<LegalDocumentType, ConsentDocumentMeta> = {
   MINOR_DATA_CONSENT: {
-    title: 'Согласие законного представителя на обработку ПДн несовершеннолетнего',
+    title: 'Согласие родителя на участие ребёнка',
     summary:
       'Разрешает формирование профиля компетенций, участие ребёнка в профпробах ГУАП и передачу анкеты в приёмную комиссию по запросу ученика.',
-    clauseReference: 'Ст. 9 Федерального закона № 152-ФЗ',
+    clauseReference: 'Подтверждение участия ребёнка',
     required: true,
   },
   PRIVACY_POLICY: {
-    title: 'Политика обработки персональных данных (152-ФЗ)',
+    title: 'Политика конфиденциальности ГУАП',
     summary:
-      'Определяет порядок сбора, хранения, защиты и обезличивания данных в экосистеме «Карьерный навигатор ГУАП».',
-    clauseReference: 'Ст. 18.1 Федерального закона № 152-ФЗ',
+      'Определяет порядок сбора, хранения и защиты данных в экосистеме «Карьерный навигатор ГУАП».',
+    clauseReference: 'Условия использования платформы',
     required: true,
   },
   TERMS_OF_USE: {
@@ -516,7 +516,7 @@ export const DEMO_ROLE_OPTIONS: readonly DemoRoleOption[] = [
     key: 'PARENT',
     role: 'PARENT',
     title: 'Родитель — Елена Соколова',
-    subtitle: 'Просмотр прогресса ребёнка и согласий 152-ФЗ',
+    subtitle: 'Просмотр прогресса ребёнка и согласий родителей',
   },
   {
     key: 'ORG_ADMIN',

@@ -67,7 +67,7 @@ export const DEMO_ROLE_OPTIONS: readonly DemoRoleOption[] = [
     key: 'PARENT',
     role: 'PARENT',
     title: 'Родитель — Елена Соколова',
-    subtitle: 'Просмотр прогресса ребёнка и согласий 152-ФЗ',
+    subtitle: 'Просмотр прогресса ребёнка и согласий родителей',
   },
   {
     key: 'ORG_ADMIN',

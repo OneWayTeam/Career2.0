@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import {
   Award,
   Bell,
@@ -43,7 +44,7 @@ import {
   type QuickActionItem,
 } from '@/components/ui';
 import { repositories } from '@/services/api';
-import { useAuthStore } from '@/store';
+import { useAppStore, useAuthStore } from '@/store';
 import { useTheme } from '@/theme';
 import {
   ScreenError,
@@ -143,9 +144,41 @@ async function loadDashboard(): Promise<DashboardData> {
 export function StudentDashboardScreen(): React.ReactElement {
   const { theme, isDark, setMode, reduceMotion } = useTheme();
   const nav = useStudentNavigation();
+  const rawNav = useContext(NavigationContext);
   const user = useAuthStore((state) => state.user);
+  const storeUnread = useAppStore((state) => state.unreadNotificationsCount);
+  const hasSyncedUnread = useAppStore(
+    (state) => (state as { hasSyncedUnreadCount?: boolean }).hasSyncedUnreadCount ?? false,
+  );
+  const setUnreadCount = useAppStore((state) => state.setUnreadCount);
   const resource = useAsyncResource<DashboardData>(loadDashboard);
   const data = resource.data;
+
+  useEffect(() => {
+    if (!data) {
+      return;
+    }
+    const fetched = data.notifications.filter((n) => n.status !== 'READ').length;
+    const synced =
+      (useAppStore.getState() as { hasSyncedUnreadCount?: boolean }).hasSyncedUnreadCount ?? false;
+    if (!synced) {
+      setUnreadCount(fetched);
+    }
+  }, [data, setUnreadCount]);
+
+  useEffect(() => {
+    if (!rawNav || typeof rawNav.addListener !== 'function') {
+      return undefined;
+    }
+    return rawNav.addListener('focus', () => {
+      void repositories.notifications
+        .listNotifications({ page: 1, pageSize: 50 })
+        .then((page) => {
+          setUnreadCount(page.items.filter((n) => n.status !== 'READ').length);
+        })
+        .catch(() => undefined);
+    });
+  }, [rawNav, setUnreadCount]);
 
   const nextStep = useMemo(
     () => (data ? getNextActiveRoadmapStep(data.roadmap.steps) : null),
@@ -163,7 +196,8 @@ export function StudentDashboardScreen(): React.ReactElement {
     setMode(isDark ? 'light' : 'dark');
   }, [isDark, setMode]);
 
-  const unreadCount = data?.notifications.filter((n) => n.status !== 'READ').length ?? 0;
+  const fetchedUnread = data?.notifications.filter((n) => n.status !== 'READ').length ?? 0;
+  const unreadCount = hasSyncedUnread ? storeUnread : fetchedUnread;
   const unlocked = data?.achievements.filter((a) => a.progressPercent >= 100).length ?? 0;
 
   const studentGpa = data ? normalizeGpaValue(data.profile.gpaOrExamScore) : 4.65;
@@ -377,11 +411,20 @@ export function StudentDashboardScreen(): React.ReactElement {
                     }
                     style={({ pressed }) => [
                       styles.heroPrimaryPill,
-                      { opacity: pressed ? 0.88 : 1 },
+                      {
+                        backgroundColor: isDark ? 'rgba(15, 23, 42, 0.86)' : '#FFFFFF',
+                        borderWidth: isDark ? 1 : 0,
+                        borderColor: isDark ? 'rgba(255, 255, 255, 0.22)' : 'transparent',
+                        opacity: pressed ? 0.88 : 1,
+                      },
                     ]}
                   >
-                    <Calculator size={15} color="#005AAA" strokeWidth={1.9} />
-                    <Text variant="label" style={styles.heroPrimaryPillText}>
+                    <Calculator
+                      size={15}
+                      color={isDark ? '#FFFFFF' : '#005AAA'}
+                      strokeWidth={1.9}
+                    />
+                    <Text variant="label" style={{ color: isDark ? '#FFFFFF' : '#005AAA' }}>
                       Калькулятор аттестата
                     </Text>
                   </Pressable>
@@ -614,10 +657,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-  },
-  heroPrimaryPillText: {
-    color: '#005AAA',
   },
   heroSecondaryPill: {
     flexDirection: 'row',

@@ -52,7 +52,7 @@ export const organizationFormSchema = organizationRegisterSchema.extend({
     errorMap: () => ({ message: 'Выберите вашу роль в организации' }),
   }),
   privacyAccepted: z.literal(true, {
-    errorMap: () => ({ message: 'Необходимо согласие на обработку персональных данных' }),
+    errorMap: () => ({ message: 'Необходимо принять политику конфиденциальности' }),
   }),
 });
 
@@ -532,8 +532,8 @@ function PrivacyCheckbox({ checked, onChange, error }: PrivacyCheckboxProps): Re
       testID="register-privacy"
       checked={checked}
       onChange={onChange}
-      label="Согласен на обработку персональных данных"
-      description="Политика конфиденциальности ГУАП, 152-ФЗ"
+      label="Принимаю политику конфиденциальности"
+      description="Политика конфиденциальности ГУАП"
       error={error}
     />
   );

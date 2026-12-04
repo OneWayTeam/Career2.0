@@ -5,6 +5,7 @@ import type { NotificationChannelPreferences } from '@career-nav/shared-types';
 import {
   AnimatedScreen,
   AppHeader,
+  Avatar,
   Badge,
   Button,
   Card,
@@ -17,6 +18,7 @@ import {
   Switch,
   Text,
 } from '@/components/ui';
+import { ROLE_LABELS } from '@/localization';
 import { repositories } from '@/services/api';
 import { useAuthStore } from '@/store';
 import { useTheme, type ThemeMode } from '@/theme';
@@ -41,6 +43,7 @@ export function SettingsScreen(): React.ReactElement {
   const { theme, mode, resolvedScheme, reduceMotion, setMode } = useTheme();
   const nav = useStudentNavigation();
   const { showToast } = useSafeToast();
+  const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
 
   const prefsLoader = useCallback(() => repositories.notifications.getChannelPreferences(), []);
@@ -100,6 +103,41 @@ export function SettingsScreen(): React.ReactElement {
             gap: theme.spacing[24],
           }}
         >
+          <View>
+            <Text variant="label" color="textSecondary" style={{ marginBottom: theme.spacing[8] }}>
+              Аккаунт
+            </Text>
+            <Card variant="goal" padding={16} testID="settings-account-card">
+              <View style={[styles.accountRow, { gap: theme.spacing[12] }]}>
+                <Avatar uri={user?.avatarUrl} size="md" />
+                <View style={styles.flex}>
+                  <Text variant="title" numberOfLines={1}>
+                    {user?.fullName ?? 'Пользователь ГУАП'}
+                  </Text>
+                  <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                    {user?.email ?? 'account@guap.ru'}
+                  </Text>
+                  {user ? (
+                    <View style={{ marginTop: theme.spacing[8], alignSelf: 'flex-start' }}>
+                      <Badge label={ROLE_LABELS[user.role]} tone="brand" />
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+              <View style={{ marginTop: theme.spacing[16] }}>
+                <Button
+                  testID="settings-quick-logout"
+                  label="Выйти из аккаунта"
+                  variant="danger"
+                  size="sm"
+                  fullWidth
+                  leftIcon={<LogOut size={16} color={theme.colors.textInverse} strokeWidth={1.6} />}
+                  onPress={() => setLogoutVisible(true)}
+                />
+              </View>
+            </Card>
+          </View>
+
           <View>
             <View style={{ marginBottom: theme.spacing[8] }}>
               <Text variant="label" color="textSecondary">
@@ -333,6 +371,11 @@ export function SettingsScreen(): React.ReactElement {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+    minWidth: 0,
+  },
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   previewHeader: {
     flexDirection: 'row',

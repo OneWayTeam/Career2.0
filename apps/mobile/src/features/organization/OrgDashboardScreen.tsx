@@ -1,6 +1,13 @@
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { BookOpen, ClipboardCheck, GraduationCap, UserCog, Users } from 'lucide-react-native';
+import {
+  BookOpen,
+  ClipboardCheck,
+  GraduationCap,
+  Settings,
+  UserCog,
+  Users,
+} from 'lucide-react-native';
 import type { OrgSubRole, Permission } from '@career-nav/shared-types';
 import {
   AnimatedScreen,
@@ -11,6 +18,7 @@ import {
   FilterChips,
   HERO_IMAGES,
   HeroBanner,
+  IconButton,
   ListItem,
   QuickActionGrid,
   Screen,
@@ -47,7 +55,7 @@ interface PriorityActionItem {
 }
 
 export function OrgDashboardScreen(): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const nav = useOrgNavigation();
   const toast = useSafeToast();
   const switchDemoRole = useAuthStore((state) => state.switchDemoRole);
@@ -352,6 +360,14 @@ export function OrgDashboardScreen(): React.ReactElement {
         title={org.shortName}
         subtitle="Кабинет организации · ГУАП"
         showLogo
+        rightAction={
+          <IconButton
+            testID="org-dashboard-settings"
+            accessibilityLabel="Настройки аккаунта"
+            icon={<Settings size={18} color={theme.colors.textPrimary} strokeWidth={1.6} />}
+            onPress={() => nav.navigateTab('OrgMoreTab', { screen: 'Settings' })}
+          />
+        }
         style={{ marginHorizontal: -theme.spacing[20] }}
       />
       <OrgOfflineBanner />
@@ -368,7 +384,16 @@ export function OrgDashboardScreen(): React.ReactElement {
             testID="org-dashboard-header-card"
           >
             <View style={styles.heroRoleRow}>
-              <View style={styles.heroBadgeSurface}>
+              <View
+                style={[
+                  styles.heroBadgeSurface,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(15, 23, 42, 0.84)'
+                      : 'rgba(255, 255, 255, 0.94)',
+                  },
+                ]}
+              >
                 <Badge
                   testID="org-active-subrole-badge"
                   label={subRoleMeta.label}
@@ -456,7 +481,6 @@ const styles = StyleSheet.create({
   },
   heroBadgeSurface: {
     borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
   },
   tilesGrid: {
     flexDirection: 'row',

@@ -157,7 +157,7 @@ function buildParentRecommendations(bundle: ParentReportBundle): ParentActionIte
   if (pendingConsents.length > 0) {
     items.push({
       id: 'rec_consents',
-      title: 'Проверить ожидающие согласия законного представителя (152-ФЗ)',
+      title: 'Проверить ожидающие согласия родителя',
       description:
         'Актуальные согласия необходимы для персональных рекомендаций и передачи анкеты абитуриента в приёмную комиссию ГУАП.',
       timeframe: 'Занимает 2 минуты',
@@ -456,13 +456,13 @@ export function ParentReportsScreen(): React.ReactElement {
               variant="subtle"
               padding={16}
               onPress={() => nav.navigate('ParentConsentsTab', { screen: 'Consents' })}
-              accessibilityLabel="Управление согласиями 152-ФЗ"
+              accessibilityLabel="Управление согласиями родителей"
               testID="parent-report-consents-link"
             >
               <View style={[styles.consentsRow, { gap: theme.spacing[12] }]}>
                 <ShieldCheck size={20} color={theme.colors.brandBlue} strokeWidth={1.6} />
                 <View style={styles.flex}>
-                  <Text variant="label">Правовой режим и согласия 152-ФЗ</Text>
+                  <Text variant="label">Согласия родителей</Text>
                   <Text
                     variant="caption"
                     color="textSecondary"

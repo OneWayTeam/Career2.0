@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import { Bell, FileText, ShieldCheck, TrendingUp, UserPlus } from 'lucide-react-native';
 import { getNextActiveRoadmapStep } from '@career-nav/domain';
 import type {
@@ -64,10 +65,16 @@ interface ParentDashboardBundle {
 }
 
 export function ParentDashboardScreen(): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const nav = useParentNavigation();
+  const rawNav = useContext(NavigationContext);
   const user = useAuthStore((state) => state.user);
   const selectedChildId = useAppStore((state) => state.selectedChildId);
+  const storeUnread = useAppStore((state) => state.unreadNotificationsCount);
+  const hasSyncedUnread = useAppStore(
+    (state) => (state as { hasSyncedUnreadCount?: boolean }).hasSyncedUnreadCount ?? false,
+  );
+  const setUnreadCount = useAppStore((state) => state.setUnreadCount);
   const [linkSheetOpen, setLinkSheetOpen] = useState(false);
 
   const loadBundle = useCallback(async (): Promise<ParentDashboardBundle> => {
@@ -128,10 +135,36 @@ export function ParentDashboardScreen(): React.ReactElement {
     selectedChildId ?? 'initial',
   );
 
+  useEffect(() => {
+    if (!resource.data) {
+      return;
+    }
+    const synced =
+      (useAppStore.getState() as { hasSyncedUnreadCount?: boolean }).hasSyncedUnreadCount ?? false;
+    if (!synced) {
+      setUnreadCount(resource.data.unreadNotifications);
+    }
+  }, [resource.data, setUnreadCount]);
+
+  useEffect(() => {
+    if (!rawNav || typeof rawNav.addListener !== 'function') {
+      return undefined;
+    }
+    return rawNav.addListener('focus', () => {
+      void repositories.notifications
+        .listNotifications({ page: 1, pageSize: 50 })
+        .then((page) => {
+          setUnreadCount(page.items.filter((n) => n.status !== 'READ').length);
+        })
+        .catch(() => undefined);
+    });
+  }, [rawNav, setUnreadCount]);
+
   const childrenList = resource.data?.children ?? [];
   const { activeChild, selectChild } = useSelectedChild(childrenList);
   const snapshot = resource.data?.snapshot ?? null;
-  const unreadCount = resource.data?.unreadNotifications ?? 0;
+  const fetchedUnread = resource.data?.unreadNotifications ?? 0;
+  const unreadCount = hasSyncedUnread ? storeUnread : fetchedUnread;
 
   const activeTrials = useMemo(
     () =>
@@ -205,7 +238,7 @@ export function ParentDashboardScreen(): React.ReactElement {
         tone: 'raspberry',
         badgeText: unreadCount > 0 ? String(unreadCount) : undefined,
         testID: 'parent-quick-notifications',
-        onPress: () => nav.navigate('ParentMoreTab', { screen: 'Notifications' }),
+        onPress: () => nav.navigate('ParentHomeTab', { screen: 'Notifications' } as never),
       },
     ];
   }, [activeChild?.studentId, nav, pendingConsentsCount, unreadCount]);
@@ -224,7 +257,7 @@ export function ParentDashboardScreen(): React.ReactElement {
             }
             icon={<Bell size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
             badgeDot={unreadCount > 0}
-            onPress={() => nav.navigate('ParentMoreTab', { screen: 'Notifications' })}
+            onPress={() => nav.navigate('ParentHomeTab', { screen: 'Notifications' } as never)}
           />
         }
       />
@@ -245,7 +278,7 @@ export function ParentDashboardScreen(): React.ReactElement {
           <EmptyState
             testID="parent-dashboard-empty"
             title="Дети ещё не привязаны"
-            description="Введите персональный код доступа из профиля ребёнка (например, GUAP26), чтобы видеть маршрут поступления в ГУАП и управлять согласиями 152-ФЗ"
+            description="Введите персональный код доступа из профиля ребёнка (например, GUAP26), чтобы видеть маршрут поступления в ГУАП и управлять согласиями родителей"
             actionLabel="Привязать ребёнка"
             onAction={() => setLinkSheetOpen(true)}
             icon={<UserPlus size={20} color={theme.colors.brandBlue} strokeWidth={1.5} />}
@@ -303,7 +336,16 @@ export function ParentDashboardScreen(): React.ReactElement {
                       </Text>
                     </View>
 
-                    <View style={styles.ringBadgeWrap}>
+                    <View
+                      style={[
+                        styles.ringBadgeWrap,
+                        {
+                          backgroundColor: isDark
+                            ? 'rgba(15, 23, 42, 0.86)'
+                            : 'rgba(255, 255, 255, 0.92)',
+                        },
+                      ]}
+                    >
                       <ProgressRing
                         testID="parent-roadmap-ring"
                         value={snapshot.roadmap.completionPercent}
@@ -347,10 +389,15 @@ export function ParentDashboardScreen(): React.ReactElement {
                       }
                       style={({ pressed }) => [
                         styles.heroWhitePill,
-                        { opacity: pressed ? 0.88 : 1 },
+                        {
+                          backgroundColor: isDark ? 'rgba(15, 23, 42, 0.86)' : '#FFFFFF',
+                          borderWidth: isDark ? 1 : 0,
+                          borderColor: isDark ? 'rgba(255, 255, 255, 0.22)' : 'transparent',
+                          opacity: pressed ? 0.88 : 1,
+                        },
                       ]}
                     >
-                      <Text variant="label" style={styles.heroEmeraldText}>
+                      <Text variant="label" style={{ color: isDark ? '#FFFFFF' : '#0D7A4E' }}>
                         Детали прогресса
                       </Text>
                     </Pressable>
@@ -398,7 +445,7 @@ export function ParentDashboardScreen(): React.ReactElement {
                 />
                 <StatTile
                   testID="parent-stat-consents"
-                  label="Согласия 152-ФЗ"
+                  label="Согласия родителей"
                   value={`${signedConsentsCount}/${snapshot.consents.length}`}
                   delta={
                     pendingConsentsCount > 0
@@ -555,7 +602,6 @@ const styles = StyleSheet.create({
   ringBadgeWrap: {
     padding: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.92)',
   },
   readinessBar: {
     flexDirection: 'row',
@@ -577,10 +623,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-  },
-  heroEmeraldText: {
-    color: '#0D7A4E',
   },
   heroGlassPill: {
     flexDirection: 'row',

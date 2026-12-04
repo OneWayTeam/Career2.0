@@ -256,7 +256,7 @@ export function ParentProgressScreen({
           <EmptyState
             testID="parent-progress-no-children"
             title="Нет привязанных профилей"
-            description="Привяжите профиль ученика на главном экране или в разделе согласий 152-ФЗ, чтобы отслеживать результаты"
+            description="Привяжите профиль ученика на главном экране или в разделе согласий родителей, чтобы отслеживать результаты"
             actionLabel="К обзору"
             onAction={() => nav.navigate('ParentHomeTab', { screen: 'Dashboard' })}
           />

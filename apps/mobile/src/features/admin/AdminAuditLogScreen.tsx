@@ -35,8 +35,8 @@ type ActionCategoryFilter = 'ALL' | 'ORG' | 'LEGAL' | 'AI' | 'USER';
 const ACTION_TITLES: Record<string, string> = {
   ORGANIZATION_VERIFIED: 'Верификация организации подтверждена',
   ORGANIZATION_VERIFICATION_REJECTED: 'Заявка организации отклонена',
-  LEGAL_VERSION_PUBLISHED: 'Опубликована версия документа 152-ФЗ',
-  CONSENT_SIGNED: 'Подписано согласие на обработку ПДн',
+  LEGAL_VERSION_PUBLISHED: 'Опубликована версия документа платформы',
+  CONSENT_SIGNED: 'Подписано согласие родителя',
   ENROLLMENT_CONFIRMED: 'Подтверждён статус поступления абитуриента',
   AI_GUARDRAIL_TRIGGERED: 'Срабатывание фильтра безопасности ИИ «Нави»',
   DIAGNOSTIC_QUESTION_UPSERTED: 'Обновлён вопрос банка диагностики',
@@ -119,7 +119,7 @@ export function AdminAuditLogScreen(): React.ReactElement {
     () => [
       { value: 'ALL', label: 'Все разделы' },
       { value: 'ORG', label: 'Организации' },
-      { value: 'LEGAL', label: '152-ФЗ и согласия' },
+      { value: 'LEGAL', label: 'Документы и согласия' },
       { value: 'AI', label: 'ИИ и диагностика' },
       { value: 'USER', label: 'Пользователи' },
     ],

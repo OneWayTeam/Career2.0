@@ -40,7 +40,7 @@ interface ContentBundle {
 
 const CONTENT_TABS: readonly SegmentedTabOption<ContentTab>[] = [
   { value: 'diagnostics', label: 'Диагностика' },
-  { value: 'legal', label: 'Документы 152-ФЗ' },
+  { value: 'legal', label: 'Документы' },
 ];
 
 export function AdminContentDiagnosticsScreen(): React.ReactElement {
@@ -54,9 +54,7 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
   const [activeTab, setActiveTab] = useState<ContentTab>('diagnostics');
   const [legalSheetOpen, setLegalSheetOpen] = useState<boolean>(false);
   const [versionInput, setVersionInput] = useState<string>('2.2');
-  const [titleInput, setTitleInput] = useState<string>(
-    'Политика обработки персональных данных (152-ФЗ)',
-  );
+  const [titleInput, setTitleInput] = useState<string>('Политика конфиденциальности ГУАП');
   const [publishingLegal, setPublishingLegal] = useState<boolean>(false);
 
   const bundleResource = useAsyncResource<ContentBundle>(
@@ -131,7 +129,7 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
       }
       setLegalSheetOpen(false);
       toast.showToast({
-        message: `Опубликована версия v${versionInput} документа 152-ФЗ`,
+        message: `Опубликована версия v${versionInput} документа`,
         tone: 'success',
       });
     } catch (error) {
@@ -210,7 +208,7 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
             <FileCheck2 size={18} color={theme.colors.success} strokeWidth={1.5} />
             <View style={styles.flex}>
               <Text variant="label" color="textPrimary">
-                Реестр юридических версий и согласий 152-ФЗ
+                Реестр документов и согласий
               </Text>
               <Text
                 variant="caption"
@@ -241,8 +239,8 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
   return (
     <Screen testID="admin-content-screen">
       <AppHeader
-        title="Контент и 152-ФЗ"
-        subtitle="Банк адаптивной диагностики и правовые версии"
+        title="Контент и документы"
+        subtitle="Банк адаптивной диагностики и документы платформы"
       />
       <AnimatedScreen style={{ flex: 1 }}>
         {activeTab === 'diagnostics' ? (
@@ -338,8 +336,8 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
             )}
             ListEmptyComponent={
               <EmptyState
-                title="Юридические документы не найдены"
-                description="Опубликуйте актуальную редакцию Политики 152-ФЗ"
+                title="Документы не найдены"
+                description="Опубликуйте актуальную редакцию Политики конфиденциальности ГУАП"
                 actionLabel="Обновить"
                 onAction={bundleResource.reload}
               />
@@ -352,7 +350,7 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
         testID="admin-legal-publish-sheet"
         visible={legalSheetOpen}
         onClose={() => setLegalSheetOpen(false)}
-        title="Новая редакция 152-ФЗ"
+        title="Новая редакция документа"
         subtitle="Публикация фиксируется в системном журнале аудита"
         footer={
           <Button

@@ -176,8 +176,8 @@ export function ParentConsentsScreen(): React.ReactElement {
   return (
     <Screen edges={['top', 'left', 'right']} testID="parent-consents-screen">
       <AppHeader
-        title="Согласия 152-ФЗ"
-        subtitle="Управление персональными данными детей"
+        title="Согласия родителей"
+        subtitle="Подтверждение участия ребёнка в платформе"
         rightAction={
           <Button
             testID="consents-link-child-open"
@@ -241,7 +241,7 @@ export function ParentConsentsScreen(): React.ReactElement {
               <EmptyState
                 testID="parent-consents-empty"
                 title="Нет оформленных согласий"
-                description="Привяжите профиль ребёнка по коду доступа (например, GUAP26), чтобы сформировать пакет документов 152-ФЗ"
+                description="Привяжите профиль ребёнка по коду доступа (например, GUAP26), чтобы оформить необходимые согласия"
                 actionLabel="Привязать ребёнка по коду"
                 onAction={() => setLinkSheetOpen(true)}
               />
@@ -264,7 +264,7 @@ export function ParentConsentsScreen(): React.ReactElement {
                           tone={statusBadge.tone}
                         />
                         <Badge
-                          label={meta.required ? 'Обязательное 152-ФЗ' : 'Дополнительное'}
+                          label={meta.required ? 'Обязательное' : 'Дополнительное'}
                           tone={meta.required ? 'brand' : 'neutral'}
                         />
                         <Badge label={`Ред. ${consent.documentVersion}`} tone="neutral" />
@@ -388,8 +388,8 @@ export function ParentConsentsScreen(): React.ReactElement {
               {detailMeta.summary}
             </Text>
             <Text variant="caption" color="textSecondary">
-              Все операции подписания и отзыва фиксируются в защищённом журнале аудита платформы
-              «Карьерный навигатор ГУАП» в соответствии с Федеральным законом № 152-ФЗ.
+              История подтверждения и отзыва согласий сохраняется в настройках платформы «Карьерный
+              навигатор ГУАП».
             </Text>
           </View>
         ) : null}

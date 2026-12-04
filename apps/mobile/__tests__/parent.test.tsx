@@ -146,7 +146,7 @@ describe('Sprint 5 — Parent Experience', () => {
     expect(getByTestId('parent-roadmap-ring').props.accessibilityValue.now).toBe(17);
   });
 
-  it('toggles consents to sign optional consent and requires confirmation before revoking required 152-ФЗ consent', async () => {
+  it('toggles consents to sign optional consent and requires confirmation before revoking required consent', async () => {
     const { getByTestId, queryByTestId } = renderWithProviders(<ParentConsentsScreen />, 'dark');
 
     await waitFor(() => {

@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import { BookOpen, GraduationCap, Info, Users } from 'lucide-react-native';
 import type { AppNotification, NotificationCategory } from '@career-nav/shared-types';
 import {
@@ -128,6 +129,7 @@ const NotificationRow = React.memo(function NotificationRow({
 export function NotificationsScreen(): React.ReactElement {
   const { theme } = useTheme();
   const nav = useStudentNavigation();
+  const rawNav = useContext(NavigationContext);
   const { showToast } = useSafeToast();
   const setUnreadCount = useAppStore((state) => state.setUnreadCount);
   const loader = useCallback(async () => {
@@ -135,8 +137,23 @@ export function NotificationsScreen(): React.ReactElement {
     return page.items;
   }, []);
   const resource = useAsyncResource<AppNotification[]>(loader);
-  const { setData } = resource;
+  const { reload, setData } = resource;
   const [filter, setFilter] = useState<NotificationFilter>('all');
+
+  useEffect(() => {
+    if (resource.status === 'ready' && resource.data) {
+      setUnreadCount(resource.data.filter((item) => item.status !== 'READ').length);
+    }
+  }, [resource.data, resource.status, setUnreadCount]);
+
+  useEffect(() => {
+    if (!rawNav || typeof rawNav.addListener !== 'function') {
+      return undefined;
+    }
+    return rawNav.addListener('focus', () => {
+      reload();
+    });
+  }, [rawNav, reload]);
 
   const items = useMemo(() => resource.data ?? [], [resource.data]);
   const unreadCount = items.filter((item) => item.status !== 'READ').length;

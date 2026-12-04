@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import {
   Activity,
   Building2,
@@ -7,6 +8,7 @@ import {
   FileCheck2,
   RefreshCw,
   ScrollText,
+  Settings,
   ShieldCheck,
 } from 'lucide-react-native';
 import {
@@ -17,6 +19,7 @@ import {
   Card,
   HERO_IMAGES,
   HeroBanner,
+  IconButton,
   ListItem,
   QuickActionGrid,
   Screen,
@@ -50,12 +53,21 @@ interface QuickJumpItem {
 }
 
 export function AdminOverviewScreen(): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const nav = useAdminNavigation();
+  const rawNav = useContext(NavigationContext);
   const toast = useSafeToast();
   const { user, session, can, remainingMinutes } = useActiveAdminActor();
   const [sessionMinutes, setSessionMinutes] = useState<number>(remainingMinutes);
   const [refreshingSession, setRefreshingSession] = useState<boolean>(false);
+
+  const openSettings = useCallback(() => {
+    if (rawNav) {
+      (rawNav as { navigate: (screen: string) => void }).navigate('Settings');
+    } else {
+      nav.navigateTab('AdminOverviewTab', { screen: 'Settings' });
+    }
+  }, [nav, rawNav]);
 
   const canViewOverview = can('admin:read_system_analytics');
 
@@ -170,7 +182,7 @@ export function AdminOverviewScreen(): React.ReactElement {
     },
     {
       id: 'content',
-      title: 'Диагностика и документы 152-ФЗ',
+      title: 'Диагностика и документы',
       subtitle: 'Управление банком вопросов ГУАП и публикация версий согласий',
       badge: 'v2.4.0',
       tab: 'AdminContentTab',
@@ -188,7 +200,7 @@ export function AdminOverviewScreen(): React.ReactElement {
       id: 'audit',
       title: 'Журнал системного аудита',
       subtitle: 'Хронология критических действий операторов и изменений прав',
-      badge: '152-ФЗ',
+      badge: 'Аудит',
       tab: 'AdminAuditTab',
       icon: 'audit',
     },
@@ -218,6 +230,14 @@ export function AdminOverviewScreen(): React.ReactElement {
         title="Пульт оператора"
         subtitle="Платформа Карьерный навигатор ГУАП"
         showLogo
+        rightAction={
+          <IconButton
+            testID="admin-overview-settings"
+            accessibilityLabel="Настройки аккаунта"
+            icon={<Settings size={18} color={theme.colors.textPrimary} strokeWidth={1.6} />}
+            onPress={openSettings}
+          />
+        }
         style={{ marginHorizontal: -theme.spacing[20] }}
       />
       <AdminOfflineBanner />
@@ -232,7 +252,7 @@ export function AdminOverviewScreen(): React.ReactElement {
                 ? `${user.fullName} · Контур платформы ГУАП`
                 : 'Операторский контур платформы ГУАП'
             }
-            badge="152-ФЗ"
+            badge="Оператор"
             title="Пульт оператора"
             subtitle="Изолированная сессия администрирования экосистемы ГУАП"
             testID="admin-session-indicator"
@@ -263,7 +283,10 @@ export function AdminOverviewScreen(): React.ReactElement {
                 <View
                   style={[
                     styles.sessionFill,
-                    { width: `${Math.min(100, Math.max(6, sessionRatio))}%` },
+                    {
+                      width: `${Math.min(100, Math.max(6, sessionRatio))}%`,
+                      backgroundColor: isDark ? 'rgba(96, 165, 250, 0.92)' : '#FFFFFF',
+                    },
                   ]}
                 />
               </View>
@@ -276,11 +299,16 @@ export function AdminOverviewScreen(): React.ReactElement {
                 accessibilityLabel="Продлить сессию на 30 мин"
                 style={({ pressed }) => [
                   styles.extendPill,
-                  { opacity: pressed || refreshingSession ? 0.84 : 1 },
+                  {
+                    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.86)' : '#FFFFFF',
+                    borderWidth: isDark ? 1 : 0,
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.22)' : 'transparent',
+                    opacity: pressed || refreshingSession ? 0.84 : 1,
+                  },
                 ]}
               >
-                <RefreshCw size={15} color="#102347" strokeWidth={1.9} />
-                <Text variant="label" style={styles.extendPillText}>
+                <RefreshCw size={15} color={isDark ? '#FFFFFF' : '#102347'} strokeWidth={1.9} />
+                <Text variant="label" style={{ color: isDark ? '#FFFFFF' : '#102347' }}>
                   {refreshingSession ? 'Продление…' : 'Продлить сессию на 30 мин'}
                 </Text>
               </Pressable>
@@ -361,6 +389,18 @@ export function AdminOverviewScreen(): React.ReactElement {
             ))}
           </Card>
         </View>
+
+        <Card padding={0} testID="admin-account-settings-card">
+          <ListItem
+            testID="admin-account-settings-row"
+            title="Настройки аккаунта и выход"
+            subtitle="Тема оформления, каналы уведомлений и завершение сессии оператора"
+            leading={<Settings size={18} color={theme.colors.textSecondary} strokeWidth={1.6} />}
+            bordered={false}
+            showChevron
+            onPress={openSettings}
+          />
+        </Card>
       </AnimatedScreen>
     </Screen>
   );
@@ -410,7 +450,6 @@ const styles = StyleSheet.create({
   sessionFill: {
     height: '100%',
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
   },
   extendPill: {
     alignSelf: 'flex-start',
@@ -421,10 +460,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-  },
-  extendPillText: {
-    color: '#102347',
   },
   kpiGrid: {
     flexDirection: 'row',

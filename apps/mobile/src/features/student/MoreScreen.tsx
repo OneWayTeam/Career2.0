@@ -1,16 +1,17 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import {
   Award,
   BarChart3,
   Bell,
-  BookOpen,
   Briefcase,
   Calculator,
   Compass,
   Cpu,
   GraduationCap,
   Layers,
+  LogOut,
   Map,
   Settings,
   SlidersHorizontal,
@@ -24,8 +25,11 @@ import {
   Avatar,
   Badge,
   BrandLogo,
+  Button,
   Card,
+  Divider,
   EmptyState,
+  ModalDialog,
   QuickActionGrid,
   Screen,
   SearchInput,
@@ -36,7 +40,13 @@ import { ROLE_LABELS } from '@/localization';
 import { repositories } from '@/services/api';
 import { useAppStore, useAuthStore } from '@/store';
 import { useTheme } from '@/theme';
-import { ScreenError, ScreenSkeleton, useAsyncResource, useStudentNavigation } from './support';
+import {
+  ScreenError,
+  ScreenSkeleton,
+  useAsyncResource,
+  useSafeToast,
+  useStudentNavigation,
+} from './support';
 
 interface MoreSummary {
   unreadCount: number;
@@ -52,9 +62,18 @@ interface ServiceCategorySection {
 export function MoreScreen(): React.ReactElement {
   const { theme } = useTheme();
   const nav = useStudentNavigation();
+  const rawNav = useContext(NavigationContext);
+  const { showToast } = useSafeToast();
   const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const storeUnread = useAppStore((state) => state.unreadNotificationsCount);
+  const hasSyncedUnread = useAppStore(
+    (state) => (state as { hasSyncedUnreadCount?: boolean }).hasSyncedUnreadCount ?? false,
+  );
+  const setUnreadCount = useAppStore((state) => state.setUnreadCount);
   const [searchQuery, setSearchQuery] = useState('');
+  const [logoutVisible, setLogoutVisible] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const loader = useCallback(async (): Promise<MoreSummary> => {
     const [notificationsPage, achievements] = await Promise.all([
@@ -68,7 +87,46 @@ export function MoreScreen(): React.ReactElement {
   }, []);
 
   const summaryResource = useAsyncResource<MoreSummary>(loader);
-  const unread = summaryResource.data?.unreadCount ?? storeUnread;
+
+  useEffect(() => {
+    if (!summaryResource.data) {
+      return;
+    }
+    const synced =
+      (useAppStore.getState() as { hasSyncedUnreadCount?: boolean }).hasSyncedUnreadCount ?? false;
+    if (!synced) {
+      setUnreadCount(summaryResource.data.unreadCount);
+    }
+  }, [summaryResource.data, setUnreadCount]);
+
+  useEffect(() => {
+    if (!rawNav || typeof rawNav.addListener !== 'function') {
+      return undefined;
+    }
+    return rawNav.addListener('focus', () => {
+      void repositories.notifications
+        .listNotifications({ page: 1, pageSize: 50 })
+        .then((page) => {
+          setUnreadCount(page.items.filter((item) => item.status !== 'READ').length);
+        })
+        .catch(() => undefined);
+    });
+  }, [rawNav, setUnreadCount]);
+
+  const handleConfirmLogout = useCallback(() => {
+    setLoggingOut(true);
+    logout()
+      .then(() => {
+        setLogoutVisible(false);
+        showToast({ message: 'Вы вышли из аккаунта', tone: 'info' });
+      })
+      .catch(() => {
+        showToast({ message: 'Не удалось завершить сессию', tone: 'error' });
+      })
+      .finally(() => setLoggingOut(false));
+  }, [logout, showToast]);
+
+  const unread = hasSyncedUnread ? storeUnread : (summaryResource.data?.unreadCount ?? storeUnread);
   const unlockedCount = summaryResource.data?.achievementsUnlocked ?? 0;
 
   const categories = useMemo<ServiceCategorySection[]>(
@@ -98,20 +156,11 @@ export function MoreScreen(): React.ReactElement {
           {
             key: 'trials',
             label: 'Профпробы',
-            subtitle: 'Практические кейсы кафедр',
+            subtitle: 'Онлайн-профпробы и кейсы кафедр',
             icon: Cpu,
             tone: 'amber',
             testID: 'more-link-trials',
             onPress: () => nav.navigate('TrialsTab', { screen: 'Trials' }),
-          },
-          {
-            key: 'courses',
-            label: 'Курсы ГУАП',
-            subtitle: 'Модули и практикумы',
-            icon: BookOpen,
-            tone: 'indigo',
-            testID: 'more-link-courses',
-            onPress: () => nav.navigate('TrialsTab', { screen: 'Courses' }),
           },
           {
             key: 'skills',
@@ -347,9 +396,40 @@ export function MoreScreen(): React.ReactElement {
                 </AnimatedStaggerItem>
               ))
             )}
+
+            <Divider />
+
+            <Button
+              testID="more-logout-button"
+              label="Выйти из аккаунта"
+              variant="danger"
+              fullWidth
+              leftIcon={<LogOut size={18} color={theme.colors.textInverse} strokeWidth={1.5} />}
+              onPress={() => setLogoutVisible(true)}
+            />
           </ScrollView>
         </AnimatedScreen>
       ) : null}
+
+      <ModalDialog
+        testID="more-logout-dialog"
+        visible={logoutVisible}
+        onClose={() => setLogoutVisible(false)}
+        title="Выйти из аккаунта"
+        description="Сессия на этом устройстве будет завершена. Вы сможете снова войти в любой момент"
+        secondaryAction={{
+          label: 'Отмена',
+          onPress: () => setLogoutVisible(false),
+          testID: 'more-logout-cancel',
+        }}
+        primaryAction={{
+          label: 'Выйти',
+          variant: 'danger',
+          loading: loggingOut,
+          onPress: handleConfirmLogout,
+          testID: 'more-logout-confirm',
+        }}
+      />
     </Screen>
   );
 }
