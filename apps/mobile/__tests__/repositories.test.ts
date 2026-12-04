@@ -9,7 +9,10 @@ import {
   DEMO_PASSWORD,
   DEMO_TOTP_CODE,
   enrollStudentInTrial,
+  getAdaptiveQuestionBank,
+  getAdaptiveState,
   resetMockDatabase,
+  submitAdaptiveAnswer,
 } from '@/services/mock';
 import { preferencesStorage } from '@/storage/preferencesStorage';
 import { secureStorage } from '@/storage/secureStorage';
@@ -68,21 +71,41 @@ describe('Career Navigator 2.0 — Stateful Mock Repositories & Mobile Infra', (
     expect(sanitizeDeepLinkParam('bad/../../script')).toBe('');
   });
 
-  it('seeds all required GUAP entities (6 specialties, 10 questions, 4 trials, 5 courses, 6 vacancies, 6 achievements, 8 notifications, 6 roadmap stages)', async () => {
+  it('seeds all required GUAP entities (12 specialties [6 SPO + 6 VO], 20 adaptive questions, 4 trials, 5 courses, 6 vacancies, 6 achievements, 8 notifications, 6 roadmap stages)', async () => {
     const specialties = await repositories.career.listSpecialties({ page: 1, pageSize: 20 });
-    expect(specialties.totalItems).toBe(6);
+    expect(specialties.totalItems).toBe(12);
     expect(specialties.items.map((m) => m.specialty.code).sort()).toEqual([
+      '09.02.06',
+      '09.02.07',
       '09.03.01',
       '09.03.04',
+      '10.02.05',
       '10.03.01',
+      '11.02.16',
       '11.03.02',
+      '15.02.10',
       '24.03.02',
+      '27.02.07',
       '27.03.04',
     ]);
+
+    const spoSpecialties = await repositories.career.listSpecialties({
+      level: 'SPO',
+      page: 1,
+      pageSize: 20,
+    });
+    expect(spoSpecialties.totalItems).toBe(6);
 
     const { diagnostic, questions } = await repositories.diagnostics.getActiveDiagnostic();
     expect(diagnostic.questionCount).toBe(10);
     expect(questions).toHaveLength(10);
+
+    const adaptiveBank = await getAdaptiveQuestionBank();
+    expect(adaptiveBank).toHaveLength(20);
+    expect(adaptiveBank.filter((q) => q.adaptiveStage === 'CORE')).toHaveLength(5);
+    expect(adaptiveBank.filter((q) => q.adaptiveStage === 'CLARIFYING')).toHaveLength(6);
+    expect(adaptiveBank.filter((q) => q.adaptiveStage === 'SPECIALTY_DEEP')).toHaveLength(6);
+    expect(adaptiveBank.filter((q) => q.adaptiveStage === 'SOFT_SKILL')).toHaveLength(3);
 
     const trials = await repositories.education.listTrials({ page: 1, pageSize: 20 });
     expect(trials.totalItems).toBe(4);
@@ -218,6 +241,40 @@ describe('Career Navigator 2.0 — Stateful Mock Repositories & Mobile Infra', (
     const roadmap = await repositories.student.getRoadmap();
     expect(roadmap.steps[0]?.status).toBe('COMPLETED');
     expect(roadmap.steps[1]?.status).toBe('ACTIVE');
+  });
+
+  it('runs variable-length adaptive diagnostics via getAdaptiveState and submitAdaptiveAnswer', async () => {
+    const { diagnostic } = await repositories.diagnostics.getActiveDiagnostic();
+    const attempt = await repositories.diagnostics.startAttempt(diagnostic.id);
+    const nowIso = new Date().toISOString();
+
+    let payload = await getAdaptiveState(attempt.id);
+    expect(payload.state.phase).toBe('CORE');
+    expect(payload.nextQuestion?.id).toBe('adq_1');
+
+    while (!payload.state.shouldFinish && payload.nextQuestion) {
+      const q = payload.nextQuestion;
+      if (q.type === 'SCALE') {
+        payload = await submitAdaptiveAnswer(attempt.id, {
+          questionId: q.id,
+          scaleValue: 5,
+          answeredAt: nowIso,
+        });
+      } else {
+        const firstOption = q.options![0]!;
+        payload = await submitAdaptiveAnswer(attempt.id, {
+          questionId: q.id,
+          selectedOptionIds: [firstOption.id],
+          answeredAt: nowIso,
+        });
+      }
+    }
+
+    expect(payload.state.shouldFinish).toBe(true);
+    expect(payload.state.phase).toBe('READY');
+    expect(payload.state.confidencePercent).toBeGreaterThanOrEqual(85);
+    expect(payload.attempt.answers.length).toBeLessThanOrEqual(8);
+    expect(payload.state.leadingDirections[0]?.id).toBe('it_dev');
   });
 
   it('mutates trial enrollment, lesson completion, assignment submission, and teacher review status', async () => {

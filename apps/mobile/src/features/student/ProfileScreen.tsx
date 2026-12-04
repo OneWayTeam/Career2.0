@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Copy, KeyRound, Pencil, RefreshCw, Repeat } from 'lucide-react-native';
 import type { OrgSubRole, StudentProfile, UserRole } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
   AppHeader,
   Avatar,
   Badge,
@@ -60,7 +61,7 @@ export const DEMO_ROLE_OPTIONS: readonly DemoRoleOption[] = [
     key: 'STUDENT',
     role: 'STUDENT',
     title: 'Ученик — Артём Соколов',
-    subtitle: '11 класс, инженерный профиль ГУАП',
+    subtitle: '9 класс, поступление в Колледж ГУАП (СПО)',
   },
   {
     key: 'PARENT',
@@ -271,182 +272,190 @@ export function ProfileScreen(): React.ReactElement {
       ) : null}
 
       {profileResource.status === 'ready' && profile ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            padding: theme.spacing[20],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[24],
-          }}
-        >
-          <View style={[styles.identityRow, { gap: theme.spacing[16] }]}>
-            <Avatar uri={user?.avatarUrl} size="lg" testID="profile-avatar" />
-            <View style={styles.flex}>
-              <Text variant="section" testID="profile-full-name">
-                {displayName}
-              </Text>
-              <Text
-                variant="bodySmall"
-                color="textSecondary"
-                style={{ marginTop: theme.spacing[2] }}
-              >
-                {displayEmail}
-              </Text>
-              <View
-                style={[styles.badgeRow, { gap: theme.spacing[8], marginTop: theme.spacing[8] }]}
-              >
-                <Badge label={activeRoleLabel} tone="brand" />
-                <Badge label={ru.educationStages[profile.educationStage]} tone="neutral" />
-              </View>
-            </View>
-          </View>
-
-          <View style={[styles.statsGrid, { gap: theme.spacing[12] }]}>
-            <StatTile
-              testID="profile-stat-score"
-              label="Баллы ЕГЭ / средний"
-              value={profile.gpaOrExamScore}
-              delta={profile.gradeOrCourse}
-              style={styles.flex}
-            />
-            <StatTile
-              testID="profile-stat-xp"
-              label="Опыт траектории"
-              value={`${profile.xp} XP`}
-              delta={`Уровень ${profile.level}`}
-              style={styles.flex}
-            />
-          </View>
-
-          <Card variant="goal" padding={20} testID="access-code-card">
-            <View style={[styles.codeHeader, { gap: theme.spacing[12] }]}>
-              <View
-                style={[
-                  styles.iconBadge,
-                  {
-                    backgroundColor: theme.colors.primarySubtle,
-                    borderRadius: theme.radii.md,
-                  },
-                ]}
-              >
-                <KeyRound size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
-              </View>
+        <AnimatedScreen style={styles.flex}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              padding: theme.spacing[20],
+              paddingBottom: 112,
+              gap: theme.spacing[24],
+            }}
+          >
+            <View style={[styles.identityRow, { gap: theme.spacing[16] }]}>
+              <Avatar uri={user?.avatarUrl} size="lg" testID="profile-avatar" />
               <View style={styles.flex}>
-                <Text variant="title">Код доступа для родителя</Text>
+                <Text variant="section" testID="profile-full-name">
+                  {displayName}
+                </Text>
                 <Text
                   variant="bodySmall"
                   color="textSecondary"
-                  style={{ marginTop: theme.spacing[4] }}
+                  style={{ marginTop: theme.spacing[2] }}
                 >
-                  Передайте этот код родителю при регистрации, чтобы связать аккаунты и управлять
-                  согласиями
+                  {displayEmail}
                 </Text>
+                <View
+                  style={[styles.badgeRow, { gap: theme.spacing[8], marginTop: theme.spacing[8] }]}
+                >
+                  <Badge label={activeRoleLabel} tone="brand" />
+                  <Badge label={ru.educationStages[profile.educationStage]} tone="neutral" />
+                </View>
               </View>
             </View>
 
-            <View
-              style={[
-                styles.codeBox,
-                {
-                  marginTop: theme.spacing[16],
-                  paddingVertical: theme.spacing[12],
-                  paddingHorizontal: theme.spacing[16],
-                  backgroundColor: theme.colors.surface,
-                  borderRadius: theme.radii.md,
-                  borderWidth: 1,
-                  borderColor: theme.colors.border,
-                },
-              ]}
-            >
-              <Text variant="goal" tabular testID="access-code-value">
-                {accessCode}
-              </Text>
-              {codeExpiresAt ? (
-                <Text variant="caption" color="textSecondary" tabular>
-                  {`Действует до ${formatShortDate(codeExpiresAt)}`}
-                </Text>
-              ) : null}
-            </View>
-
-            <View
-              style={[styles.codeActions, { gap: theme.spacing[8], marginTop: theme.spacing[12] }]}
-            >
-              <Button
-                testID="access-code-copy"
-                label={copied ? 'Скопировано' : 'Скопировать код'}
-                variant="primary"
-                size="sm"
-                leftIcon={<Copy size={16} color={theme.colors.textInverse} strokeWidth={1.5} />}
-                onPress={handleCopyCode}
-              />
-              <Button
-                testID="access-code-regenerate"
-                label="Выпустить новый"
-                variant="secondary"
-                size="sm"
-                loading={regenerating}
-                leftIcon={
-                  <RefreshCw size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
+            <View style={[styles.statsGrid, { gap: theme.spacing[12] }]}>
+              <StatTile
+                testID="profile-stat-score"
+                label="Средний балл аттестата"
+                value={
+                  profile.gpaOrExamScore <= 5
+                    ? profile.gpaOrExamScore.toFixed(2)
+                    : profile.gpaOrExamScore
                 }
-                onPress={handleRegenerateCode}
+                delta={profile.gradeOrCourse}
+                style={styles.flex}
+              />
+              <StatTile
+                testID="profile-stat-xp"
+                label="Опыт траектории"
+                value={`${profile.xp} XP`}
+                delta={`Уровень ${profile.level}`}
+                style={styles.flex}
               />
             </View>
-          </Card>
 
-          <View>
-            <Text variant="label" color="textSecondary" style={{ marginBottom: theme.spacing[8] }}>
-              Учебные данные
-            </Text>
-            <Card padding={0}>
-              <ListItem title="Город" trailing={<Text variant="bodySmall">{profile.city}</Text>} />
-              <ListItem
-                title="Класс или курс"
-                trailing={<Text variant="bodySmall">{profile.gradeOrCourse}</Text>}
-              />
-              <ListItem
-                title="Телефон"
-                bordered={false}
-                trailing={<Text variant="bodySmall">{user?.phone ?? 'Не указан'}</Text>}
-              />
+            <Card variant="goal" padding={20} testID="access-code-card">
+              <View style={[styles.codeHeader, { gap: theme.spacing[12] }]}>
+                <View style={styles.iconColumn}>
+                  <KeyRound size={20} color={theme.colors.brandBlue} strokeWidth={1.6} />
+                </View>
+                <View style={styles.flex}>
+                  <Text variant="title">Код доступа для родителя</Text>
+                  <Text
+                    variant="bodySmall"
+                    color="textSecondary"
+                    style={{ marginTop: theme.spacing[4] }}
+                  >
+                    Передайте этот код родителю при регистрации, чтобы связать аккаунты и управлять
+                    согласиями
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.codeBox,
+                  {
+                    marginTop: theme.spacing[16],
+                    paddingVertical: theme.spacing[12],
+                    paddingHorizontal: theme.spacing[16],
+                    backgroundColor: theme.colors.surface,
+                    borderRadius: theme.radii.md,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <Text variant="goal" tabular testID="access-code-value">
+                  {accessCode}
+                </Text>
+                {codeExpiresAt ? (
+                  <Text variant="caption" color="textSecondary" tabular>
+                    {`Действует до ${formatShortDate(codeExpiresAt)}`}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View
+                style={[
+                  styles.codeActions,
+                  { gap: theme.spacing[8], marginTop: theme.spacing[12] },
+                ]}
+              >
+                <Button
+                  testID="access-code-copy"
+                  label={copied ? 'Скопировано' : 'Скопировать код'}
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Copy size={16} color={theme.colors.textInverse} strokeWidth={1.5} />}
+                  onPress={handleCopyCode}
+                />
+                <Button
+                  testID="access-code-regenerate"
+                  label="Выпустить новый"
+                  variant="secondary"
+                  size="sm"
+                  loading={regenerating}
+                  leftIcon={
+                    <RefreshCw size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
+                  }
+                  onPress={handleRegenerateCode}
+                />
+              </View>
             </Card>
-          </View>
 
-          {profile.interests.length > 0 ? (
             <View>
               <Text
                 variant="label"
                 color="textSecondary"
                 style={{ marginBottom: theme.spacing[8] }}
               >
-                Приоритетные интересы
+                Учебные данные
               </Text>
-              <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
-                {profile.interests.map((interest) => (
-                  <Badge key={interest} label={interest} tone="neutral" />
-                ))}
-              </View>
+              <Card padding={0}>
+                <ListItem
+                  title="Город"
+                  trailing={<Text variant="bodySmall">{profile.city}</Text>}
+                />
+                <ListItem
+                  title="Класс или курс"
+                  trailing={<Text variant="bodySmall">{profile.gradeOrCourse}</Text>}
+                />
+                <ListItem
+                  title="Телефон"
+                  bordered={false}
+                  trailing={<Text variant="bodySmall">{user?.phone ?? 'Не указан'}</Text>}
+                />
+              </Card>
             </View>
-          ) : null}
 
-          <Divider />
+            {profile.interests.length > 0 ? (
+              <View>
+                <Text
+                  variant="label"
+                  color="textSecondary"
+                  style={{ marginBottom: theme.spacing[8] }}
+                >
+                  Приоритетные интересы
+                </Text>
+                <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
+                  {profile.interests.map((interest) => (
+                    <Badge key={interest} label={interest} tone="neutral" />
+                  ))}
+                </View>
+              </View>
+            ) : null}
 
-          <Card variant="subtle" padding={16}>
-            <Text variant="label">{ru.auth.demoRoleSwitchTitle}</Text>
-            <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
-              Проверьте интерфейс родителя, сотрудников организации (5 подролей) или администратора
-              платформы
-            </Text>
-            <Button
-              testID="role-switcher-open"
-              label="Переключить демо-роль"
-              variant="secondary"
-              size="sm"
-              leftIcon={<Repeat size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
-              style={{ marginTop: theme.spacing[12], alignSelf: 'flex-start' }}
-              onPress={() => setRoleSheetOpen(true)}
-            />
-          </Card>
-        </ScrollView>
+            <Divider />
+
+            <Card variant="subtle" padding={16}>
+              <Text variant="label">{ru.auth.demoRoleSwitchTitle}</Text>
+              <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
+                Проверьте интерфейс родителя, сотрудников организации (5 подролей) или
+                администратора платформы
+              </Text>
+              <Button
+                testID="role-switcher-open"
+                label="Переключить демо-роль"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Repeat size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
+                style={{ marginTop: theme.spacing[12], alignSelf: 'flex-start' }}
+                onPress={() => setRoleSheetOpen(true)}
+              />
+            </Card>
+          </ScrollView>
+        </AnimatedScreen>
       ) : null}
 
       <BottomSheet
@@ -590,11 +599,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
-  iconBadge: {
-    width: 36,
-    height: 36,
+  iconColumn: {
+    width: 24,
+    paddingTop: 3,
     alignItems: 'center',
-    justifyContent: 'center',
   },
   codeBox: {
     flexDirection: 'row',

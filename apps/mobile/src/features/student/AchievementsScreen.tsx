@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Award, BadgeCheck, FileCheck2 } from 'lucide-react-native';
 import type { Achievement, AchievementType } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
   AppHeader,
   Badge,
   Card,
@@ -14,7 +15,13 @@ import {
 } from '@/components/ui';
 import { repositories } from '@/services/api';
 import { useTheme } from '@/theme';
-import { ScreenError, ScreenSkeleton, formatShortDate, useAsyncResource } from './support';
+import {
+  ScreenError,
+  ScreenSkeleton,
+  formatShortDate,
+  useAsyncResource,
+  useStudentNavigation,
+} from './support';
 
 export type AchievementFilter = 'all' | 'unlocked' | 'progress';
 
@@ -84,15 +91,7 @@ const AchievementRow = React.memo(function AchievementRow({
         },
       ]}
     >
-      <View
-        style={[
-          styles.iconBox,
-          {
-            backgroundColor: unlocked ? theme.colors.successBg : theme.colors.surfaceSubtle,
-            borderRadius: theme.radii.md,
-          },
-        ]}
-      >
+      <View style={styles.iconColumn}>
         <AchievementIcon type={item.type} unlocked={unlocked} />
       </View>
       <View style={styles.flex}>
@@ -126,6 +125,7 @@ const AchievementRow = React.memo(function AchievementRow({
 
 export function AchievementsScreen(): React.ReactElement {
   const { theme } = useTheme();
+  const nav = useStudentNavigation();
   const loader = useCallback(() => repositories.student.getAchievements(), []);
   const resource = useAsyncResource<Achievement[]>(loader);
   const [filter, setFilter] = useState<AchievementFilter>('all');
@@ -146,7 +146,11 @@ export function AchievementsScreen(): React.ReactElement {
 
   return (
     <Screen edges={['top', 'left', 'right']} testID="achievements-screen">
-      <AppHeader title="Достижения" subtitle={`Получено ${unlockedCount} из ${items.length}`} />
+      <AppHeader
+        title="Достижения"
+        subtitle={`Получено ${unlockedCount} из ${items.length}`}
+        onBack={nav.canGoBack() ? nav.goBack : undefined}
+      />
       {resource.status === 'loading' ? <ScreenSkeleton testID="achievements-loading" /> : null}
       {resource.status === 'error' ? (
         <ScreenError
@@ -156,36 +160,38 @@ export function AchievementsScreen(): React.ReactElement {
         />
       ) : null}
       {resource.status === 'ready' ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            padding: theme.spacing[20],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[16],
-          }}
-        >
-          <FilterChips
-            testID="achievements-filter"
-            options={options}
-            selected={[filter]}
-            onToggle={(value) => setFilter(value)}
-          />
-          {visible.length === 0 ? (
-            <EmptyState
-              testID="achievements-empty"
-              title="Достижений в этой категории нет"
-              description="Завершайте этапы маршрута и профессиональные пробы, чтобы получать награды"
-              actionLabel="Показать все"
-              onAction={() => setFilter('all')}
+        <AnimatedScreen style={styles.flex}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              padding: theme.spacing[20],
+              paddingBottom: 112,
+              gap: theme.spacing[16],
+            }}
+          >
+            <FilterChips
+              testID="achievements-filter"
+              options={options}
+              selected={[filter]}
+              onToggle={(value) => setFilter(value)}
             />
-          ) : (
-            <Card padding={0}>
-              {visible.map((item, index) => (
-                <AchievementRow key={item.id} item={item} bordered={index < visible.length - 1} />
-              ))}
-            </Card>
-          )}
-        </ScrollView>
+            {visible.length === 0 ? (
+              <EmptyState
+                testID="achievements-empty"
+                title="Достижений в этой категории нет"
+                description="Завершайте этапы маршрута и профессиональные пробы, чтобы получать награды"
+                actionLabel="Показать все"
+                onAction={() => setFilter('all')}
+              />
+            ) : (
+              <Card padding={0}>
+                {visible.map((item, index) => (
+                  <AchievementRow key={item.id} item={item} bordered={index < visible.length - 1} />
+                ))}
+              </Card>
+            )}
+          </ScrollView>
+        </AnimatedScreen>
       ) : null}
     </Screen>
   );
@@ -199,11 +205,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
-  iconBox: {
-    width: 36,
-    height: 36,
+  iconColumn: {
+    width: 24,
+    paddingTop: 2,
     alignItems: 'center',
-    justifyContent: 'center',
   },
   metaRow: {
     flexDirection: 'row',

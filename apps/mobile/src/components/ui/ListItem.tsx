@@ -37,9 +37,7 @@ export function ListItem({
 
   const content = (
     <>
-      {leading ? (
-        <View style={[styles.leading, { borderRadius: theme.radii.sm }]}>{leading}</View>
-      ) : null}
+      {leading ? <View style={styles.leading}>{leading}</View> : null}
 
       <View style={styles.textBlock}>
         <Text
@@ -78,7 +76,7 @@ export function ListItem({
           style={[
             styles.divider,
             {
-              left: leading ? 64 : theme.spacing[16],
+              left: leading ? 56 : theme.spacing[16],
               backgroundColor: theme.colors.border,
             },
           ]}
@@ -146,10 +144,12 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   leading: {
-    width: 36,
-    height: 36,
+    minWidth: 28,
+    minHeight: 28,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'transparent',
+    flexShrink: 0,
   },
   textBlock: {
     flex: 1,

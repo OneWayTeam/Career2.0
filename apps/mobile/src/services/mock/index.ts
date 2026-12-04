@@ -3,7 +3,13 @@ import { mockAdminRepository } from './adminRepo';
 import { mockAiAssistantRepository } from './aiAssistantRepo';
 import { mockAuthRepository } from './authRepo';
 import { mockCareerRepository } from './careerRepo';
-import { mockDiagnosticsRepository } from './diagnosticsRepo';
+import {
+  getAdaptiveQuestionBank,
+  getAdaptiveState,
+  mockDiagnosticsRepository,
+  submitAdaptiveAnswer,
+  type AdaptiveStepPayload,
+} from './diagnosticsRepo';
 import { enrollStudentInTrial, mockEducationRepository } from './educationRepo';
 import { mockNotificationsRepository } from './notificationsRepo';
 import { mockOrganizationRepository } from './organizationRepo';
@@ -42,6 +48,8 @@ export {
   DEMO_PASSWORD,
   DEMO_TOTP_CODE,
   enrollStudentInTrial,
+  getAdaptiveQuestionBank,
+  getAdaptiveState,
   getDemoUserForRole,
   getMockDb,
   mockAdminRepository,
@@ -56,4 +64,7 @@ export {
   mockStudentRepository,
   resetMockDatabase,
   setMockCurrentUser,
+  submitAdaptiveAnswer,
 };
+
+export type { AdaptiveStepPayload };

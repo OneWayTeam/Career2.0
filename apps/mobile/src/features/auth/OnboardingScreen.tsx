@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Calculator, Route, Target, type LucideIcon } from 'lucide-react-native';
-import { Button, Card, Screen, Text } from '@/components/ui';
+import { AnimatedScreen, Badge, BrandLogo, Button, Card, Screen, Text } from '@/components/ui';
 import { useAuthStore } from '@/store';
 import { useTheme } from '@/theme';
 import { useAuthNavigation } from './authNavigation';
@@ -21,9 +21,9 @@ const STEPS: readonly [OnboardingStep, ...OnboardingStep[]] = [
     description:
       'Шесть этапов от диагностики до стажировки: система показывает текущий шаг и открывает следующий',
     bullets: [
-      'Личная цель — направление ГУАП',
+      'Личная цель — специальность Колледжа ГУАП (СПО)',
       'Опыт за каждый завершённый этап',
-      'Готовность к поступлению в процентах',
+      'Готовность к поступлению по среднему баллу аттестата',
     ],
     Icon: Route,
   },
@@ -31,9 +31,9 @@ const STEPS: readonly [OnboardingStep, ...OnboardingStep[]] = [
     id: 'diagnostics',
     title: 'Диагностика и профпробы',
     description:
-      'Десять вопросов определяют сильные стороны, а профпробы от кафедр и партнёров проверяют выбор на практике',
+      'Адаптивный тест определяет сильные стороны без лишних вопросов, а профпробы кафедр проверяют выбор на практике',
     bullets: [
-      'Профиль компетенций по 8 шкалам',
+      'Динамический подбор уточняющих вопросов',
       'Практические задания с проверкой',
       'Сертификаты партнёров ГУАП',
     ],
@@ -41,13 +41,13 @@ const STEPS: readonly [OnboardingStep, ...OnboardingStep[]] = [
   },
   {
     id: 'admission',
-    title: 'Калькулятор и ИИ-помощник Нави',
+    title: 'Калькулятор аттестата и Нави',
     description:
-      'Оцените шансы поступления по баллам ЕГЭ и индивидуальным достижениям, а Нави подскажет следующий шаг',
+      'Оцените шансы поступления в Колледж ГУАП по среднему баллу аттестата (3.00–5.00), а Нави подскажет следующий шаг',
     bullets: [
-      'Бюджет и контракт по каждой специальности',
-      'Учёт индивидуальных достижений',
-      'Планы подготовки от Нави',
+      'Проходные баллы на бюджет и контракт (после 9 и 11 класса)',
+      'Быстрый расчёт среднего балла по оценкам 5, 4 и 3',
+      'Персональные планы подготовки от Нави',
     ],
     Icon: Calculator,
   },
@@ -77,9 +77,12 @@ export function OnboardingScreen(): React.ReactElement {
   return (
     <Screen padded testID="onboarding-screen">
       <View style={[styles.topRow, { minHeight: theme.touchTargets.minSize }]}>
-        <Text variant="caption" color="textSecondary" tabular testID="onboarding-counter">
-          {index + 1} из {STEPS.length}
-        </Text>
+        <View style={styles.brandInline}>
+          <BrandLogo size={28} variant="plain" />
+          <Text variant="caption" color="textSecondary" tabular testID="onboarding-counter">
+            {index + 1} из {STEPS.length}
+          </Text>
+        </View>
         {!isLast ? (
           <Button
             testID="onboarding-skip"
@@ -91,23 +94,16 @@ export function OnboardingScreen(): React.ReactElement {
         ) : null}
       </View>
 
-      <View style={styles.body}>
-        <View
-          style={[
-            styles.iconBox,
-            {
-              backgroundColor: theme.colors.primarySubtle,
-              borderRadius: theme.radii.md,
-            },
-          ]}
-        >
-          <StepIcon size={18} color={theme.colors.primary} strokeWidth={1.5} />
+      <AnimatedScreen style={styles.body}>
+        <View style={[styles.stepMetaRow, { gap: theme.spacing[8] }]}>
+          <StepIcon size={20} color={theme.colors.primary} strokeWidth={1.7} />
+          <Badge label="Колледж ГУАП · СПО" tone="brand" showDot />
         </View>
 
         <Text
           variant="mobileTitle"
           color="textPrimary"
-          style={{ marginTop: theme.spacing[20] }}
+          style={{ marginTop: theme.spacing[16] }}
           testID="onboarding-title"
         >
           {step.title}
@@ -116,7 +112,7 @@ export function OnboardingScreen(): React.ReactElement {
           {step.description}
         </Text>
 
-        <Card variant="subtle" padding={16} style={{ marginTop: theme.spacing[24] }}>
+        <Card variant="goal" padding={16} style={{ marginTop: theme.spacing[24] }}>
           <View style={{ gap: theme.spacing[12] }}>
             {step.bullets.map((bullet) => (
               <View key={bullet} style={styles.bulletRow}>
@@ -133,7 +129,7 @@ export function OnboardingScreen(): React.ReactElement {
             ))}
           </View>
         </Card>
-      </View>
+      </AnimatedScreen>
 
       <View style={[styles.dots, { gap: theme.spacing[8], marginBottom: theme.spacing[16] }]}>
         {STEPS.map((item, dotIndex) => (
@@ -186,15 +182,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  brandInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   body: {
     flex: 1,
     justifyContent: 'center',
   },
-  iconBox: {
-    width: 40,
-    height: 40,
+  stepMetaRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
   },
   bulletRow: {
     flexDirection: 'row',

@@ -2,6 +2,8 @@ import type { IsoDateString } from './auth';
 
 export type DiagnosticQuestionType = 'SINGLE' | 'MULTI' | 'SCALE' | 'CASE' | 'SCENARIO';
 
+export type AdaptiveQuestionStage = 'CORE' | 'CLARIFYING' | 'SPECIALTY_DEEP' | 'SOFT_SKILL';
+
 export interface DiagnosticOption {
   id: string;
   label: string;
@@ -23,6 +25,8 @@ export interface DiagnosticQuestion {
   scaleMaxLabel?: string;
   skillDomain: string;
   isPublished: boolean;
+  adaptiveStage?: AdaptiveQuestionStage;
+  targetDirections?: string[];
 }
 
 export interface Diagnostic {

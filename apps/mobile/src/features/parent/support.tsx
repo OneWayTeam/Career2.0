@@ -429,11 +429,21 @@ export function ScreenError({ message, onRetry, testID }: ScreenErrorProps): Rea
   );
 }
 
+export function normalizeParentGpa(score: number): number {
+  if (score <= 5) {
+    return Math.round(score * 100) / 100;
+  }
+  const mapped = 3.4 + ((score - 170) / 110) * 1.4;
+  return Math.round(Math.min(5, Math.max(3.4, mapped)) * 100) / 100;
+}
+
 export function calculateReadiness(score: number, cutoff: number): number {
   if (cutoff <= 0) {
     return 0;
   }
-  return Math.max(0, Math.min(100, Math.round((score / cutoff) * 100)));
+  const normalizedScore = normalizeParentGpa(score);
+  const normalizedCutoff = normalizeParentGpa(cutoff);
+  return Math.max(0, Math.min(100, Math.round((normalizedScore / normalizedCutoff) * 100)));
 }
 
 export function formatShortDate(iso: string | undefined): string {
@@ -500,7 +510,7 @@ export const DEMO_ROLE_OPTIONS: readonly DemoRoleOption[] = [
     key: 'STUDENT',
     role: 'STUDENT',
     title: 'Ученик — Артём Соколов',
-    subtitle: '11 класс, инженерный профиль ГУАП',
+    subtitle: '9 класс, поступление в Колледж ГУАП (СПО)',
   },
   {
     key: 'PARENT',

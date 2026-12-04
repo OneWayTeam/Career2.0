@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { BookOpen } from 'lucide-react-native';
 import { getSoftSkillLevelLabel } from '@career-nav/domain';
 import type {
@@ -8,10 +8,13 @@ import type {
   SoftSkillLevelLabel,
 } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
   AppHeader,
   Badge,
   Button,
   Card,
+  Divider,
   EmptyState,
   HubSwitcher,
   ListItem,
@@ -93,28 +96,15 @@ export function SkillsProfileScreen({
   };
 
   return (
-    <Screen testID="skills-profile-screen" scroll>
-      <AppHeader
-        title="Профиль навыков"
-        subtitle="Инженерные и гибкие компетенции"
-        onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
-      />
+    <Screen testID="skills-profile-screen">
+      <AppHeader title="Обучение" subtitle="Инженерные и гибкие компетенции" showLogo />
 
-      <View
-        style={{
-          paddingVertical: theme.spacing[8],
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: theme.colors.border,
-        }}
-      >
-        <HubSwitcher
-          items={DIAGNOSTICS_HUB_ITEMS}
-          activeKey="Skills"
-          onSelect={handleHubSelect}
-          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
-          testID="skills-hub-switcher"
-        />
-      </View>
+      <HubSwitcher
+        items={DIAGNOSTICS_HUB_ITEMS}
+        activeKey="Skills"
+        onSelect={handleHubSelect}
+        testID="skills-hub-switcher"
+      />
 
       <AsyncBoundary resource={resource} skeletonRows={4} testID="skills-profile">
         {({ result, courses }) => {
@@ -185,141 +175,164 @@ function SkillsBody({
   }, [softSkills]);
 
   return (
-    <View style={{ padding: theme.spacing[20], gap: theme.spacing[24] }}>
-      <View style={[styles.statsRow, { gap: theme.spacing[12] }]}>
-        <StatTile
-          testID="stat-hard-avg"
-          label="Инженерные навыки"
-          value={`${averageHard}%`}
-          delta={`${hardSkills.length} направлений`}
-          style={styles.statItem}
-        />
-        <StatTile
-          testID="stat-soft-avg"
-          label="Гибкие навыки"
-          value={`${averageSoft}%`}
-          delta={`${softSkills.length} компетенции`}
-          style={styles.statItem}
-        />
-      </View>
+    <AnimatedScreen>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          padding: theme.spacing[20],
+          gap: theme.spacing[24],
+          paddingBottom: 112,
+        }}
+      >
+        <AnimatedStaggerItem index={0}>
+          <View style={[styles.statsRow, { gap: theme.spacing[12] }]}>
+            <StatTile
+              testID="stat-hard-avg"
+              label="Инженерные навыки"
+              value={`${averageHard}%`}
+              delta={`${hardSkills.length} направлений`}
+              style={styles.statItem}
+            />
+            <StatTile
+              testID="stat-soft-avg"
+              label="Гибкие навыки"
+              value={`${averageSoft}%`}
+              delta={`${softSkills.length} компетенции`}
+              style={styles.statItem}
+            />
+          </View>
+        </AnimatedStaggerItem>
 
-      <SegmentedTabs
-        testID="skills-tabs"
-        options={TAB_OPTIONS}
-        value={activeTab}
-        onChange={onTabChange}
-      />
+        <AnimatedStaggerItem index={1}>
+          <SegmentedTabs
+            testID="skills-tabs"
+            options={TAB_OPTIONS}
+            value={activeTab}
+            onChange={onTabChange}
+          />
+        </AnimatedStaggerItem>
 
-      {activeTab === 'hard' ? (
-        <View style={{ gap: theme.spacing[12] }} testID="hard-skills-list">
-          <SectionHeading title="Инженерные компетенции" caption={`${hardSkills.length}`} />
-          {hardSkills.map((skill) => {
-            const level = getSoftSkillLevelLabel(skill.score);
-            const recommended = findRecommendedCourse(skill.name, courses);
+        <AnimatedStaggerItem index={2}>
+          {activeTab === 'hard' ? (
+            <View style={{ gap: theme.spacing[12] }} testID="hard-skills-list">
+              <SectionHeading title="Инженерные компетенции" caption={`${hardSkills.length}`} />
+              {hardSkills.map((skill) => {
+                const level = getSoftSkillLevelLabel(skill.score);
+                const recommended = findRecommendedCourse(skill.name, courses);
 
-            return (
-              <Card key={skill.id} padding={16} testID={`hard-skill-${skill.id}`}>
-                <View style={{ gap: theme.spacing[12] }}>
-                  <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                    <View style={styles.titleBlock}>
-                      <Text variant="label" color="textPrimary">
-                        {skill.name}
-                      </Text>
-                      <Text variant="caption" color="textSecondary">
-                        {skill.category}
-                      </Text>
+                return (
+                  <Card key={skill.id} padding={16} testID={`hard-skill-${skill.id}`}>
+                    <View style={{ gap: theme.spacing[12] }}>
+                      <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                        <View style={styles.titleBlock}>
+                          <Text variant="label" color="textPrimary">
+                            {skill.name}
+                          </Text>
+                          <Text variant="caption" color="textSecondary">
+                            {skill.category}
+                          </Text>
+                        </View>
+                        <Badge tone={levelBadgeTone(level)} label={level} />
+                      </View>
+
+                      <ProgressBar
+                        testID={`skill-progress-${skill.id}`}
+                        label="Уровень освоения"
+                        value={skill.score}
+                        showValue
+                      />
+
+                      {recommended ? (
+                        <>
+                          <Divider spacing={4} />
+                          <ListItem
+                            testID={`skill-course-${skill.id}`}
+                            title={recommended.title}
+                            subtitle={`Курс для развития навыка · ${recommended.durationHours} ч`}
+                            leading={
+                              <BookOpen
+                                size={18}
+                                color={theme.colors.brandBlue}
+                                strokeWidth={1.5}
+                              />
+                            }
+                            showChevron
+                            bordered={false}
+                            onPress={() => onOpenCourse(recommended.id)}
+                          />
+                        </>
+                      ) : null}
                     </View>
-                    <Badge tone={levelBadgeTone(level)} label={level} />
-                  </View>
+                  </Card>
+                );
+              })}
+            </View>
+          ) : (
+            <View style={{ gap: theme.spacing[12] }} testID="soft-skills-list">
+              <SectionHeading title="Гибкие компетенции" caption={`${softSkills.length}`} />
+              {softSkills.map((skill) => {
+                const recommended = findRecommendedCourse(skill.name, courses);
 
-                  <ProgressBar
-                    testID={`skill-progress-${skill.id}`}
-                    label="Уровень освоения"
-                    value={skill.score}
-                    showValue
-                  />
+                return (
+                  <Card key={skill.id} padding={16} testID={`soft-skill-${skill.id}`}>
+                    <View style={{ gap: theme.spacing[12] }}>
+                      <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                        <Text variant="label" color="textPrimary" style={styles.titleBlock}>
+                          {skill.name}
+                        </Text>
+                        <Badge tone={levelBadgeTone(skill.levelLabel)} label={skill.levelLabel} />
+                      </View>
 
-                  {recommended ? (
-                    <ListItem
-                      testID={`skill-course-${skill.id}`}
-                      title={recommended.title}
-                      subtitle={`Курс для развития навыка · ${recommended.durationHours} ч`}
-                      leading={
-                        <BookOpen size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
-                      }
-                      showChevron
-                      bordered={false}
-                      style={{
-                        borderRadius: theme.radii.md,
-                        backgroundColor: theme.colors.surfaceSubtle,
-                      }}
-                      onPress={() => onOpenCourse(recommended.id)}
-                    />
-                  ) : null}
-                </View>
-              </Card>
-            );
-          })}
-        </View>
-      ) : (
-        <View style={{ gap: theme.spacing[12] }} testID="soft-skills-list">
-          <SectionHeading title="Гибкие компетенции" caption={`${softSkills.length}`} />
-          {softSkills.map((skill) => {
-            const recommended = findRecommendedCourse(skill.name, courses);
+                      <Text variant="bodySmall" color="textSecondary">
+                        {skill.description}
+                      </Text>
 
-            return (
-              <Card key={skill.id} padding={16} testID={`soft-skill-${skill.id}`}>
-                <View style={{ gap: theme.spacing[12] }}>
-                  <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                    <Text variant="label" color="textPrimary" style={styles.titleBlock}>
-                      {skill.name}
-                    </Text>
-                    <Badge tone={levelBadgeTone(skill.levelLabel)} label={skill.levelLabel} />
-                  </View>
+                      <ProgressBar
+                        testID={`skill-progress-${skill.id}`}
+                        label="Оценка профиля"
+                        value={skill.score}
+                        showValue
+                      />
 
-                  <Text variant="bodySmall" color="textSecondary">
-                    {skill.description}
-                  </Text>
+                      {recommended ? (
+                        <>
+                          <Divider spacing={4} />
+                          <ListItem
+                            testID={`skill-course-${skill.id}`}
+                            title={recommended.title}
+                            subtitle={`Рекомендуемый практикум · ${recommended.durationHours} ч`}
+                            leading={
+                              <BookOpen
+                                size={18}
+                                color={theme.colors.brandBlue}
+                                strokeWidth={1.5}
+                              />
+                            }
+                            showChevron
+                            bordered={false}
+                            onPress={() => onOpenCourse(recommended.id)}
+                          />
+                        </>
+                      ) : null}
+                    </View>
+                  </Card>
+                );
+              })}
+            </View>
+          )}
+        </AnimatedStaggerItem>
 
-                  <ProgressBar
-                    testID={`skill-progress-${skill.id}`}
-                    label="Оценка профиля"
-                    value={skill.score}
-                    showValue
-                  />
-
-                  {recommended ? (
-                    <ListItem
-                      testID={`skill-course-${skill.id}`}
-                      title={recommended.title}
-                      subtitle={`Рекомендуемый практикум · ${recommended.durationHours} ч`}
-                      leading={
-                        <BookOpen size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
-                      }
-                      showChevron
-                      bordered={false}
-                      style={{
-                        borderRadius: theme.radii.md,
-                        backgroundColor: theme.colors.surfaceSubtle,
-                      }}
-                      onPress={() => onOpenCourse(recommended.id)}
-                    />
-                  ) : null}
-                </View>
-              </Card>
-            );
-          })}
-        </View>
-      )}
-
-      <Button
-        testID="skills-update-diagnostic"
-        label="Обновить профиль в диагностике"
-        variant="secondary"
-        fullWidth
-        onPress={onRetake}
-      />
-    </View>
+        <AnimatedStaggerItem index={3}>
+          <Button
+            testID="skills-update-diagnostic"
+            label="Обновить профиль в диагностике"
+            variant="secondary"
+            fullWidth
+            onPress={onRetake}
+          />
+        </AnimatedStaggerItem>
+      </ScrollView>
+    </AnimatedScreen>
   );
 }
 

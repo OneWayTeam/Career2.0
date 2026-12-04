@@ -67,21 +67,11 @@ export function RegisterRoleScreen(): React.ReactElement {
               <View
                 style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing[12] }}
               >
-                <View
-                  style={[
-                    styles.iconBox,
-                    {
-                      backgroundColor: isSelected
-                        ? theme.colors.primarySubtle
-                        : theme.colors.surfaceSubtle,
-                      borderRadius: theme.radii.md,
-                    },
-                  ]}
-                >
+                <View style={styles.iconColumn}>
                   <option.Icon
-                    size={18}
+                    size={20}
                     color={isSelected ? theme.colors.primary : theme.colors.textSecondary}
-                    strokeWidth={1.5}
+                    strokeWidth={1.6}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -130,10 +120,9 @@ export function RegisterRoleScreen(): React.ReactElement {
 }
 
 const styles = StyleSheet.create({
-  iconBox: {
-    width: 36,
-    height: 36,
+  iconColumn: {
+    width: 24,
+    paddingTop: 2,
     alignItems: 'center',
-    justifyContent: 'center',
   },
 });

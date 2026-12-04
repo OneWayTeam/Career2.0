@@ -9,7 +9,7 @@ import type {
   ProfileUpdateInput,
   StudentRegisterInput,
 } from '@career-nav/shared-validation';
-import { queryClient, repositories } from '@/services/api';
+import { IS_MOCK_MODE, queryClient, repositories, setForceMockMode } from '@/services/api';
 import {
   createSessionForUser,
   getDemoUserForRole,
@@ -63,6 +63,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   async login(input: LoginInput): Promise<Session> {
     set({ isLoading: true });
+    if (!IS_MOCK_MODE) {
+      setForceMockMode(false);
+    }
     try {
       const session = await repositories.auth.login(input);
       const onboardingDone = await resolveStudentOnboardingFlag(session.user);
@@ -86,6 +89,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   async operatorLogin(input: OperatorLoginInput): Promise<Session> {
     set({ isLoading: true });
+    if (!IS_MOCK_MODE) {
+      setForceMockMode(false);
+    }
     try {
       const session = await repositories.auth.operatorLogin(input);
       await Promise.all([
@@ -108,6 +114,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   async register(payload: RegisterPayload): Promise<Session> {
     set({ isLoading: true });
+    if (!IS_MOCK_MODE) {
+      setForceMockMode(false);
+    }
     try {
       let session: Session;
       if (payload.role === 'STUDENT') {
@@ -145,6 +154,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       await repositories.auth.logout();
     } finally {
+      setForceMockMode(false);
       await Promise.all([secureStorage.clearSession(), preferencesStorage.clearNavigationState()]);
       queryClient.clear();
       set({
@@ -166,6 +176,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return null;
     }
 
+    setForceMockMode(true);
     setMockCurrentUser(demoUser.id);
     const session = createSessionForUser(demoUser, demoUser.role === 'PLATFORM_ADMIN');
     const onboardingDone = await resolveStudentOnboardingFlag(demoUser);
@@ -255,6 +266,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       ]);
 
       if (!savedSession) {
+        setForceMockMode(false);
         setMockCurrentUser(null);
         set({
           session: null,
@@ -268,6 +280,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const isExpired = Date.parse(savedSession.expiresAt) <= Date.now();
       if (isExpired) {
         await secureStorage.clearSession();
+        setForceMockMode(false);
         setMockCurrentUser(null);
         set({
           session: null,
@@ -276,6 +289,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           isHydrated: true,
         });
         return;
+      }
+
+      if (savedSession.accessToken.startsWith('mock_access_')) {
+        setForceMockMode(true);
+      } else if (!IS_MOCK_MODE) {
+        setForceMockMode(false);
       }
 
       setMockCurrentUser(savedSession.user.id);

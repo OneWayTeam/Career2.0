@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Compass, GraduationCap, RefreshCw } from 'lucide-react-native';
 import type { Diagnostic, DiagnosticResult, SpecialtyMatch } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
   AppHeader,
   Badge,
   BarChart,
@@ -50,6 +51,14 @@ async function loadResults(): Promise<ResultsData> {
 function shortenAxisLabel(name: string): string {
   const firstWord = name.split(' ')[0] ?? name;
   return firstWord.length > 12 ? `${firstWord.slice(0, 11)}.` : firstWord;
+}
+
+function formatCutoffAsGpa(cutoff: number): string {
+  if (cutoff <= 5) {
+    return cutoff.toFixed(2);
+  }
+  const mapped = Math.min(5, Math.max(3.5, 3.4 + ((cutoff - 170) / 110) * 1.4));
+  return mapped.toFixed(2);
 }
 
 export function DiagnosticResultsScreen({
@@ -172,7 +181,9 @@ function ResultsBody({
   }, [result.recommendedSpecialtyIds, specialtyMatches]);
 
   return (
-    <View style={{ padding: theme.spacing[20], gap: theme.spacing[24] }}>
+    <AnimatedScreen
+      style={{ padding: theme.spacing[20], gap: theme.spacing[24], paddingBottom: 112 }}
+    >
       <Card variant="goal" padding={20} testID="results-summary-card">
         <View style={{ gap: theme.spacing[12] }}>
           <View style={[styles.rowBetween, { gap: theme.spacing[8] }]}>
@@ -248,7 +259,7 @@ function ResultsBody({
                   <View style={[styles.metricItem, { gap: theme.spacing[4] }]}>
                     <GraduationCap size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
                     <Text variant="caption" color="textSecondary" tabular>
-                      Проходной: {specialty.cutoffScoreLastYear}
+                      Проходной аттестата: {formatCutoffAsGpa(specialty.cutoffScoreLastYear)}
                     </Text>
                   </View>
                   <View style={[styles.metricItem, { gap: theme.spacing[4] }]}>
@@ -296,7 +307,7 @@ function ResultsBody({
           onPress={onRetake}
         />
       </View>
-    </View>
+    </AnimatedScreen>
   );
 }
 

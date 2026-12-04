@@ -31,12 +31,14 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedStyle: (factory: () => Record<string, unknown>) => factory(),
     withTiming: <T>(value: T) => value,
     withSpring: <T>(value: T) => value,
+    withDelay: <T>(_delay: number, value: T) => value,
     runOnJS: <T extends (...args: never[]) => unknown>(fn: T) => fn,
     Easing: {
       linear: (t: number) => t,
       ease: (t: number) => t,
       out: (fn: (t: number) => number) => fn,
       cubic: (t: number) => t,
+      bezier: () => (t: number) => t,
     },
   };
 });
@@ -122,3 +124,12 @@ jest.mock('expo-font', () => ({
   isLoaded: () => true,
   loadAsync: jest.fn(async () => undefined),
 }));
+
+jest.mock('expo-blur', () => {
+  const mockReact = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    BlurView: ({ children, ...rest }: { children?: React.ReactNode } & Record<string, unknown>) =>
+      mockReact.createElement(View, rest, children),
+  };
+});

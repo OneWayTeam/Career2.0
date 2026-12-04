@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import {
+  AnimatedScreen,
   AppHeader,
   Avatar,
   Badge,
@@ -43,19 +44,7 @@ interface ParentMoreSummary {
 
 function RowIcon({ Icon }: { Icon: LucideIcon }): React.ReactElement {
   const { theme } = useTheme();
-  return (
-    <View
-      style={[
-        styles.iconBadge,
-        {
-          backgroundColor: theme.colors.surfaceSubtle,
-          borderRadius: theme.radii.md,
-        },
-      ]}
-    >
-      <Icon size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
-    </View>
-  );
+  return <Icon size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />;
 }
 
 export function ParentMoreScreen(): React.ReactElement {
@@ -107,7 +96,7 @@ export function ParentMoreScreen(): React.ReactElement {
 
   return (
     <Screen edges={['top', 'left', 'right']} testID="parent-more-screen">
-      <AppHeader title="Ещё" subtitle="Кабинет родителя · Навигатор ГУАП" />
+      <AppHeader title="Ещё" subtitle="Кабинет родителя · Колледж ГУАП" showLogo />
       <OfflineBanner />
 
       {summaryResource.status === 'loading' ? (
@@ -123,121 +112,131 @@ export function ParentMoreScreen(): React.ReactElement {
       ) : null}
 
       {summaryResource.status === 'ready' ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            padding: theme.spacing[20],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[24],
-          }}
-        >
-          <Card padding={16} testID="parent-more-profile-card">
-            <View style={[styles.profileRow, { gap: theme.spacing[12] }]}>
-              <Avatar uri={user?.avatarUrl} size="md" />
-              <View style={styles.flex}>
-                <Text variant="title" numberOfLines={1}>
-                  {user?.fullName ?? 'Елена Соколова'}
-                </Text>
-                <Text variant="caption" color="textSecondary" numberOfLines={1}>
-                  {user?.email ?? 'elena.sokolova@guap.ru'}
-                </Text>
-                <Text
-                  variant="caption"
-                  color="textSecondary"
-                  tabular
-                  style={{ marginTop: theme.spacing[2] }}
-                >
-                  {`Привязано профилей: ${pluralizeRu(childrenCount, 'ученик', 'ученика', 'учеников')}`}
-                </Text>
+        <AnimatedScreen style={styles.flex}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              padding: theme.spacing[20],
+              paddingBottom: 112,
+              gap: theme.spacing[24],
+            }}
+          >
+            <Card padding={16} testID="parent-more-profile-card">
+              <View style={[styles.profileRow, { gap: theme.spacing[12] }]}>
+                <Avatar uri={user?.avatarUrl} size="md" />
+                <View style={styles.flex}>
+                  <Text variant="title" numberOfLines={1}>
+                    {user?.fullName ?? 'Елена Соколова'}
+                  </Text>
+                  <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                    {user?.email ?? 'elena.sokolova@guap.ru'}
+                  </Text>
+                  <Text
+                    variant="caption"
+                    color="textSecondary"
+                    tabular
+                    style={{ marginTop: theme.spacing[2] }}
+                  >
+                    {`Привязано профилей: ${pluralizeRu(childrenCount, 'ученик', 'ученика', 'учеников')}`}
+                  </Text>
+                </View>
+                <Badge label={user ? ROLE_LABELS[user.role] : ROLE_LABELS.PARENT} tone="brand" />
               </View>
-              <Badge label={user ? ROLE_LABELS[user.role] : ROLE_LABELS.PARENT} tone="brand" />
+            </Card>
+
+            <View>
+              <Text
+                variant="label"
+                color="textSecondary"
+                style={{ marginBottom: theme.spacing[8] }}
+              >
+                Сопровождение поступления в ГУАП
+              </Text>
+              <Card padding={0}>
+                <ListItem
+                  testID="parent-more-reports"
+                  title="Сводные отчёты и рекомендации"
+                  subtitle="Средний балл аттестата, специальности СПО и план поддержки"
+                  leading={<RowIcon Icon={FileText} />}
+                  showChevron
+                  onPress={() => nav.navigate('ParentProgressTab', { screen: 'Reports' })}
+                />
+                <ListItem
+                  testID="parent-more-children"
+                  title="Профили детей и привязка по коду"
+                  subtitle="Переключение между детьми и ввод кода GUAP26"
+                  leading={<RowIcon Icon={Users} />}
+                  showChevron
+                  onPress={() => nav.navigate('ParentHomeTab', { screen: 'Dashboard' })}
+                />
+                <ListItem
+                  testID="parent-more-consents"
+                  title="Согласия 152-ФЗ"
+                  subtitle="Подписание и отзыв согласий законного представителя"
+                  leading={<RowIcon Icon={ShieldCheck} />}
+                  trailing={
+                    pendingConsents > 0 ? (
+                      <Badge label={String(pendingConsents)} tone="warning" />
+                    ) : undefined
+                  }
+                  bordered={false}
+                  showChevron
+                  onPress={() => nav.navigate('ParentConsentsTab', { screen: 'Consents' })}
+                />
+              </Card>
             </View>
-          </Card>
 
-          <View>
-            <Text variant="label" color="textSecondary" style={{ marginBottom: theme.spacing[8] }}>
-              Сопровождение поступления в ГУАП
-            </Text>
-            <Card padding={0}>
-              <ListItem
-                testID="parent-more-reports"
-                title="Сводные отчёты и рекомендации"
-                subtitle="Готовность к проходным баллам, экзамены и план поддержки"
-                leading={<RowIcon Icon={FileText} />}
-                showChevron
-                onPress={() => nav.navigate('ParentProgressTab', { screen: 'Reports' })}
-              />
-              <ListItem
-                testID="parent-more-children"
-                title="Профили детей и привязка по коду"
-                subtitle="Переключение между детьми и ввод кода GUAP26"
-                leading={<RowIcon Icon={Users} />}
-                showChevron
-                onPress={() => nav.navigate('ParentHomeTab', { screen: 'Dashboard' })}
-              />
-              <ListItem
-                testID="parent-more-consents"
-                title="Согласия 152-ФЗ"
-                subtitle="Подписание и отзыв согласий законного представителя"
-                leading={<RowIcon Icon={ShieldCheck} />}
-                trailing={
-                  pendingConsents > 0 ? (
-                    <Badge label={String(pendingConsents)} tone="warning" />
-                  ) : undefined
-                }
-                bordered={false}
-                showChevron
-                onPress={() => nav.navigate('ParentConsentsTab', { screen: 'Consents' })}
+            <View>
+              <Text
+                variant="label"
+                color="textSecondary"
+                style={{ marginBottom: theme.spacing[8] }}
+              >
+                Параметры аккаунта
+              </Text>
+              <Card padding={0}>
+                <ListItem
+                  testID="parent-more-notifications"
+                  title="Уведомления"
+                  subtitle="События приёмной кампании, результаты проб и запросы согласий"
+                  leading={<RowIcon Icon={Bell} />}
+                  trailing={
+                    unreadCount > 0 ? (
+                      <Badge label={String(unreadCount)} tone="raspberry" />
+                    ) : undefined
+                  }
+                  showChevron
+                  onPress={() => nav.navigate('ParentMoreTab', { screen: 'Notifications' })}
+                />
+                <ListItem
+                  testID="parent-more-settings"
+                  title="Настройки"
+                  subtitle="Тема оформления, каналы уведомлений и выход из аккаунта"
+                  leading={<RowIcon Icon={Settings} />}
+                  bordered={false}
+                  showChevron
+                  onPress={() => nav.navigate('ParentMoreTab', { screen: 'Settings' })}
+                />
+              </Card>
+            </View>
+
+            <Card variant="subtle" padding={16} testID="parent-role-switcher-card">
+              <Text variant="label">{ru.auth.demoRoleSwitchTitle}</Text>
+              <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
+                Переключитесь на роль ученика, сотрудника организации или администратора платформы
+              </Text>
+              <Button
+                testID="parent-role-switcher-open"
+                label="Переключить демо-роль"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Repeat size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
+                style={{ marginTop: theme.spacing[12], alignSelf: 'flex-start' }}
+                onPress={() => setRoleSheetOpen(true)}
               />
             </Card>
-          </View>
-
-          <View>
-            <Text variant="label" color="textSecondary" style={{ marginBottom: theme.spacing[8] }}>
-              Параметры аккаунта
-            </Text>
-            <Card padding={0}>
-              <ListItem
-                testID="parent-more-notifications"
-                title="Уведомления"
-                subtitle="События приёмной кампании, результаты проб и запросы согласий"
-                leading={<RowIcon Icon={Bell} />}
-                trailing={
-                  unreadCount > 0 ? (
-                    <Badge label={String(unreadCount)} tone="raspberry" />
-                  ) : undefined
-                }
-                showChevron
-                onPress={() => nav.navigate('ParentMoreTab', { screen: 'Notifications' })}
-              />
-              <ListItem
-                testID="parent-more-settings"
-                title="Настройки"
-                subtitle="Тема оформления, каналы уведомлений и выход из аккаунта"
-                leading={<RowIcon Icon={Settings} />}
-                bordered={false}
-                showChevron
-                onPress={() => nav.navigate('ParentMoreTab', { screen: 'Settings' })}
-              />
-            </Card>
-          </View>
-
-          <Card variant="subtle" padding={16} testID="parent-role-switcher-card">
-            <Text variant="label">{ru.auth.demoRoleSwitchTitle}</Text>
-            <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
-              Переключитесь на роль ученика, сотрудника организации или администратора платформы
-            </Text>
-            <Button
-              testID="parent-role-switcher-open"
-              label="Переключить демо-роль"
-              variant="secondary"
-              size="sm"
-              leftIcon={<Repeat size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
-              style={{ marginTop: theme.spacing[12], alignSelf: 'flex-start' }}
-              onPress={() => setRoleSheetOpen(true)}
-            />
-          </Card>
-        </ScrollView>
+          </ScrollView>
+        </AnimatedScreen>
       ) : null}
 
       <BottomSheet
@@ -281,12 +280,6 @@ const styles = StyleSheet.create({
   profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  iconBadge: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   roleScroll: {
     maxHeight: 400,

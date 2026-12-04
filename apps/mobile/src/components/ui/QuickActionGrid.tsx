@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import type { ThemeColors } from '@career-nav/design-tokens';
 import { useTheme } from '@/theme';
 import { Text } from './Text';
@@ -32,18 +33,24 @@ export interface QuickActionGridProps {
   testID?: string;
 }
 
-function resolveToneColors(colors: ThemeColors, tone: QuickActionTone): { fg: string; bg: string } {
+const SPRING_CONFIG = {
+  damping: 18,
+  stiffness: 320,
+  mass: 0.7,
+};
+
+function resolveToneAccent(colors: ThemeColors, tone: QuickActionTone): string {
   switch (tone) {
     case 'cobalt':
-      return { fg: colors.categoryCobalt, bg: colors.categoryCobaltBg };
+      return colors.categoryCobalt;
     case 'emerald':
-      return { fg: colors.categoryEmerald, bg: colors.categoryEmeraldBg };
+      return colors.categoryEmerald;
     case 'indigo':
-      return { fg: colors.categoryIndigo, bg: colors.categoryIndigoBg };
+      return colors.categoryIndigo;
     case 'amber':
-      return { fg: colors.categoryAmber, bg: colors.categoryAmberBg };
+      return colors.categoryAmber;
     case 'raspberry':
-      return { fg: colors.categoryRaspberry, bg: colors.categoryRaspberryBg };
+      return colors.categoryRaspberry;
   }
 }
 
@@ -60,7 +67,7 @@ function renderActionIcon(
     (typeof icon === 'object' && icon !== null && '$$typeof' in icon)
   ) {
     const IconComponent = icon as QuickActionIconComponent;
-    return <IconComponent size={size} color={color} strokeWidth={1.8} />;
+    return <IconComponent size={size} color={color} strokeWidth={1.75} />;
   }
   return icon;
 }
@@ -73,16 +80,200 @@ function chunkItems<T>(items: readonly T[], size: number): T[][] {
   return rows;
 }
 
+interface QuickActionTileProps {
+  item: QuickActionItem;
+  columns: 2 | 4;
+}
+
+function QuickActionTile({ item, columns }: QuickActionTileProps): React.ReactElement {
+  const { theme, isDark, reduceMotion } = useTheme();
+  const scale = useSharedValue(1);
+  const accent = resolveToneAccent(theme.colors, item.tone);
+  const isDisabled = Boolean(item.disabled);
+  const darkTopHighlight = isDark ? 'rgba(255, 255, 255, 0.10)' : undefined;
+
+  const iconColor = isDisabled ? theme.colors.textDisabled : accent;
+  const iconElement = renderActionIcon(item.icon, iconColor, columns === 2 ? 22 : 21);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePressIn = (): void => {
+    if (isDisabled || reduceMotion) {
+      return;
+    }
+    scale.value = withSpring(0.96, SPRING_CONFIG);
+  };
+
+  const handlePressOut = (): void => {
+    if (isDisabled || reduceMotion) {
+      return;
+    }
+    scale.value = withSpring(1, SPRING_CONFIG);
+  };
+
+  if (columns === 2) {
+    return (
+      <Animated.View style={[styles.tileWrap, animatedStyle]}>
+        <Pressable
+          testID={item.testID}
+          disabled={isDisabled}
+          onPress={isDisabled ? undefined : item.onPress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          accessibilityRole="button"
+          accessibilityLabel={item.accessibilityLabel ?? item.label}
+          accessibilityState={{ disabled: isDisabled }}
+          style={({ pressed }) => [
+            styles.cardTile,
+            {
+              backgroundColor: isDisabled
+                ? theme.colors.surfaceSubtle
+                : pressed
+                  ? theme.colors.secondaryPressed
+                  : theme.colors.surface,
+              borderColor: theme.colors.border,
+              borderTopColor: darkTopHighlight ?? theme.colors.border,
+            },
+            !isDark && !isDisabled && !pressed ? theme.shadows.sm : null,
+          ]}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.iconBare}>{iconElement}</View>
+            {item.badgeText ? (
+              <View
+                style={[
+                  styles.badgeHairline,
+                  {
+                    borderColor: isDisabled ? theme.colors.border : theme.colors.borderStrong,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.badgeDot,
+                    { backgroundColor: isDisabled ? theme.colors.textDisabled : accent },
+                  ]}
+                />
+                <Text
+                  variant="micro"
+                  style={{ color: isDisabled ? theme.colors.textDisabled : accent }}
+                  numberOfLines={1}
+                >
+                  {item.badgeText}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <Text
+            variant="label"
+            color={isDisabled ? 'textDisabled' : 'textPrimary'}
+            numberOfLines={2}
+            style={styles.cardLabel}
+          >
+            {item.label}
+          </Text>
+
+          {item.subtitle ? (
+            <Text
+              variant="caption"
+              color={isDisabled ? 'textDisabled' : 'textSecondary'}
+              numberOfLines={2}
+              style={styles.cardSubtitle}
+            >
+              {item.subtitle}
+            </Text>
+          ) : null}
+
+          <View
+            pointerEvents="none"
+            style={[
+              styles.bottomAccentBar,
+              { backgroundColor: isDisabled ? theme.colors.border : accent },
+            ]}
+          />
+        </Pressable>
+      </Animated.View>
+    );
+  }
+
+  return (
+    <Animated.View style={[styles.tileWrap, animatedStyle]}>
+      <Pressable
+        testID={item.testID}
+        disabled={isDisabled}
+        onPress={isDisabled ? undefined : item.onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        accessibilityRole="button"
+        accessibilityLabel={item.accessibilityLabel ?? item.label}
+        accessibilityState={{ disabled: isDisabled }}
+        style={({ pressed }) => [
+          styles.compactTile,
+          {
+            backgroundColor: isDisabled
+              ? theme.colors.surfaceSubtle
+              : pressed
+                ? theme.colors.secondaryPressed
+                : theme.colors.surface,
+            borderColor: theme.colors.border,
+            borderTopColor: darkTopHighlight ?? theme.colors.border,
+          },
+          !isDark && !isDisabled && !pressed ? theme.shadows.sm : null,
+        ]}
+      >
+        <View style={styles.compactIconWrap}>
+          {iconElement}
+          {item.badgeText ? (
+            <View
+              style={[
+                styles.compactBadge,
+                {
+                  backgroundColor: isDisabled ? theme.colors.textDisabled : accent,
+                  borderColor: theme.colors.surface,
+                },
+              ]}
+            >
+              <Text variant="micro" style={styles.compactBadgeText} numberOfLines={1}>
+                {item.badgeText}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <Text
+          variant="micro"
+          color={isDisabled ? 'textDisabled' : 'textPrimary'}
+          align="center"
+          numberOfLines={2}
+          style={styles.compactLabel}
+        >
+          {item.label}
+        </Text>
+
+        <View
+          pointerEvents="none"
+          style={[
+            styles.compactAccentBar,
+            { backgroundColor: isDisabled ? theme.colors.border : accent },
+          ]}
+        />
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 export function QuickActionGrid({
   items,
   columns = 4,
   style,
   testID,
 }: QuickActionGridProps): React.ReactElement {
-  const { theme, isDark, reduceMotion } = useTheme();
+  const { theme } = useTheme();
   const rows = chunkItems(items, columns);
   const gap = columns === 2 ? theme.spacing[12] : theme.spacing[8];
-  const darkTopHighlight = isDark ? 'rgba(255, 255, 255, 0.10)' : undefined;
 
   return (
     <View testID={testID} style={[styles.grid, { gap }, style]}>
@@ -91,158 +282,9 @@ export function QuickActionGrid({
 
         return (
           <View key={`row-${rowIndex}`} style={[styles.row, { gap }]}>
-            {row.map((item) => {
-              const { fg, bg } = resolveToneColors(theme.colors, item.tone);
-              const isDisabled = Boolean(item.disabled);
-              const iconElement = renderActionIcon(
-                item.icon,
-                isDisabled ? theme.colors.textDisabled : fg,
-                columns === 2 ? 22 : 21,
-              );
-
-              if (columns === 2) {
-                return (
-                  <Pressable
-                    key={item.key}
-                    testID={item.testID}
-                    disabled={isDisabled}
-                    onPress={isDisabled ? undefined : item.onPress}
-                    accessibilityRole="button"
-                    accessibilityLabel={item.accessibilityLabel ?? item.label}
-                    accessibilityState={{ disabled: isDisabled }}
-                    style={({ pressed }) => [
-                      styles.cardTile,
-                      {
-                        backgroundColor: isDisabled
-                          ? theme.colors.surfaceSubtle
-                          : pressed
-                            ? theme.colors.secondaryPressed
-                            : theme.colors.surface,
-                        borderColor: theme.colors.border,
-                        borderTopColor: darkTopHighlight ?? theme.colors.border,
-                        transform: [{ scale: pressed && !isDisabled && !reduceMotion ? 0.97 : 1 }],
-                      },
-                      !isDark && !isDisabled && !pressed ? theme.shadows.sm : null,
-                    ]}
-                  >
-                    <View style={styles.cardHeader}>
-                      <View
-                        style={[
-                          styles.iconTile,
-                          {
-                            backgroundColor: isDisabled ? theme.colors.actionDisabled : bg,
-                          },
-                        ]}
-                      >
-                        {iconElement}
-                      </View>
-                      {item.badgeText ? (
-                        <View
-                          style={[
-                            styles.badgePill,
-                            {
-                              backgroundColor: isDisabled ? theme.colors.actionDisabled : bg,
-                            },
-                          ]}
-                        >
-                          <Text
-                            variant="micro"
-                            style={{ color: isDisabled ? theme.colors.textDisabled : fg }}
-                            numberOfLines={1}
-                          >
-                            {item.badgeText}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-
-                    <Text
-                      variant="label"
-                      color={isDisabled ? 'textDisabled' : 'textPrimary'}
-                      numberOfLines={2}
-                      style={styles.cardLabel}
-                    >
-                      {item.label}
-                    </Text>
-
-                    {item.subtitle ? (
-                      <Text
-                        variant="caption"
-                        color={isDisabled ? 'textDisabled' : 'textSecondary'}
-                        numberOfLines={2}
-                        style={styles.cardSubtitle}
-                      >
-                        {item.subtitle}
-                      </Text>
-                    ) : null}
-                  </Pressable>
-                );
-              }
-
-              return (
-                <Pressable
-                  key={item.key}
-                  testID={item.testID}
-                  disabled={isDisabled}
-                  onPress={isDisabled ? undefined : item.onPress}
-                  accessibilityRole="button"
-                  accessibilityLabel={item.accessibilityLabel ?? item.label}
-                  accessibilityState={{ disabled: isDisabled }}
-                  style={({ pressed }) => [
-                    styles.compactTile,
-                    {
-                      backgroundColor: isDisabled
-                        ? theme.colors.surfaceSubtle
-                        : pressed
-                          ? theme.colors.secondaryPressed
-                          : theme.colors.surface,
-                      borderColor: theme.colors.border,
-                      borderTopColor: darkTopHighlight ?? theme.colors.border,
-                      transform: [{ scale: pressed && !isDisabled && !reduceMotion ? 0.97 : 1 }],
-                    },
-                    !isDark && !isDisabled && !pressed ? theme.shadows.sm : null,
-                  ]}
-                >
-                  <View style={styles.compactIconWrap}>
-                    <View
-                      style={[
-                        styles.iconTile,
-                        {
-                          backgroundColor: isDisabled ? theme.colors.actionDisabled : bg,
-                        },
-                      ]}
-                    >
-                      {iconElement}
-                    </View>
-                    {item.badgeText ? (
-                      <View
-                        style={[
-                          styles.compactBadge,
-                          {
-                            backgroundColor: isDisabled ? theme.colors.textDisabled : fg,
-                            borderColor: theme.colors.surface,
-                          },
-                        ]}
-                      >
-                        <Text variant="micro" style={styles.compactBadgeText} numberOfLines={1}>
-                          {item.badgeText}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-
-                  <Text
-                    variant="micro"
-                    color={isDisabled ? 'textDisabled' : 'textPrimary'}
-                    align="center"
-                    numberOfLines={2}
-                    style={styles.compactLabel}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {row.map((item) => (
+              <QuickActionTile key={item.key} item={item} columns={columns} />
+            ))}
 
             {emptySlots > 0
               ? Array.from({ length: emptySlots }).map((_, idx) => (
@@ -264,35 +306,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     width: '100%',
   },
+  tileWrap: {
+    flex: 1,
+  },
   spacer: {
     flex: 1,
   },
-  iconTile: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
+  iconBare: {
+    width: 28,
+    height: 28,
+    alignItems: 'flex-start',
     justifyContent: 'center',
   },
   compactTile: {
     flex: 1,
-    minHeight: 88,
+    minHeight: 86,
     paddingHorizontal: 6,
-    paddingVertical: 10,
+    paddingTop: 14,
+    paddingBottom: 14,
     borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
   },
   compactIconWrap: {
     position: 'relative',
+    width: 30,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
   },
   compactBadge: {
     position: 'absolute',
-    top: -4,
-    right: -6,
+    top: -6,
+    right: -10,
     minWidth: 18,
     height: 18,
     paddingHorizontal: 5,
@@ -307,25 +356,49 @@ const styles = StyleSheet.create({
     lineHeight: 12,
   },
   compactLabel: {
-    marginTop: 7,
+    marginTop: 8,
+  },
+  compactAccentBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 16,
+    right: 16,
+    height: 3,
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+    opacity: 0.9,
   },
   cardTile: {
     flex: 1,
-    minHeight: 112,
-    padding: 14,
+    minHeight: 108,
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 16,
     borderRadius: 16,
     borderWidth: 1,
     justifyContent: 'flex-start',
+    overflow: 'hidden',
+    position: 'relative',
   },
   cardHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  badgePill: {
+  badgeHairline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 2,
+    borderRadius: 999,
+    borderWidth: 1,
+    backgroundColor: 'transparent',
+  },
+  badgeDot: {
+    width: 5,
+    height: 5,
     borderRadius: 999,
   },
   cardLabel: {
@@ -333,5 +406,15 @@ const styles = StyleSheet.create({
   },
   cardSubtitle: {
     marginTop: 3,
+  },
+  bottomAccentBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 14,
+    width: 28,
+    height: 3,
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+    opacity: 0.92,
   },
 });

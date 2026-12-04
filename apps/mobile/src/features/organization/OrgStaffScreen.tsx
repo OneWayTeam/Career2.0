@@ -3,6 +3,8 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { Link2, Shield, UserCog } from 'lucide-react-native';
 import type { OrgMember, OrgSubRole } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AppHeader,
   Avatar,
   Badge,
   BottomSheet,
@@ -166,153 +168,148 @@ export function OrgStaffScreen(): React.ReactElement {
 
   return (
     <Screen testID="org-staff-screen">
-      <FlatList
-        data={filteredMembers}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{
-          paddingHorizontal: theme.spacing[20],
-          paddingTop: theme.spacing[16],
-          paddingBottom: theme.spacing[40],
-          gap: theme.spacing[12],
-        }}
-        ListHeaderComponent={
-          <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[4] }}>
-            <OrgOfflineBanner />
+      <AppHeader
+        title="Сотрудники и подроли"
+        subtitle="Разграничение прав RBAC в организации"
+        rightAction={<OrgSubRoleHeaderBadge />}
+      />
+      <AnimatedScreen style={{ flex: 1 }}>
+        <FlatList
+          data={filteredMembers}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing[20],
+            paddingTop: theme.spacing[16],
+            paddingBottom: 112,
+            gap: theme.spacing[12],
+          }}
+          ListHeaderComponent={
+            <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[4] }}>
+              <OrgOfflineBanner />
 
-            <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-              <View style={styles.flex}>
-                <Text variant="section" color="textPrimary" accessibilityRole="header">
-                  Сотрудники и подроли
-                </Text>
-                <Text
-                  variant="caption"
-                  color="textSecondary"
-                  style={{ marginTop: theme.spacing[4] }}
-                >
-                  Разграничение прав RBAC по принципу наименьших привилегий
-                </Text>
-              </View>
-              <OrgSubRoleHeaderBadge />
+              <Card variant="subtle" padding={16} testID="org-staff-controls">
+                <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
+                  <Shield size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
+                  <View style={styles.flex}>
+                    <Text variant="label" color="textPrimary">
+                      Приглашение нового сотрудника ГУАП
+                    </Text>
+                    <Text
+                      variant="caption"
+                      color="textSecondary"
+                      style={{ marginTop: theme.spacing[2] }}
+                    >
+                      Одноразовая ссылка действует 7 дней для выбранной подроли
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ marginTop: theme.spacing[12] }}>
+                  <Button
+                    testID="org-staff-invite-btn"
+                    size="sm"
+                    variant="primary"
+                    label="Сгенерировать инвайт-ссылку"
+                    loading={generatingInvite}
+                    leftIcon={
+                      <Link2 size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
+                    }
+                    onPress={() => void handleCreateInvite()}
+                  />
+                </View>
+
+                {inviteInfo ? (
+                  <View
+                    testID="org-staff-invite-result"
+                    style={[
+                      styles.inviteBox,
+                      {
+                        marginTop: theme.spacing[12],
+                        padding: theme.spacing[12],
+                        borderRadius: theme.radii.md,
+                        backgroundColor: theme.colors.surface,
+                        borderColor: theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <Text variant="caption" color="brandBlue" numberOfLines={1}>
+                      {inviteInfo.inviteUrl}
+                    </Text>
+                    <Text
+                      variant="caption"
+                      color="textSecondary"
+                      tabular
+                      style={{ marginTop: theme.spacing[2] }}
+                    >
+                      {`Действует до ${formatShortDate(inviteInfo.expiresAt)}`}
+                    </Text>
+                  </View>
+                ) : null}
+              </Card>
+
+              <SearchInput
+                testID="org-staff-search"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Поиск сотрудника по имени или почте"
+              />
             </View>
-
-            <Card variant="subtle" padding={16} testID="org-staff-controls">
+          }
+          renderItem={({ item }) => (
+            <Card testID={`org-staff-member-${item.id}`} padding={16}>
               <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
-                <Shield size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
+                <Avatar size="sm" accessibilityLabel={item.fullName} />
                 <View style={styles.flex}>
                   <Text variant="label" color="textPrimary">
-                    Приглашение нового сотрудника ГУАП
+                    {item.fullName}
                   </Text>
-                  <Text
-                    variant="caption"
-                    color="textSecondary"
-                    style={{ marginTop: theme.spacing[2] }}
-                  >
-                    Одноразовая ссылка действует 7 дней для выбранной подроли
+                  <Text variant="caption" color="textSecondary">
+                    {item.email}
                   </Text>
                 </View>
+                <Badge
+                  label={item.status === 'ACTIVE' ? 'Активен' : 'Приглашён'}
+                  tone={item.status === 'ACTIVE' ? 'success' : 'warning'}
+                />
+              </View>
+
+              <View
+                style={[styles.rolesWrap, { marginTop: theme.spacing[12], gap: theme.spacing[8] }]}
+              >
+                {item.subRoles.map((roleKey) => (
+                  <Badge
+                    key={roleKey}
+                    label={ORG_SUBROLE_META[roleKey].shortLabel}
+                    tone={ORG_SUBROLE_META[roleKey].tone}
+                  />
+                ))}
               </View>
 
               <View style={{ marginTop: theme.spacing[12] }}>
                 <Button
-                  testID="org-staff-invite-btn"
+                  testID={`org-staff-edit-${item.id}`}
                   size="sm"
-                  variant="primary"
-                  label="Сгенерировать инвайт-ссылку"
-                  loading={generatingInvite}
-                  leftIcon={<Link2 size={16} color={theme.colors.textInverse} strokeWidth={1.5} />}
-                  onPress={() => void handleCreateInvite()}
+                  variant="secondary"
+                  label="Настроить подроли"
+                  leftIcon={
+                    <UserCog size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
+                  }
+                  onPress={() => handleOpenRoleEditor(item)}
                 />
               </View>
-
-              {inviteInfo ? (
-                <View
-                  testID="org-staff-invite-result"
-                  style={[
-                    styles.inviteBox,
-                    {
-                      marginTop: theme.spacing[12],
-                      padding: theme.spacing[12],
-                      borderRadius: theme.radii.md,
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  <Text variant="caption" color="brandBlue" numberOfLines={1}>
-                    {inviteInfo.inviteUrl}
-                  </Text>
-                  <Text
-                    variant="caption"
-                    color="textSecondary"
-                    tabular
-                    style={{ marginTop: theme.spacing[2] }}
-                  >
-                    {`Действует до ${formatShortDate(inviteInfo.expiresAt)}`}
-                  </Text>
-                </View>
-              ) : null}
             </Card>
-
-            <SearchInput
-              testID="org-staff-search"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Поиск сотрудника по имени или почте"
+          )}
+          ListEmptyComponent={
+            <EmptyState
+              testID="org-staff-empty"
+              title="Сотрудники не найдены"
+              description="Очистите строку поиска, чтобы отобразить весь штат организации"
+              actionLabel="Сбросить поиск"
+              onAction={() => setSearchQuery('')}
             />
-          </View>
-        }
-        renderItem={({ item }) => (
-          <Card testID={`org-staff-member-${item.id}`} padding={16}>
-            <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
-              <Avatar size="sm" accessibilityLabel={item.fullName} />
-              <View style={styles.flex}>
-                <Text variant="label" color="textPrimary">
-                  {item.fullName}
-                </Text>
-                <Text variant="caption" color="textSecondary">
-                  {item.email}
-                </Text>
-              </View>
-              <Badge
-                label={item.status === 'ACTIVE' ? 'Активен' : 'Приглашён'}
-                tone={item.status === 'ACTIVE' ? 'success' : 'warning'}
-              />
-            </View>
-
-            <View
-              style={[styles.rolesWrap, { marginTop: theme.spacing[12], gap: theme.spacing[8] }]}
-            >
-              {item.subRoles.map((roleKey) => (
-                <Badge
-                  key={roleKey}
-                  label={ORG_SUBROLE_META[roleKey].shortLabel}
-                  tone={ORG_SUBROLE_META[roleKey].tone}
-                />
-              ))}
-            </View>
-
-            <View style={{ marginTop: theme.spacing[12] }}>
-              <Button
-                testID={`org-staff-edit-${item.id}`}
-                size="sm"
-                variant="secondary"
-                label="Настроить подроли"
-                leftIcon={<UserCog size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
-                onPress={() => handleOpenRoleEditor(item)}
-              />
-            </View>
-          </Card>
-        )}
-        ListEmptyComponent={
-          <EmptyState
-            testID="org-staff-empty"
-            title="Сотрудники не найдены"
-            description="Очистите строку поиска, чтобы отобразить весь штат организации"
-            actionLabel="Сбросить поиск"
-            onAction={() => setSearchQuery('')}
-          />
-        }
-      />
+          }
+        />
+      </AnimatedScreen>
 
       <BottomSheet
         testID="org-staff-role-sheet"

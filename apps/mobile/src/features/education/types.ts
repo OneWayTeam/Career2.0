@@ -6,8 +6,7 @@ import type { HubSwitcherItem } from '@/components/ui';
 export type EducationHubKey = 'Trials' | 'Courses' | 'Diagnostics' | 'Skills';
 
 export const EDUCATION_HUB_ITEMS: readonly HubSwitcherItem<EducationHubKey>[] = [
-  { key: 'Trials', label: 'Профпробы' },
-  { key: 'Courses', label: 'Курсы' },
+  { key: 'Trials', label: 'Онлайн-профпробы' },
   { key: 'Diagnostics', label: 'Диагностика' },
   { key: 'Skills', label: 'Навыки' },
 ];

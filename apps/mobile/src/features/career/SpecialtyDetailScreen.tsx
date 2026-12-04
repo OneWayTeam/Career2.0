@@ -11,6 +11,7 @@ import {
 } from 'lucide-react-native';
 import type { Specialty, SpecialtyMatch } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
   AppHeader,
   Badge,
   Button,
@@ -29,7 +30,12 @@ import type { StudentCatalogScreenProps } from '@/navigation';
 import { normalizeError, repositories } from '@/services/api';
 import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
-import { formatRubles, getSpecialtyEnrichment } from './careerData';
+import {
+  formatRubles,
+  getSpecialtyEnrichment,
+  resolveCollegeBudgetGpa,
+  resolveCollegePaidGpa,
+} from './careerData';
 import { useCareerStore } from './careerStore';
 import { useSafeNavigation, useSafeRouteParams, useSafeToast } from './navigationHelpers';
 
@@ -139,12 +145,31 @@ export function SpecialtyDetailScreen({
   }
 
   const enrichment = getSpecialtyEnrichment(specialty);
-  const levelLabel =
-    specialty.level === 'VO_BACHELOR'
-      ? 'Бакалавриат'
-      : specialty.level === 'VO_SPECIALIST'
-        ? 'Специалитет'
-        : 'СПО';
+  const budgetGpa = resolveCollegeBudgetGpa(specialty);
+  const paidGpa = resolveCollegePaidGpa(specialty);
+  const levelLabel = specialty.level === 'SPO' ? 'Колледж ГУАП (СПО)' : 'Программа ГУАП';
+  const admissionConditions =
+    specialty.level === 'SPO'
+      ? [
+          {
+            title: 'Конкурс аттестатов (средний балл 3.00–5.00)',
+            subtitle: 'Приём на базе 9 и 11 классов без результатов экзаменов',
+          },
+          {
+            title: 'Аттестат с отличием и профильное портфолио',
+            subtitle: 'Преимущественное право при равенстве среднего балла',
+          },
+        ]
+      : [
+          {
+            title: 'Конкурс по среднему баллу аттестата (3.00–5.00)',
+            subtitle: 'Траектория через Колледж ГУАП (СПО) с последующим переходом',
+          },
+          {
+            title: 'Профильная профпроба и портфолио ГУАП',
+            subtitle: 'Учитывается при равном конкурсном балле',
+          },
+        ];
 
   return (
     <Screen scroll padded testID="specialty-detail-screen">
@@ -170,7 +195,9 @@ export function SpecialtyDetailScreen({
         }
       />
 
-      <View style={{ paddingTop: theme.spacing[20], gap: theme.spacing[24] }}>
+      <AnimatedScreen
+        style={{ paddingTop: theme.spacing[20], gap: theme.spacing[24], paddingBottom: 112 }}
+      >
         <Card variant="goal" padding={20}>
           <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
             <Badge label={specialty.code} tone="brand" />
@@ -228,21 +255,21 @@ export function SpecialtyDetailScreen({
 
         <View style={{ gap: theme.spacing[12] }}>
           <Text variant="title" color="textPrimary">
-            Проходные баллы и места
+            Проходной балл аттестата и места
           </Text>
 
           <View style={[styles.statsGrid, { gap: theme.spacing[12] }]}>
             <StatTile
-              label="Бюджет (ориентир)"
-              value={`${specialty.cutoffScoreLastYear} б.`}
+              label="Бюджет (аттестат)"
+              value={budgetGpa.toFixed(2)}
               delta={`${specialty.budgetPlaces} бюджетных мест`}
               deltaTone="success"
               style={styles.statHalf}
               testID="specialty-budget-tile"
             />
             <StatTile
-              label="Контракт (ориентир)"
-              value={`${enrichment.contractCutoffScore} б.`}
+              label="Контракт (аттестат)"
+              value={paidGpa.toFixed(2)}
               delta={`${enrichment.contractPlaces} мест • ${formatRubles(enrichment.tuitionPerYearRub)}/год`}
               deltaTone="neutral"
               style={styles.statHalf}
@@ -253,7 +280,7 @@ export function SpecialtyDetailScreen({
           <Button
             variant="ghost"
             size="sm"
-            label="Посмотреть динамику проходных баллов 2023–2026"
+            label="Посмотреть динамику баллов аттестата 2023–2026"
             leftIcon={<TrendingUp size={16} color={theme.colors.textLink} strokeWidth={1.5} />}
             onPress={() => nav.navigate('AdmissionAnalytics', { specialtyId: specialty.id })}
             testID="specialty-open-analytics-btn"
@@ -262,17 +289,17 @@ export function SpecialtyDetailScreen({
 
         <View style={{ gap: theme.spacing[12] }}>
           <Text variant="title" color="textPrimary">
-            Вступительные испытания ЕГЭ
+            Условия приёма в Колледж ГУАП
           </Text>
 
           <Card variant="surface" padding={0} style={styles.overflowHidden}>
-            {specialty.requiredExams.map((exam, idx) => (
+            {admissionConditions.map((cond, idx) => (
               <ListItem
-                key={exam}
-                title={exam}
-                subtitle={idx === 1 ? 'Предмет по выбору абитуриента' : 'Обязательный экзамен'}
+                key={cond.title}
+                title={cond.title}
+                subtitle={cond.subtitle}
                 leading={<BookOpen size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />}
-                bordered={idx < specialty.requiredExams.length - 1}
+                bordered={idx < admissionConditions.length - 1}
               />
             ))}
           </Card>
@@ -356,7 +383,7 @@ export function SpecialtyDetailScreen({
             ))}
           </Card>
         </View>
-      </View>
+      </AnimatedScreen>
     </Screen>
   );
 }

@@ -1,13 +1,33 @@
 import React, { useId } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  View,
+  type ImageSourcePropType,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '@/theme';
+import heroCampusImage from '../../../assets/images/hero-campus.jpg';
+import heroCollegeImage from '../../../assets/images/hero-college.jpg';
+import heroDiagnosticsImage from '../../../assets/images/hero-diagnostics.jpg';
+import heroTrialsImage from '../../../assets/images/hero-trials.jpg';
 import { Text } from './Text';
+
+export const HERO_IMAGES = {
+  campus: heroCampusImage,
+  college: heroCollegeImage,
+  trials: heroTrialsImage,
+  diagnostics: heroDiagnosticsImage,
+} as const satisfies Record<string, ImageSourcePropType>;
 
 export type HeroBannerTone = 'cobalt' | 'emerald' | 'indigo' | 'navy';
 
 export interface HeroBannerProps {
   tone?: HeroBannerTone;
+  backgroundImage?: ImageSourcePropType;
   eyebrow?: string;
   badge?: string;
   title: string;
@@ -32,6 +52,7 @@ const HERO_ACCENT_GLOW: Record<HeroBannerTone, { primary: string; secondary: str
 
 export function HeroBanner({
   tone = 'cobalt',
+  backgroundImage,
   eyebrow,
   badge,
   title,
@@ -46,9 +67,10 @@ export function HeroBanner({
   style,
   testID,
 }: HeroBannerProps): React.ReactElement {
-  const { theme, reduceMotion } = useTheme();
+  const { theme, isDark, reduceMotion } = useTheme();
   const rawId = useId();
   const id = `hero_${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const hasPhoto = Boolean(backgroundImage);
 
   const resolveGradientStops = (): { start: string; end: string } => {
     switch (tone) {
@@ -68,52 +90,79 @@ export function HeroBanner({
 
   const innerContent = (
     <>
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Svg width="100%" height="100%" viewBox="0 0 360 220" preserveAspectRatio="none">
-          <Defs>
-            <LinearGradient id={`${id}_bg`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <Stop offset="0%" stopColor={start} stopOpacity="1" />
-              <Stop offset="100%" stopColor={end} stopOpacity="1" />
-            </LinearGradient>
-            <RadialGradient id={`${id}_orb1`} cx="82%" cy="18%" r="54%">
-              <Stop offset="0%" stopColor={glow.primary} stopOpacity="0.34" />
-              <Stop offset="55%" stopColor={glow.primary} stopOpacity="0.1" />
-              <Stop offset="100%" stopColor={glow.primary} stopOpacity="0" />
-            </RadialGradient>
-            <RadialGradient id={`${id}_orb2`} cx="12%" cy="94%" r="48%">
-              <Stop offset="0%" stopColor={glow.secondary} stopOpacity="0.24" />
-              <Stop offset="100%" stopColor={glow.secondary} stopOpacity="0" />
-            </RadialGradient>
-          </Defs>
+      {backgroundImage ? (
+        <View pointerEvents="none" style={styles.bgBleed}>
+          <Image source={backgroundImage} resizeMode="cover" style={styles.bgImage} />
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox="0 0 360 220"
+            preserveAspectRatio="none"
+            style={StyleSheet.absoluteFill}
+          >
+            <Defs>
+              <LinearGradient id={`${id}_photo_scrim`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <Stop offset="0%" stopColor={end} stopOpacity="0.72" />
+                <Stop offset="52%" stopColor={start} stopOpacity="0.42" />
+                <Stop offset="100%" stopColor="#070D1A" stopOpacity="0.68" />
+              </LinearGradient>
+              <LinearGradient id={`${id}_photo_bottom`} x1="0%" y1="0%" x2="0%" y2="100%">
+                <Stop offset="0%" stopColor="#070D1A" stopOpacity="0.10" />
+                <Stop offset="100%" stopColor="#070D1A" stopOpacity="0.50" />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="360" height="220" fill={`url(#${id}_photo_scrim)`} />
+            <Rect x="0" y="0" width="360" height="220" fill={`url(#${id}_photo_bottom)`} />
+          </Svg>
+        </View>
+      ) : (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Svg width="100%" height="100%" viewBox="0 0 360 220" preserveAspectRatio="none">
+            <Defs>
+              <LinearGradient id={`${id}_bg`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <Stop offset="0%" stopColor={start} stopOpacity="1" />
+                <Stop offset="100%" stopColor={end} stopOpacity="1" />
+              </LinearGradient>
+              <RadialGradient id={`${id}_orb1`} cx="82%" cy="18%" r="54%">
+                <Stop offset="0%" stopColor={glow.primary} stopOpacity="0.34" />
+                <Stop offset="55%" stopColor={glow.primary} stopOpacity="0.1" />
+                <Stop offset="100%" stopColor={glow.primary} stopOpacity="0" />
+              </RadialGradient>
+              <RadialGradient id={`${id}_orb2`} cx="12%" cy="94%" r="48%">
+                <Stop offset="0%" stopColor={glow.secondary} stopOpacity="0.24" />
+                <Stop offset="100%" stopColor={glow.secondary} stopOpacity="0" />
+              </RadialGradient>
+            </Defs>
 
-          <Rect x="0" y="0" width="360" height="220" fill={`url(#${id}_bg)`} />
-          <Rect x="0" y="0" width="360" height="220" fill={`url(#${id}_orb1)`} />
-          <Rect x="0" y="0" width="360" height="220" fill={`url(#${id}_orb2)`} />
+            <Rect x="0" y="0" width="360" height="220" fill={`url(#${id}_bg)`} />
+            <Rect x="0" y="0" width="360" height="220" fill={`url(#${id}_orb1)`} />
+            <Rect x="0" y="0" width="360" height="220" fill={`url(#${id}_orb2)`} />
 
-          {/* Subtle frosted architectural ring accent */}
-          <Circle
-            cx="316"
-            cy="34"
-            r="92"
-            fill="none"
-            stroke="#FFFFFF"
-            strokeOpacity="0.09"
-            strokeWidth="1.2"
-          />
-          <Circle
-            cx="316"
-            cy="34"
-            r="58"
-            fill="none"
-            stroke="#FFFFFF"
-            strokeOpacity="0.07"
-            strokeWidth="1"
-          />
-        </Svg>
-      </View>
+            {/* Subtle frosted architectural ring accent */}
+            <Circle
+              cx="316"
+              cy="34"
+              r="92"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeOpacity="0.09"
+              strokeWidth="1.2"
+            />
+            <Circle
+              cx="316"
+              cy="34"
+              r="58"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeOpacity="0.07"
+              strokeWidth="1"
+            />
+          </Svg>
+        </View>
+      )}
 
-      {/* Top specular hairline */}
-      <View pointerEvents="none" style={styles.topSheen} />
+      {/* Subtle top hairline only for non-photo gradient banners */}
+      {!hasPhoto ? <View pointerEvents="none" style={styles.topSheen} /> : null}
 
       <View style={styles.content}>
         {eyebrow || badge ? (
@@ -167,6 +216,17 @@ export function HeroBanner({
     </>
   );
 
+  const containerBorderStyle: ViewStyle = hasPhoto
+    ? {
+        borderWidth: 0,
+        backgroundColor: '#070D1A',
+      }
+    : {
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
+        backgroundColor: end,
+      };
+
   if (onPress) {
     return (
       <Pressable
@@ -176,6 +236,7 @@ export function HeroBanner({
         accessibilityLabel={accessibilityLabel ?? title}
         style={({ pressed }) => [
           styles.container,
+          containerBorderStyle,
           pressed && !reduceMotion ? { transform: [{ scale: 0.985 }] } : null,
           pressed ? { opacity: 0.96 } : null,
           style,
@@ -187,7 +248,7 @@ export function HeroBanner({
   }
 
   return (
-    <View testID={testID} style={[styles.container, style]}>
+    <View testID={testID} style={[styles.container, containerBorderStyle, style]}>
       {innerContent}
     </View>
   );
@@ -199,16 +260,25 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     overflow: 'hidden',
     position: 'relative',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  bgBleed: {
+    position: 'absolute',
+    top: -1,
+    bottom: -1,
+    left: -1,
+    right: -1,
+  },
+  bgImage: {
+    width: '100%',
+    height: '100%',
   },
   topSheen: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.24)',
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
   },
   content: {
     padding: 20,
@@ -223,16 +293,16 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   eyebrowText: {
-    color: 'rgba(255, 255, 255, 0.82)',
+    color: 'rgba(255, 255, 255, 0.88)',
     flexShrink: 1,
   },
   badgePill: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: 'rgba(10, 16, 30, 0.38)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+    borderColor: 'rgba(255, 255, 255, 0.28)',
   },
   badgeText: {
     color: '#FFFFFF',
@@ -250,7 +320,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   subtitleText: {
-    color: 'rgba(255, 255, 255, 0.82)',
+    color: 'rgba(255, 255, 255, 0.88)',
     marginTop: 6,
   },
   metricBlock: {
@@ -264,7 +334,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   metricLabel: {
-    color: 'rgba(255, 255, 255, 0.82)',
+    color: 'rgba(255, 255, 255, 0.86)',
   },
   artworkSlot: {
     alignItems: 'center',

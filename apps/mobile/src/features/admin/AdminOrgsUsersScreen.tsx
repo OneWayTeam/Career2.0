@@ -8,6 +8,8 @@ import type {
   UserRole,
 } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AppHeader,
   Avatar,
   Badge,
   BottomSheet,
@@ -260,15 +262,6 @@ export function AdminOrgsUsersScreen(): React.ReactElement {
     <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[4] }}>
       <AdminOfflineBanner />
 
-      <View style={{ gap: theme.spacing[4] }}>
-        <Text variant="section" color="textPrimary" accessibilityRole="header">
-          Организации и пользователи
-        </Text>
-        <Text variant="caption" color="textSecondary">
-          Оперативная верификация контрагентов ГУАП и просмотр ролей
-        </Text>
-      </View>
-
       <SegmentedTabs
         testID="admin-orgs-users-tabs"
         options={TAB_OPTIONS}
@@ -307,177 +300,188 @@ export function AdminOrgsUsersScreen(): React.ReactElement {
 
   return (
     <Screen testID="admin-orgs-users-screen">
-      {activeTab === 'orgs' ? (
-        <FlatList
-          data={filteredOrgs}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{
-            paddingHorizontal: theme.spacing[20],
-            paddingTop: theme.spacing[16],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[12],
-          }}
-          ListHeaderComponent={headerElement}
-          renderItem={({ item }) => {
-            const statusMeta = resolveOrgStatusMeta(item.verificationStatus);
-            const isApproved = item.verificationStatus === 'APPROVED';
+      <AppHeader
+        title="Организации и пользователи"
+        subtitle="Верификация контрагентов ГУАП и ролей"
+      />
+      <AnimatedScreen style={{ flex: 1 }}>
+        {activeTab === 'orgs' ? (
+          <FlatList
+            data={filteredOrgs}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{
+              paddingHorizontal: theme.spacing[20],
+              paddingTop: theme.spacing[16],
+              paddingBottom: 112,
+              gap: theme.spacing[12],
+            }}
+            ListHeaderComponent={headerElement}
+            renderItem={({ item }) => {
+              const statusMeta = resolveOrgStatusMeta(item.verificationStatus);
+              const isApproved = item.verificationStatus === 'APPROVED';
 
-            return (
-              <Card testID={`admin-org-card-${item.id}`} padding={16}>
-                <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                  <View style={[styles.inlineRow, { gap: theme.spacing[8], flex: 1 }]}>
-                    <Building2 size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
-                    <Text variant="title" color="textPrimary" numberOfLines={1} style={styles.flex}>
-                      {item.shortName}
-                    </Text>
+              return (
+                <Card testID={`admin-org-card-${item.id}`} padding={16}>
+                  <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                    <View style={[styles.inlineRow, { gap: theme.spacing[8], flex: 1 }]}>
+                      <Building2 size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
+                      <Text
+                        variant="title"
+                        color="textPrimary"
+                        numberOfLines={1}
+                        style={styles.flex}
+                      >
+                        {item.shortName}
+                      </Text>
+                    </View>
+                    <Badge
+                      testID={`admin-org-status-${item.id}`}
+                      label={statusMeta.label}
+                      tone={statusMeta.tone}
+                      showDot
+                    />
                   </View>
-                  <Badge
-                    testID={`admin-org-status-${item.id}`}
-                    label={statusMeta.label}
-                    tone={statusMeta.tone}
-                    showDot
-                  />
-                </View>
 
-                <Text
-                  variant="bodySmall"
-                  color="textSecondary"
-                  numberOfLines={2}
-                  style={{ marginTop: theme.spacing[4] }}
-                >
-                  {item.fullName}
-                </Text>
+                  <Text
+                    variant="bodySmall"
+                    color="textSecondary"
+                    numberOfLines={2}
+                    style={{ marginTop: theme.spacing[4] }}
+                  >
+                    {item.fullName}
+                  </Text>
 
-                <Text
-                  variant="caption"
-                  color="textSecondary"
-                  tabular
-                  style={{ marginTop: theme.spacing[8] }}
-                >
-                  {`${item.city} • ИНН ${item.inn}`}
-                </Text>
+                  <Text
+                    variant="caption"
+                    color="textSecondary"
+                    tabular
+                    style={{ marginTop: theme.spacing[8] }}
+                  >
+                    {`${item.city} • ИНН ${item.inn}`}
+                  </Text>
 
-                {item.rejectionReason ? (
+                  {item.rejectionReason ? (
+                    <View
+                      style={[
+                        styles.inlineRow,
+                        { marginTop: theme.spacing[8], gap: theme.spacing[4] },
+                      ]}
+                    >
+                      <ShieldAlert size={16} color={theme.colors.error} strokeWidth={1.5} />
+                      <Text variant="caption" color="error" style={styles.flex}>
+                        {item.rejectionReason}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  <View
+                    style={[
+                      styles.actionsRow,
+                      { marginTop: theme.spacing[16], gap: theme.spacing[8] },
+                    ]}
+                  >
+                    {!isApproved ? (
+                      <Button
+                        testID={`admin-org-approve-${item.id}`}
+                        size="sm"
+                        variant="primary"
+                        label="Подтвердить"
+                        loading={updatingOrgId === item.id}
+                        leftIcon={
+                          <Check size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
+                        }
+                        onPress={() => void applyOrgDecision(item.id, 'APPROVED')}
+                        style={styles.flex}
+                      />
+                    ) : null}
+                    <Button
+                      testID={`admin-org-reject-${item.id}`}
+                      size="sm"
+                      variant="secondary"
+                      label={isApproved ? 'Отозвать статус' : 'Отклонить'}
+                      loading={updatingOrgId === item.id}
+                      leftIcon={<X size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
+                      onPress={() => {
+                        setRejectTarget(item);
+                        setRejectError(null);
+                      }}
+                      style={styles.flex}
+                    />
+                  </View>
+                </Card>
+              );
+            }}
+            ListEmptyComponent={
+              <EmptyState
+                testID="admin-orgs-empty"
+                title="Организации не найдены"
+                description="Сбросьте фильтр статуса или поисковый запрос"
+                actionLabel="Показать все организации"
+                onAction={() => {
+                  setSearchQuery('');
+                  setOrgFilter('ALL');
+                }}
+              />
+            }
+          />
+        ) : (
+          <FlatList
+            data={filteredUsers}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{
+              paddingHorizontal: theme.spacing[20],
+              paddingTop: theme.spacing[16],
+              paddingBottom: 112,
+              gap: theme.spacing[12],
+            }}
+            ListHeaderComponent={headerElement}
+            renderItem={({ item }) => {
+              const roleMeta = resolveUserRoleLabel(item.role);
+              return (
+                <Card testID={`admin-user-card-${item.id}`} padding={16}>
+                  <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
+                    <Avatar size="sm" accessibilityLabel={item.fullName} />
+                    <View style={styles.flex}>
+                      <Text variant="label" color="textPrimary">
+                        {item.fullName}
+                      </Text>
+                      <Text variant="caption" color="textSecondary">
+                        {item.email}
+                      </Text>
+                    </View>
+                    <Badge label={roleMeta.label} tone={roleMeta.tone} />
+                  </View>
+
                   <View
                     style={[
                       styles.inlineRow,
-                      { marginTop: theme.spacing[8], gap: theme.spacing[4] },
+                      { marginTop: theme.spacing[12], gap: theme.spacing[8] },
                     ]}
                   >
-                    <ShieldAlert size={16} color={theme.colors.error} strokeWidth={1.5} />
-                    <Text variant="caption" color="error" style={styles.flex}>
-                      {item.rejectionReason}
-                    </Text>
-                  </View>
-                ) : null}
-
-                <View
-                  style={[
-                    styles.actionsRow,
-                    { marginTop: theme.spacing[16], gap: theme.spacing[8] },
-                  ]}
-                >
-                  {!isApproved ? (
-                    <Button
-                      testID={`admin-org-approve-${item.id}`}
-                      size="sm"
-                      variant="primary"
-                      label="Подтвердить"
-                      loading={updatingOrgId === item.id}
-                      leftIcon={
-                        <Check size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
-                      }
-                      onPress={() => void applyOrgDecision(item.id, 'APPROVED')}
-                      style={styles.flex}
+                    <Badge
+                      label={item.emailVerified ? 'Почта подтверждена' : 'Ожидает подтверждения'}
+                      tone={item.emailVerified ? 'success' : 'warning'}
                     />
-                  ) : null}
-                  <Button
-                    testID={`admin-org-reject-${item.id}`}
-                    size="sm"
-                    variant="secondary"
-                    label={isApproved ? 'Отозвать статус' : 'Отклонить'}
-                    loading={updatingOrgId === item.id}
-                    leftIcon={<X size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />}
-                    onPress={() => {
-                      setRejectTarget(item);
-                      setRejectError(null);
-                    }}
-                    style={styles.flex}
-                  />
-                </View>
-              </Card>
-            );
-          }}
-          ListEmptyComponent={
-            <EmptyState
-              testID="admin-orgs-empty"
-              title="Организации не найдены"
-              description="Сбросьте фильтр статуса или поисковый запрос"
-              actionLabel="Показать все организации"
-              onAction={() => {
-                setSearchQuery('');
-                setOrgFilter('ALL');
-              }}
-            />
-          }
-        />
-      ) : (
-        <FlatList
-          data={filteredUsers}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{
-            paddingHorizontal: theme.spacing[20],
-            paddingTop: theme.spacing[16],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[12],
-          }}
-          ListHeaderComponent={headerElement}
-          renderItem={({ item }) => {
-            const roleMeta = resolveUserRoleLabel(item.role);
-            return (
-              <Card testID={`admin-user-card-${item.id}`} padding={16}>
-                <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
-                  <Avatar size="sm" accessibilityLabel={item.fullName} />
-                  <View style={styles.flex}>
-                    <Text variant="label" color="textPrimary">
-                      {item.fullName}
-                    </Text>
-                    <Text variant="caption" color="textSecondary">
-                      {item.email}
-                    </Text>
+                    {item.mfaEnabled ? <Badge label="2FA включена" tone="info" /> : null}
                   </View>
-                  <Badge label={roleMeta.label} tone={roleMeta.tone} />
-                </View>
-
-                <View
-                  style={[
-                    styles.inlineRow,
-                    { marginTop: theme.spacing[12], gap: theme.spacing[8] },
-                  ]}
-                >
-                  <Badge
-                    label={item.emailVerified ? 'Почта подтверждена' : 'Ожидает подтверждения'}
-                    tone={item.emailVerified ? 'success' : 'warning'}
-                  />
-                  {item.mfaEnabled ? <Badge label="2FA включена" tone="info" /> : null}
-                </View>
-              </Card>
-            );
-          }}
-          ListEmptyComponent={
-            <EmptyState
-              testID="admin-users-empty"
-              title="Пользователи не найдены"
-              description="Измените выбранную роль или очистите строку поиска"
-              actionLabel="Сбросить фильтры"
-              onAction={() => {
-                setSearchQuery('');
-                setRoleFilter('ALL');
-              }}
-            />
-          }
-        />
-      )}
+                </Card>
+              );
+            }}
+            ListEmptyComponent={
+              <EmptyState
+                testID="admin-users-empty"
+                title="Пользователи не найдены"
+                description="Измените выбранную роль или очистите строку поиска"
+                actionLabel="Сбросить фильтры"
+                onAction={() => {
+                  setSearchQuery('');
+                  setRoleFilter('ALL');
+                }}
+              />
+            }
+          />
+        )}
+      </AnimatedScreen>
 
       <BottomSheet
         testID="admin-org-reject-sheet"

@@ -3,6 +3,8 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { ClipboardCheck, FileText, MessageSquare } from 'lucide-react-native';
 import type { AssignmentSubmission, SubmissionStatus } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AppHeader,
   Badge,
   BottomSheet,
   Button,
@@ -159,133 +161,131 @@ export function OrgReviewsScreen(): React.ReactElement {
 
   return (
     <Screen testID="org-reviews-screen">
-      <FlatList
-        data={filteredSubmissions}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{
-          paddingHorizontal: theme.spacing[20],
-          paddingTop: theme.spacing[16],
-          paddingBottom: theme.spacing[40],
-          gap: theme.spacing[12],
-        }}
-        ListHeaderComponent={
-          <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[4] }}>
-            <OrgOfflineBanner />
+      <AppHeader
+        title="Проверка работ"
+        subtitle="Практические задания профпроб и апелляции"
+        rightAction={<OrgSubRoleHeaderBadge />}
+      />
+      <AnimatedScreen style={{ flex: 1 }}>
+        <FlatList
+          data={filteredSubmissions}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing[20],
+            paddingTop: theme.spacing[16],
+            paddingBottom: 112,
+            gap: theme.spacing[12],
+          }}
+          ListHeaderComponent={
+            <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[4] }}>
+              <OrgOfflineBanner />
 
-            <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-              <View style={styles.flex}>
-                <Text variant="section" color="textPrimary" accessibilityRole="header">
-                  Проверка работ
+              <FilterChips
+                testID="org-reviews-filter"
+                options={filterOptions}
+                selected={[queueFilter]}
+                onToggle={(next) => setQueueFilter(next)}
+              />
+
+              <SearchInput
+                testID="org-reviews-search"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Поиск по ученику или заданию"
+              />
+            </View>
+          }
+          renderItem={({ item }) => {
+            const badge = getStatusBadgeMeta(item.status);
+            const assignmentTitle =
+              assignmentTitles[item.assignmentId] ?? 'Практическое задание профпробы';
+
+            return (
+              <Card testID={`org-review-card-${item.id}`} padding={16}>
+                <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                  <Badge label={badge.label} tone={badge.tone} showDot />
+                  <Text variant="caption" color="textSecondary" tabular>
+                    {`Попытка №${item.attemptNumber} • ${formatShortDate(item.submittedAt)}`}
+                  </Text>
+                </View>
+
+                <Text variant="title" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
+                  {item.studentName}
                 </Text>
+
                 <Text
-                  variant="caption"
+                  variant="bodySmall"
                   color="textSecondary"
                   style={{ marginTop: theme.spacing[4] }}
                 >
-                  Практические задания профпроб и апелляции по рубрике
+                  {assignmentTitle}
                 </Text>
-              </View>
-              <OrgSubRoleHeaderBadge />
-            </View>
 
-            <FilterChips
-              testID="org-reviews-filter"
-              options={filterOptions}
-              selected={[queueFilter]}
-              onToggle={(next) => setQueueFilter(next)}
-            />
+                {item.totalScore !== undefined ? (
+                  <Text
+                    variant="caption"
+                    color="brandBlue"
+                    tabular
+                    style={{ marginTop: theme.spacing[8] }}
+                  >
+                    {`Итоговый балл: ${item.totalScore} / 100`}
+                  </Text>
+                ) : null}
 
-            <SearchInput
-              testID="org-reviews-search"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Поиск по ученику или заданию"
-            />
-          </View>
-        }
-        renderItem={({ item }) => {
-          const badge = getStatusBadgeMeta(item.status);
-          const assignmentTitle =
-            assignmentTitles[item.assignmentId] ?? 'Практическое задание профпробы';
-
-          return (
-            <Card testID={`org-review-card-${item.id}`} padding={16}>
-              <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                <Badge label={badge.label} tone={badge.tone} showDot />
-                <Text variant="caption" color="textSecondary" tabular>
-                  {`Попытка №${item.attemptNumber} • ${formatShortDate(item.submittedAt)}`}
-                </Text>
-              </View>
-
-              <Text variant="title" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
-                {item.studentName}
-              </Text>
-
-              <Text
-                variant="bodySmall"
-                color="textSecondary"
-                style={{ marginTop: theme.spacing[4] }}
-              >
-                {assignmentTitle}
-              </Text>
-
-              {item.totalScore !== undefined ? (
-                <Text
-                  variant="caption"
-                  color="brandBlue"
-                  tabular
-                  style={{ marginTop: theme.spacing[8] }}
+                <View
+                  style={[
+                    styles.actionsRow,
+                    { marginTop: theme.spacing[16], gap: theme.spacing[8] },
+                  ]}
                 >
-                  {`Итоговый балл: ${item.totalScore} / 100`}
-                </Text>
-              ) : null}
-
-              <View
-                style={[styles.actionsRow, { marginTop: theme.spacing[16], gap: theme.spacing[8] }]}
-              >
-                <Button
-                  testID={`org-review-preview-${item.id}`}
-                  size="sm"
-                  variant="secondary"
-                  label="Краткий просмотр"
-                  leftIcon={
-                    <FileText size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
-                  }
-                  onPress={() => setPreviewSubmission(item)}
-                  style={styles.flex}
-                />
-                <Button
-                  testID={`org-review-open-${item.id}`}
-                  size="sm"
-                  variant="primary"
-                  label="Оценить работу"
-                  leftIcon={
-                    <ClipboardCheck size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
-                  }
-                  onPress={() => handleOpenReviewDetail(item.id)}
-                  style={styles.flex}
-                />
-              </View>
-            </Card>
-          );
-        }}
-        ListEmptyComponent={
-          <EmptyState
-            testID="org-reviews-empty"
-            title={
-              queueFilter === 'PENDING'
-                ? 'Все работы на проверке разобраны'
-                : 'Проверенных работ по запросу нет'
-            }
-            description="Переключите вкладку очереди или очистите поисковый запрос"
-            actionLabel={queueFilter === 'PENDING' ? 'Показать проверенные' : 'На проверке'}
-            onAction={() => {
-              setSearchQuery('');
-              setQueueFilter((prev) => (prev === 'PENDING' ? 'REVIEWED' : 'PENDING'));
-            }}
-          />
-        }
-      />
+                  <Button
+                    testID={`org-review-preview-${item.id}`}
+                    size="sm"
+                    variant="secondary"
+                    label="Краткий просмотр"
+                    leftIcon={
+                      <FileText size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
+                    }
+                    onPress={() => setPreviewSubmission(item)}
+                    style={styles.flex}
+                  />
+                  <Button
+                    testID={`org-review-open-${item.id}`}
+                    size="sm"
+                    variant="primary"
+                    label="Оценить работу"
+                    leftIcon={
+                      <ClipboardCheck
+                        size={16}
+                        color={theme.colors.textInverse}
+                        strokeWidth={1.5}
+                      />
+                    }
+                    onPress={() => handleOpenReviewDetail(item.id)}
+                    style={styles.flex}
+                  />
+                </View>
+              </Card>
+            );
+          }}
+          ListEmptyComponent={
+            <EmptyState
+              testID="org-reviews-empty"
+              title={
+                queueFilter === 'PENDING'
+                  ? 'Все работы на проверке разобраны'
+                  : 'Проверенных работ по запросу нет'
+              }
+              description="Переключите вкладку очереди или очистите поисковый запрос"
+              actionLabel={queueFilter === 'PENDING' ? 'Показать проверенные' : 'На проверке'}
+              onAction={() => {
+                setSearchQuery('');
+                setQueueFilter((prev) => (prev === 'PENDING' ? 'REVIEWED' : 'PENDING'));
+              }}
+            />
+          }
+        />
+      </AnimatedScreen>
 
       <BottomSheet
         testID="org-review-preview-sheet"

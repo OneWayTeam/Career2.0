@@ -1,7 +1,12 @@
 import { ApiError, type DiagnosticsRepository } from '@career-nav/api-contracts';
-import { scoreDiagnosticAttempt } from '@career-nav/domain';
+import {
+  evaluateAdaptiveStep,
+  scoreDiagnosticAttempt,
+  type AdaptiveDiagnosticState,
+} from '@career-nav/domain';
 import type {
   Diagnostic,
+  DiagnosticAnswer,
   DiagnosticAttempt,
   DiagnosticQuestion,
   DiagnosticResult,
@@ -130,11 +135,14 @@ export const mockDiagnosticsRepository: DiagnosticsRepository = {
     attempt.status = 'COMPLETED';
     attempt.completedAt = nowIso;
 
-    const publishedQuestions = db.diagnosticQuestions.filter((q) => q.isPublished);
+    const allPublishedQuestions = [
+      ...db.diagnosticQuestions,
+      ...db.adaptiveDiagnosticQuestions,
+    ].filter((q) => q.isPublished);
     const preliminary = scoreDiagnosticAttempt({
       attemptId: attempt.id,
       studentId: attempt.studentId,
-      questions: publishedQuestions,
+      questions: allPublishedQuestions,
       answers: attempt.answers,
       specialties: db.specialties,
       nowIso,
@@ -187,3 +195,77 @@ export const mockDiagnosticsRepository: DiagnosticsRepository = {
     return latest ? cloneResult(latest) : null;
   },
 };
+
+export interface AdaptiveStepPayload {
+  attempt: DiagnosticAttempt;
+  state: AdaptiveDiagnosticState;
+  nextQuestion: DiagnosticQuestion | null;
+}
+
+export async function getAdaptiveQuestionBank(): Promise<DiagnosticQuestion[]> {
+  const db = getMockDb();
+  return db.adaptiveDiagnosticQuestions
+    .filter((q) => q.isPublished)
+    .sort((a, b) => a.order - b.order)
+    .map(cloneQuestion);
+}
+
+export async function getAdaptiveState(attemptId: string): Promise<AdaptiveStepPayload> {
+  const db = getMockDb();
+  const attempt = db.diagnosticAttempts.find((item) => item.id === attemptId);
+  if (!attempt) {
+    throw new ApiError({
+      code: 'NOT_FOUND',
+      message: 'Попытка диагностики не найдена',
+      statusCode: 404,
+    });
+  }
+
+  const publishedQuestions = db.adaptiveDiagnosticQuestions
+    .filter((q) => q.isPublished)
+    .sort((a, b) => a.order - b.order);
+
+  const state = evaluateAdaptiveStep(publishedQuestions, attempt.answers);
+  const nextQuestion = state.nextQuestionId
+    ? (publishedQuestions.find((q) => q.id === state.nextQuestionId) ?? null)
+    : null;
+
+  return {
+    attempt: cloneAttempt(attempt),
+    state,
+    nextQuestion: nextQuestion ? cloneQuestion(nextQuestion) : null,
+  };
+}
+
+export async function submitAdaptiveAnswer(
+  attemptId: string,
+  answer: DiagnosticAnswer,
+): Promise<AdaptiveStepPayload> {
+  const db = getMockDb();
+  const attempt = db.diagnosticAttempts.find((item) => item.id === attemptId);
+  if (!attempt) {
+    throw new ApiError({
+      code: 'NOT_FOUND',
+      message: 'Попытка диагностики не найдена',
+      statusCode: 404,
+    });
+  }
+
+  const sanitizedAnswer: DiagnosticAnswer = {
+    questionId: answer.questionId,
+    selectedOptionIds: answer.selectedOptionIds ? [...answer.selectedOptionIds] : undefined,
+    scaleValue: answer.scaleValue,
+    answeredAt: answer.answeredAt || new Date().toISOString(),
+  };
+
+  const existingIdx = attempt.answers.findIndex((a) => a.questionId === sanitizedAnswer.questionId);
+  if (existingIdx >= 0) {
+    attempt.answers[existingIdx] = sanitizedAnswer;
+  } else {
+    attempt.answers.push(sanitizedAnswer);
+  }
+  attempt.currentQuestionIndex = attempt.answers.length;
+  attempt.status = 'IN_PROGRESS';
+
+  return getAdaptiveState(attemptId);
+}

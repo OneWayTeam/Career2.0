@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import {
   ArrowRight,
   Calculator,
@@ -11,17 +12,17 @@ import {
 } from 'lucide-react-native';
 import type { AiChatMessage } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
   Badge,
+  BrandLogo,
   Button,
   Card,
   Divider,
   EmptyState,
   ErrorState,
-  HeroBanner,
   IconButton,
   Input,
   ModalDialog,
-  NaviAvatarArt,
   OfflineState,
   Screen,
   Skeleton,
@@ -45,7 +46,7 @@ export type AiAssistantScreenProps = Partial<StudentAssistantScreenProps<'AiAssi
 export const NAVI_QUICK_PROMPTS: readonly string[] = [
   'Какие специальности ГУАП мне подходят?',
   'Как повысить шансы на бюджет?',
-  'Составь план подготовки к ЕГЭ',
+  'Какие специальности Колледжа ГУАП подходят под мой аттестат?',
 ];
 
 function formatMessageTime(isoDate: string): string {
@@ -69,6 +70,7 @@ export function AiAssistantScreen({
   initialPrompt: propInitialPrompt,
 }: AiAssistantScreenProps): React.ReactElement {
   const { theme } = useTheme();
+  const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
   const nav = useSafeNavigation(propNavigation);
   const routeParams = useSafeRouteParams<{ threadId?: string; initialPrompt?: string }>(propRoute);
   const { showToast } = useSafeToast();
@@ -170,72 +172,35 @@ export function AiAssistantScreen({
         {
           backgroundColor: theme.colors.surfaceAssistant,
           paddingHorizontal: theme.spacing[16],
-          paddingVertical: theme.spacing[12],
+          paddingVertical: theme.spacing[8],
           borderBottomWidth: StyleSheet.hairlineWidth,
           borderBottomColor: theme.colors.border,
         },
       ]}
     >
-      <HeroBanner
-        tone="navy"
-        eyebrow="ИИ-ассистент ГУАП"
-        badge="Онлайн"
-        title="Нави · Карьерный навигатор"
-        subtitle="Разбор направлений, баллов ЕГЭ и стажировок ГУАП"
-        artwork={<NaviAvatarArt size={44} />}
-        testID="navi-hero-banner"
-      >
-        <View style={styles.heroActionsBar}>
-          <View style={styles.heroPillsWrap}>
-            <Pressable
-              testID="navi-jump-calculator"
-              onPress={() => nav.navigate('AdmissionCalculator')}
-              accessibilityRole="button"
-              accessibilityLabel="Открыть калькулятор ЕГЭ"
-              style={({ pressed }) => [styles.heroJumpPill, { opacity: pressed ? 0.84 : 1 }]}
-            >
-              <Calculator size={14} color="#FFFFFF" strokeWidth={1.8} />
-              <Text variant="micro" style={styles.heroJumpText}>
-                Калькулятор
-              </Text>
-            </Pressable>
-
-            <Pressable
-              testID="navi-jump-trials"
-              onPress={() => nav.navigate('Trials')}
-              accessibilityRole="button"
-              accessibilityLabel="Открыть профпробы"
-              style={({ pressed }) => [styles.heroJumpPill, { opacity: pressed ? 0.84 : 1 }]}
-            >
-              <Cpu size={14} color="#FFFFFF" strokeWidth={1.8} />
-              <Text variant="micro" style={styles.heroJumpText}>
-                Профпробы
-              </Text>
-            </Pressable>
-
-            <Pressable
-              testID="navi-jump-matching"
-              onPress={() => nav.navigate('SpecialtyMatching')}
-              accessibilityRole="button"
-              accessibilityLabel="Открыть подбор направлений"
-              style={({ pressed }) => [styles.heroJumpPill, { opacity: pressed ? 0.84 : 1 }]}
-            >
-              <SlidersHorizontal size={14} color="#FFFFFF" strokeWidth={1.8} />
-              <Text variant="micro" style={styles.heroJumpText}>
-                Подбор вуза
-              </Text>
-            </Pressable>
+      <View style={styles.compactHeaderLeft}>
+        <BrandLogo size={28} variant="plain" testID="navi-brand-logo" />
+        <View style={styles.compactTitleWrap}>
+          <View style={styles.compactTitleRow}>
+            <Text variant="title" color="textPrimary">
+              Нави
+            </Text>
+            <View style={styles.onlineDot} />
           </View>
-
-          <IconButton
-            icon={<Trash2 size={17} color="#FFFFFF" strokeWidth={1.6} />}
-            accessibilityLabel="Очистить диалог"
-            disabled={messages.length === 0 && !isSending}
-            onPress={() => setIsClearModalOpen(true)}
-            testID="navi-clear-button"
-          />
+          <Text variant="micro" color="textSecondary" numberOfLines={1}>
+            Консультант Колледжа ГУАП
+          </Text>
         </View>
-      </HeroBanner>
+      </View>
+
+      <IconButton
+        variant="ghost"
+        icon={<Trash2 size={18} color={theme.colors.textSecondary} strokeWidth={1.7} />}
+        accessibilityLabel="Очистить диалог"
+        disabled={messages.length === 0 && !isSending}
+        onPress={() => setIsClearModalOpen(true)}
+        testID="navi-clear-button"
+      />
     </View>
   );
 
@@ -247,7 +212,7 @@ export function AiAssistantScreen({
           <OfflineState
             testID="navi-offline-state"
             title="Ассистент Нави требует подключения к сети"
-            description="Подключитесь к интернету для генерации персональных рекомендаций ГУАП"
+            description="Подключитесь к интернету для генерации персональных рекомендаций Колледжа ГУАП"
             onRetry={loadInitialConversation}
           />
         </View>
@@ -288,285 +253,355 @@ export function AiAssistantScreen({
 
   return (
     <Screen keyboardAvoiding testID="ai-assistant-screen">
-      {renderAssistantHeader}
+      <AnimatedScreen style={styles.flex}>
+        {renderAssistantHeader}
 
-      <View
-        style={{
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: theme.colors.border,
-          backgroundColor: theme.colors.surface,
-          paddingVertical: theme.spacing[8],
-        }}
-      >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingHorizontal: theme.spacing[16],
-            gap: theme.spacing[8],
+        <View
+          style={{
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: theme.colors.border,
+            backgroundColor: theme.colors.surface,
+            paddingVertical: theme.spacing[8],
           }}
-          testID="navi-quick-prompts"
         >
-          {NAVI_QUICK_PROMPTS.map((promptText, idx) => (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{
+              paddingHorizontal: theme.spacing[16],
+              gap: theme.spacing[8],
+              alignItems: 'center',
+            }}
+            testID="navi-quick-prompts"
+          >
             <Pressable
-              key={promptText}
-              disabled={isSending}
-              onPress={() => {
-                void handleSendPrompt(promptText);
-              }}
+              testID="navi-jump-calculator"
+              onPress={() => nav.navigate('AdmissionCalculator')}
               accessibilityRole="button"
-              accessibilityLabel={promptText}
-              testID={`navi-prompt-chip-${idx}`}
+              accessibilityLabel="Открыть калькулятор аттестата"
               style={({ pressed }) => [
-                styles.promptChip,
+                styles.jumpChip,
                 {
-                  minHeight: 36,
-                  paddingHorizontal: theme.spacing[12],
-                  paddingVertical: theme.spacing[8],
-                  borderRadius: theme.radii.full,
-                  borderWidth: 1,
-                  borderColor: theme.colors.border,
-                  backgroundColor: pressed
-                    ? theme.colors.primarySubtle
-                    : theme.colors.surfaceSubtle,
+                  borderRadius: theme.radii.md,
+                  borderColor: pressed ? theme.colors.primary : theme.colors.border,
+                  backgroundColor: theme.colors.surfaceSubtle,
                 },
               ]}
             >
-              <Text variant="caption" color="textPrimary">
-                {promptText}
+              <Calculator size={14} color={theme.colors.brandBlue} strokeWidth={1.8} />
+              <Text variant="caption" color="brandBlue">
+                Калькулятор аттестата
               </Text>
             </Pressable>
-          ))}
-        </ScrollView>
-      </View>
 
-      <FlatList
-        ref={listRef}
-        testID="navi-messages-list"
-        data={messages}
-        keyExtractor={(item) => item.id}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        style={styles.flex}
-        contentContainerStyle={{
-          paddingHorizontal: theme.spacing[20],
-          paddingTop: theme.spacing[16],
-          paddingBottom: theme.spacing[20],
-          flexGrow: 1,
-        }}
-        ItemSeparatorComponent={() => <View style={{ height: theme.spacing[12] }} />}
-        ListEmptyComponent={
-          <View style={styles.emptyWrap}>
-            <EmptyState
-              testID="navi-empty-state"
-              title="Начните диалог с Нави"
-              description="Выберите один из быстрых запросов выше или напишите свой вопрос о направлениях ГУАП, баллах ЕГЭ и стажировках"
-              actionLabel="Подобрать специальности ГУАП"
-              onAction={() => {
-                void handleSendPrompt(NAVI_QUICK_PROMPTS[0]);
-              }}
-              icon={<MessageSquare size={20} color={theme.colors.brandBlue} strokeWidth={1.5} />}
-            />
-          </View>
-        }
-        ListFooterComponent={
-          isSending ? (
-            <View
-              testID="navi-loading-indicator"
-              style={[
-                styles.sendingRow,
+            <Pressable
+              testID="navi-jump-trials"
+              onPress={() => nav.navigate('Trials')}
+              accessibilityRole="button"
+              accessibilityLabel="Открыть онлайн-профпробы"
+              style={({ pressed }) => [
+                styles.jumpChip,
                 {
-                  marginTop: theme.spacing[12],
-                  padding: theme.spacing[12],
                   borderRadius: theme.radii.md,
+                  borderColor: pressed ? theme.colors.primary : theme.colors.border,
                   backgroundColor: theme.colors.surfaceSubtle,
-                  gap: theme.spacing[8],
                 },
               ]}
             >
-              <ActivityIndicator size="small" color={theme.colors.brandBlue} />
-              <Text variant="caption" color="textSecondary">
-                Нави анализирует ваш профиль и формирует ответ…
+              <Cpu size={14} color={theme.colors.brandBlue} strokeWidth={1.8} />
+              <Text variant="caption" color="brandBlue">
+                Онлайн-профпробы
               </Text>
-            </View>
-          ) : undefined
-        }
-        renderItem={({ item }) => {
-          const isUser = item.sender === 'USER';
-          const timeLabel = formatMessageTime(item.createdAt);
+            </Pressable>
 
-          if (isUser) {
-            return (
-              <View style={styles.userRow} testID={`navi-msg-${item.id}`}>
-                <View
-                  style={[
-                    styles.userBubble,
-                    {
-                      backgroundColor: theme.colors.primary,
-                      borderTopLeftRadius: 16,
-                      borderTopRightRadius: 16,
-                      borderBottomLeftRadius: 16,
-                      borderBottomRightRadius: 4,
-                      paddingHorizontal: theme.spacing[16],
-                      paddingVertical: theme.spacing[12],
-                    },
-                  ]}
-                >
-                  <Text variant="body" color="textInverse">
-                    {item.content}
-                  </Text>
-                  <Text
-                    variant="micro"
-                    color="textInverseMuted"
-                    tabular
-                    align="right"
-                    style={{ marginTop: theme.spacing[4] }}
-                  >
-                    {timeLabel}
-                  </Text>
-                </View>
-              </View>
-            );
-          }
+            <Pressable
+              testID="navi-jump-matching"
+              onPress={() => nav.navigate('SpecialtyMatching')}
+              accessibilityRole="button"
+              accessibilityLabel="Открыть подбор специальностей СПО"
+              style={({ pressed }) => [
+                styles.jumpChip,
+                {
+                  borderRadius: theme.radii.md,
+                  borderColor: pressed ? theme.colors.primary : theme.colors.border,
+                  backgroundColor: theme.colors.surfaceSubtle,
+                },
+              ]}
+            >
+              <SlidersHorizontal size={14} color={theme.colors.brandBlue} strokeWidth={1.8} />
+              <Text variant="caption" color="brandBlue">
+                Подбор СПО
+              </Text>
+            </Pressable>
 
-          return (
-            <View style={styles.assistantRow} testID={`navi-msg-${item.id}`}>
-              <Card
-                variant="surface"
-                padding={16}
-                style={[
-                  styles.assistantBubble,
+            <View style={[styles.stripDivider, { backgroundColor: theme.colors.border }]} />
+
+            {NAVI_QUICK_PROMPTS.map((promptText, idx) => (
+              <Pressable
+                key={promptText}
+                disabled={isSending}
+                onPress={() => {
+                  void handleSendPrompt(promptText);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={promptText}
+                testID={`navi-prompt-chip-${idx}`}
+                style={({ pressed }) => [
+                  styles.promptChip,
                   {
-                    borderTopLeftRadius: 4,
-                    borderTopRightRadius: 16,
-                    borderBottomLeftRadius: 16,
-                    borderBottomRightRadius: 16,
+                    minHeight: 36,
+                    paddingHorizontal: theme.spacing[12],
+                    paddingVertical: theme.spacing[8],
+                    borderRadius: theme.radii.md,
+                    borderWidth: 1,
+                    borderColor: pressed ? theme.colors.primary : theme.colors.border,
+                    backgroundColor: theme.colors.surface,
                   },
                 ]}
               >
-                <View style={[styles.assistantLabelRow, { gap: theme.spacing[8] }]}>
-                  <Badge label="Нави · ГУАП" tone="brand" />
-                  <Text variant="micro" color="textSecondary" tabular>
-                    {timeLabel}
-                  </Text>
-                </View>
-
-                <Text variant="body" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
-                  {stripMarkdownBold(item.content)}
+                <Text variant="caption" color="textPrimary">
+                  {promptText}
                 </Text>
-
-                {item.structuredPlan && item.structuredPlan.length > 0 ? (
-                  <View style={{ marginTop: theme.spacing[12] }}>
-                    <Divider spacing={8} />
-                    <Text
-                      variant="caption"
-                      color="textSecondary"
-                      style={{ marginBottom: theme.spacing[8] }}
-                    >
-                      Рекомендуемые шаги
-                    </Text>
-
-                    <View style={{ gap: theme.spacing[8] }}>
-                      {item.structuredPlan.map((step) => (
-                        <Pressable
-                          key={`${item.id}_step_${step.order}`}
-                          disabled={!step.actionRoute}
-                          onPress={() => {
-                            if (step.actionRoute) {
-                              nav.navigate(step.actionRoute);
-                            }
-                          }}
-                          accessibilityRole={step.actionRoute ? 'button' : 'text'}
-                          accessibilityLabel={step.title}
-                          testID={`navi-plan-step-${item.id}-${step.order}`}
-                          style={({ pressed }) => [
-                            styles.planStepCard,
-                            {
-                              minHeight: theme.touchTargets.minSize,
-                              padding: theme.spacing[12],
-                              borderRadius: theme.radii.md,
-                              backgroundColor: pressed
-                                ? theme.colors.secondaryPressed
-                                : theme.colors.surfaceGoal,
-                              borderWidth: 1,
-                              borderColor: theme.colors.border,
-                              gap: theme.spacing[8],
-                            },
-                          ]}
-                        >
-                          <Badge label={`${step.order}`} tone="brand" />
-                          <View style={styles.flex}>
-                            <Text variant="bodySmall" color="textPrimary">
-                              {step.title}
-                            </Text>
-                            <Text variant="caption" color="textSecondary">
-                              Срок: {step.timeframe}
-                            </Text>
-                          </View>
-                          {step.actionRoute ? (
-                            <ArrowRight
-                              size={16}
-                              color={theme.colors.brandBlue}
-                              strokeWidth={1.5}
-                            />
-                          ) : null}
-                        </Pressable>
-                      ))}
-                    </View>
-                  </View>
-                ) : null}
-              </Card>
-            </View>
-          );
-        }}
-      />
-
-      <View
-        style={[
-          styles.inputBar,
-          {
-            backgroundColor: theme.colors.surface,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: theme.colors.border,
-            paddingHorizontal: theme.spacing[16],
-            paddingVertical: theme.spacing[12],
-            gap: theme.spacing[8],
-          },
-        ]}
-      >
-        <View style={styles.flex}>
-          <Input
-            testID="navi-message-input"
-            value={inputValue}
-            onChangeText={(val) => {
-              setInputValue(val);
-              if (inputError) {
-                setInputError(undefined);
-              }
-            }}
-            placeholder="Вопрос для Нави"
-            accessibilityLabel="Поле ввода вопроса ассистенту Нави"
-            error={inputError}
-            returnKeyType="send"
-            onSubmitEditing={() => {
-              void handleSendPrompt();
-            }}
-          />
+              </Pressable>
+            ))}
+          </ScrollView>
         </View>
 
-        <Button
-          variant="primary"
-          label="Отправить"
-          loading={isSending}
-          disabled={isSending || inputValue.trim().length === 0}
-          leftIcon={<Send size={18} color={theme.colors.textInverse} strokeWidth={1.5} />}
-          onPress={() => {
-            void handleSendPrompt();
+        <FlatList
+          ref={listRef}
+          testID="navi-messages-list"
+          data={messages}
+          keyExtractor={(item) => item.id}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          style={styles.flex}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing[20],
+            paddingTop: theme.spacing[16],
+            paddingBottom: theme.spacing[24],
+            flexGrow: 1,
           }}
-          accessibilityLabel="Отправить сообщение Нави"
-          testID="navi-send-button"
+          ItemSeparatorComponent={() => <View style={{ height: theme.spacing[12] }} />}
+          ListEmptyComponent={
+            <View style={styles.emptyWrap}>
+              <EmptyState
+                testID="navi-empty-state"
+                title="Начните диалог с Нави"
+                description="Выберите быстрый запрос выше или напишите вопрос о специальностях Колледжа ГУАП, среднем балле аттестата и стажировках"
+                actionLabel="Подобрать специальности ГУАП"
+                onAction={() => {
+                  void handleSendPrompt(NAVI_QUICK_PROMPTS[0]);
+                }}
+                icon={<MessageSquare size={20} color={theme.colors.brandBlue} strokeWidth={1.5} />}
+              />
+            </View>
+          }
+          ListFooterComponent={
+            isSending ? (
+              <View
+                testID="navi-loading-indicator"
+                style={[
+                  styles.sendingRow,
+                  {
+                    marginTop: theme.spacing[12],
+                    padding: theme.spacing[12],
+                    borderRadius: theme.radii.md,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.surface,
+                    gap: theme.spacing[8],
+                  },
+                ]}
+              >
+                <ActivityIndicator size="small" color={theme.colors.brandBlue} />
+                <Text variant="caption" color="textSecondary">
+                  Нави анализирует ваш профиль и формирует ответ…
+                </Text>
+              </View>
+            ) : undefined
+          }
+          renderItem={({ item }) => {
+            const isUser = item.sender === 'USER';
+            const timeLabel = formatMessageTime(item.createdAt);
+
+            if (isUser) {
+              return (
+                <View style={styles.userRow} testID={`navi-msg-${item.id}`}>
+                  <View
+                    style={[
+                      styles.userBubble,
+                      {
+                        backgroundColor: theme.colors.primary,
+                        borderTopLeftRadius: 16,
+                        borderTopRightRadius: 16,
+                        borderBottomLeftRadius: 16,
+                        borderBottomRightRadius: 4,
+                        paddingHorizontal: theme.spacing[16],
+                        paddingVertical: theme.spacing[12],
+                      },
+                    ]}
+                  >
+                    <Text variant="body" color="textInverse">
+                      {item.content}
+                    </Text>
+                    <Text
+                      variant="micro"
+                      color="textInverseMuted"
+                      tabular
+                      align="right"
+                      style={{ marginTop: theme.spacing[4] }}
+                    >
+                      {timeLabel}
+                    </Text>
+                  </View>
+                </View>
+              );
+            }
+
+            return (
+              <View style={styles.assistantRow} testID={`navi-msg-${item.id}`}>
+                <Card
+                  variant="surface"
+                  padding={16}
+                  style={[
+                    styles.assistantBubble,
+                    {
+                      borderTopLeftRadius: 4,
+                      borderTopRightRadius: 16,
+                      borderBottomLeftRadius: 16,
+                      borderBottomRightRadius: 16,
+                    },
+                  ]}
+                >
+                  <View style={[styles.assistantLabelRow, { gap: theme.spacing[8] }]}>
+                    <View style={styles.assistantAuthorInline}>
+                      <BrandLogo size={20} variant="plain" />
+                      <Badge label="Нави · ГУАП" tone="brand" />
+                    </View>
+                    <Text variant="micro" color="textSecondary" tabular>
+                      {timeLabel}
+                    </Text>
+                  </View>
+
+                  <Text variant="body" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
+                    {stripMarkdownBold(item.content)}
+                  </Text>
+
+                  {item.structuredPlan && item.structuredPlan.length > 0 ? (
+                    <View style={{ marginTop: theme.spacing[12] }}>
+                      <Divider spacing={8} />
+                      <Text
+                        variant="caption"
+                        color="textSecondary"
+                        style={{ marginBottom: theme.spacing[8] }}
+                      >
+                        Рекомендуемые шаги
+                      </Text>
+
+                      <View style={{ gap: theme.spacing[8] }}>
+                        {item.structuredPlan.map((step) => (
+                          <Pressable
+                            key={`${item.id}_step_${step.order}`}
+                            disabled={!step.actionRoute}
+                            onPress={() => {
+                              if (step.actionRoute) {
+                                nav.navigate(step.actionRoute);
+                              }
+                            }}
+                            accessibilityRole={step.actionRoute ? 'button' : 'text'}
+                            accessibilityLabel={step.title}
+                            testID={`navi-plan-step-${item.id}-${step.order}`}
+                            style={({ pressed }) => [
+                              styles.planStepCard,
+                              {
+                                minHeight: theme.touchTargets.minSize,
+                                padding: theme.spacing[12],
+                                borderRadius: theme.radii.md,
+                                backgroundColor: pressed
+                                  ? theme.colors.secondaryPressed
+                                  : theme.colors.surfaceGoal,
+                                borderWidth: 1,
+                                borderColor: theme.colors.border,
+                                gap: theme.spacing[8],
+                              },
+                            ]}
+                          >
+                            <Badge label={`${step.order}`} tone="brand" />
+                            <View style={styles.flex}>
+                              <Text variant="bodySmall" color="textPrimary">
+                                {step.title}
+                              </Text>
+                              <Text variant="caption" color="textSecondary">
+                                Срок: {step.timeframe}
+                              </Text>
+                            </View>
+                            {step.actionRoute ? (
+                              <ArrowRight
+                                size={16}
+                                color={theme.colors.brandBlue}
+                                strokeWidth={1.5}
+                              />
+                            ) : null}
+                          </Pressable>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+                </Card>
+              </View>
+            );
+          }}
         />
-      </View>
+
+        <View
+          style={[
+            styles.inputBar,
+            {
+              backgroundColor: theme.colors.surface,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: theme.colors.border,
+              paddingHorizontal: theme.spacing[16],
+              paddingTop: theme.spacing[12],
+              paddingBottom:
+                tabBarHeight > 0 ? tabBarHeight + theme.spacing[12] : theme.spacing[12],
+              gap: theme.spacing[8],
+            },
+          ]}
+        >
+          <View style={styles.flex}>
+            <Input
+              testID="navi-message-input"
+              value={inputValue}
+              onChangeText={(val) => {
+                setInputValue(val);
+                if (inputError) {
+                  setInputError(undefined);
+                }
+              }}
+              placeholder="Вопрос для Нави"
+              accessibilityLabel="Поле ввода вопроса ассистенту Нави"
+              error={inputError}
+              returnKeyType="send"
+              onSubmitEditing={() => {
+                void handleSendPrompt();
+              }}
+            />
+          </View>
+
+          <Button
+            variant="primary"
+            label="Отправить"
+            loading={isSending}
+            disabled={isSending || inputValue.trim().length === 0}
+            leftIcon={<Send size={18} color={theme.colors.textInverse} strokeWidth={1.5} />}
+            onPress={() => {
+              void handleSendPrompt();
+            }}
+            accessibilityLabel="Отправить сообщение Нави"
+            testID="navi-send-button"
+          />
+        </View>
+      </AnimatedScreen>
 
       <ModalDialog
         testID="navi-clear-modal"
@@ -597,34 +632,45 @@ const styles = StyleSheet.create({
   },
   assistantHeaderWrap: {
     width: '100%',
-  },
-  heroActionsBar: {
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 12,
   },
-  heroPillsWrap: {
+  compactHeaderLeft: {
     flex: 1,
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
-  heroJumpPill: {
+  compactTitleWrap: {
+    flex: 1,
+  },
+  compactTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    minHeight: 34,
+    gap: 6,
+  },
+  onlineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#16A34A',
+  },
+  jumpChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 36,
     paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
   },
-  heroJumpText: {
-    color: '#FFFFFF',
+  stripDivider: {
+    width: 1,
+    height: 22,
+    marginHorizontal: 2,
   },
   promptChip: {
     justifyContent: 'center',
@@ -656,6 +702,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  assistantAuthorInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   planStepCard: {
     flexDirection: 'row',

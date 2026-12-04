@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { ClipboardList, Clock, Layers, UserRound } from 'lucide-react-native';
 import type { Diagnostic, DiagnosticAttempt, DiagnosticResult } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
   AppHeader,
   Badge,
   Button,
   Card,
-  DiagnosticsArt,
   Divider,
+  HERO_IMAGES,
   HeroBanner,
   HubSwitcher,
   Screen,
@@ -79,28 +81,15 @@ export function DiagnosticsHubScreen({
   };
 
   return (
-    <Screen testID="diagnostics-hub-screen" scroll>
-      <AppHeader
-        title="Диагностика"
-        subtitle="Профориентация ГУАП"
-        onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
-      />
+    <Screen testID="diagnostics-hub-screen">
+      <AppHeader title="Обучение" subtitle="Адаптивная профориентация Колледжа ГУАП" showLogo />
 
-      <View
-        style={{
-          paddingVertical: theme.spacing[8],
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: theme.colors.border,
-        }}
-      >
-        <HubSwitcher
-          items={DIAGNOSTICS_HUB_ITEMS}
-          activeKey="Diagnostics"
-          onSelect={handleHubSelect}
-          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
-          testID="diagnostics-hub-switcher"
-        />
-      </View>
+      <HubSwitcher
+        items={DIAGNOSTICS_HUB_ITEMS}
+        activeKey="Diagnostics"
+        onSelect={handleHubSelect}
+        testID="diagnostics-hub-switcher"
+      />
 
       <AsyncBoundary resource={resource} skeletonRows={3} testID="diagnostics-hub">
         {({ diagnostic, attempt, result }) => {
@@ -114,134 +103,149 @@ export function DiagnosticsHubScreen({
           );
 
           return (
-            <View style={{ padding: theme.spacing[20], gap: theme.spacing[20] }}>
-              <HeroBanner
-                tone="emerald"
-                eyebrow="Профориентация ГУАП"
-                badge={`v${diagnostic.version}`}
-                title="Карта инженерных склонностей"
-                subtitle="Анализ сильных компетенций и персональный подбор направлений бакалавриата"
-                artwork={<DiagnosticsArt width={102} height={88} />}
-                testID="diagnostics-hero-banner"
-              />
+            <AnimatedScreen>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{
+                  padding: theme.spacing[20],
+                  gap: theme.spacing[20],
+                  paddingBottom: 112,
+                }}
+              >
+                <AnimatedStaggerItem index={0}>
+                  <HeroBanner
+                    tone="emerald"
+                    backgroundImage={HERO_IMAGES.diagnostics}
+                    eyebrow="Профориентация Колледжа ГУАП"
+                    badge={`v${diagnostic.version}`}
+                    title="Карта инженерных склонностей"
+                    subtitle="Адаптивный подбор вопросов и персональный рейтинг специальностей СПО"
+                    testID="diagnostics-hero-banner"
+                  />
+                </AnimatedStaggerItem>
 
-              <Card variant="goal" padding={20} testID="diagnostic-card">
-                <View style={{ gap: theme.spacing[12] }}>
-                  {statusBadge}
-                  <Text variant="section" color="textPrimary">
-                    {diagnostic.title}
-                  </Text>
-                  <Text variant="bodySmall" color="textSecondary">
-                    {diagnostic.description}
-                  </Text>
-                  <View style={[styles.metaRow, { gap: theme.spacing[16] }]}>
-                    <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                      <ClipboardList
-                        size={18}
-                        color={theme.colors.textSecondary}
-                        strokeWidth={1.5}
-                      />
-                      <Text variant="caption" color="textSecondary" tabular>
-                        {diagnostic.questionCount} вопросов
-                      </Text>
-                    </View>
-                    <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                      <Clock size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
-                      <Text variant="caption" color="textSecondary" tabular>
-                        около {diagnostic.estimatedMinutes} минут
-                      </Text>
-                    </View>
-                    <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                      <Layers size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
-                      <Text variant="caption" color="textSecondary" tabular>
-                        версия {diagnostic.version}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {attempt ? (
-                    <View style={{ gap: theme.spacing[8] }}>
-                      <Text variant="bodySmall" color="textSecondary" tabular>
-                        Отвечено на {answered} из {diagnostic.questionCount}
-                      </Text>
-                      <Button
-                        testID="diagnostic-continue"
-                        label="Продолжить"
-                        fullWidth
-                        onPress={() =>
-                          navigation.navigate('DiagnosticRunner', {
-                            diagnosticId: diagnostic.id,
-                            attemptId: attempt.id,
-                          })
-                        }
-                      />
-                    </View>
-                  ) : result ? (
-                    <View style={{ gap: theme.spacing[8] }}>
-                      <Button
-                        testID="diagnostic-view-results"
-                        label="Посмотреть результаты"
-                        fullWidth
-                        onPress={() =>
-                          navigation.navigate('DiagnosticResults', { resultId: result.id })
-                        }
-                      />
-                      <Button
-                        testID="diagnostic-retake"
-                        label="Пройти заново"
-                        variant="secondary"
-                        fullWidth
-                        loading={starting}
-                        onPress={() => void startNew(diagnostic.id)}
-                      />
-                    </View>
-                  ) : (
-                    <Button
-                      testID="diagnostic-start"
-                      label="Начать диагностику"
-                      fullWidth
-                      loading={starting}
-                      onPress={() => void startNew(diagnostic.id)}
-                    />
-                  )}
-                </View>
-              </Card>
-
-              <View>
-                <SectionHeading title="Прошлые попытки" />
-                {result ? (
-                  <Card padding={16} testID="diagnostic-last-result">
-                    <View style={{ gap: theme.spacing[8] }}>
-                      <Text variant="label" color="textPrimary" tabular>
-                        {formatDateRu(result.calculatedAt)}
+                <AnimatedStaggerItem index={1}>
+                  <Card variant="goal" padding={20} testID="diagnostic-card">
+                    <View style={{ gap: theme.spacing[12] }}>
+                      {statusBadge}
+                      <Text variant="section" color="textPrimary">
+                        {diagnostic.title}
                       </Text>
                       <Text variant="bodySmall" color="textSecondary">
-                        {result.summary}
+                        {diagnostic.description}
                       </Text>
-                      <Divider />
-                      <Text variant="caption" color="textSecondary" tabular>
-                        Рекомендовано специальностей: {result.recommendedSpecialtyIds.length}
-                      </Text>
+                      <View style={[styles.metaRow, { gap: theme.spacing[16] }]}>
+                        <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                          <ClipboardList
+                            size={18}
+                            color={theme.colors.textSecondary}
+                            strokeWidth={1.5}
+                          />
+                          <Text variant="caption" color="textSecondary" tabular>
+                            7–16 адаптивных вопросов
+                          </Text>
+                        </View>
+                        <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                          <Clock size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                          <Text variant="caption" color="textSecondary" tabular>
+                            около {diagnostic.estimatedMinutes} минут
+                          </Text>
+                        </View>
+                        <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                          <Layers size={18} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                          <Text variant="caption" color="textSecondary" tabular>
+                            версия {diagnostic.version}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {attempt ? (
+                        <View style={{ gap: theme.spacing[8] }}>
+                          <Text variant="bodySmall" color="textSecondary" tabular>
+                            {`Отвечено на ${answered} вопр. · адаптивный режим`}
+                          </Text>
+                          <Button
+                            testID="diagnostic-continue"
+                            label="Продолжить"
+                            fullWidth
+                            onPress={() =>
+                              navigation.navigate('DiagnosticRunner', {
+                                diagnosticId: diagnostic.id,
+                                attemptId: attempt.id,
+                              })
+                            }
+                          />
+                        </View>
+                      ) : result ? (
+                        <View style={{ gap: theme.spacing[8] }}>
+                          <Button
+                            testID="diagnostic-view-results"
+                            label="Посмотреть результаты"
+                            fullWidth
+                            onPress={() =>
+                              navigation.navigate('DiagnosticResults', { resultId: result.id })
+                            }
+                          />
+                          <Button
+                            testID="diagnostic-retake"
+                            label="Пройти заново"
+                            variant="secondary"
+                            fullWidth
+                            loading={starting}
+                            onPress={() => void startNew(diagnostic.id)}
+                          />
+                        </View>
+                      ) : (
+                        <Button
+                          testID="diagnostic-start"
+                          label="Начать диагностику"
+                          fullWidth
+                          loading={starting}
+                          onPress={() => void startNew(diagnostic.id)}
+                        />
+                      )}
                     </View>
                   </Card>
-                ) : (
-                  <Text variant="bodySmall" color="textSecondary" testID="diagnostic-no-attempts">
-                    Завершённых попыток пока нет — результаты появятся после первой диагностики
-                  </Text>
-                )}
-              </View>
+                </AnimatedStaggerItem>
 
-              <Button
-                testID="diagnostic-open-skills"
-                label="Профиль навыков"
-                variant="secondary"
-                fullWidth
-                leftIcon={
-                  <UserRound size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />
-                }
-                onPress={() => navigation.navigate('Skills')}
-              />
-            </View>
+                <AnimatedStaggerItem index={2}>
+                  <SectionHeading title="Прошлые попытки" />
+                  {result ? (
+                    <Card padding={16} testID="diagnostic-last-result">
+                      <View style={{ gap: theme.spacing[8] }}>
+                        <Text variant="label" color="textPrimary" tabular>
+                          {formatDateRu(result.calculatedAt)}
+                        </Text>
+                        <Text variant="bodySmall" color="textSecondary">
+                          {result.summary}
+                        </Text>
+                        <Divider />
+                        <Text variant="caption" color="textSecondary" tabular>
+                          Рекомендовано специальностей: {result.recommendedSpecialtyIds.length}
+                        </Text>
+                      </View>
+                    </Card>
+                  ) : (
+                    <Text variant="bodySmall" color="textSecondary" testID="diagnostic-no-attempts">
+                      Завершённых попыток пока нет — результаты появятся после первой диагностики
+                    </Text>
+                  )}
+                </AnimatedStaggerItem>
+
+                <AnimatedStaggerItem index={3}>
+                  <Button
+                    testID="diagnostic-open-skills"
+                    label="Профиль навыков"
+                    variant="secondary"
+                    fullWidth
+                    leftIcon={
+                      <UserRound size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />
+                    }
+                    onPress={() => navigation.navigate('Skills')}
+                  />
+                </AnimatedStaggerItem>
+              </ScrollView>
+            </AnimatedScreen>
           );
         }}
       </AsyncBoundary>

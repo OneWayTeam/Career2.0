@@ -25,12 +25,12 @@ const TARGET_GRADE_OPTIONS: ReadonlyArray<{
   label: string;
   stage: EducationStage;
 }> = [
-  { value: '9 класс', label: '9 класс', stage: 'SCHOOL' },
+  { value: '9 класс', label: '9 класс (поступление в Колледж ГУАП)', stage: 'SCHOOL' },
   { value: '10 класс', label: '10 класс', stage: 'SCHOOL' },
-  { value: '11 класс', label: '11 класс', stage: 'SCHOOL' },
-  { value: '1 курс СПО', label: '1 курс СПО', stage: 'SPO' },
-  { value: '2 курс СПО', label: '2 курс СПО', stage: 'SPO' },
-  { value: 'Абитуриент ВО', label: 'Абитуриент бакалавриата / специалитета', stage: 'VO' },
+  { value: '11 класс', label: '11 класс (поступление в Колледж ГУАП)', stage: 'SCHOOL' },
+  { value: '1 курс СПО', label: '1 курс Колледжа ГУАП (СПО)', stage: 'SPO' },
+  { value: '2 курс СПО', label: '2 курс Колледжа ГУАП (СПО)', stage: 'SPO' },
+  { value: '3 курс СПО', label: '3 курс Колледжа ГУАП (СПО)', stage: 'SPO' },
 ];
 
 export function ProfileSetupScreen(): React.ReactElement {
@@ -44,7 +44,7 @@ export function ProfileSetupScreen(): React.ReactElement {
     'Программная инженерия',
     'Беспилотные авиационные системы',
   ]);
-  const [targetGrade, setTargetGrade] = useState<string>('11 класс');
+  const [targetGrade, setTargetGrade] = useState<string>('9 класс');
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -79,7 +79,7 @@ export function ProfileSetupScreen(): React.ReactElement {
           gradeOrCourse: targetGrade,
           city: 'Санкт-Петербург',
           region: 'Санкт-Петербург',
-          gpaOrExamScore: 240,
+          gpaOrExamScore: 4.55,
           interests: selectedInterests,
         });
       } else {

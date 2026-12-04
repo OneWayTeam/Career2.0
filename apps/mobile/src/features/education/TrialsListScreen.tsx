@@ -1,21 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { Award, BookOpen, Clock, Users } from 'lucide-react-native';
+import { Award, BookOpen, CheckCircle2, Clock, Users } from 'lucide-react-native';
 import type { ProfessionalTrial } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
   AppHeader,
   Badge,
-  Button,
   Card,
   EmptyState,
   FilterChips,
+  HERO_IMAGES,
   HeroBanner,
   HubSwitcher,
   ProgressBar,
   Screen,
   SearchInput,
   Text,
-  TrialsArt,
 } from '@/components/ui';
 import { repositories } from '@/services/api';
 import { useTheme } from '@/theme';
@@ -91,34 +92,17 @@ export function TrialsListScreen({
   return (
     <Screen testID="trials-list-screen">
       <AppHeader
-        title="Обучение"
-        subtitle="Инженерные кейсы кафедр и партнёров ГУАП"
-        rightAction={
-          <Button
-            testID="trials-open-courses"
-            label="Курсы"
-            variant="secondary"
-            size="sm"
-            onPress={() => navigation.navigate('Courses')}
-          />
-        }
+        title="Онлайн-профпробы"
+        subtitle="Интерактивные онлайн-профпробы Колледжа ГУАП для школьников 8–11 классов"
+        showLogo
       />
 
-      <View
-        style={{
-          paddingBottom: theme.spacing[8],
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: theme.colors.border,
-        }}
-      >
-        <HubSwitcher
-          items={EDUCATION_HUB_ITEMS}
-          activeKey="Trials"
-          onSelect={handleHubSelect}
-          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
-          testID="trials-hub-switcher"
-        />
-      </View>
+      <HubSwitcher
+        items={EDUCATION_HUB_ITEMS}
+        activeKey="Trials"
+        onSelect={handleHubSelect}
+        testID="trials-hub-switcher"
+      />
 
       <AsyncBoundary resource={resource} skeletonRows={4} testID="trials-list">
         {(trials) => (
@@ -185,142 +169,160 @@ function TrialsCatalogBody({
   };
 
   return (
-    <FlatList
-      testID="trials-flatlist"
-      data={filteredTrials}
-      keyExtractor={(item) => item.id}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={{
-        paddingHorizontal: horizontalPadding,
-        paddingTop: theme.spacing[16],
-        paddingBottom: theme.spacing[40],
-        gap: theme.spacing[16],
-      }}
-      ListHeaderComponent={
-        <View style={{ gap: theme.spacing[12], marginBottom: theme.spacing[4] }}>
-          <HeroBanner
-            tone="indigo"
-            eyebrow="Лаборатории и R&D-центры"
-            badge={`${trials.length} программ`}
-            title="Профессиональные пробы ГУАП"
-            subtitle="Практические задачи реальных кафедр с верифицированным сертификатом"
-            artwork={<TrialsArt width={102} height={86} />}
-            testID="trials-hero-banner"
-          />
+    <AnimatedScreen style={{ flex: 1 }}>
+      <FlatList
+        testID="trials-flatlist"
+        data={filteredTrials}
+        keyExtractor={(item) => item.id}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: horizontalPadding,
+          paddingTop: theme.spacing[16],
+          paddingBottom: 112,
+          gap: theme.spacing[16],
+        }}
+        ListHeaderComponent={
+          <View style={{ gap: theme.spacing[12], marginBottom: theme.spacing[4] }}>
+            <AnimatedStaggerItem index={0}>
+              <HeroBanner
+                tone="indigo"
+                backgroundImage={HERO_IMAGES.trials}
+                eyebrow="Колледж ГУАП · 8–11 классы"
+                badge={`${trials.length} программ`}
+                title="Онлайн-профпробы"
+                subtitle="Интерактивные онлайн-профпробы Колледжа ГУАП для школьников 8–11 классов"
+                testID="trials-hero-banner"
+              />
+            </AnimatedStaggerItem>
 
-          <SearchInput
-            testID="trials-search-input"
-            value={searchQuery}
-            onChangeText={onSearchChange}
-            placeholder="Поиск профпробы или лаборатории"
-          />
-          <FilterChips
-            testID="trials-category-chips"
-            options={CATEGORY_OPTIONS}
-            selected={[selectedCategory]}
-            onToggle={(value) => onSelectCategory(value === selectedCategory ? 'ALL' : value)}
-          />
-          <View style={styles.countRow}>
-            <Text variant="caption" color="textSecondary" tabular>
-              Найдено программ: {filteredTrials.length}
-            </Text>
+            <AnimatedStaggerItem index={1} style={{ gap: theme.spacing[12] }}>
+              <SearchInput
+                testID="trials-search-input"
+                value={searchQuery}
+                onChangeText={onSearchChange}
+                placeholder="Поиск онлайн-профпробы или лаборатории"
+              />
+              <FilterChips
+                testID="trials-category-chips"
+                options={CATEGORY_OPTIONS}
+                selected={[selectedCategory]}
+                onToggle={(value) => onSelectCategory(value === selectedCategory ? 'ALL' : value)}
+              />
+              <View style={styles.countRow}>
+                <Text variant="caption" color="textSecondary" tabular>
+                  Найдено программ: {filteredTrials.length}
+                </Text>
+              </View>
+            </AnimatedStaggerItem>
           </View>
-        </View>
-      }
-      ListEmptyComponent={
-        <EmptyState
-          testID="trials-empty-state"
-          title="Профпробы не найдены"
-          description="Попробуйте изменить поисковый запрос или выбрать другое инженерное направление"
-          actionLabel="Сбросить фильтры"
-          onAction={resetFilters}
-        />
-      }
-      renderItem={({ item }) => {
-        const statusMeta = getTrialStatusMeta(item.studentStatus);
-        const enrolledCount = getEnrollmentCount(item.id);
-        const isStarted =
-          item.studentStatus === 'IN_PROGRESS' || item.studentStatus === 'COMPLETED';
+        }
+        ListEmptyComponent={
+          <EmptyState
+            testID="trials-empty-state"
+            title="Онлайн-профпробы не найдены"
+            description="Попробуйте изменить поисковый запрос или выбрать другое инженерное направление"
+            actionLabel="Сбросить фильтры"
+            onAction={resetFilters}
+          />
+        }
+        renderItem={({ item, index }) => {
+          const statusMeta = getTrialStatusMeta(item.studentStatus);
+          const enrolledCount = getEnrollmentCount(item.id);
+          const isStarted =
+            item.studentStatus === 'IN_PROGRESS' || item.studentStatus === 'COMPLETED';
 
-        return (
-          <Card
-            testID={`trial-card-${item.id}`}
-            padding={16}
-            onPress={() => onOpenTrial(item.id)}
-            accessibilityLabel={item.title}
-          >
-            <View style={{ gap: theme.spacing[12] }}>
-              <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
-                <Badge
-                  testID={`trial-status-${item.id}`}
-                  tone={statusMeta.tone}
-                  showDot
-                  label={statusMeta.label}
-                />
-                <Badge tone="neutral" label={getEducationStageLabel(item.level)} />
-              </View>
+          return (
+            <AnimatedStaggerItem index={index + 2}>
+              <Card
+                testID={`trial-card-${item.id}`}
+                padding={16}
+                onPress={() => onOpenTrial(item.id)}
+                accessibilityLabel={item.title}
+              >
+                <View style={{ gap: theme.spacing[12] }}>
+                  <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
+                    <Badge
+                      testID={`trial-status-${item.id}`}
+                      tone={statusMeta.tone}
+                      showDot
+                      label={statusMeta.label}
+                    />
+                    <Badge tone="neutral" label={getEducationStageLabel(item.level)} />
+                  </View>
 
-              <View style={{ gap: theme.spacing[4] }}>
-                <Text variant="caption" color="textSecondary">
-                  {item.organizationName}
-                </Text>
-                <Text variant="title" color="textPrimary">
-                  {item.title}
-                </Text>
-                <Text variant="bodySmall" color="textSecondary" numberOfLines={2}>
-                  {item.shortDescription}
-                </Text>
-              </View>
-
-              <View style={[styles.metaRow, { gap: theme.spacing[16] }]}>
-                <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <Users size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
-                  <Text
-                    testID={`trial-enrolled-${item.id}`}
-                    variant="caption"
-                    color="textSecondary"
-                    tabular
-                  >
-                    {enrolledCount} участников
-                  </Text>
-                </View>
-                <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
-                  <Text variant="caption" color="textSecondary" tabular>
-                    {item.durationHours} ч
-                  </Text>
-                </View>
-                <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <BookOpen size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
-                  <Text variant="caption" color="textSecondary" tabular>
-                    {item.lessonsCount} урока
-                  </Text>
-                </View>
-                {item.hasCertificate ? (
-                  <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                    <Award size={16} color={theme.colors.brandBlue} strokeWidth={1.5} />
-                    <Text variant="caption" color="brandBlue">
-                      Сертификат
+                  <View style={{ gap: theme.spacing[4] }}>
+                    <Text variant="caption" color="textSecondary">
+                      {item.organizationName}
+                    </Text>
+                    <Text variant="title" color="textPrimary">
+                      {item.title}
+                    </Text>
+                    <Text variant="bodySmall" color="textSecondary" numberOfLines={2}>
+                      {item.shortDescription}
                     </Text>
                   </View>
-                ) : null}
-              </View>
 
-              {isStarted ? (
-                <ProgressBar
-                  testID={`trial-progress-${item.id}`}
-                  label="Прогресс прохождения"
-                  value={item.progressPercent}
-                  showValue
-                  height={6}
-                />
-              ) : null}
-            </View>
-          </Card>
-        );
-      }}
-    />
+                  <View style={[styles.metaRow, { gap: theme.spacing[16] }]}>
+                    <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                      <Users size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                      <Text
+                        testID={`trial-enrolled-${item.id}`}
+                        variant="caption"
+                        color="textSecondary"
+                        tabular
+                      >
+                        {enrolledCount} участников
+                      </Text>
+                    </View>
+                    <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                      <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                      <Text variant="caption" color="textSecondary" tabular>
+                        {item.durationHours} ч
+                      </Text>
+                    </View>
+                    <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                      <BookOpen size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                      <Text variant="caption" color="textSecondary" tabular>
+                        {item.lessonsCount} урока
+                      </Text>
+                    </View>
+                    <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                      <CheckCircle2
+                        size={16}
+                        color={theme.colors.categoryEmerald}
+                        strokeWidth={1.5}
+                      />
+                      <Text variant="caption" color="textSecondary">
+                        Практика с проверкой
+                      </Text>
+                    </View>
+                    {item.hasCertificate ? (
+                      <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                        <Award size={16} color={theme.colors.brandBlue} strokeWidth={1.5} />
+                        <Text variant="caption" color="brandBlue">
+                          Сертификат
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  {isStarted ? (
+                    <ProgressBar
+                      testID={`trial-progress-${item.id}`}
+                      label="Прогресс прохождения"
+                      value={item.progressPercent}
+                      showValue
+                      height={6}
+                    />
+                  ) : null}
+                </View>
+              </Card>
+            </AnimatedStaggerItem>
+          );
+        }}
+      />
+    </AnimatedScreen>
   );
 }
 

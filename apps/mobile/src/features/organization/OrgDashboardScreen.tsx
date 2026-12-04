@@ -3,16 +3,19 @@ import { StyleSheet, View } from 'react-native';
 import { BookOpen, ClipboardCheck, GraduationCap, UserCog, Users } from 'lucide-react-native';
 import type { OrgSubRole, Permission } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
+  AppHeader,
   Badge,
   Card,
   FilterChips,
+  HERO_IMAGES,
   HeroBanner,
   ListItem,
   QuickActionGrid,
   Screen,
   StatTile,
   Text,
-  TrialsArt,
   type FilterChipOption,
   type QuickActionItem,
 } from '@/components/ui';
@@ -115,8 +118,8 @@ export function OrgDashboardScreen(): React.ReactElement {
   if (can('org:read_courses')) {
     quickModules.push({
       key: 'courses',
-      label: 'Курсы',
-      subtitle: can('org:manage_courses') ? 'Редактор и публикация' : 'Каталог программ',
+      label: 'Профпробы',
+      subtitle: can('org:manage_courses') ? 'Конструктор и публикация' : 'Каталог онлайн-профпроб',
       icon: BookOpen,
       tone: 'indigo',
       badgeText: String(metrics.publishedCoursesCount),
@@ -127,8 +130,8 @@ export function OrgDashboardScreen(): React.ReactElement {
   if (can('org:read_groups')) {
     quickModules.push({
       key: 'groups',
-      label: 'Группы',
-      subtitle: 'Классы и ученики',
+      label: 'Школьные группы',
+      subtitle: 'Классы-партнёры и пробы',
       icon: Users,
       tone: 'emerald',
       badgeText: String(metrics.activeStudentsCount),
@@ -223,9 +226,9 @@ export function OrgDashboardScreen(): React.ReactElement {
   if (can('org:read_groups')) {
     statTiles.push({
       id: 'groups',
-      label: 'Ученики в группах',
+      label: 'Школьников в группах',
       value: metrics.activeStudentsCount,
-      delta: can('org:manage_groups') ? '3 инженерных класса' : 'Сводка по потокам',
+      delta: can('org:manage_groups') ? '3 класса-партнёра' : 'Сводка по школам',
       deltaTone: 'success',
     });
   }
@@ -233,9 +236,9 @@ export function OrgDashboardScreen(): React.ReactElement {
   if (can('org:view_group_students')) {
     statTiles.push({
       id: 'group-progress',
-      label: 'Средний прогресс',
-      value: '61%',
-      delta: '+6% за месяц',
+      label: 'Завершили профпробы',
+      value: 38,
+      delta: 'Активность за месяц',
       deltaTone: 'success',
     });
   }
@@ -301,10 +304,10 @@ export function OrgDashboardScreen(): React.ReactElement {
       id: 'act-groups',
       permission: 'org:read_groups',
       title: can('org:manage_groups')
-        ? 'Сопровождение учебных групп и кураторские заметки'
-        : 'Сводка по учебным группам организации',
-      subtitle: 'Мониторинг вовлечённости профильных классов и колледжей-партнёров',
-      badgeLabel: `${metrics.activeStudentsCount} учеников`,
+        ? 'Школьные профориентационные группы и заметки куратора'
+        : 'Сводка по школьным классам-партнёрам',
+      subtitle: 'Пройденные онлайн-профпробы, интересы школьников и активность на пробах',
+      badgeLabel: `${metrics.activeStudentsCount} школьников`,
       targetScreen: 'Groups',
       icon: 'groups',
     },
@@ -314,7 +317,7 @@ export function OrgDashboardScreen(): React.ReactElement {
       title: can('org:manage_admissions')
         ? 'Верификация заявок на поступление и проходные баллы'
         : 'Обзор приёмной кампании ГУАП',
-      subtitle: 'Воронка абитуриентов, целевые баллы ЕГЭ и бюджетные места',
+      subtitle: 'Воронка абитуриентов, проходные баллы аттестата и бюджетные места СПО',
       badgeLabel: `${metrics.pendingEnrollmentsCount} новых`,
       targetScreen: 'Admissions',
       icon: 'admissions',
@@ -325,31 +328,16 @@ export function OrgDashboardScreen(): React.ReactElement {
 
   const renderActionIcon = (kind: PriorityActionItem['icon']) => {
     const iconProps = { size: 18, color: theme.colors.textSecondary, strokeWidth: 1.5 };
-    const iconNode =
-      kind === 'staff' ? (
-        <UserCog {...iconProps} />
-      ) : kind === 'courses' ? (
-        <BookOpen {...iconProps} />
-      ) : kind === 'reviews' ? (
-        <ClipboardCheck {...iconProps} />
-      ) : kind === 'groups' ? (
-        <Users {...iconProps} />
-      ) : (
-        <GraduationCap {...iconProps} />
-      );
-    return (
-      <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: theme.radii.md,
-          backgroundColor: theme.colors.surfaceSubtle,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {iconNode}
-      </View>
+    return kind === 'staff' ? (
+      <UserCog {...iconProps} />
+    ) : kind === 'courses' ? (
+      <BookOpen {...iconProps} />
+    ) : kind === 'reviews' ? (
+      <ClipboardCheck {...iconProps} />
+    ) : kind === 'groups' ? (
+      <Users {...iconProps} />
+    ) : (
+      <GraduationCap {...iconProps} />
     );
   };
 
@@ -358,94 +346,104 @@ export function OrgDashboardScreen(): React.ReactElement {
       scroll
       padded
       testID="org-dashboard-screen"
-      contentContainerStyle={{ paddingTop: theme.spacing[16], gap: theme.spacing[20] }}
+      contentContainerStyle={{ paddingBottom: 112, gap: theme.spacing[20] }}
     >
+      <AppHeader
+        title={org.shortName}
+        subtitle="Кабинет организации · ГУАП"
+        showLogo
+        style={{ marginHorizontal: -theme.spacing[20] }}
+      />
       <OrgOfflineBanner />
 
-      <HeroBanner
-        tone="indigo"
-        eyebrow={`${org.city} · ИНН ${org.inn}`}
-        badge={org.verificationStatus === 'APPROVED' ? 'Верифицирована' : 'На проверке'}
-        title={org.shortName}
-        subtitle={subRoleMeta.summary}
-        artwork={<TrialsArt width={96} height={82} />}
-        testID="org-dashboard-header-card"
-      >
-        <View style={styles.heroRoleRow}>
-          <View style={styles.heroBadgeSurface}>
-            <Badge
-              testID="org-active-subrole-badge"
-              label={subRoleMeta.label}
-              tone={subRoleMeta.tone}
-              showDot
-            />
-          </View>
+      <AnimatedScreen style={{ gap: theme.spacing[20] }}>
+        <AnimatedStaggerItem index={0}>
+          <HeroBanner
+            tone="indigo"
+            backgroundImage={HERO_IMAGES.college}
+            eyebrow={`${org.city} · ИНН ${org.inn}`}
+            badge={org.verificationStatus === 'APPROVED' ? 'Верифицирована' : 'На проверке'}
+            title={org.shortName}
+            subtitle={subRoleMeta.summary}
+            testID="org-dashboard-header-card"
+          >
+            <View style={styles.heroRoleRow}>
+              <View style={styles.heroBadgeSurface}>
+                <Badge
+                  testID="org-active-subrole-badge"
+                  label={subRoleMeta.label}
+                  tone={subRoleMeta.tone}
+                  showDot
+                />
+              </View>
+            </View>
+          </HeroBanner>
+        </AnimatedStaggerItem>
+
+        <View style={{ gap: theme.spacing[8] }}>
+          <Text variant="label" color="textPrimary">
+            Быстрое переключение подроли (демо RBAC)
+          </Text>
+          <FilterChips
+            testID="org-subrole-switcher"
+            options={subRoleChipOptions}
+            selected={subRole ? [subRole] : ['ORG_ADMIN']}
+            onToggle={handleSubRoleSwitch}
+          />
         </View>
-      </HeroBanner>
 
-      <View style={{ gap: theme.spacing[8] }}>
-        <Text variant="label" color="textPrimary">
-          Быстрое переключение подроли (демо RBAC)
-        </Text>
-        <FilterChips
-          testID="org-subrole-switcher"
-          options={subRoleChipOptions}
-          selected={subRole ? [subRole] : ['ORG_ADMIN']}
-          onToggle={handleSubRoleSwitch}
-        />
-      </View>
+        {quickModules.length > 0 ? (
+          <View style={{ gap: theme.spacing[12] }}>
+            <OrgSectionHeader
+              title="Разделы организации"
+              subtitle="Быстрый переход в рабочие модули подроли"
+            />
+            <QuickActionGrid columns={2} items={quickModules} testID="org-quick-grid" />
+          </View>
+        ) : null}
 
-      {quickModules.length > 0 ? (
         <View style={{ gap: theme.spacing[12] }}>
           <OrgSectionHeader
-            title="Разделы организации"
-            subtitle="Быстрый переход в рабочие модули подроли"
+            title="Показатели зоны ответственности"
+            subtitle="Доступные метрики определяются правами активной подроли"
           />
-          <QuickActionGrid columns={2} items={quickModules} testID="org-quick-grid" />
+          <View style={[styles.tilesGrid, { gap: theme.spacing[12] }]}>
+            {statTiles.map((tile) => (
+              <StatTile
+                key={tile.id}
+                testID={`org-stat-${tile.id}`}
+                label={tile.label}
+                value={tile.value}
+                delta={tile.delta}
+                deltaTone={tile.deltaTone}
+                style={styles.tileItem}
+              />
+            ))}
+          </View>
         </View>
-      ) : null}
 
-      <View style={{ gap: theme.spacing[12] }}>
-        <OrgSectionHeader
-          title="Показатели зоны ответственности"
-          subtitle="Доступные метрики определяются правами активной подроли"
-        />
-        <View style={[styles.tilesGrid, { gap: theme.spacing[12] }]}>
-          {statTiles.map((tile) => (
-            <StatTile
-              key={tile.id}
-              testID={`org-stat-${tile.id}`}
-              label={tile.label}
-              value={tile.value}
-              delta={tile.delta}
-              deltaTone={tile.deltaTone}
-              style={styles.tileItem}
-            />
-          ))}
+        <View style={{ gap: theme.spacing[12] }}>
+          <OrgSectionHeader
+            title="Приоритетные действия"
+            subtitle="Рабочая очередь сотрудника организации"
+          />
+          <Card padding={0} variant="surface" testID="org-priority-queue">
+            {permittedActions.map((action, index) => (
+              <ListItem
+                key={action.id}
+                testID={`org-priority-${action.id}`}
+                title={action.title}
+                subtitle={action.subtitle}
+                leading={renderActionIcon(action.icon)}
+                trailing={<Badge label={action.badgeLabel} tone="neutral" />}
+                showChevron
+                bordered={index < permittedActions.length - 1}
+                onPress={() => nav.navigateWorkspace(action.targetScreen)}
+              />
+            ))}
+          </Card>
         </View>
-      </View>
-
-      <View style={{ gap: theme.spacing[12] }}>
-        <OrgSectionHeader
-          title="Приоритетные действия"
-          subtitle="Рабочая очередь сотрудника организации"
-        />
-        <Card padding={0} variant="surface" testID="org-priority-queue">
-          {permittedActions.map((action, index) => (
-            <ListItem
-              key={action.id}
-              testID={`org-priority-${action.id}`}
-              title={action.title}
-              subtitle={action.subtitle}
-              leading={renderActionIcon(action.icon)}
-              trailing={<Badge label={action.badgeLabel} tone="neutral" />}
-              showChevron
-              bordered={index < permittedActions.length - 1}
-              onPress={() => nav.navigateWorkspace(action.targetScreen)}
-            />
-          ))}
-        </Card>
-      </View>
+      </AnimatedScreen>
     </Screen>
   );
 }

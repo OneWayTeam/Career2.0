@@ -56,12 +56,12 @@ export function ForgotPasswordScreen(): React.ReactElement {
       {sentToEmail ? (
         <View style={{ gap: theme.spacing[16] }} testID="forgot-password-success">
           <Card variant="goal" padding={20}>
-            <View style={[styles.iconCircle, { backgroundColor: theme.colors.successBg }]}>
-              <MailCheck size={18} color={theme.colors.success} strokeWidth={1.5} />
+            <View style={styles.sentHeaderRow}>
+              <MailCheck size={20} color={theme.colors.success} strokeWidth={1.6} />
+              <Text variant="title" color="textPrimary">
+                Письмо отправлено
+              </Text>
             </View>
-            <Text variant="title" color="textPrimary" style={{ marginTop: theme.spacing[12] }}>
-              Письмо отправлено
-            </Text>
             <Text variant="bodySmall" color="textSecondary" style={{ marginTop: theme.spacing[8] }}>
               Инструкция по смене пароля направлена на адрес {sentToEmail}. Проверьте папку
               «Входящие» и «Спам».
@@ -156,11 +156,9 @@ export function ForgotPasswordScreen(): React.ReactElement {
 }
 
 const styles = StyleSheet.create({
-  iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+  sentHeaderRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 10,
   },
 });

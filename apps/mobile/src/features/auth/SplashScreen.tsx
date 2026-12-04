@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Compass } from 'lucide-react-native';
-import { Screen, Text } from '@/components/ui';
+import { ActivityIndicator, StyleSheet } from 'react-native';
+import { AnimatedScreen, BrandLogo, Screen, Text } from '@/components/ui';
 import { ru } from '@/localization';
 import { useAuthStore } from '@/store';
 import { useTheme } from '@/theme';
@@ -27,18 +26,8 @@ export function SplashScreen(): React.ReactElement {
 
   return (
     <Screen testID="splash-screen">
-      <View style={styles.center}>
-        <View
-          style={[
-            styles.logo,
-            {
-              backgroundColor: theme.colors.primary,
-              borderRadius: theme.radii.lg,
-            },
-          ]}
-        >
-          <Compass size={28} color={theme.colors.textInverse} strokeWidth={1.5} />
-        </View>
+      <AnimatedScreen style={styles.center}>
+        <BrandLogo size={76} variant="badge" testID="splash-brand-logo" />
         <Text
           variant="section"
           color="textPrimary"
@@ -53,7 +42,7 @@ export function SplashScreen(): React.ReactElement {
           align="center"
           style={{ marginTop: theme.spacing[8] }}
         >
-          Государственный университет аэрокосмического приборостроения
+          Колледж и образовательная экосистема ГУАП
         </Text>
         <ActivityIndicator
           testID="splash-loader"
@@ -61,7 +50,7 @@ export function SplashScreen(): React.ReactElement {
           color={theme.colors.primary}
           style={{ marginTop: theme.spacing[32] }}
         />
-      </View>
+      </AnimatedScreen>
     </Screen>
   );
 }
@@ -72,11 +61,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
-  },
-  logo: {
-    width: 64,
-    height: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

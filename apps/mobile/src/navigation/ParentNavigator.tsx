@@ -12,9 +12,11 @@ import {
 import { NotificationsScreen, ProfileScreen, SettingsScreen } from '@/features/student';
 import { ru } from '@/localization';
 import { useTheme } from '@/theme';
+import { LiquidGlassTabBar } from './LiquidGlassTabBar';
 import {
+  TAB_ICON_ACTIVE_STROKE_WIDTH,
+  TAB_ICON_INACTIVE_STROKE_WIDTH,
   TAB_ICON_SIZE,
-  TAB_ICON_STROKE_WIDTH,
   buildBottomTabScreenOptions,
   buildStackScreenOptions,
 } from './tabBarOptions';
@@ -112,11 +114,18 @@ function ParentMoreStackNavigator(): React.ReactElement {
 }
 
 export function ParentNavigator(): React.ReactElement {
-  const { theme } = useTheme();
-  const tabScreenOptions = useMemo(() => buildBottomTabScreenOptions(theme), [theme]);
+  const { theme, reduceMotion } = useTheme();
+  const tabScreenOptions = useMemo(
+    () => buildBottomTabScreenOptions(theme, reduceMotion),
+    [theme, reduceMotion],
+  );
 
   return (
-    <ParentTab.Navigator initialRouteName="ParentHomeTab" screenOptions={tabScreenOptions}>
+    <ParentTab.Navigator
+      initialRouteName="ParentHomeTab"
+      screenOptions={tabScreenOptions}
+      tabBar={(props) => <LiquidGlassTabBar {...props} />}
+    >
       <ParentTab.Screen
         name="ParentHomeTab"
         component={ParentHomeStackNavigator}
@@ -124,8 +133,12 @@ export function ParentNavigator(): React.ReactElement {
           title: 'Главная',
           tabBarLabel: 'Главная',
           tabBarButtonTestID: 'parent-tab-home',
-          tabBarIcon: ({ color }) => (
-            <Home size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <Home
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -136,8 +149,12 @@ export function ParentNavigator(): React.ReactElement {
           title: ru.tabs.parent.progress,
           tabBarLabel: ru.tabs.parent.progress,
           tabBarButtonTestID: 'parent-tab-progress',
-          tabBarIcon: ({ color }) => (
-            <TrendingUp size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <TrendingUp
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -148,8 +165,12 @@ export function ParentNavigator(): React.ReactElement {
           title: ru.tabs.parent.consents,
           tabBarLabel: ru.tabs.parent.consents,
           tabBarButtonTestID: 'parent-tab-consents',
-          tabBarIcon: ({ color }) => (
-            <ShieldCheck size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <ShieldCheck
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -160,8 +181,12 @@ export function ParentNavigator(): React.ReactElement {
           title: ru.tabs.parent.more,
           tabBarLabel: ru.tabs.parent.more,
           tabBarButtonTestID: 'parent-tab-more',
-          tabBarIcon: ({ color }) => (
-            <LayoutGrid size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <LayoutGrid
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />

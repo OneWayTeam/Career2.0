@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema, type LoginInput } from '@career-nav/shared-validation';
-import { Button, FilterChips, Input, Text } from '@/components/ui';
+import { Button, BrandLogo, FilterChips, Input, Text } from '@/components/ui';
 import { DEMO_PASSWORD, DEMO_TOTP_CODE } from '@/services/mock';
 import { normalizeError } from '@/services/api';
 import { useAuthStore } from '@/store';
@@ -75,7 +75,8 @@ export function LoginScreen(): React.ReactElement {
     <AuthScaffold
       testID="login-screen"
       title="Вход в аккаунт"
-      subtitle="Используйте почту, указанную при регистрации"
+      subtitle="Используйте почту, указанную при регистрации в навигаторе ГУАП"
+      brandSlot={<BrandLogo size={34} variant="badge" testID="login-brand-logo" />}
       onBack={() => navigation.goBack()}
     >
       <View style={{ gap: theme.spacing[16] }}>

@@ -2,7 +2,16 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { BookOpen, GraduationCap, Info, Users } from 'lucide-react-native';
 import type { AppNotification, NotificationCategory } from '@career-nav/shared-types';
-import { AppHeader, Button, Card, EmptyState, FilterChips, Screen, Text } from '@/components/ui';
+import {
+  AnimatedScreen,
+  AppHeader,
+  Button,
+  Card,
+  EmptyState,
+  FilterChips,
+  Screen,
+  Text,
+} from '@/components/ui';
 import { repositories } from '@/services/api';
 import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
@@ -12,6 +21,7 @@ import {
   formatShortDate,
   useAsyncResource,
   useSafeToast,
+  useStudentNavigation,
 } from './support';
 
 export type NotificationFilter = 'all' | 'unread';
@@ -37,15 +47,7 @@ function CategoryIcon({ category }: { category: NotificationCategory }): React.R
   const { theme } = useTheme();
   const props = { size: 18, color: theme.colors.textSecondary, strokeWidth: 1.5 };
   return (
-    <View
-      style={[
-        styles.iconBox,
-        {
-          backgroundColor: theme.colors.surfaceSubtle,
-          borderRadius: theme.radii.md,
-        },
-      ]}
-    >
+    <View style={styles.iconColumn}>
       {category === 'LEARNING' ? (
         <BookOpen {...props} />
       ) : category === 'ADMISSION' ? (
@@ -125,6 +127,7 @@ const NotificationRow = React.memo(function NotificationRow({
 
 export function NotificationsScreen(): React.ReactElement {
   const { theme } = useTheme();
+  const nav = useStudentNavigation();
   const { showToast } = useSafeToast();
   const setUnreadCount = useAppStore((state) => state.setUnreadCount);
   const loader = useCallback(async () => {
@@ -186,6 +189,7 @@ export function NotificationsScreen(): React.ReactElement {
       <AppHeader
         title="Уведомления"
         subtitle={unreadCount > 0 ? `Непрочитанных: ${unreadCount}` : 'Все прочитано'}
+        onBack={nav.canGoBack() ? nav.goBack : undefined}
       />
       {resource.status === 'loading' ? <ScreenSkeleton testID="notifications-loading" /> : null}
       {resource.status === 'error' ? (
@@ -196,53 +200,55 @@ export function NotificationsScreen(): React.ReactElement {
         />
       ) : null}
       {resource.status === 'ready' ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            padding: theme.spacing[20],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[16],
-          }}
-        >
-          <View style={[styles.toolbar, { gap: theme.spacing[12] }]}>
-            <FilterChips
-              testID="notifications-filter"
-              options={options}
-              selected={[filter]}
-              onToggle={(value) => setFilter(value)}
-              style={styles.flex}
-            />
-            <Button
-              testID="notifications-read-all"
-              label="Прочитать все"
-              variant="ghost"
-              size="sm"
-              disabled={unreadCount === 0}
-              onPress={handleReadAll}
-            />
-          </View>
+        <AnimatedScreen style={styles.flex}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              padding: theme.spacing[20],
+              paddingBottom: 112,
+              gap: theme.spacing[16],
+            }}
+          >
+            <View style={[styles.toolbar, { gap: theme.spacing[12] }]}>
+              <FilterChips
+                testID="notifications-filter"
+                options={options}
+                selected={[filter]}
+                onToggle={(value) => setFilter(value)}
+                style={styles.flex}
+              />
+              <Button
+                testID="notifications-read-all"
+                label="Прочитать все"
+                variant="ghost"
+                size="sm"
+                disabled={unreadCount === 0}
+                onPress={handleReadAll}
+              />
+            </View>
 
-          {visible.length === 0 ? (
-            <EmptyState
-              testID="notifications-empty"
-              title={filter === 'unread' ? 'Непрочитанных нет' : 'Уведомлений пока нет'}
-              description="Новые сообщения о проверках, поступлении и обучении появятся здесь"
-              actionLabel={filter === 'unread' ? 'Показать все' : undefined}
-              onAction={filter === 'unread' ? () => setFilter('all') : undefined}
-            />
-          ) : (
-            <Card padding={0}>
-              {visible.map((item, index) => (
-                <NotificationRow
-                  key={item.id}
-                  item={item}
-                  bordered={index < visible.length - 1}
-                  onPress={handlePress}
-                />
-              ))}
-            </Card>
-          )}
-        </ScrollView>
+            {visible.length === 0 ? (
+              <EmptyState
+                testID="notifications-empty"
+                title={filter === 'unread' ? 'Непрочитанных нет' : 'Уведомлений пока нет'}
+                description="Новые сообщения о проверках, поступлении и обучении появятся здесь"
+                actionLabel={filter === 'unread' ? 'Показать все' : undefined}
+                onAction={filter === 'unread' ? () => setFilter('all') : undefined}
+              />
+            ) : (
+              <Card padding={0}>
+                {visible.map((item, index) => (
+                  <NotificationRow
+                    key={item.id}
+                    item={item}
+                    bordered={index < visible.length - 1}
+                    onPress={handlePress}
+                  />
+                ))}
+              </Card>
+            )}
+          </ScrollView>
+        </AnimatedScreen>
       ) : null}
     </Screen>
   );
@@ -256,11 +262,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
-  iconBox: {
-    width: 36,
-    height: 36,
+  iconColumn: {
+    width: 24,
+    paddingTop: 2,
     alignItems: 'center',
-    justifyContent: 'center',
   },
   titleRow: {
     flexDirection: 'row',

@@ -5,10 +5,14 @@ import type {
   Specialty,
 } from '@career-nav/shared-types';
 import {
+  ADAPTIVE_MAX_QUESTIONS,
   calculateAdmissionChance,
+  calculateCollegeAdmissionChance,
+  calculateCollegeGpa,
   calculateEarnedRoadmapXp,
   calculateRoadmapProgress,
   canAccessVacancies,
+  evaluateAdaptiveStep,
   generateAccessCode,
   getNextActiveRoadmapStep,
   getRolePermissions,
@@ -228,5 +232,329 @@ describe('Roadmap progress and access codes', () => {
     expect(isValidAccessCode('ABC12')).toBe(false);
     expect(isValidAccessCode('ABC123456')).toBe(false);
     expect(isValidAccessCode('AB-1234')).toBe(false);
+  });
+});
+
+describe('College GPA admission calculator (СПО / Колледж ГУАП)', () => {
+  const MOCK_SPO_SPECIALTY: Specialty = {
+    id: 'spec_09_02_07',
+    code: '09.02.07',
+    title: 'Информационные системы и программирование',
+    level: 'SPO',
+    organizationId: 'org_guap',
+    organizationName: 'Колледж ГУАП',
+    instituteName: 'Факультет СПО — Колледж ГУАП',
+    durationYears: 4,
+    budgetPlaces: 75,
+    cutoffScoreLastYear: 4.68,
+    cutoffPaidGpa: 3.85,
+    admissionScale: 'COLLEGE_GPA',
+    baseGrades: [9, 11],
+    requiredExams: ['Конкурс аттестатов'],
+    keySkills: ['Алгоритмы и программирование'],
+    averageJuniorSalaryRub: 85000,
+  };
+
+  it('calculates rounded 2-decimal certificate GPA in 3.00..5.00 range', () => {
+    expect(calculateCollegeGpa(15, 0, 0)).toBe(5);
+    expect(calculateCollegeGpa(0, 0, 12)).toBe(3);
+    expect(calculateCollegeGpa(10, 5, 0)).toBe(4.67);
+    expect(calculateCollegeGpa(11, 6, 1)).toBe(4.56);
+    expect(calculateCollegeGpa(0, 0, 0)).toBe(3);
+  });
+
+  it('evaluates HIGH, MEDIUM, and LOW college admission chances with GPA gap and honors boost', () => {
+    const high = calculateCollegeAdmissionChance({
+      certificateGpa: 4.85,
+      baseGrade: 9,
+      cutoffBudgetGpa: 4.68,
+      cutoffPaidGpa: 3.85,
+    });
+    expect(high.budgetGap).toBe(0.17);
+    expect(high.budgetChance).toBe('HIGH');
+    expect(high.paidChance).toBe('HIGH');
+    expect(high.band).toBe('HIGH');
+    expect(high.explanation).toContain('+0.17');
+    expect(high.explanation).toContain('после 9 класса');
+
+    const borderline = calculateCollegeAdmissionChance({
+      certificateGpa: 4.6,
+      baseGrade: 9,
+      cutoffBudgetGpa: 4.68,
+      cutoffPaidGpa: 3.85,
+    });
+    expect(borderline.budgetGap).toBe(-0.08);
+    expect(borderline.budgetChance).toBe('MEDIUM');
+    expect(borderline.paidChance).toBe('HIGH');
+    expect(borderline.band).toBe('BORDERLINE');
+    expect(borderline.explanation).toContain('-0.08');
+
+    const low = calculateCollegeAdmissionChance({
+      certificateGpa: 4.1,
+      baseGrade: 11,
+      cutoffBudgetGpa: 4.68,
+      cutoffPaidGpa: 3.85,
+    });
+    expect(low.budgetGap).toBe(-0.58);
+    expect(low.budgetChance).toBe('LOW');
+    expect(low.paidChance).toBe('HIGH');
+    expect(low.band).toBe('BELOW');
+    expect(low.explanation).toContain('после 11 класса');
+
+    const withHonors = calculateCollegeAdmissionChance({
+      certificateGpa: 4.68,
+      baseGrade: 9,
+      cutoffBudgetGpa: 4.68,
+      cutoffPaidGpa: 3.85,
+      hasHonorsCertificate: true,
+    });
+    expect(withHonors.budgetChance).toBe('HIGH');
+    expect(withHonors.explanation).toContain('Аттестат с отличием');
+  });
+
+  it('supports College GPA scale cleanly inside calculateAdmissionChance', () => {
+    const result = calculateAdmissionChance(
+      [{ subject: 'Аттестат', score: 4.78 }],
+      0,
+      MOCK_SPO_SPECIALTY,
+      '2026-09-01T12:00:00Z',
+    );
+    expect(result.studentScore).toBe(4.78);
+    expect(result.cutoffScore).toBe(4.68);
+    expect(result.delta).toBe(0.1);
+    expect(result.band).toBe('HIGH');
+  });
+});
+
+describe('Adaptive diagnostic engine (variable length)', () => {
+  function buildAdaptiveBank(): DiagnosticQuestion[] {
+    const coreQuestions: DiagnosticQuestion[] = [1, 2, 3, 4, 5].map(
+      (order): DiagnosticQuestion => ({
+        id: `core_${order}`,
+        diagnosticId: 'diag_adaptive',
+        order,
+        type: 'SINGLE',
+        adaptiveStage: 'CORE',
+        targetDirections: ['it_dev', 'cyber', 'networks', 'embedded', 'robotics', 'quality'],
+        prompt: `Базовый вопрос ${order}`,
+        skillDomain: 'Алгоритмы и программирование',
+        isPublished: true,
+        options: [
+          { id: `c${order}_it`, label: 'IT', weightMap: { 'Алгоритмы и программирование': 35 } },
+          {
+            id: `c${order}_cyber`,
+            label: 'Cyber',
+            weightMap: { 'Информационная безопасность': 35 },
+          },
+          { id: `c${order}_net`, label: 'Networks', weightMap: { 'Телекоммуникации и сети': 35 } },
+          { id: `c${order}_emb`, label: 'Embedded', weightMap: { 'Электроника и навигация': 35 } },
+        ],
+      }),
+    );
+
+    const clarifyingQuestions: DiagnosticQuestion[] = [
+      {
+        id: 'clar_it_cyber',
+        diagnosticId: 'diag_adaptive',
+        order: 6,
+        type: 'SINGLE',
+        adaptiveStage: 'CLARIFYING',
+        targetDirections: ['it_dev', 'cyber'],
+        prompt: 'IT vs Cyber',
+        skillDomain: 'Алгоритмы и программирование',
+        isPublished: true,
+        options: [
+          { id: 'cl1_it', label: 'IT', weightMap: { 'Алгоритмы и программирование': 40 } },
+          { id: 'cl1_cyber', label: 'Cyber', weightMap: { 'Информационная безопасность': 40 } },
+        ],
+      },
+      {
+        id: 'clar_cyber_net',
+        diagnosticId: 'diag_adaptive',
+        order: 7,
+        type: 'SINGLE',
+        adaptiveStage: 'CLARIFYING',
+        targetDirections: ['cyber', 'networks'],
+        prompt: 'Cyber vs Networks',
+        skillDomain: 'Информационная безопасность',
+        isPublished: true,
+        options: [
+          { id: 'cl2_cyber', label: 'Cyber', weightMap: { 'Информационная безопасность': 40 } },
+          { id: 'cl2_net', label: 'Net', weightMap: { 'Телекоммуникации и сети': 40 } },
+        ],
+      },
+      {
+        id: 'clar_it_net',
+        diagnosticId: 'diag_adaptive',
+        order: 8,
+        type: 'SINGLE',
+        adaptiveStage: 'CLARIFYING',
+        targetDirections: ['it_dev', 'networks'],
+        prompt: 'IT vs Networks',
+        skillDomain: 'Телекоммуникации и сети',
+        isPublished: true,
+        options: [
+          { id: 'cl3_it', label: 'IT', weightMap: { 'Алгоритмы и программирование': 40 } },
+          { id: 'cl3_net', label: 'Net', weightMap: { 'Телекоммуникации и сети': 40 } },
+        ],
+      },
+      {
+        id: 'clar_emb_rob',
+        diagnosticId: 'diag_adaptive',
+        order: 9,
+        type: 'SINGLE',
+        adaptiveStage: 'CLARIFYING',
+        targetDirections: ['embedded', 'robotics'],
+        prompt: 'Embedded vs Robotics',
+        skillDomain: 'Электроника и навигация',
+        isPublished: true,
+        options: [
+          { id: 'cl4_emb', label: 'Emb', weightMap: { 'Электроника и навигация': 40 } },
+          { id: 'cl4_rob', label: 'Rob', weightMap: { 'Мехатроника и робототехника': 40 } },
+        ],
+      },
+    ];
+
+    const deepQuestions: DiagnosticQuestion[] = [
+      {
+        id: 'deep_it',
+        diagnosticId: 'diag_adaptive',
+        order: 12,
+        type: 'SCALE',
+        adaptiveStage: 'SPECIALTY_DEEP',
+        targetDirections: ['it_dev'],
+        prompt: 'Deep IT',
+        scaleMin: 1,
+        scaleMax: 5,
+        skillDomain: 'Алгоритмы и программирование',
+        isPublished: true,
+      },
+      {
+        id: 'deep_cyber',
+        diagnosticId: 'diag_adaptive',
+        order: 13,
+        type: 'SCALE',
+        adaptiveStage: 'SPECIALTY_DEEP',
+        targetDirections: ['cyber'],
+        prompt: 'Deep Cyber',
+        scaleMin: 1,
+        scaleMax: 5,
+        skillDomain: 'Информационная безопасность',
+        isPublished: true,
+      },
+      {
+        id: 'deep_net',
+        diagnosticId: 'diag_adaptive',
+        order: 14,
+        type: 'SCALE',
+        adaptiveStage: 'SPECIALTY_DEEP',
+        targetDirections: ['networks'],
+        prompt: 'Deep Networks',
+        scaleMin: 1,
+        scaleMax: 5,
+        skillDomain: 'Телекоммуникации и сети',
+        isPublished: true,
+      },
+    ];
+
+    const softQuestions: DiagnosticQuestion[] = [
+      {
+        id: 'soft_1',
+        diagnosticId: 'diag_adaptive',
+        order: 18,
+        type: 'SCALE',
+        adaptiveStage: 'SOFT_SKILL',
+        prompt: 'Командная работа',
+        scaleMin: 1,
+        scaleMax: 5,
+        skillDomain: 'Командная работа',
+        isPublished: true,
+      },
+      {
+        id: 'soft_2',
+        diagnosticId: 'diag_adaptive',
+        order: 19,
+        type: 'SCALE',
+        adaptiveStage: 'SOFT_SKILL',
+        prompt: 'Аналитика',
+        scaleMin: 1,
+        scaleMax: 5,
+        skillDomain: 'Аналитическое мышление',
+        isPublished: true,
+      },
+    ];
+
+    return [...coreQuestions, ...clarifyingQuestions, ...deepQuestions, ...softQuestions];
+  }
+
+  it('finishes early (~7-8 questions) when student answers decisively for one direction', () => {
+    const bank = buildAdaptiveBank();
+    const answers: DiagnosticAnswer[] = [];
+    const nowIso = '2026-09-01T10:00:00Z';
+
+    let state = evaluateAdaptiveStep(bank, answers);
+    expect(state.phase).toBe('CORE');
+    expect(state.nextQuestionId).toBe('core_1');
+
+    while (!state.shouldFinish && state.nextQuestionId) {
+      const q = bank.find((item) => item.id === state.nextQuestionId)!;
+      if (q.type === 'SCALE') {
+        answers.push({ questionId: q.id, scaleValue: 5, answeredAt: nowIso });
+      } else {
+        const itOpt = q.options?.find((o) => o.id.includes('_it')) ?? q.options![0]!;
+        answers.push({ questionId: q.id, selectedOptionIds: [itOpt.id], answeredAt: nowIso });
+      }
+      state = evaluateAdaptiveStep(bank, answers);
+    }
+
+    expect(state.shouldFinish).toBe(true);
+    expect(state.phase).toBe('READY');
+    expect(state.confidencePercent).toBeGreaterThanOrEqual(85);
+    expect(state.leadingDirections[0]?.id).toBe('it_dev');
+    expect(answers.length).toBeGreaterThanOrEqual(6);
+    expect(answers.length).toBeLessThanOrEqual(8);
+  });
+
+  it('dynamically adds targeted CLARIFYING questions for top-2 directions when answers are mixed', () => {
+    const bank = buildAdaptiveBank();
+    const nowIso = '2026-09-01T10:00:00Z';
+
+    // Split CORE answers almost evenly between it_dev (3) and cyber (2)
+    const mixedAnswers: DiagnosticAnswer[] = [
+      { questionId: 'core_1', selectedOptionIds: ['c1_it'], answeredAt: nowIso },
+      { questionId: 'core_2', selectedOptionIds: ['c2_cyber'], answeredAt: nowIso },
+      { questionId: 'core_3', selectedOptionIds: ['c3_it'], answeredAt: nowIso },
+      { questionId: 'core_4', selectedOptionIds: ['c4_cyber'], answeredAt: nowIso },
+      { questionId: 'core_5', selectedOptionIds: ['c5_it'], answeredAt: nowIso },
+    ];
+
+    const afterCore = evaluateAdaptiveStep(bank, mixedAnswers);
+    expect(afterCore.shouldFinish).toBe(false);
+    expect(afterCore.confidencePercent).toBeLessThan(82);
+    expect(afterCore.phase).toBe('CLARIFYING');
+    // Must pick the clarifying question that specifically discriminates between it_dev and cyber
+    expect(afterCore.nextQuestionId).toBe('clar_it_cyber');
+
+    // Keep answering ambiguously -> requires more questions than decisive student
+    let state = afterCore;
+    let toggle = 0;
+    while (
+      !state.shouldFinish &&
+      state.nextQuestionId &&
+      mixedAnswers.length <= ADAPTIVE_MAX_QUESTIONS
+    ) {
+      const q = bank.find((item) => item.id === state.nextQuestionId)!;
+      if (q.type === 'SCALE') {
+        mixedAnswers.push({ questionId: q.id, scaleValue: 4, answeredAt: nowIso });
+      } else {
+        const pick = q.options![toggle % q.options!.length]!;
+        toggle += 1;
+        mixedAnswers.push({ questionId: q.id, selectedOptionIds: [pick.id], answeredAt: nowIso });
+      }
+      state = evaluateAdaptiveStep(bank, mixedAnswers);
+    }
+
+    expect(state.shouldFinish).toBe(true);
+    expect(mixedAnswers.length).toBeGreaterThan(8);
   });
 });

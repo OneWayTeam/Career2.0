@@ -3,6 +3,8 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { Bookmark, Briefcase, CheckCircle2, MapPin, Send } from 'lucide-react-native';
 import type { Vacancy } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
   AppHeader,
   Badge,
   Button,
@@ -180,13 +182,22 @@ export function VacanciesListScreen({
     });
   }, [activeFilter, searchQuery, vacancies]);
 
+  const hubHeader = (
+    <>
+      <AppHeader title="Карьера" subtitle="Стажировки и вакансии партнёров ГУАП" showLogo />
+      <HubSwitcher
+        items={CAREER_HUB_ITEMS}
+        activeKey="Vacancies"
+        onSelect={(key) => navigateCareerHub(nav, key, 'Vacancies')}
+        testID="vacancies-hub-switcher"
+      />
+    </>
+  );
+
   if (isOfflineDemo && vacancies.length === 0) {
     return (
       <Screen testID="vacancies-list-screen">
-        <AppHeader
-          title="Стажировки и вакансии"
-          onBack={nav.canGoBack() ? nav.goBack : undefined}
-        />
+        {hubHeader}
         <View style={{ padding: theme.spacing[20] }}>
           <OfflineState testID="vacancies-offline" onRetry={loadVacancies} />
         </View>
@@ -197,11 +208,7 @@ export function VacanciesListScreen({
   if (isLoading) {
     return (
       <Screen testID="vacancies-list-screen">
-        <AppHeader
-          title="Стажировки и вакансии"
-          subtitle="Партнёрская витрина ГУАП"
-          onBack={nav.canGoBack() ? nav.goBack : undefined}
-        />
+        {hubHeader}
         <View
           testID="vacancies-loading"
           style={{ padding: theme.spacing[20], gap: theme.spacing[16] }}
@@ -218,26 +225,7 @@ export function VacanciesListScreen({
   if (isLockedByEnrollment) {
     return (
       <Screen testID="vacancies-list-screen">
-        <AppHeader
-          title="Стажировки и вакансии"
-          subtitle="Партнёрская витрина ГУАП"
-          onBack={nav.canGoBack() ? nav.goBack : undefined}
-        />
-        <View
-          style={{
-            paddingVertical: theme.spacing[8],
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: theme.colors.border,
-          }}
-        >
-          <HubSwitcher
-            items={CAREER_HUB_ITEMS}
-            activeKey="Vacancies"
-            onSelect={(key) => navigateCareerHub(nav, key, 'Vacancies')}
-            contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
-            testID="vacancies-hub-switcher"
-          />
-        </View>
+        {hubHeader}
         <View style={{ padding: theme.spacing[20] }}>
           <StatePanel
             testID="vacancies-locked-panel"
@@ -255,10 +243,7 @@ export function VacanciesListScreen({
   if (errorMessage) {
     return (
       <Screen testID="vacancies-list-screen">
-        <AppHeader
-          title="Стажировки и вакансии"
-          onBack={nav.canGoBack() ? nav.goBack : undefined}
-        />
+        {hubHeader}
         <View style={{ padding: theme.spacing[20] }}>
           <ErrorState testID="vacancies-error" description={errorMessage} onRetry={loadVacancies} />
         </View>
@@ -267,7 +252,10 @@ export function VacanciesListScreen({
   }
 
   const listHeader = (
-    <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[16] }}>
+    <AnimatedStaggerItem
+      index={0}
+      style={{ gap: theme.spacing[16], marginBottom: theme.spacing[16] }}
+    >
       <SearchInput
         testID="vacancies-search-input"
         value={searchQuery}
@@ -285,147 +273,138 @@ export function VacanciesListScreen({
       <Text variant="caption" color="textSecondary" tabular>
         Доступно предложений: {filteredVacancies.length}
       </Text>
-    </View>
+    </AnimatedStaggerItem>
   );
 
   return (
     <Screen testID="vacancies-list-screen">
-      <AppHeader
-        title="Стажировки и вакансии"
-        subtitle="Партнёрская витрина ГУАП"
-        onBack={nav.canGoBack() ? nav.goBack : undefined}
-      />
+      {hubHeader}
 
-      <View
-        style={{
-          paddingVertical: theme.spacing[8],
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: theme.colors.border,
-        }}
-      >
-        <HubSwitcher
-          items={CAREER_HUB_ITEMS}
-          activeKey="Vacancies"
-          onSelect={(key) => navigateCareerHub(nav, key, 'Vacancies')}
-          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
-          testID="vacancies-hub-switcher"
-        />
-      </View>
+      <AnimatedScreen>
+        <FlatList
+          testID="vacancies-list"
+          data={filteredVacancies}
+          keyExtractor={(item) => item.id}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing[20],
+            paddingTop: theme.spacing[16],
+            paddingBottom: 112,
+          }}
+          ListHeaderComponent={listHeader}
+          ItemSeparatorComponent={() => <View style={{ height: theme.spacing[12] }} />}
+          ListEmptyComponent={
+            <EmptyState
+              testID="vacancies-empty-state"
+              title="Подходящих вакансий не найдено"
+              description="Измените фильтр формата работы или очистите поисковый запрос"
+              actionLabel="Сбросить фильтры"
+              onAction={handleResetFilters}
+              icon={<Briefcase size={20} color={theme.colors.textSecondary} strokeWidth={1.5} />}
+            />
+          }
+          renderItem={({ item, index }) => {
+            const enrichment = getVacancyEnrichment(item);
+            const isApplied = Boolean(appliedVacancies[item.id]);
 
-      <FlatList
-        testID="vacancies-list"
-        data={filteredVacancies}
-        keyExtractor={(item) => item.id}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingHorizontal: theme.spacing[20],
-          paddingTop: theme.spacing[16],
-          paddingBottom: theme.spacing[40],
-        }}
-        ListHeaderComponent={listHeader}
-        ItemSeparatorComponent={() => <View style={{ height: theme.spacing[12] }} />}
-        ListEmptyComponent={
-          <EmptyState
-            testID="vacancies-empty-state"
-            title="Подходящих вакансий не найдено"
-            description="Измените фильтр формата работы или очистите поисковый запрос"
-            actionLabel="Сбросить фильтры"
-            onAction={handleResetFilters}
-            icon={<Briefcase size={20} color={theme.colors.textSecondary} strokeWidth={1.5} />}
-          />
-        }
-        renderItem={({ item }) => {
-          const enrichment = getVacancyEnrichment(item);
-          const isApplied = Boolean(appliedVacancies[item.id]);
+            return (
+              <AnimatedStaggerItem index={index + 1}>
+                <Card
+                  variant="surface"
+                  padding={16}
+                  onPress={() => nav.navigate('VacancyDetail', { vacancyId: item.id })}
+                  testID={`vacancy-card-${item.id}`}
+                >
+                  <View style={[styles.topRow, { gap: theme.spacing[8] }]}>
+                    <View style={[styles.badgesWrap, { gap: theme.spacing[8] }]}>
+                      <Badge
+                        label={enrichment.accessRuleLabel}
+                        tone={enrichment.accessRuleTone}
+                        showDot
+                        testID={`vacancy-access-badge-${item.id}`}
+                      />
+                      <Badge label={getFormatLabel(item.format)} tone="neutral" />
+                      <Badge label={getEmploymentTypeLabel(item.employmentType)} tone="neutral" />
+                    </View>
 
-          return (
-            <Card
-              variant="surface"
-              padding={16}
-              onPress={() => nav.navigate('VacancyDetail', { vacancyId: item.id })}
-              testID={`vacancy-card-${item.id}`}
-            >
-              <View style={[styles.topRow, { gap: theme.spacing[8] }]}>
-                <View style={[styles.badgesWrap, { gap: theme.spacing[8] }]}>
-                  <Badge
-                    label={enrichment.accessRuleLabel}
-                    tone={enrichment.accessRuleTone}
-                    showDot
-                    testID={`vacancy-access-badge-${item.id}`}
-                  />
-                  <Badge label={getFormatLabel(item.format)} tone="neutral" />
-                  <Badge label={getEmploymentTypeLabel(item.employmentType)} tone="neutral" />
-                </View>
-
-                <IconButton
-                  icon={
-                    <Bookmark
-                      size={18}
-                      color={item.isSaved ? theme.colors.primary : theme.colors.textSecondary}
-                      strokeWidth={1.5}
+                    <IconButton
+                      icon={
+                        <Bookmark
+                          size={18}
+                          color={item.isSaved ? theme.colors.primary : theme.colors.textSecondary}
+                          strokeWidth={1.5}
+                        />
+                      }
+                      selected={item.isSaved}
+                      accessibilityLabel={
+                        item.isSaved ? 'Удалить вакансию из сохранённых' : 'Сохранить вакансию'
+                      }
+                      onPress={() => {
+                        void handleToggleSave(item.id);
+                      }}
+                      testID={`vacancy-save-btn-${item.id}`}
                     />
-                  }
-                  selected={item.isSaved}
-                  accessibilityLabel={
-                    item.isSaved ? 'Удалить вакансию из сохранённых' : 'Сохранить вакансию'
-                  }
-                  onPress={() => {
-                    void handleToggleSave(item.id);
-                  }}
-                  testID={`vacancy-save-btn-${item.id}`}
-                />
-              </View>
+                  </View>
 
-              <Text variant="title" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
-                {item.title}
-              </Text>
+                  <Text variant="title" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
+                    {item.title}
+                  </Text>
 
-              <View
-                style={[styles.companyRow, { marginTop: theme.spacing[4], gap: theme.spacing[8] }]}
-              >
-                <MapPin size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
-                <Text variant="bodySmall" color="textSecondary" style={styles.flexText}>
-                  {item.employerName} · {item.city}
-                </Text>
-              </View>
+                  <View
+                    style={[
+                      styles.companyRow,
+                      { marginTop: theme.spacing[4], gap: theme.spacing[8] },
+                    ]}
+                  >
+                    <MapPin size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                    <Text variant="bodySmall" color="textSecondary" style={styles.flexText}>
+                      {item.employerName} · {item.city}
+                    </Text>
+                  </View>
 
-              <Text
-                variant="action"
-                color="brandBlue"
-                tabular
-                style={{ marginTop: theme.spacing[8] }}
-              >
-                {formatSalaryRange(item.salaryFromRub, item.salaryToRub)}
-              </Text>
+                  <Text
+                    variant="action"
+                    color="brandBlue"
+                    tabular
+                    style={{ marginTop: theme.spacing[8] }}
+                  >
+                    {formatSalaryRange(item.salaryFromRub, item.salaryToRub)}
+                  </Text>
 
-              <Divider spacing={12} />
+                  <Divider spacing={12} />
 
-              <View style={[styles.bottomRow, { gap: theme.spacing[12] }]}>
-                <Text variant="caption" color="textSecondary" style={styles.flexText}>
-                  Направления: {item.specialtyCodes.join(', ')}
-                </Text>
+                  <View style={[styles.bottomRow, { gap: theme.spacing[12] }]}>
+                    <Text variant="caption" color="textSecondary" style={styles.flexText}>
+                      Направления: {item.specialtyCodes.join(', ')}
+                    </Text>
 
-                <Button
-                  size="sm"
-                  variant={isApplied ? 'secondary' : 'primary'}
-                  disabled={isApplied}
-                  label={isApplied ? 'Отклик отправлен' : 'Откликнуться'}
-                  leftIcon={
-                    isApplied ? (
-                      <CheckCircle2 size={16} color={theme.colors.textDisabled} strokeWidth={1.5} />
-                    ) : (
-                      <Send size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
-                    )
-                  }
-                  onPress={() => handleApply(item)}
-                  testID={`vacancy-apply-btn-${item.id}`}
-                />
-              </View>
-            </Card>
-          );
-        }}
-      />
+                    <Button
+                      size="sm"
+                      variant={isApplied ? 'secondary' : 'primary'}
+                      disabled={isApplied}
+                      label={isApplied ? 'Отклик отправлен' : 'Откликнуться'}
+                      leftIcon={
+                        isApplied ? (
+                          <CheckCircle2
+                            size={16}
+                            color={theme.colors.textDisabled}
+                            strokeWidth={1.5}
+                          />
+                        ) : (
+                          <Send size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
+                        )
+                      }
+                      onPress={() => handleApply(item)}
+                      testID={`vacancy-apply-btn-${item.id}`}
+                    />
+                  </View>
+                </Card>
+              </AnimatedStaggerItem>
+            );
+          }}
+        />
+      </AnimatedScreen>
     </Screen>
   );
 }

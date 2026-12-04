@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Bot, Building2, FileCheck2, ScrollText, Shield } from 'lucide-react-native';
+import { Building2, Compass, FileCheck2, ScrollText, Shield } from 'lucide-react-native';
 import {
   AdminAiMonitorScreen,
   AdminAuditLogScreen,
@@ -12,9 +12,11 @@ import {
 import { NotificationsScreen, ProfileScreen, SettingsScreen } from '@/features/student';
 import { ru } from '@/localization';
 import { useTheme } from '@/theme';
+import { LiquidGlassTabBar } from './LiquidGlassTabBar';
 import {
+  TAB_ICON_ACTIVE_STROKE_WIDTH,
+  TAB_ICON_INACTIVE_STROKE_WIDTH,
   TAB_ICON_SIZE,
-  TAB_ICON_STROKE_WIDTH,
   buildBottomTabScreenOptions,
   buildStackScreenOptions,
 } from './tabBarOptions';
@@ -121,11 +123,18 @@ function AdminAuditStackNavigator(): React.ReactElement {
 }
 
 export function AdminNavigator(): React.ReactElement {
-  const { theme } = useTheme();
-  const tabScreenOptions = useMemo(() => buildBottomTabScreenOptions(theme), [theme]);
+  const { theme, reduceMotion } = useTheme();
+  const tabScreenOptions = useMemo(
+    () => buildBottomTabScreenOptions(theme, reduceMotion),
+    [theme, reduceMotion],
+  );
 
   return (
-    <AdminTab.Navigator initialRouteName="AdminOverviewTab" screenOptions={tabScreenOptions}>
+    <AdminTab.Navigator
+      initialRouteName="AdminOverviewTab"
+      screenOptions={tabScreenOptions}
+      tabBar={(props) => <LiquidGlassTabBar {...props} />}
+    >
       <AdminTab.Screen
         name="AdminOverviewTab"
         component={AdminOverviewStackNavigator}
@@ -133,8 +142,12 @@ export function AdminNavigator(): React.ReactElement {
           title: ru.tabs.admin.overview,
           tabBarLabel: ru.tabs.admin.overview,
           tabBarButtonTestID: 'admin-tab-overview',
-          tabBarIcon: ({ color }) => (
-            <Shield size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <Shield
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -145,8 +158,12 @@ export function AdminNavigator(): React.ReactElement {
           title: ru.tabs.admin.orgs,
           tabBarLabel: ru.tabs.admin.orgs,
           tabBarButtonTestID: 'admin-tab-orgs',
-          tabBarIcon: ({ color }) => (
-            <Building2 size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <Building2
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -157,8 +174,12 @@ export function AdminNavigator(): React.ReactElement {
           title: ru.tabs.admin.content,
           tabBarLabel: ru.tabs.admin.content,
           tabBarButtonTestID: 'admin-tab-content',
-          tabBarIcon: ({ color }) => (
-            <FileCheck2 size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <FileCheck2
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -169,8 +190,12 @@ export function AdminNavigator(): React.ReactElement {
           title: ru.tabs.admin.ai,
           tabBarLabel: ru.tabs.admin.ai,
           tabBarButtonTestID: 'admin-tab-ai',
-          tabBarIcon: ({ color }) => (
-            <Bot size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <Compass
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -181,8 +206,12 @@ export function AdminNavigator(): React.ReactElement {
           title: ru.tabs.admin.audit,
           tabBarLabel: ru.tabs.admin.audit,
           tabBarButtonTestID: 'admin-tab-audit',
-          tabBarIcon: ({ color }) => (
-            <ScrollText size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <ScrollText
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />

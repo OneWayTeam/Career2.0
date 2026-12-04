@@ -10,12 +10,16 @@ import {
 } from 'lucide-react-native';
 import type { OrgSubRole, UserRole } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
+  AppHeader,
+  BrandLogo,
   Button,
+  HERO_IMAGES,
   HeroBanner,
   QuickActionGrid,
   Screen,
   Text,
-  WelcomeHeroArt,
   type QuickActionItem,
   type QuickActionTone,
 } from '@/components/ui';
@@ -38,7 +42,7 @@ const DEMO_ROLES: readonly DemoRoleOption[] = [
   {
     key: 'student',
     label: 'Ученик',
-    subtitle: 'Траектория, профпробы и ЕГЭ',
+    subtitle: 'Колледж СПО, профпробы и аттестат',
     role: 'STUDENT',
     tone: 'cobalt',
     Icon: GraduationCap,
@@ -54,7 +58,7 @@ const DEMO_ROLES: readonly DemoRoleOption[] = [
   {
     key: 'organization',
     label: 'Организация',
-    subtitle: '5 подролей, курсы и приём',
+    subtitle: '5 подролей, курсы и приём СПО',
     role: 'ORGANIZATION',
     orgSubRole: 'ORG_ADMIN',
     tone: 'indigo',
@@ -73,7 +77,7 @@ const DEMO_ROLES: readonly DemoRoleOption[] = [
 const PREVIEW_ROUTE_STEPS = [
   { key: 'diagnostics', label: 'Диагностика', state: 'done' },
   { key: 'trials', label: 'Профпробы', state: 'active' },
-  { key: 'admission', label: 'Поступление', state: 'upcoming' },
+  { key: 'admission', label: 'Колледж ГУАП', state: 'upcoming' },
 ] as const;
 
 export function WelcomeScreen(): React.ReactElement {
@@ -118,116 +122,132 @@ export function WelcomeScreen(): React.ReactElement {
 
   return (
     <Screen scroll padded testID="welcome-screen">
-      <View style={{ marginTop: theme.spacing[12] }}>
-        <HeroBanner
-          tone="cobalt"
-          eyebrow="ГУАП · Карьерный навигатор 2.0"
-          badge="Приём 2026"
-          title="Маршрут от школы до карьеры в ГУАП"
-          subtitle="Диагностика, профессиональные пробы и расчёт шансов поступления в одном супераппе"
-          artwork={<WelcomeHeroArt width={104} height={104} />}
-          testID="welcome-hero-banner"
-        >
-          <View testID="welcome-trajectory-preview" style={styles.frostedTelemetry}>
-            <View style={styles.telemetryHeader}>
-              <View style={styles.telemetryCodePill}>
-                <Text variant="micro" style={styles.telemetryWhite}>
-                  09.03.04
+      <AppHeader
+        title="Карьерный навигатор"
+        subtitle="Колледж ГУАП · Приём по аттестату"
+        bordered={false}
+        rightAction={<BrandLogo size={36} variant="badge" testID="welcome-brand-logo" />}
+        style={{ marginHorizontal: -theme.spacing[20] }}
+      />
+
+      <AnimatedScreen>
+        <AnimatedStaggerItem index={0} style={{ marginTop: theme.spacing[8] }}>
+          <HeroBanner
+            tone="cobalt"
+            backgroundImage={HERO_IMAGES.campus}
+            eyebrow="Колледж ГУАП · Навигатор 2.0"
+            badge="Приём СПО 2026"
+            title="Маршрут от школы до карьеры в ГУАП"
+            subtitle="Адаптивная диагностика, профпробы и расчёт шансов по среднему баллу аттестата (3.00–5.00)"
+            testID="welcome-hero-banner"
+          >
+            <View testID="welcome-trajectory-preview" style={styles.frostedTelemetry}>
+              <View style={styles.telemetryHeader}>
+                <View style={styles.telemetryCodePill}>
+                  <Text variant="micro" style={styles.telemetryWhite}>
+                    09.02.07
+                  </Text>
+                </View>
+                <Text variant="micro" style={styles.telemetryWhite} tabular>
+                  09.02.07 · 99% готовность · аттестат 4.65 / 4.68
                 </Text>
               </View>
-              <Text variant="micro" style={styles.telemetryWhite} tabular>
-                09.03.04 · 96% готовность · 254 / 262 балла
-              </Text>
-            </View>
 
-            <View style={styles.frostedTrack}>
-              <View style={[styles.frostedFill, { width: '96%' }]} />
-            </View>
+              <View style={styles.frostedTrack}>
+                <View style={[styles.frostedFill, { width: '96%' }]} />
+              </View>
 
-            <View style={styles.routeStrip}>
-              {PREVIEW_ROUTE_STEPS.map((step, index) => {
-                const isDone = step.state === 'done';
-                const isActive = step.state === 'active';
-                return (
-                  <React.Fragment key={step.key}>
-                    <View style={styles.routeNodeWrap}>
-                      <View
-                        style={[
-                          styles.routeDot,
-                          isDone
-                            ? styles.routeDotDone
-                            : isActive
-                              ? styles.routeDotActive
-                              : styles.routeDotUpcoming,
-                        ]}
-                      >
-                        {isDone ? <Check size={9} color="#005AAA" strokeWidth={2.5} /> : null}
+              <View style={styles.routeStrip}>
+                {PREVIEW_ROUTE_STEPS.map((step, index) => {
+                  const isDone = step.state === 'done';
+                  const isActive = step.state === 'active';
+                  return (
+                    <React.Fragment key={step.key}>
+                      <View style={styles.routeNodeWrap}>
+                        <View
+                          style={[
+                            styles.routeDot,
+                            isDone
+                              ? styles.routeDotDone
+                              : isActive
+                                ? styles.routeDotActive
+                                : styles.routeDotUpcoming,
+                          ]}
+                        >
+                          {isDone ? <Check size={9} color="#005AAA" strokeWidth={2.5} /> : null}
+                        </View>
+                        <Text
+                          variant="micro"
+                          style={
+                            isDone || isActive ? styles.telemetryWhite : styles.telemetryMutedWhite
+                          }
+                          numberOfLines={1}
+                        >
+                          {step.label}
+                        </Text>
                       </View>
-                      <Text
-                        variant="micro"
-                        style={
-                          isDone || isActive ? styles.telemetryWhite : styles.telemetryMutedWhite
-                        }
-                        numberOfLines={1}
-                      >
-                        {step.label}
-                      </Text>
-                    </View>
-                    {index < PREVIEW_ROUTE_STEPS.length - 1 ? (
-                      <View
-                        style={[
-                          styles.routeConnector,
-                          isDone ? styles.connectorDone : styles.connectorMuted,
-                        ]}
-                      />
-                    ) : null}
-                  </React.Fragment>
-                );
-              })}
+                      {index < PREVIEW_ROUTE_STEPS.length - 1 ? (
+                        <View
+                          style={[
+                            styles.routeConnector,
+                            isDone ? styles.connectorDone : styles.connectorMuted,
+                          ]}
+                        />
+                      ) : null}
+                    </React.Fragment>
+                  );
+                })}
+              </View>
             </View>
+          </HeroBanner>
+        </AnimatedStaggerItem>
+
+        <AnimatedStaggerItem
+          index={1}
+          style={{ marginTop: theme.spacing[20], gap: theme.spacing[12] }}
+        >
+          <Button
+            testID="welcome-login"
+            label="Войти"
+            fullWidth
+            onPress={() => navigation.navigate('Login')}
+          />
+          <Button
+            testID="welcome-register"
+            label="Создать аккаунт"
+            variant="secondary"
+            fullWidth
+            onPress={() => navigation.navigate('RegisterRole')}
+          />
+        </AnimatedStaggerItem>
+
+        <AnimatedStaggerItem
+          index={2}
+          style={{ marginTop: theme.spacing[24], paddingBottom: theme.spacing[20] }}
+        >
+          <View style={[styles.demoHeader, { marginBottom: theme.spacing[12] }]}>
+            <Text variant="label" color="textPrimary">
+              Демо-режим
+            </Text>
+            <Text variant="caption" color="textSecondary">
+              Быстрый вход в любую роль (1 касание)
+            </Text>
           </View>
-        </HeroBanner>
-      </View>
 
-      <View style={{ marginTop: theme.spacing[20], gap: theme.spacing[12] }}>
-        <Button
-          testID="welcome-login"
-          label="Войти"
-          fullWidth
-          onPress={() => navigation.navigate('Login')}
-        />
-        <Button
-          testID="welcome-register"
-          label="Создать аккаунт"
-          variant="secondary"
-          fullWidth
-          onPress={() => navigation.navigate('RegisterRole')}
-        />
-      </View>
+          <QuickActionGrid columns={2} items={demoGridItems} testID="welcome-demo-grid" />
 
-      <View style={{ marginTop: theme.spacing[24], paddingBottom: theme.spacing[20] }}>
-        <View style={[styles.demoHeader, { marginBottom: theme.spacing[12] }]}>
-          <Text variant="label" color="textPrimary">
-            Демо-режим
-          </Text>
-          <Text variant="caption" color="textSecondary">
-            Быстрый вход в любую роль (1 касание)
-          </Text>
-        </View>
-
-        <QuickActionGrid columns={2} items={demoGridItems} testID="welcome-demo-grid" />
-
-        {error ? (
-          <Text
-            variant="caption"
-            color="error"
-            accessibilityRole="alert"
-            style={{ marginTop: theme.spacing[8] }}
-          >
-            {error}
-          </Text>
-        ) : null}
-      </View>
+          {error ? (
+            <Text
+              variant="caption"
+              color="error"
+              accessibilityRole="alert"
+              style={{ marginTop: theme.spacing[8] }}
+            >
+              {error}
+            </Text>
+          ) : null}
+        </AnimatedStaggerItem>
+      </AnimatedScreen>
     </Screen>
   );
 }

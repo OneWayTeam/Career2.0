@@ -13,6 +13,9 @@ export interface Specialty {
   durationYears: number;
   budgetPlaces: number;
   cutoffScoreLastYear: number;
+  cutoffPaidGpa?: number;
+  admissionScale?: 'COLLEGE_GPA' | 'EGE';
+  baseGrades?: Array<9 | 11>;
   requiredExams: string[];
   keySkills: string[];
   averageJuniorSalaryRub: number;

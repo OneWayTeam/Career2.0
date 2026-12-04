@@ -1,8 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { Check, Download, SlidersHorizontal, X } from 'lucide-react-native';
 import type { EnrollmentRequest, Specialty } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AppHeader,
   Badge,
   BarChart,
   BottomSheet,
@@ -16,6 +18,10 @@ import {
 } from '@/components/ui';
 import { normalizeError, repositories } from '@/services/api';
 import { DEMO_IDS } from '@/services/mock';
+import {
+  getSpecialtyPaidSeats,
+  updateSpecialtyAdmissionQuota,
+} from '@/services/mock/organizationRepo';
 import { useTheme } from '@/theme';
 import {
   OrgAccessDenied,
@@ -29,9 +35,22 @@ import {
   useSafeToast,
 } from './support';
 
+interface SpecialtyQuotaItem {
+  specialty: Specialty;
+  paidSeats: number;
+}
+
 interface AdmissionsBundle {
-  specialties: Specialty[];
+  specialties: SpecialtyQuotaItem[];
   enrollmentRequests: EnrollmentRequest[];
+}
+
+function formatOrgGpa(score: number): string {
+  if (score <= 5) {
+    return score.toFixed(2);
+  }
+  const mapped = 3.4 + ((score - 170) / 110) * 1.4;
+  return Math.min(5, Math.max(3.4, mapped)).toFixed(2);
 }
 
 export function OrgAdmissionsScreen(): React.ReactElement {
@@ -41,12 +60,16 @@ export function OrgAdmissionsScreen(): React.ReactElement {
 
   const canReadAdmissions = can('org:read_admissions');
   const canManageAdmissions = can('org:manage_admissions');
-  const canManageCutoffs = can('org:manage_cutoffs');
+  const canEditQuotas =
+    can('org:manage_cutoffs') || can('org:manage_admissions') || can('org:manage_settings');
 
-  const [editingSpecialty, setEditingSpecialty] = useState<Specialty | null>(null);
-  const [cutoffInput, setCutoffInput] = useState<string>('');
-  const [cutoffError, setCutoffError] = useState<string | null>(null);
-  const [savingCutoff, setSavingCutoff] = useState<boolean>(false);
+  const [editingItem, setEditingItem] = useState<SpecialtyQuotaItem | null>(null);
+  const [cutoffBudgetInput, setCutoffBudgetInput] = useState<string>('');
+  const [cutoffPaidInput, setCutoffPaidInput] = useState<string>('');
+  const [budgetSeatsInput, setBudgetSeatsInput] = useState<string>('');
+  const [paidSeatsInput, setPaidSeatsInput] = useState<string>('');
+  const [quotaError, setQuotaError] = useState<string | null>(null);
+  const [savingQuota, setSavingQuota] = useState<boolean>(false);
   const [decidingRequestId, setDecidingRequestId] = useState<string | null>(null);
 
   const admissionsResource = useAsyncResource<AdmissionsBundle>(async () => {
@@ -55,12 +78,16 @@ export function OrgAdmissionsScreen(): React.ReactElement {
         page: 1,
         pageSize: 20,
         organizationId: DEMO_IDS.ORG_GUAP,
+        level: 'SPO',
       }),
       repositories.organization.listEnrollmentRequests({ page: 1, pageSize: 20 }),
     ]);
 
     return {
-      specialties: specResult.items.map((entry) => entry.specialty),
+      specialties: specResult.items.map((entry) => ({
+        specialty: entry.specialty,
+        paidSeats: getSpecialtyPaidSeats(entry.specialty.id),
+      })),
       enrollmentRequests: reqResult.items,
     };
   }, subRole ?? 'ADMISSIONS_CAREER');
@@ -70,62 +97,103 @@ export function OrgAdmissionsScreen(): React.ReactElement {
     const confirmedCount = requests.filter((r) => r.status === 'CONFIRMED').length + 46;
     const appliedCount = requests.length + 118;
     return [
-      { label: 'Просмотр программ ГУАП', value: 640, tone: 'secondary' },
-      { label: 'Прошли диагностику', value: 410, tone: 'primary' },
-      { label: 'Завершили профпробу', value: 235, tone: 'accent' },
-      { label: 'Подали заявку', value: appliedCount, tone: 'caution' },
-      { label: 'Подтверждено поступление', value: confirmedCount, tone: 'positive' },
+      { label: 'Заявки в Колледж ГУАП', value: appliedCount, tone: 'primary' },
+      {
+        label: 'Прошли проверку аттестата',
+        value: Math.round(appliedCount * 0.72),
+        tone: 'accent',
+      },
+      { label: 'Подтверждено зачисление', value: confirmedCount, tone: 'positive' },
     ];
   }, [admissionsResource.data?.enrollmentRequests]);
 
   const totalBudgetSeats = useMemo(() => {
     const specs = admissionsResource.data?.specialties ?? [];
-    return specs.reduce((sum, item) => sum + item.budgetPlaces, 0);
+    return specs.reduce((sum, item) => sum + item.specialty.budgetPlaces, 0);
   }, [admissionsResource.data?.specialties]);
 
-  const handleOpenCutoffSheet = useCallback((spec: Specialty) => {
-    setEditingSpecialty(spec);
-    setCutoffInput(String(spec.cutoffScoreLastYear));
-    setCutoffError(null);
+  const totalPaidSeats = useMemo(() => {
+    const specs = admissionsResource.data?.specialties ?? [];
+    return specs.reduce((sum, item) => sum + item.paidSeats, 0);
+  }, [admissionsResource.data?.specialties]);
+
+  const handleOpenQuotaSheet = useCallback((item: SpecialtyQuotaItem) => {
+    setEditingItem(item);
+    setCutoffBudgetInput(formatOrgGpa(item.specialty.cutoffScoreLastYear));
+    setCutoffPaidInput(formatOrgGpa(item.specialty.cutoffPaidGpa ?? 3.7));
+    setBudgetSeatsInput(String(item.specialty.budgetPlaces));
+    setPaidSeatsInput(String(item.paidSeats));
+    setQuotaError(null);
   }, []);
 
-  const handleSaveCutoff = useCallback(async () => {
-    if (!editingSpecialty || !canManageCutoffs) {
+  const handleSaveQuota = useCallback(async () => {
+    if (!editingItem || !canEditQuotas) {
       return;
     }
-    const parsedScore = Number(cutoffInput);
-    if (!Number.isFinite(parsedScore) || parsedScore < 90 || parsedScore > 310) {
-      setCutoffError('Введите корректный проходной балл от 90 до 310');
+    const parsedBudgetGpa = Number(cutoffBudgetInput.replace(',', '.'));
+    const parsedPaidGpa = Number(cutoffPaidInput.replace(',', '.'));
+    const parsedBudgetSeats = Number(budgetSeatsInput);
+    const parsedPaidSeats = Number(paidSeatsInput);
+
+    if (!Number.isFinite(parsedBudgetGpa) || parsedBudgetGpa < 3.0 || parsedBudgetGpa > 5.0) {
+      setQuotaError('Введите проходной балл аттестата (бюджет) от 3.00 до 5.00');
+      return;
+    }
+    if (!Number.isFinite(parsedPaidGpa) || parsedPaidGpa < 3.0 || parsedPaidGpa > 5.0) {
+      setQuotaError('Введите проходной балл аттестата (платное) от 3.00 до 5.00');
+      return;
+    }
+    if (!Number.isInteger(parsedBudgetSeats) || parsedBudgetSeats < 0 || parsedBudgetSeats > 500) {
+      setQuotaError('Введите целое количество бюджетных мест (0–500)');
+      return;
+    }
+    if (!Number.isInteger(parsedPaidSeats) || parsedPaidSeats < 0 || parsedPaidSeats > 500) {
+      setQuotaError('Введите целое количество платных мест (0–500)');
       return;
     }
 
-    setSavingCutoff(true);
-    setCutoffError(null);
+    setSavingQuota(true);
+    setQuotaError(null);
     try {
-      const updated = await repositories.organization.updateSpecialtyCutoff(
-        editingSpecialty.id,
-        parsedScore,
-      );
+      const updated = await updateSpecialtyAdmissionQuota({
+        specialtyId: editingItem.specialty.id,
+        cutoffBudgetGpa: parsedBudgetGpa,
+        cutoffPaidGpa: parsedPaidGpa,
+        budgetSeats: parsedBudgetSeats,
+        paidSeats: parsedPaidSeats,
+      });
+
       if (admissionsResource.data) {
         admissionsResource.setData({
           ...admissionsResource.data,
-          specialties: admissionsResource.data.specialties.map((item) =>
-            item.id === updated.id ? updated : item,
+          specialties: admissionsResource.data.specialties.map((entry) =>
+            entry.specialty.id === updated.specialty.id
+              ? { specialty: updated.specialty, paidSeats: updated.paidSeats }
+              : entry,
           ),
         });
       }
-      setEditingSpecialty(null);
+      setEditingItem(null);
       toast.showToast({
-        message: `Проходной балл ${updated.code} обновлён: ${updated.cutoffScoreLastYear}`,
+        message: `Квоты ${updated.specialty.code} обновлены: бюджет ${updated.specialty.budgetPlaces} / платное ${updated.paidSeats}`,
         tone: 'success',
       });
     } catch (error) {
       const normalized = normalizeError(error);
-      setCutoffError(normalized.message);
+      setQuotaError(normalized.message);
     } finally {
-      setSavingCutoff(false);
+      setSavingQuota(false);
     }
-  }, [admissionsResource, canManageCutoffs, cutoffInput, editingSpecialty, toast]);
+  }, [
+    admissionsResource,
+    budgetSeatsInput,
+    canEditQuotas,
+    cutoffBudgetInput,
+    cutoffPaidInput,
+    editingItem,
+    paidSeatsInput,
+    toast,
+  ]);
 
   const handleDecideEnrollment = useCallback(
     async (requestId: string, decision: 'CONFIRMED' | 'REJECTED') => {
@@ -138,8 +206,8 @@ export function OrgAdmissionsScreen(): React.ReactElement {
           requestId,
           decision,
           decision === 'CONFIRMED'
-            ? 'Документы абитуриента проверены приёмной комиссией ГУАП'
-            : 'Требуется повторная загрузка подтверждающей справки',
+            ? 'Документы абитуриента проверены приёмной комиссией Колледжа СПО ГУАП'
+            : 'Требуется повторная загрузка подтверждающей справки аттестата',
         );
         if (admissionsResource.data) {
           admissionsResource.setData({
@@ -171,17 +239,17 @@ export function OrgAdmissionsScreen(): React.ReactElement {
   const handleExportReport = useCallback(() => {
     const specsCount = admissionsResource.data?.specialties.length ?? 0;
     toast.showToast({
-      message: `Сводка приёмной кампании сформирована (${specsCount} направлений, ${totalBudgetSeats} мест)`,
+      message: `Сводка набора Колледжа СПО ГУАП сформирована (${specsCount} спец., бюджет ${totalBudgetSeats}, платное ${totalPaidSeats})`,
       tone: 'info',
     });
-  }, [admissionsResource.data?.specialties.length, toast, totalBudgetSeats]);
+  }, [admissionsResource.data?.specialties.length, toast, totalBudgetSeats, totalPaidSeats]);
 
   if (!canReadAdmissions) {
     return (
       <Screen testID="org-admissions-screen">
         <OrgAccessDenied
           testID="org-admissions-access-denied"
-          description="Управление проходными баллами и воронкой поступления доступно специалисту приёмной комиссии и администратору организации"
+          description="Управление проходными баллами и квотами набора доступно приёмной комиссии и администратору Колледжа СПО ГУАП"
           requiredSubRole="ADMISSIONS_CAREER"
         />
       </Screen>
@@ -212,23 +280,28 @@ export function OrgAdmissionsScreen(): React.ReactElement {
 
   return (
     <Screen testID="org-admissions-screen">
-      <FlatList
-        data={specialties}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{
-          paddingHorizontal: theme.spacing[20],
-          paddingTop: theme.spacing[16],
-          paddingBottom: theme.spacing[40],
-          gap: theme.spacing[12],
-        }}
-        ListHeaderComponent={
-          <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[4] }}>
-            <OrgOfflineBanner />
+      <AppHeader
+        title="Приёмная комиссия"
+        subtitle="Колледж (ФПТИ) СПО ГУАП · Квоты и проходные баллы"
+        rightAction={<OrgSubRoleHeaderBadge />}
+      />
+      <AnimatedScreen style={{ flex: 1 }}>
+        <FlatList
+          data={specialties}
+          keyExtractor={(item) => item.specialty.id}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing[20],
+            paddingTop: theme.spacing[16],
+            paddingBottom: 112,
+            gap: theme.spacing[12],
+          }}
+          ListHeaderComponent={
+            <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[4] }}>
+              <OrgOfflineBanner />
 
-            <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-              <View style={styles.flex}>
-                <Text variant="section" color="textPrimary" accessibilityRole="header">
-                  Приёмная кампания ГУАП
+              <Card variant="subtle" padding={12} testID="org-admissions-quota-summary">
+                <Text variant="label" color="textPrimary">
+                  Колледж (ФПТИ) СПО ГУАП · Набор 2026
                 </Text>
                 <Text
                   variant="caption"
@@ -236,222 +309,303 @@ export function OrgAdmissionsScreen(): React.ReactElement {
                   tabular
                   style={{ marginTop: theme.spacing[4] }}
                 >
-                  {`Бюджетных мест в наборе 2026: ${totalBudgetSeats}`}
+                  {`Специальностей СПО: ${specialties.length} • Бюджетных мест: ${totalBudgetSeats} • Платных мест: ${totalPaidSeats}`}
                 </Text>
-              </View>
-              <OrgSubRoleHeaderBadge />
-            </View>
+              </Card>
 
-            <Button
-              testID="org-admissions-export-btn"
-              variant="secondary"
-              label="Экспортировать сводку набора"
-              leftIcon={<Download size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
-              onPress={handleExportReport}
-            />
-
-            <Card padding={16} testID="org-admissions-funnel-card">
-              <OrgSectionHeader
-                title="Воронка поступления"
-                subtitle="Конверсия от знакомства с направлением до подтверждения"
+              <Button
+                testID="org-admissions-export-btn"
+                variant="secondary"
+                label="Экспортировать сводку набора"
+                leftIcon={<Download size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
+                onPress={handleExportReport}
               />
-              <View style={{ marginTop: theme.spacing[12] }}>
-                <BarChart
-                  testID="org-admissions-funnel-chart"
-                  data={funnelData}
-                  orientation="horizontal"
-                  accessibilityLabel="Воронка приёмной кампании ГУАП"
+
+              <Card padding={16} testID="org-admissions-funnel-card">
+                <OrgSectionHeader
+                  title="Статус приёма заявок"
+                  subtitle="Оперативная сводка по поданным аттестатам в Колледж СПО ГУАП"
                 />
-              </View>
-            </Card>
+                <View style={{ marginTop: theme.spacing[12] }}>
+                  <BarChart
+                    testID="org-admissions-funnel-chart"
+                    data={funnelData}
+                    orientation="horizontal"
+                    accessibilityLabel="Статус приёма заявок Колледжа СПО ГУАП"
+                  />
+                </View>
+              </Card>
 
-            <View style={{ gap: theme.spacing[8] }}>
-              <OrgSectionHeader
-                title="Заявки на верификацию статуса"
-                subtitle={
-                  canManageAdmissions
-                    ? 'Подтвердите поступление для открытия стажировок'
-                    : 'Режим просмотра для администратора организации'
-                }
-              />
-              {enrollmentRequests.map((req) => (
-                <Card key={req.id} testID={`org-enrollment-req-${req.id}`} padding={16}>
-                  <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                    <Text variant="label" color="textPrimary" style={styles.flex}>
-                      {req.studentName}
+              <View style={{ gap: theme.spacing[8] }}>
+                <OrgSectionHeader
+                  title="Заявки абитуриентов"
+                  subtitle={
+                    canManageAdmissions
+                      ? 'Проверка аттестатов и подтверждение поступления в Колледж СПО ГУАП'
+                      : 'Режим просмотра для администратора организации'
+                  }
+                />
+                {enrollmentRequests.map((req) => (
+                  <Card key={req.id} testID={`org-enrollment-req-${req.id}`} padding={16}>
+                    <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                      <Text variant="label" color="textPrimary" style={styles.flex}>
+                        {req.studentName}
+                      </Text>
+                      <Badge
+                        label={
+                          req.status === 'CONFIRMED'
+                            ? 'Подтверждена'
+                            : req.status === 'REJECTED'
+                              ? 'Отклонена'
+                              : 'На проверке'
+                        }
+                        tone={
+                          req.status === 'CONFIRMED'
+                            ? 'success'
+                            : req.status === 'REJECTED'
+                              ? 'error'
+                              : 'warning'
+                        }
+                      />
+                    </View>
+                    <Text
+                      variant="caption"
+                      color="textSecondary"
+                      tabular
+                      style={{ marginTop: theme.spacing[4] }}
+                    >
+                      {`${req.specialtyCode} ${req.specialtyTitle} • Средний балл аттестата: ${formatOrgGpa(req.examScore)}`}
                     </Text>
-                    <Badge
-                      label={
-                        req.status === 'CONFIRMED'
-                          ? 'Подтверждена'
-                          : req.status === 'REJECTED'
-                            ? 'Отклонена'
-                            : 'На проверке'
-                      }
-                      tone={
-                        req.status === 'CONFIRMED'
-                          ? 'success'
-                          : req.status === 'REJECTED'
-                            ? 'error'
-                            : 'warning'
-                      }
-                    />
-                  </View>
+
+                    {canManageAdmissions && req.status === 'PENDING' ? (
+                      <View
+                        style={[
+                          styles.actionsRow,
+                          { marginTop: theme.spacing[12], gap: theme.spacing[8] },
+                        ]}
+                      >
+                        <Button
+                          testID={`org-enrollment-reject-${req.id}`}
+                          size="sm"
+                          variant="secondary"
+                          label="Отклонить"
+                          loading={decidingRequestId === req.id}
+                          leftIcon={
+                            <X size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
+                          }
+                          onPress={() => void handleDecideEnrollment(req.id, 'REJECTED')}
+                          style={styles.flex}
+                        />
+                        <Button
+                          testID={`org-enrollment-confirm-${req.id}`}
+                          size="sm"
+                          variant="primary"
+                          label="Подтвердить"
+                          loading={decidingRequestId === req.id}
+                          leftIcon={
+                            <Check size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
+                          }
+                          onPress={() => void handleDecideEnrollment(req.id, 'CONFIRMED')}
+                          style={styles.flex}
+                        />
+                      </View>
+                    ) : null}
+                  </Card>
+                ))}
+              </View>
+
+              <OrgSectionHeader
+                title="Проходные баллы и места СПО"
+                subtitle="6 специальностей Колледжа (ФПТИ) СПО ГУАП — бюджет и платное"
+              />
+            </View>
+          }
+          renderItem={({ item }) => {
+            const { specialty, paidSeats } = item;
+            return (
+              <Card testID={`org-specialty-cutoff-${specialty.id}`} padding={16}>
+                <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                  <Badge label={specialty.code} tone="brand" />
                   <Text
                     variant="caption"
                     color="textSecondary"
-                    tabular
-                    style={{ marginTop: theme.spacing[4] }}
+                    numberOfLines={1}
+                    style={styles.flex}
                   >
-                    {`${req.specialtyCode} ${req.specialtyTitle} • Сумма баллов: ${req.examScore}`}
+                    Колледж (ФПТИ) СПО ГУАП
                   </Text>
+                </View>
 
-                  {canManageAdmissions && req.status === 'PENDING' ? (
-                    <View
-                      style={[
-                        styles.actionsRow,
-                        { marginTop: theme.spacing[12], gap: theme.spacing[8] },
-                      ]}
-                    >
-                      <Button
-                        testID={`org-enrollment-reject-${req.id}`}
-                        size="sm"
-                        variant="secondary"
-                        label="Отклонить"
-                        loading={decidingRequestId === req.id}
-                        leftIcon={
-                          <X size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
-                        }
-                        onPress={() => void handleDecideEnrollment(req.id, 'REJECTED')}
-                        style={styles.flex}
-                      />
-                      <Button
-                        testID={`org-enrollment-confirm-${req.id}`}
-                        size="sm"
-                        variant="primary"
-                        label="Подтвердить"
-                        loading={decidingRequestId === req.id}
-                        leftIcon={
-                          <Check size={16} color={theme.colors.textInverse} strokeWidth={1.5} />
-                        }
-                        onPress={() => void handleDecideEnrollment(req.id, 'CONFIRMED')}
-                        style={styles.flex}
-                      />
-                    </View>
-                  ) : null}
-                </Card>
-              ))}
-            </View>
-
-            <OrgSectionHeader
-              title="Проходные баллы и бюджетные места"
-              subtitle="Контрольные цифры приёма по институтам ГУАП"
-            />
-          </View>
-        }
-        renderItem={({ item }) => (
-          <Card testID={`org-specialty-cutoff-${item.id}`} padding={16}>
-            <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-              <Badge label={item.code} tone="brand" />
-              <Text variant="caption" color="textSecondary" numberOfLines={1} style={styles.flex}>
-                {item.instituteName}
-              </Text>
-            </View>
-
-            <Text variant="title" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
-              {item.title}
-            </Text>
-
-            <View
-              style={[styles.metricsRow, { marginTop: theme.spacing[12], gap: theme.spacing[20] }]}
-            >
-              <View>
-                <Text variant="caption" color="textSecondary">
-                  Проходной балл
+                <Text variant="title" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
+                  {specialty.title}
                 </Text>
-                <Text
-                  testID={`org-cutoff-value-${item.id}`}
-                  variant="title"
-                  color="brandBlue"
-                  tabular
+
+                <View
+                  style={[
+                    styles.metricsGrid,
+                    { marginTop: theme.spacing[12], gap: theme.spacing[12] },
+                  ]}
                 >
-                  {item.cutoffScoreLastYear}
-                </Text>
-              </View>
-              <View>
-                <Text variant="caption" color="textSecondary">
-                  Бюджетных мест
-                </Text>
-                <Text variant="title" color="textPrimary" tabular>
-                  {item.budgetPlaces}
-                </Text>
-              </View>
-            </View>
+                  <View style={styles.metricCell}>
+                    <Text variant="caption" color="textSecondary">
+                      Бюджет (аттестат)
+                    </Text>
+                    <Text
+                      testID={`org-cutoff-value-${specialty.id}`}
+                      variant="title"
+                      color="brandBlue"
+                      tabular
+                    >
+                      {formatOrgGpa(specialty.cutoffScoreLastYear)}
+                    </Text>
+                  </View>
+                  <View style={styles.metricCell}>
+                    <Text variant="caption" color="textSecondary">
+                      Платное (аттестат)
+                    </Text>
+                    <Text
+                      testID={`org-cutoff-paid-value-${specialty.id}`}
+                      variant="title"
+                      color="textPrimary"
+                      tabular
+                    >
+                      {formatOrgGpa(specialty.cutoffPaidGpa ?? 3.7)}
+                    </Text>
+                  </View>
+                  <View style={styles.metricCell}>
+                    <Text variant="caption" color="textSecondary">
+                      Бюджетных мест
+                    </Text>
+                    <Text
+                      testID={`org-budget-seats-value-${specialty.id}`}
+                      variant="title"
+                      color="textPrimary"
+                      tabular
+                    >
+                      {specialty.budgetPlaces}
+                    </Text>
+                  </View>
+                  <View style={styles.metricCell}>
+                    <Text variant="caption" color="textSecondary">
+                      Платных мест
+                    </Text>
+                    <Text
+                      testID={`org-paid-seats-value-${specialty.id}`}
+                      variant="title"
+                      color="textPrimary"
+                      tabular
+                    >
+                      {paidSeats}
+                    </Text>
+                  </View>
+                </View>
 
-            {canManageCutoffs ? (
-              <View style={{ marginTop: theme.spacing[12] }}>
-                <Button
-                  testID={`org-cutoff-edit-${item.id}`}
-                  size="sm"
-                  variant="secondary"
-                  label="Обновить проходной балл"
-                  leftIcon={
-                    <SlidersHorizontal
-                      size={16}
-                      color={theme.colors.textPrimary}
-                      strokeWidth={1.5}
+                {canEditQuotas ? (
+                  <View style={{ marginTop: theme.spacing[12] }}>
+                    <Button
+                      testID={`org-cutoff-edit-${specialty.id}`}
+                      size="sm"
+                      variant="secondary"
+                      label="Редактировать"
+                      leftIcon={
+                        <SlidersHorizontal
+                          size={16}
+                          color={theme.colors.textPrimary}
+                          strokeWidth={1.5}
+                        />
+                      }
+                      onPress={() => handleOpenQuotaSheet(item)}
                     />
-                  }
-                  onPress={() => handleOpenCutoffSheet(item)}
-                />
-              </View>
-            ) : null}
-          </Card>
-        )}
-        ListEmptyComponent={
-          <EmptyState
-            title="Направления подготовки не загружены"
-            description="Повторите обновление справочника приёмной комиссии"
-            actionLabel="Обновить"
-            onAction={admissionsResource.reload}
-          />
-        }
-      />
+                  </View>
+                ) : null}
+              </Card>
+            );
+          }}
+          ListEmptyComponent={
+            <EmptyState
+              title="Специальности не загружены"
+              description="Повторите обновление справочника приёмной комиссии Колледжа СПО ГУАП"
+              actionLabel="Обновить"
+              onAction={admissionsResource.reload}
+            />
+          }
+        />
+      </AnimatedScreen>
 
       <BottomSheet
         testID="org-cutoff-sheet"
-        visible={Boolean(editingSpecialty)}
-        onClose={() => setEditingSpecialty(null)}
-        title="Обновить проходной балл"
+        visible={Boolean(editingItem)}
+        onClose={() => setEditingItem(null)}
+        title="Квоты и проходные баллы СПО"
         subtitle={
-          editingSpecialty ? `${editingSpecialty.code} • ${editingSpecialty.title}` : undefined
+          editingItem ? `${editingItem.specialty.code} • ${editingItem.specialty.title}` : undefined
         }
         footer={
           <Button
             testID="org-cutoff-save-btn"
-            label="Сохранить проходной балл"
+            label="Сохранить параметры набора"
             fullWidth
-            loading={savingCutoff}
-            onPress={() => void handleSaveCutoff()}
+            loading={savingQuota}
+            onPress={() => void handleSaveQuota()}
           />
         }
       >
-        <View style={{ gap: theme.spacing[12] }}>
+        <ScrollView
+          style={styles.sheetScroll}
+          contentContainerStyle={{ gap: theme.spacing[12], paddingBottom: theme.spacing[8] }}
+          showsVerticalScrollIndicator={false}
+        >
           <Input
             testID="org-cutoff-input"
-            label="Ориентир проходного балла (ЕГЭ + ИД)"
-            keyboardType="numeric"
-            value={cutoffInput}
+            label="Проходной балл аттестата (бюджет, 3.00–5.00)"
+            keyboardType="decimal-pad"
+            value={cutoffBudgetInput}
             onChangeText={(val) => {
-              setCutoffInput(val.replace(/[^0-9]/g, ''));
-              if (cutoffError) {
-                setCutoffError(null);
+              setCutoffBudgetInput(val.replace(/[^0-9.,]/g, ''));
+              if (quotaError) {
+                setQuotaError(null);
               }
             }}
-            error={cutoffError ?? undefined}
-            helper="Допустимый диапазон по регламенту: от 90 до 310 баллов"
           />
-        </View>
+          <Input
+            testID="org-cutoff-paid-input"
+            label="Проходной балл аттестата (платное, 3.00–5.00)"
+            keyboardType="decimal-pad"
+            value={cutoffPaidInput}
+            onChangeText={(val) => {
+              setCutoffPaidInput(val.replace(/[^0-9.,]/g, ''));
+              if (quotaError) {
+                setQuotaError(null);
+              }
+            }}
+          />
+          <Input
+            testID="org-budget-seats-input"
+            label="Бюджетных мест"
+            keyboardType="numeric"
+            value={budgetSeatsInput}
+            onChangeText={(val) => {
+              setBudgetSeatsInput(val.replace(/[^0-9]/g, ''));
+              if (quotaError) {
+                setQuotaError(null);
+              }
+            }}
+          />
+          <Input
+            testID="org-paid-seats-input"
+            label="Платных мест"
+            keyboardType="numeric"
+            value={paidSeatsInput}
+            onChangeText={(val) => {
+              setPaidSeatsInput(val.replace(/[^0-9]/g, ''));
+              if (quotaError) {
+                setQuotaError(null);
+              }
+            }}
+            error={quotaError ?? undefined}
+            helper="Изменения сразу отразятся в каталоге специальностей и калькуляторе абитуриента"
+          />
+        </ScrollView>
       </BottomSheet>
     </Screen>
   );
@@ -467,9 +621,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  metricsRow: {
+  metricsGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+  metricCell: {
+    width: '46%',
+  },
+  sheetScroll: {
+    maxHeight: 420,
   },
   flex: {
     flex: 1,

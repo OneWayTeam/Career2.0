@@ -14,6 +14,7 @@ export interface ApiRequestOptions {
   idempotencyKey?: string;
   correlationId?: string;
   signal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 export interface ApiSuccessEnvelope<T> {
@@ -53,7 +54,33 @@ export interface BackendAuthResponse {
 
 export type SessionExpiredHandler = () => void;
 
+export const DEFAULT_TIMEOUT_MS = 8000;
+
 const MUTATION_METHODS: ReadonlySet<HttpMethod> = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
+): Promise<Response> {
+  if (init.signal || typeof AbortController === 'undefined') {
+    return fetch(url, init);
+  }
+
+  const controller = new AbortController();
+  const timeoutHandle = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeoutHandle);
+  }
+}
 
 let customBaseUrl: string | null = null;
 let sessionExpiredHandler: SessionExpiredHandler | null = null;
@@ -303,7 +330,7 @@ async function performSingleFlightRefresh(): Promise<Session> {
 
     let response: Response;
     try {
-      response = await fetch(url, {
+      response = await fetchWithTimeout(url, {
         method: 'POST',
         headers: {
           Accept: 'application/json',
@@ -396,14 +423,23 @@ async function executeRequest<T>(
 
   let response: Response;
   try {
-    response = await fetch(url, {
-      method,
-      headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      signal: options.signal,
-    });
+    response = await fetchWithTimeout(
+      url,
+      {
+        method,
+        headers,
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        signal: options.signal,
+      },
+      options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    );
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Network request failed';
+    const isTimeout = error instanceof Error && error.name === 'AbortError';
+    const message = isTimeout
+      ? 'Request timed out'
+      : error instanceof Error
+        ? error.message
+        : 'Network request failed';
     throw new ApiError({
       code: 'NETWORK_OFFLINE',
       message,

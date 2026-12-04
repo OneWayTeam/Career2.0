@@ -12,11 +12,14 @@ import type {
   StudentProfile,
 } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
   AppHeader,
   Badge,
   Button,
   Card,
   EmptyState,
+  HERO_IMAGES,
   HeroBanner,
   IconButton,
   ListItem,
@@ -26,7 +29,6 @@ import {
   Screen,
   StatTile,
   Text,
-  TrajectoryArt,
   type QuickActionItem,
 } from '@/components/ui';
 import { ru } from '@/localization';
@@ -40,6 +42,7 @@ import {
   ScreenError,
   ScreenSkeleton,
   calculateReadiness,
+  normalizeParentGpa,
   useAsyncResource,
   useParentNavigation,
   useSelectedChild,
@@ -212,6 +215,7 @@ export function ParentDashboardScreen(): React.ReactElement {
       <AppHeader
         title="Кабинет родителя"
         subtitle={user?.fullName ?? 'Елена Соколова'}
+        showLogo
         rightAction={
           <IconButton
             testID="parent-dashboard-notifications"
@@ -250,260 +254,276 @@ export function ParentDashboardScreen(): React.ReactElement {
       ) : null}
 
       {resource.status === 'ready' && activeChild && snapshot ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            padding: theme.spacing[20],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[20],
-          }}
-        >
-          <ChildSwitcherBar
-            childrenList={childrenList}
-            selectedStudentId={activeChild.studentId}
-            onSelectChild={selectChild}
-            onPressAddChild={() => setLinkSheetOpen(true)}
-            testID="parent-child-switcher"
-            addTestID="parent-link-child-open"
-          />
-
-          <HeroBanner
-            tone="emerald"
-            eyebrow={`${ru.educationStages[snapshot.profile.educationStage]} · ${snapshot.profile.gradeOrCourse}`}
-            badge={`Маршрут ${snapshot.roadmap.completionPercent}%`}
-            title="Траектория поступления ГУАП"
-            subtitle={snapshot.goalSpecialty ? snapshot.goalSpecialty.instituteName : undefined}
-            artwork={<TrajectoryArt width={98} height={84} />}
-            testID="parent-child-goal-card"
+        <AnimatedScreen style={styles.flex}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              padding: theme.spacing[20],
+              paddingBottom: 112,
+              gap: theme.spacing[20],
+            }}
           >
-            <View style={styles.frostedChildCard}>
-              <View style={[styles.goalHeader, { gap: theme.spacing[12] }]}>
-                <View style={styles.flex}>
-                  <Text
-                    variant="title"
-                    style={styles.heroWhiteText}
-                    testID="parent-active-child-name"
-                  >
-                    {activeChild.studentName}
-                  </Text>
-                  <Text
-                    variant="bodySmall"
-                    style={[styles.heroMutedText, { marginTop: theme.spacing[4] }]}
-                    testID="parent-active-child-goal"
-                  >
-                    {snapshot.goalSpecialty
-                      ? `${snapshot.goalSpecialty.code} ${snapshot.goalSpecialty.title}`
-                      : snapshot.roadmap.currentGoalTitle}
-                  </Text>
-                </View>
+            <ChildSwitcherBar
+              childrenList={childrenList}
+              selectedStudentId={activeChild.studentId}
+              onSelectChild={selectChild}
+              onPressAddChild={() => setLinkSheetOpen(true)}
+              testID="parent-child-switcher"
+              addTestID="parent-link-child-open"
+            />
 
-                <View style={styles.ringBadgeWrap}>
-                  <ProgressRing
-                    testID="parent-roadmap-ring"
-                    value={snapshot.roadmap.completionPercent}
-                    size={64}
-                    label="Прогресс маршрута ребёнка"
-                  />
+            <AnimatedStaggerItem index={0}>
+              <HeroBanner
+                tone="emerald"
+                backgroundImage={HERO_IMAGES.diagnostics}
+                eyebrow={`${ru.educationStages[snapshot.profile.educationStage]} · ${snapshot.profile.gradeOrCourse}`}
+                badge={`Маршрут ${snapshot.roadmap.completionPercent}%`}
+                title="Траектория Колледжа ГУАП"
+                subtitle={snapshot.goalSpecialty ? snapshot.goalSpecialty.instituteName : undefined}
+                testID="parent-child-goal-card"
+              >
+                <View style={styles.frostedChildCard}>
+                  <View style={[styles.goalHeader, { gap: theme.spacing[12] }]}>
+                    <View style={styles.flex}>
+                      <Text
+                        variant="title"
+                        style={styles.heroWhiteText}
+                        testID="parent-active-child-name"
+                      >
+                        {activeChild.studentName}
+                      </Text>
+                      <Text
+                        variant="bodySmall"
+                        style={[styles.heroMutedText, { marginTop: theme.spacing[4] }]}
+                        testID="parent-active-child-goal"
+                      >
+                        {snapshot.goalSpecialty
+                          ? `${snapshot.goalSpecialty.code} ${snapshot.goalSpecialty.title}`
+                          : snapshot.roadmap.currentGoalTitle}
+                      </Text>
+                    </View>
+
+                    <View style={styles.ringBadgeWrap}>
+                      <ProgressRing
+                        testID="parent-roadmap-ring"
+                        value={snapshot.roadmap.completionPercent}
+                        size={64}
+                        label="Прогресс маршрута ребёнка"
+                      />
+                    </View>
+                  </View>
+
+                  {snapshot.goalSpecialty ? (
+                    <View style={styles.readinessBar}>
+                      <Text variant="micro" style={styles.heroMutedText} tabular>
+                        {`Аттестат ${normalizeParentGpa(snapshot.profile.gpaOrExamScore).toFixed(2)} из ${normalizeParentGpa(snapshot.goalSpecialty.cutoffScoreLastYear).toFixed(2)}`}
+                      </Text>
+                      <Badge
+                        testID="parent-readiness-badge"
+                        label={`${calculateReadiness(
+                          snapshot.profile.gpaOrExamScore,
+                          snapshot.goalSpecialty.cutoffScoreLastYear,
+                        )}%`}
+                        tone={
+                          normalizeParentGpa(snapshot.profile.gpaOrExamScore) >=
+                          normalizeParentGpa(snapshot.goalSpecialty.cutoffScoreLastYear)
+                            ? 'success'
+                            : 'warning'
+                        }
+                      />
+                    </View>
+                  ) : null}
+
+                  <View style={[styles.cardActions, { gap: theme.spacing[8] }]}>
+                    <Pressable
+                      testID="parent-open-progress"
+                      accessibilityRole="button"
+                      accessibilityLabel="Детали прогресса"
+                      onPress={() =>
+                        nav.navigate('ParentProgressTab', {
+                          screen: 'Diagnostics',
+                          params: { childId: activeChild.studentId },
+                        })
+                      }
+                      style={({ pressed }) => [
+                        styles.heroWhitePill,
+                        { opacity: pressed ? 0.88 : 1 },
+                      ]}
+                    >
+                      <Text variant="label" style={styles.heroEmeraldText}>
+                        Детали прогресса
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      testID="parent-open-reports"
+                      accessibilityRole="button"
+                      accessibilityLabel="Сводный отчёт"
+                      onPress={() =>
+                        nav.navigate('ParentProgressTab', {
+                          screen: 'Reports',
+                          params: { childId: activeChild.studentId },
+                        })
+                      }
+                      style={({ pressed }) => [
+                        styles.heroGlassPill,
+                        { opacity: pressed ? 0.82 : 1 },
+                      ]}
+                    >
+                      <FileText size={15} color="#FFFFFF" strokeWidth={1.8} />
+                      <Text variant="label" style={styles.heroWhiteText}>
+                        Сводный отчёт
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
+              </HeroBanner>
+            </AnimatedStaggerItem>
+
+            <AnimatedStaggerItem index={1} style={{ gap: theme.spacing[12] }}>
+              <Text variant="label" color="textPrimary">
+                Быстрые разделы
+              </Text>
+              <QuickActionGrid columns={4} items={quickActions} testID="parent-quick-grid" />
+            </AnimatedStaggerItem>
+
+            <AnimatedStaggerItem index={2}>
+              <View style={[styles.statsRow, { gap: theme.spacing[12] }]}>
+                <StatTile
+                  testID="parent-stat-score"
+                  label="Средний балл аттестата"
+                  value={normalizeParentGpa(snapshot.profile.gpaOrExamScore).toFixed(2)}
+                  delta={`Уровень траектории ${snapshot.profile.level}`}
+                  style={styles.flex}
+                />
+                <StatTile
+                  testID="parent-stat-consents"
+                  label="Согласия 152-ФЗ"
+                  value={`${signedConsentsCount}/${snapshot.consents.length}`}
+                  delta={
+                    pendingConsentsCount > 0
+                      ? `Ожидают подписи: ${pendingConsentsCount}`
+                      : 'Все актуальны'
+                  }
+                  deltaTone={pendingConsentsCount > 0 ? 'warning' : 'success'}
+                  style={styles.flex}
+                />
               </View>
+            </AnimatedStaggerItem>
 
-              {snapshot.goalSpecialty ? (
-                <View style={styles.readinessBar}>
-                  <Text variant="micro" style={styles.heroMutedText} tabular>
-                    {`Ориентир ${snapshot.profile.gpaOrExamScore} из ${snapshot.goalSpecialty.cutoffScoreLastYear} б.`}
-                  </Text>
-                  <Badge
-                    testID="parent-readiness-badge"
-                    label={`${calculateReadiness(
-                      snapshot.profile.gpaOrExamScore,
-                      snapshot.goalSpecialty.cutoffScoreLastYear,
-                    )}%`}
-                    tone={
-                      snapshot.profile.gpaOrExamScore >= snapshot.goalSpecialty.cutoffScoreLastYear
-                        ? 'success'
-                        : 'warning'
-                    }
-                  />
-                </View>
-              ) : null}
-
-              <View style={[styles.cardActions, { gap: theme.spacing[8] }]}>
-                <Pressable
-                  testID="parent-open-progress"
-                  accessibilityRole="button"
-                  accessibilityLabel="Детали прогресса"
+            <View style={{ gap: theme.spacing[8] }}>
+              <View style={styles.sectionHeader}>
+                <Text variant="title">Итоги диагностики</Text>
+                <Button
+                  testID="parent-diagnostic-more"
+                  label="Компетенции"
+                  variant="ghost"
+                  size="sm"
                   onPress={() =>
                     nav.navigate('ParentProgressTab', {
                       screen: 'Diagnostics',
                       params: { childId: activeChild.studentId },
                     })
                   }
-                  style={({ pressed }) => [styles.heroWhitePill, { opacity: pressed ? 0.88 : 1 }]}
-                >
-                  <Text variant="label" style={styles.heroEmeraldText}>
-                    Детали прогресса
-                  </Text>
-                </Pressable>
+                />
+              </View>
 
-                <Pressable
-                  testID="parent-open-reports"
-                  accessibilityRole="button"
-                  accessibilityLabel="Сводный отчёт"
+              {snapshot.skillProfile ? (
+                <Card padding={16} testID="parent-diagnostic-highlight">
+                  <Text variant="caption" color="textSecondary">
+                    Ведущие инженерные и ИТ-направления
+                  </Text>
+                  <View
+                    style={[
+                      styles.badgeRow,
+                      { gap: theme.spacing[8], marginTop: theme.spacing[8] },
+                    ]}
+                  >
+                    {snapshot.skillProfile.dominantTracks.map((track) => (
+                      <Badge key={track} label={track} tone="brand" />
+                    ))}
+                  </View>
+
+                  <View style={{ gap: theme.spacing[12], marginTop: theme.spacing[16] }}>
+                    {snapshot.skillProfile.hardSkills.slice(0, 3).map((skill) => (
+                      <ProgressBar
+                        key={skill.id}
+                        label={skill.name}
+                        value={skill.score}
+                        showValue
+                        height={6}
+                      />
+                    ))}
+                  </View>
+                </Card>
+              ) : (
+                <Card variant="subtle" padding={16} testID="parent-diagnostic-pending">
+                  <Text variant="label">Диагностика ещё не завершена</Text>
+                  <Text
+                    variant="bodySmall"
+                    color="textSecondary"
+                    style={{ marginTop: theme.spacing[4] }}
+                  >
+                    Когда ученик пройдёт комплексную диагностику ГУАП, здесь появятся ведущие
+                    компетенции и рекомендованные специальности
+                  </Text>
+                </Card>
+              )}
+            </View>
+
+            <View style={{ gap: theme.spacing[8] }}>
+              <View style={styles.sectionHeader}>
+                <Text variant="title">Активные профпробы</Text>
+                <Button
+                  testID="parent-trials-more"
+                  label="Все пробы"
+                  variant="ghost"
+                  size="sm"
                   onPress={() =>
                     nav.navigate('ParentProgressTab', {
-                      screen: 'Reports',
+                      screen: 'Trials',
                       params: { childId: activeChild.studentId },
                     })
                   }
-                  style={({ pressed }) => [styles.heroGlassPill, { opacity: pressed ? 0.82 : 1 }]}
-                >
-                  <FileText size={15} color="#FFFFFF" strokeWidth={1.8} />
-                  <Text variant="label" style={styles.heroWhiteText}>
-                    Сводный отчёт
-                  </Text>
-                </Pressable>
+                />
               </View>
-            </View>
-          </HeroBanner>
 
-          <View style={{ gap: theme.spacing[12] }}>
-            <Text variant="label" color="textPrimary">
-              Быстрые разделы
-            </Text>
-            <QuickActionGrid columns={4} items={quickActions} testID="parent-quick-grid" />
-          </View>
-
-          <View style={[styles.statsRow, { gap: theme.spacing[12] }]}>
-            <StatTile
-              testID="parent-stat-score"
-              label="Баллы ученика"
-              value={snapshot.profile.gpaOrExamScore}
-              delta={`Уровень траектории ${snapshot.profile.level}`}
-              style={styles.flex}
-            />
-            <StatTile
-              testID="parent-stat-consents"
-              label="Согласия 152-ФЗ"
-              value={`${signedConsentsCount}/${snapshot.consents.length}`}
-              delta={
-                pendingConsentsCount > 0
-                  ? `Ожидают подписи: ${pendingConsentsCount}`
-                  : 'Все актуальны'
-              }
-              deltaTone={pendingConsentsCount > 0 ? 'warning' : 'success'}
-              style={styles.flex}
-            />
-          </View>
-
-          <View style={{ gap: theme.spacing[8] }}>
-            <View style={styles.sectionHeader}>
-              <Text variant="title">Итоги диагностики</Text>
-              <Button
-                testID="parent-diagnostic-more"
-                label="Компетенции"
-                variant="ghost"
-                size="sm"
-                onPress={() =>
-                  nav.navigate('ParentProgressTab', {
-                    screen: 'Diagnostics',
-                    params: { childId: activeChild.studentId },
-                  })
-                }
-              />
-            </View>
-
-            {snapshot.skillProfile ? (
-              <Card padding={16} testID="parent-diagnostic-highlight">
-                <Text variant="caption" color="textSecondary">
-                  Ведущие инженерные и ИТ-направления
-                </Text>
-                <View
-                  style={[styles.badgeRow, { gap: theme.spacing[8], marginTop: theme.spacing[8] }]}
-                >
-                  {snapshot.skillProfile.dominantTracks.map((track) => (
-                    <Badge key={track} label={track} tone="brand" />
-                  ))}
-                </View>
-
-                <View style={{ gap: theme.spacing[12], marginTop: theme.spacing[16] }}>
-                  {snapshot.skillProfile.hardSkills.slice(0, 3).map((skill) => (
-                    <ProgressBar
-                      key={skill.id}
-                      label={skill.name}
-                      value={skill.score}
-                      showValue
-                      height={6}
+              {activeTrials.length > 0 ? (
+                <Card padding={0} testID="parent-trials-summary">
+                  {activeTrials.map((trial, index) => (
+                    <ListItem
+                      key={trial.id}
+                      testID={`parent-dashboard-trial-${trial.id}`}
+                      title={trial.title}
+                      subtitle={`${trial.organizationName} · Прогресс ${trial.progressPercent}%`}
+                      trailing={
+                        <Badge
+                          label={trial.studentStatus === 'COMPLETED' ? 'Завершена' : 'В процессе'}
+                          tone={trial.studentStatus === 'COMPLETED' ? 'success' : 'brand'}
+                        />
+                      }
+                      bordered={index < activeTrials.length - 1}
+                      showChevron
+                      onPress={() =>
+                        nav.navigate('ParentProgressTab', {
+                          screen: 'Trials',
+                          params: { childId: activeChild.studentId },
+                        })
+                      }
                     />
                   ))}
-                </View>
-              </Card>
-            ) : (
-              <Card variant="subtle" padding={16} testID="parent-diagnostic-pending">
-                <Text variant="label">Диагностика ещё не завершена</Text>
-                <Text
-                  variant="bodySmall"
-                  color="textSecondary"
-                  style={{ marginTop: theme.spacing[4] }}
-                >
-                  Когда ученик пройдёт комплексную диагностику ГУАП, здесь появятся ведущие
-                  компетенции и рекомендованные специальности
-                </Text>
-              </Card>
-            )}
-          </View>
-
-          <View style={{ gap: theme.spacing[8] }}>
-            <View style={styles.sectionHeader}>
-              <Text variant="title">Активные профпробы</Text>
-              <Button
-                testID="parent-trials-more"
-                label="Все пробы"
-                variant="ghost"
-                size="sm"
-                onPress={() =>
-                  nav.navigate('ParentProgressTab', {
-                    screen: 'Trials',
-                    params: { childId: activeChild.studentId },
-                  })
-                }
-              />
+                </Card>
+              ) : (
+                <Card variant="subtle" padding={16} testID="parent-trials-empty">
+                  <Text variant="bodySmall" color="textSecondary">
+                    У ребёнка пока нет начатых профессиональных проб. Следующий рекомендованный
+                    этап: {nextRoadmapStep ? nextRoadmapStep.title : 'выбор профпробы ГУАП'}
+                  </Text>
+                </Card>
+              )}
             </View>
-
-            {activeTrials.length > 0 ? (
-              <Card padding={0} testID="parent-trials-summary">
-                {activeTrials.map((trial, index) => (
-                  <ListItem
-                    key={trial.id}
-                    testID={`parent-dashboard-trial-${trial.id}`}
-                    title={trial.title}
-                    subtitle={`${trial.organizationName} · Прогресс ${trial.progressPercent}%`}
-                    trailing={
-                      <Badge
-                        label={trial.studentStatus === 'COMPLETED' ? 'Завершена' : 'В процессе'}
-                        tone={trial.studentStatus === 'COMPLETED' ? 'success' : 'brand'}
-                      />
-                    }
-                    bordered={index < activeTrials.length - 1}
-                    showChevron
-                    onPress={() =>
-                      nav.navigate('ParentProgressTab', {
-                        screen: 'Trials',
-                        params: { childId: activeChild.studentId },
-                      })
-                    }
-                  />
-                ))}
-              </Card>
-            ) : (
-              <Card variant="subtle" padding={16} testID="parent-trials-empty">
-                <Text variant="bodySmall" color="textSecondary">
-                  У ребёнка пока нет начатых профессиональных проб. Следующий рекомендованный этап:{' '}
-                  {nextRoadmapStep ? nextRoadmapStep.title : 'выбор профпробы ГУАП'}
-                </Text>
-              </Card>
-            )}
-          </View>
-        </ScrollView>
+          </ScrollView>
+        </AnimatedScreen>
       ) : null}
 
       <LinkChildSheet

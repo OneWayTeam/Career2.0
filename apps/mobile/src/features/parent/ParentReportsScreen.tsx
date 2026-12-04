@@ -12,6 +12,7 @@ import type {
   StudentProfile,
 } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
   AppHeader,
   Badge,
   Button,
@@ -34,6 +35,7 @@ import {
   ScreenError,
   ScreenSkeleton,
   calculateReadiness,
+  normalizeParentGpa,
   useAsyncResource,
   useParentNavigation,
   useSafeToast,
@@ -66,28 +68,30 @@ function resolveBand(
   tone: BadgeTone;
   deltaLabel: string;
 } {
-  const delta = score - cutoff;
-  if (delta >= 10) {
+  const gpa = normalizeParentGpa(score);
+  const cutoffGpa = normalizeParentGpa(cutoff);
+  const delta = Math.round((gpa - cutoffGpa) * 100) / 100;
+  if (delta >= 0.05) {
     return {
       band: 'HIGH',
       tone: 'success',
-      deltaLabel: `+${delta} б. к прошлогоднему проходному`,
+      deltaLabel: `+${delta.toFixed(2)} к проходному баллу аттестата`,
     };
   }
-  if (delta >= -10) {
+  if (delta >= -0.15) {
     return {
       band: 'BORDERLINE',
       tone: 'warning',
       deltaLabel:
         delta >= 0
-          ? `Запас ${delta} б. относительно проходного`
-          : `До ориентира приёма не хватает ${Math.abs(delta)} б.`,
+          ? `Запас +${delta.toFixed(2)} относительно проходного аттестата`
+          : `До ориентира приёма не хватает ${Math.abs(delta).toFixed(2)} балла аттестата`,
     };
   }
   return {
     band: 'BELOW',
     tone: 'error',
-    deltaLabel: `Ниже ориентира приёма на ${Math.abs(delta)} б.`,
+    deltaLabel: `Ниже проходного балла аттестата на ${Math.abs(delta).toFixed(2)}`,
   };
 }
 
@@ -97,21 +101,26 @@ function buildParentRecommendations(bundle: ParentReportBundle): ParentActionIte
   const target = bundle.targetSpecialty;
 
   if (profile && target) {
-    const gap = target.cutoffScoreLastYear - profile.gpaOrExamScore;
+    const gap =
+      Math.round(
+        (normalizeParentGpa(target.cutoffScoreLastYear) -
+          normalizeParentGpa(profile.gpaOrExamScore)) *
+          100,
+      ) / 100;
     if (gap > 0) {
       items.push({
         id: 'rec_id_points',
-        title: `Компенсировать разницу в ${gap} б. за счёт индивидуальных достижений ГУАП`,
+        title: `Подтянуть средний балл аттестата на +${gap.toFixed(2)} до подачи документов`,
         description:
-          'Участие в профильных олимпиадах, знак ГТО, аттестат с отличием и сертификаты инженерных конкурсов дают до 10 дополнительных баллов к сумме ЕГЭ.',
+          'Повышение 2–3 итоговых оценок с «4» на «5» и наличие аттестата с отличием дают преимущество в конкурсе аттестатов Колледжа ГУАП (СПО).',
         timeframe: 'Ближайшие 4–6 недель',
       });
     } else {
       items.push({
         id: 'rec_keep_pace',
-        title: `Удержать запас баллов для приоритета ${target.code} «${target.title}»`,
+        title: `Удержать запас среднего балла аттестата для ${target.code} «${target.title}»`,
         description:
-          'Текущий ориентир позволяет рассматривать выбранный институт ГУАП как первый приоритет при подаче документов.',
+          'Текущий средний балл аттестата позволяет рассматривать Колледж ГУАП как основной приоритет при подаче оригинала документа.',
         timeframe: 'До старта приёма',
       });
     }
@@ -138,8 +147,8 @@ function buildParentRecommendations(bundle: ParentReportBundle): ParentActionIte
   if (bundle.backupSpecialty) {
     items.push({
       id: 'rec_backup_spec',
-      title: `Обсудить резервный приоритет ${bundle.backupSpecialty.code} «${bundle.backupSpecialty.title}»`,
-      description: `Проходной ориентир прошлого года — ${bundle.backupSpecialty.cutoffScoreLastYear} б., бюджетных мест — ${bundle.backupSpecialty.budgetPlaces}. Смежный набор экзаменов снижает риски при конкурсе.`,
+      title: `Обсудить резервную специальность ${bundle.backupSpecialty.code} «${bundle.backupSpecialty.title}»`,
+      description: `Проходной балл аттестата прошлого года — ${normalizeParentGpa(bundle.backupSpecialty.cutoffScoreLastYear).toFixed(2)}, бюджетных мест — ${bundle.backupSpecialty.budgetPlaces}. Запасная специальность СПО снижает риски при конкурсе.`,
       timeframe: 'До 20 июня',
     });
   }
@@ -298,182 +307,174 @@ export function ParentReportsScreen(): React.ReactElement {
       ) : null}
 
       {resource.status === 'ready' && activeChild && bundle?.profile && bundle.roadmap ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            padding: theme.spacing[20],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[24],
-          }}
-        >
-          {childrenList.length > 1 ? (
-            <ChildSwitcherBar
-              childrenList={childrenList}
-              selectedStudentId={activeChild.studentId}
-              onSelectChild={selectChild}
-              testID="reports-child-switcher"
-            />
-          ) : null}
+        <AnimatedScreen style={styles.flex}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              padding: theme.spacing[20],
+              paddingBottom: 112,
+              gap: theme.spacing[24],
+            }}
+          >
+            {childrenList.length > 1 ? (
+              <ChildSwitcherBar
+                childrenList={childrenList}
+                selectedStudentId={activeChild.studentId}
+                onSelectChild={selectChild}
+                testID="reports-child-switcher"
+              />
+            ) : null}
 
-          <Card variant="goal" padding={20} testID="parent-report-summary-card">
-            <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
-              <View style={styles.flex}>
-                <Text variant="caption" color="textSecondary">
-                  Целевой трек поступления
-                </Text>
-                <Text variant="section" style={{ marginTop: theme.spacing[4] }}>
-                  {bundle.targetSpecialty
-                    ? `${bundle.targetSpecialty.code} ${bundle.targetSpecialty.title}`
-                    : bundle.roadmap.currentGoalTitle}
-                </Text>
+            <Card variant="goal" padding={20} testID="parent-report-summary-card">
+              <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
+                <View style={styles.flex}>
+                  <Text variant="caption" color="textSecondary">
+                    Целевой трек поступления
+                  </Text>
+                  <Text variant="section" style={{ marginTop: theme.spacing[4] }}>
+                    {bundle.targetSpecialty
+                      ? `${bundle.targetSpecialty.code} ${bundle.targetSpecialty.title}`
+                      : bundle.roadmap.currentGoalTitle}
+                  </Text>
+                </View>
+                {bandInfo ? (
+                  <Badge
+                    testID="parent-report-band-badge"
+                    label={ru.admissionBands[bandInfo.band]}
+                    tone={bandInfo.tone}
+                  />
+                ) : null}
               </View>
-              {bandInfo ? (
-                <Badge
-                  testID="parent-report-band-badge"
-                  label={ru.admissionBands[bandInfo.band]}
-                  tone={bandInfo.tone}
-                />
+
+              {bundle.targetSpecialty && bandInfo ? (
+                <View style={{ marginTop: theme.spacing[16], gap: theme.spacing[8] }}>
+                  <ProgressBar
+                    testID="parent-report-readiness-bar"
+                    label={`Готовность по аттестату (${normalizeParentGpa(bundle.profile.gpaOrExamScore).toFixed(2)} из ${normalizeParentGpa(bundle.targetSpecialty.cutoffScoreLastYear).toFixed(2)})`}
+                    value={calculateReadiness(
+                      bundle.profile.gpaOrExamScore,
+                      bundle.targetSpecialty.cutoffScoreLastYear,
+                    )}
+                    showValue
+                  />
+                  <Text variant="caption" color="textSecondary" tabular>
+                    {`${bandInfo.deltaLabel} • Бюджетных мест: ${bundle.targetSpecialty.budgetPlaces}`}
+                  </Text>
+                </View>
               ) : null}
+
+              <View
+                style={[styles.shareRow, { marginTop: theme.spacing[16], gap: theme.spacing[12] }]}
+              >
+                <Button
+                  testID="parent-share-report"
+                  label="Поделиться отчётом"
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Share2 size={16} color={theme.colors.textInverse} strokeWidth={1.5} />}
+                  onPress={handleShareReport}
+                />
+                {isSharedForCurrent ? (
+                  <View
+                    testID="parent-share-confirmed"
+                    style={[styles.confirmedBadge, { gap: theme.spacing[4] }]}
+                  >
+                    <CheckCircle2 size={16} color={theme.colors.success} strokeWidth={1.5} />
+                    <Text variant="caption" color="success">
+                      Ссылка на сводку сформирована
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            </Card>
+
+            <View style={[styles.statsRow, { gap: theme.spacing[12] }]}>
+              <StatTile
+                testID="parent-report-stat-roadmap"
+                label="Маршрут"
+                value={`${bundle.roadmap.completionPercent}%`}
+                delta={`${bundle.profile.xp} XP накоплено`}
+                style={styles.flex}
+              />
+              <StatTile
+                testID="parent-report-stat-trials"
+                label="Профпробы"
+                value={`${completedTrials}/${bundle.trials.length}`}
+                delta="подтверждено в портфолио"
+                style={styles.flex}
+              />
             </View>
 
-            {bundle.targetSpecialty && bandInfo ? (
-              <View style={{ marginTop: theme.spacing[16], gap: theme.spacing[8] }}>
-                <ProgressBar
-                  testID="parent-report-readiness-bar"
-                  label={`Готовность по баллам (${bundle.profile.gpaOrExamScore} из ${bundle.targetSpecialty.cutoffScoreLastYear})`}
-                  value={calculateReadiness(
-                    bundle.profile.gpaOrExamScore,
-                    bundle.targetSpecialty.cutoffScoreLastYear,
-                  )}
-                  showValue
-                />
-                <Text variant="caption" color="textSecondary" tabular>
-                  {`${bandInfo.deltaLabel} • Бюджетных мест: ${bundle.targetSpecialty.budgetPlaces}`}
+            <View style={{ gap: theme.spacing[12] }}>
+              <Text variant="title">Рекомендации для поддержки ребёнка</Text>
+              {recommendations.map((rec, index) => (
+                <Card key={rec.id} padding={16} testID={`parent-recommendation-${rec.id}`}>
+                  <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                    <Text variant="caption" color="textSecondary" tabular>
+                      {`Шаг ${index + 1}`}
+                    </Text>
+                    <Badge label={rec.timeframe} tone="neutral" />
+                  </View>
+                  <Text variant="label" style={{ marginTop: theme.spacing[8] }}>
+                    {rec.title}
+                  </Text>
+                  <Text
+                    variant="bodySmall"
+                    color="textSecondary"
+                    style={{ marginTop: theme.spacing[4] }}
+                  >
+                    {rec.description}
+                  </Text>
+                </Card>
+              ))}
+            </View>
+
+            {bundle.targetSpecialty ? (
+              <View>
+                <Text
+                  variant="label"
+                  color="textSecondary"
+                  style={{ marginBottom: theme.spacing[8] }}
+                >
+                  Условия приёма в Колледж ГУАП
                 </Text>
+                <Card padding={0}>
+                  <ListItem
+                    title="Конкурс средних баллов аттестата (3.00–5.00)"
+                    subtitle={`Приоритетная специальность · ${bundle.targetSpecialty.code}`}
+                  />
+                  <ListItem
+                    title="Аттестат с отличием и сертификаты профпроб"
+                    subtitle="Преимущество при равенстве среднего балла"
+                    bordered={false}
+                  />
+                </Card>
               </View>
             ) : null}
 
-            <View
-              style={[styles.shareRow, { marginTop: theme.spacing[16], gap: theme.spacing[12] }]}
+            <Card
+              variant="subtle"
+              padding={16}
+              onPress={() => nav.navigate('ParentConsentsTab', { screen: 'Consents' })}
+              accessibilityLabel="Управление согласиями 152-ФЗ"
+              testID="parent-report-consents-link"
             >
-              <Button
-                testID="parent-share-report"
-                label="Поделиться отчётом"
-                variant="primary"
-                size="sm"
-                leftIcon={<Share2 size={16} color={theme.colors.textInverse} strokeWidth={1.5} />}
-                onPress={handleShareReport}
-              />
-              {isSharedForCurrent ? (
-                <View
-                  testID="parent-share-confirmed"
-                  style={[styles.confirmedBadge, { gap: theme.spacing[4] }]}
-                >
-                  <CheckCircle2 size={16} color={theme.colors.success} strokeWidth={1.5} />
-                  <Text variant="caption" color="success">
-                    Ссылка на сводку сформирована
+              <View style={[styles.consentsRow, { gap: theme.spacing[12] }]}>
+                <ShieldCheck size={20} color={theme.colors.brandBlue} strokeWidth={1.6} />
+                <View style={styles.flex}>
+                  <Text variant="label">Правовой режим и согласия 152-ФЗ</Text>
+                  <Text
+                    variant="caption"
+                    color="textSecondary"
+                    style={{ marginTop: theme.spacing[2] }}
+                  >
+                    Проверьте статус согласий на обработку данных и рекомендательные алгоритмы
                   </Text>
                 </View>
-              ) : null}
-            </View>
-          </Card>
-
-          <View style={[styles.statsRow, { gap: theme.spacing[12] }]}>
-            <StatTile
-              testID="parent-report-stat-roadmap"
-              label="Маршрут"
-              value={`${bundle.roadmap.completionPercent}%`}
-              delta={`${bundle.profile.xp} XP накоплено`}
-              style={styles.flex}
-            />
-            <StatTile
-              testID="parent-report-stat-trials"
-              label="Профпробы"
-              value={`${completedTrials}/${bundle.trials.length}`}
-              delta="подтверждено в портфолио"
-              style={styles.flex}
-            />
-          </View>
-
-          <View style={{ gap: theme.spacing[12] }}>
-            <Text variant="title">Рекомендации для поддержки ребёнка</Text>
-            {recommendations.map((rec, index) => (
-              <Card key={rec.id} padding={16} testID={`parent-recommendation-${rec.id}`}>
-                <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                  <Text variant="caption" color="textSecondary" tabular>
-                    {`Шаг ${index + 1}`}
-                  </Text>
-                  <Badge label={rec.timeframe} tone="neutral" />
-                </View>
-                <Text variant="label" style={{ marginTop: theme.spacing[8] }}>
-                  {rec.title}
-                </Text>
-                <Text
-                  variant="bodySmall"
-                  color="textSecondary"
-                  style={{ marginTop: theme.spacing[4] }}
-                >
-                  {rec.description}
-                </Text>
-              </Card>
-            ))}
-          </View>
-
-          {bundle.targetSpecialty ? (
-            <View>
-              <Text
-                variant="label"
-                color="textSecondary"
-                style={{ marginBottom: theme.spacing[8] }}
-              >
-                Необходимые экзамены и ориентиры
-              </Text>
-              <Card padding={0}>
-                {bundle.targetSpecialty.requiredExams.map((exam, index) => (
-                  <ListItem
-                    key={exam}
-                    title={exam}
-                    subtitle={`Вступительное испытание · ${bundle.targetSpecialty?.code}`}
-                    bordered={index < (bundle.targetSpecialty?.requiredExams.length ?? 0) - 1}
-                  />
-                ))}
-              </Card>
-            </View>
-          ) : null}
-
-          <Card
-            variant="subtle"
-            padding={16}
-            onPress={() => nav.navigate('ParentConsentsTab', { screen: 'Consents' })}
-            accessibilityLabel="Управление согласиями 152-ФЗ"
-            testID="parent-report-consents-link"
-          >
-            <View style={[styles.consentsRow, { gap: theme.spacing[12] }]}>
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: theme.radii.md,
-                  backgroundColor: theme.colors.surface,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <ShieldCheck size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
               </View>
-              <View style={styles.flex}>
-                <Text variant="label">Правовой режим и согласия 152-ФЗ</Text>
-                <Text
-                  variant="caption"
-                  color="textSecondary"
-                  style={{ marginTop: theme.spacing[2] }}
-                >
-                  Проверьте статус согласий на обработку данных и рекомендательные алгоритмы
-                </Text>
-              </View>
-            </View>
-          </Card>
-        </ScrollView>
+            </Card>
+          </ScrollView>
+        </AnimatedScreen>
       ) : null}
     </Screen>
   );

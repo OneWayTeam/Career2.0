@@ -133,40 +133,41 @@ describe('Career, Admission & AI Assistant Screens', () => {
         expect(JSON.stringify(headerView.props.style)).toContain(expectedAssistantBg);
         expect(aiRender.getByText('Какие специальности ГУАП мне подходят?')).toBeTruthy();
         expect(aiRender.getByText('Как повысить шансы на бюджет?')).toBeTruthy();
-        expect(aiRender.getByText('Составь план подготовки к ЕГЭ')).toBeTruthy();
+        expect(
+          aiRender.getByText('Какие специальности Колледжа ГУАП подходят под мой аттестат?'),
+        ).toBeTruthy();
         aiRender.unmount();
       });
     },
   );
 
-  it('updates AdmissionCalculator live calculation when entering ЕГЭ scores and toggling achievements', async () => {
+  it('updates AdmissionCalculator live calculation for College GPA (3.00–5.00), quick grades, and honors certificate', async () => {
     const { getByTestId, getByText } = renderWithProviders(
-      <AdmissionCalculatorScreen specialtyId="spec_09_03_04" />,
+      <AdmissionCalculatorScreen specialtyId="spec_09_02_07" />,
       'light',
     );
 
-    // Wait for initial load: spec_09_03_04 has cutoff 268, initial scores 84 + 86 + 86 = 256 (delta -12 => Риск)
+    // Wait for initial load: spec_09_02_07 has budget cutoff 4.68, initial GPA 4.65 (gap -0.03 => Средний)
     await waitFor(() => {
-      expect(getByTestId('calculator-total-score').props.children).toBe(256);
+      expect(getByTestId('calculator-total-score').props.children).toBe('4.65');
     });
-    expect(getByText('Риск')).toBeTruthy();
+    expect(getByTestId('calculator-all-specialties-comparison')).toBeTruthy();
 
-    // Enter borderline scores: 88 + 86 + 86 = 260 (delta -8 => Средний)
-    fireEvent.changeText(getByTestId('ege-input-math'), '88');
-    expect(getByTestId('calculator-total-score').props.children).toBe(260);
-    expect(getByText('Средний')).toBeTruthy();
+    // Enter low GPA: 4.20 (gap -0.48 => Риск)
+    fireEvent.changeText(getByTestId('gpa-input'), '4.20');
+    expect(getByTestId('calculator-total-score').props.children).toBe('4.20');
+    expect(getByTestId('calculator-band-badge')).toBeTruthy();
+    expect(getByText('Дефицит -0.48')).toBeTruthy();
 
-    // Enter high scores: 95 + 92 + 94 = 281 (delta +13 => Высокий)
-    fireEvent.changeText(getByTestId('ege-input-math'), '95');
-    fireEvent.changeText(getByTestId('ege-input-russian'), '92');
-    fireEvent.changeText(getByTestId('ege-input-elective'), '94');
-    expect(getByTestId('calculator-total-score').props.children).toBe(281);
-    expect(getByText('Высокий')).toBeTruthy();
+    // Use quick grades stepper: increment 5s from 11 -> 12 (12 fives, 6 fours = 4.67)
+    fireEvent.press(getByTestId('grade-5-inc'));
+    expect(getByTestId('calculator-total-score').props.children).toBe('4.67');
 
-    // Toggle individual achievements: Gold Medal (+10) + GTO (+2) -> capped at +10 => 291
-    fireEvent.press(getByTestId('ach-checkbox-medal'));
-    fireEvent.press(getByTestId('ach-checkbox-gto'));
-    expect(getByTestId('calculator-total-score').props.children).toBe(291);
+    // Enter high GPA: 4.85 (gap +0.17 => Высокий) + honors certificate
+    fireEvent.changeText(getByTestId('gpa-input'), '4.85');
+    fireEvent.press(getByTestId('honors-certificate-switch'));
+    expect(getByTestId('calculator-total-score').props.children).toBe('4.85');
+    expect(getByText('Запас +0.17')).toBeTruthy();
 
     // Save calculation
     fireEvent.press(getByTestId('save-calculation-btn'));
@@ -174,7 +175,7 @@ describe('Career, Admission & AI Assistant Screens', () => {
       expect(getByTestId('saved-calculations-section')).toBeTruthy();
       expect(getByTestId('toast-banner')).toBeTruthy();
     });
-    expect(useCareerStore.getState().savedCalculations[0]?.studentScore).toBe(291);
+    expect(useCareerStore.getState().savedCalculations[0]?.studentScore).toBe(4.85);
   });
 
   it('filters SpecialtiesListScreen by search query, renders EmptyState on 0 matches, and resets cleanly', async () => {

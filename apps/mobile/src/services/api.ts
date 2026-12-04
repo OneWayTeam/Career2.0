@@ -129,9 +129,12 @@ export function normalizeError(err: unknown): ApiError {
   if (err instanceof Error) {
     const lower = err.message.toLowerCase();
     const isNetwork =
+      err.name === 'AbortError' ||
       lower.includes('network request failed') ||
       lower.includes('offline') ||
-      lower.includes('failed to fetch');
+      lower.includes('failed to fetch') ||
+      lower.includes('timed out') ||
+      lower.includes('aborted');
 
     const code: ApiErrorCode = isNetwork ? 'NETWORK_OFFLINE' : 'INTERNAL_ERROR';
     return new ApiError({
@@ -154,19 +157,55 @@ export function normalizeError(err: unknown): ApiError {
  * Active repository container.
  * Uses `httpRepositories` when `DATA_SOURCE_MODE === 'api'` (production with `EXPO_PUBLIC_API_URL`
  * and `EXPO_PUBLIC_USE_MOCKS !== 'true'`), and `mockRepositories` in test/mock mode.
+ *
+ * When Demo Mode is activated at runtime via `setForceMockMode(true)`, the dynamic `Proxy`
+ * transparently routes every repository call to `mockRepositories` even if `EXPO_PUBLIC_API_URL`
+ * was configured in the environment.
  */
-export let repositories: Repositories = IS_MOCK_MODE ? mockRepositories : httpRepositories;
+let baseRepositories: Repositories = IS_MOCK_MODE ? mockRepositories : httpRepositories;
+let forceMockMode: boolean = false;
+
+function resolveActiveRepositories(): Repositories {
+  return forceMockMode ? mockRepositories : baseRepositories;
+}
+
+export const repositories: Repositories = new Proxy({} as Repositories, {
+  get(_target, prop, receiver) {
+    const active = resolveActiveRepositories();
+    return Reflect.get(active, prop, receiver);
+  },
+  has(_target, prop) {
+    return Reflect.has(resolveActiveRepositories(), prop);
+  },
+  ownKeys() {
+    return Reflect.ownKeys(resolveActiveRepositories());
+  },
+  getOwnPropertyDescriptor(_target, prop) {
+    return Reflect.getOwnPropertyDescriptor(resolveActiveRepositories(), prop);
+  },
+});
+
+export function setForceMockMode(enabled: boolean): void {
+  forceMockMode = enabled;
+}
+
+export function isForceMockMode(): boolean {
+  return forceMockMode;
+}
 
 export function configureRepositories(nextRepositories: Repositories): void {
-  repositories = nextRepositories;
+  forceMockMode = false;
+  baseRepositories = nextRepositories;
 }
 
 export function resetRepositoriesToMock(): void {
-  repositories = mockRepositories;
+  forceMockMode = false;
+  baseRepositories = mockRepositories;
 }
 
 export function resetRepositoriesToHttp(): void {
-  repositories = httpRepositories;
+  forceMockMode = false;
+  baseRepositories = httpRepositories;
 }
 
 export function createAppQueryClient(): QueryClient {

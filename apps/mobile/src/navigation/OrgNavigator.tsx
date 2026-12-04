@@ -16,6 +16,7 @@ import { hasPermission } from '@career-nav/domain';
 import type { OrgSubRole } from '@career-nav/shared-types';
 import {
   OrgAdmissionsScreen,
+  OrgAnalyticsScreen,
   OrgCoursesScreen,
   OrgDashboardScreen,
   OrgGroupsStudentsScreen,
@@ -27,9 +28,11 @@ import { NotificationsScreen, ProfileScreen, SettingsScreen } from '@/features/s
 import { ru } from '@/localization';
 import { useAuthStore } from '@/store';
 import { useTheme } from '@/theme';
+import { LiquidGlassTabBar } from './LiquidGlassTabBar';
 import {
+  TAB_ICON_ACTIVE_STROKE_WIDTH,
+  TAB_ICON_INACTIVE_STROKE_WIDTH,
   TAB_ICON_SIZE,
-  TAB_ICON_STROKE_WIDTH,
   buildBottomTabScreenOptions,
   buildStackScreenOptions,
 } from './tabBarOptions';
@@ -158,8 +161,9 @@ function OrgAnalyticsStackNavigator(): React.ReactElement {
   );
 
   return (
-    <AnalyticsStack.Navigator initialRouteName="Reports" screenOptions={options}>
-      <AnalyticsStack.Screen name="Reports" component={OrgAdmissionsScreen} />
+    <AnalyticsStack.Navigator initialRouteName="OrgAnalytics" screenOptions={options}>
+      <AnalyticsStack.Screen name="OrgAnalytics" component={OrgAnalyticsScreen} />
+      <AnalyticsStack.Screen name="Reports" component={OrgAnalyticsScreen} />
       <AnalyticsStack.Screen name="Admissions" component={OrgAdmissionsScreen} />
       <AnalyticsStack.Screen name="PassingScores" component={OrgAdmissionsScreen} />
     </AnalyticsStack.Navigator>
@@ -184,11 +188,14 @@ function OrgMoreStackNavigator(): React.ReactElement {
 }
 
 export function OrgNavigator(): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, reduceMotion } = useTheme();
   const user = useAuthStore((state) => state.user);
   const activeSubRole: OrgSubRole = user?.activeOrgSubRole ?? user?.orgSubRoles[0] ?? 'ORG_ADMIN';
   const workspaceConfig = useMemo(() => resolveOrgWorkspaceConfig(activeSubRole), [activeSubRole]);
-  const tabScreenOptions = useMemo(() => buildBottomTabScreenOptions(theme), [theme]);
+  const tabScreenOptions = useMemo(
+    () => buildBottomTabScreenOptions(theme, reduceMotion),
+    [theme, reduceMotion],
+  );
   const WorkspaceIcon = workspaceConfig.Icon;
 
   return (
@@ -196,6 +203,7 @@ export function OrgNavigator(): React.ReactElement {
       key={`org-tabs-${activeSubRole}`}
       initialRouteName="OrgDashboardTab"
       screenOptions={tabScreenOptions}
+      tabBar={(props) => <LiquidGlassTabBar {...props} />}
     >
       <OrgTab.Screen
         name="OrgDashboardTab"
@@ -204,11 +212,11 @@ export function OrgNavigator(): React.ReactElement {
           title: ru.tabs.organization.dashboard,
           tabBarLabel: ru.tabs.organization.dashboard,
           tabBarButtonTestID: 'org-tab-dashboard',
-          tabBarIcon: ({ color }) => (
+          tabBarIcon: ({ color, focused }) => (
             <LayoutDashboard
               size={TAB_ICON_SIZE}
               color={color}
-              strokeWidth={TAB_ICON_STROKE_WIDTH}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
             />
           ),
         }}
@@ -220,8 +228,12 @@ export function OrgNavigator(): React.ReactElement {
           title: workspaceConfig.label,
           tabBarLabel: workspaceConfig.label,
           tabBarButtonTestID: 'org-tab-workspace',
-          tabBarIcon: ({ color }) => (
-            <WorkspaceIcon size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <WorkspaceIcon
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -233,8 +245,14 @@ export function OrgNavigator(): React.ReactElement {
             title: ru.tabs.organization.analytics,
             tabBarLabel: ru.tabs.organization.analytics,
             tabBarButtonTestID: 'org-tab-analytics',
-            tabBarIcon: ({ color }) => (
-              <BarChart3 size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+            tabBarIcon: ({ color, focused }) => (
+              <BarChart3
+                size={TAB_ICON_SIZE}
+                color={color}
+                strokeWidth={
+                  focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH
+                }
+              />
             ),
           }}
         />
@@ -246,8 +264,12 @@ export function OrgNavigator(): React.ReactElement {
           title: ru.tabs.organization.more,
           tabBarLabel: ru.tabs.organization.more,
           tabBarButtonTestID: 'org-tab-more',
-          tabBarIcon: ({ color }) => (
-            <Settings size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <Settings
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />

@@ -12,6 +12,7 @@ import {
 } from '@/features/admin';
 import {
   OrgAdmissionsScreen,
+  OrgAnalyticsScreen,
   OrgCoursesScreen,
   OrgDashboardScreen,
   OrgGroupsStudentsScreen,
@@ -111,6 +112,13 @@ describe('Organization (5 Sub-Roles RBAC) & Platform Admin Experience', () => {
         });
         expect(admissions.getByTestId('org-admissions-export-btn')).toBeTruthy();
         admissions.unmount();
+
+        const analytics = renderWithProviders(<OrgAnalyticsScreen />, themeMode);
+        await waitFor(() => {
+          expect(analytics.getByTestId('org-analytics-specialty-chart')).toBeTruthy();
+        });
+        expect(analytics.getByTestId('org-analytics-kpi-students')).toBeTruthy();
+        analytics.unmount();
       }, 15000);
 
       it('renders all 5 Platform Admin screens cleanly in %s theme (including without ToastProvider)', async () => {
@@ -332,5 +340,177 @@ describe('Organization (5 Sub-Roles RBAC) & Platform Admin Experience', () => {
       expect(audit.getByTestId('admin-audit-entry-aud_1')).toBeTruthy();
     });
     audit.unmount();
+  });
+
+  it('uses realistic school trial deliverables without contract PDFs in submission attachments', () => {
+    const db = getMockDb();
+    const allUrls = db.submissions.flatMap((s) => s.attachmentUrls);
+    expect(allUrls.length).toBeGreaterThan(0);
+    for (const url of allUrls) {
+      expect(url.toLowerCase()).not.toContain('contract');
+    }
+    expect(allUrls.some((url) => url.includes('darya-cyber-audit-report.pdf'))).toBe(true);
+    expect(allUrls.some((url) => url.includes('artem-python-bot-trial.zip'))).toBe(true);
+  });
+
+  it('creates and edits online-trials with lessons and assignments in OrgCoursesScreen constructor', async () => {
+    await useAuthStore.getState().switchDemoRole('ORGANIZATION', 'METHODIST');
+    const view = renderWithProviders(<OrgCoursesScreen />, 'light');
+
+    await waitFor(() => {
+      expect(view.getByTestId('org-courses-create-open')).toBeTruthy();
+    });
+
+    // Open constructor for NEW online-trial
+    fireEvent.press(view.getByTestId('org-courses-create-open'));
+    await waitFor(() => {
+      expect(view.getByTestId('org-course-editor-sheet')).toBeTruthy();
+    });
+
+    fireEvent.changeText(
+      view.getByTestId('org-course-title-input'),
+      'Онлайн-профпроба: Сборка стенда электроники',
+    );
+    fireEvent.changeText(
+      view.getByTestId('org-course-desc-input'),
+      'Практическая проба по диагностике датчиков и плат в Колледже ГУАП',
+    );
+    fireEvent.changeText(view.getByTestId('org-course-hours-input'), '5');
+
+    // Add a third lesson and move it up
+    fireEvent.press(view.getByTestId('org-course-add-lesson'));
+    await waitFor(() => {
+      expect(view.getByTestId('org-course-lesson-2')).toBeTruthy();
+    });
+    fireEvent.changeText(view.getByTestId('org-course-lesson-title-2'), 'Видеоразбор схемы');
+    fireEvent.press(view.getByTestId('org-course-lesson-up-2'));
+
+    // Add a second practical assignment and set passing score
+    fireEvent.press(view.getByTestId('org-course-add-assignment'));
+    await waitFor(() => {
+      expect(view.getByTestId('org-course-assignment-1')).toBeTruthy();
+    });
+    fireEvent.changeText(view.getByTestId('org-course-assignment-passing-1'), '75');
+
+    // Save as draft
+    fireEvent.press(view.getByTestId('org-course-save-draft'));
+
+    await waitFor(() => {
+      const created = getMockDb().courses.find(
+        (c) => c.title === 'Онлайн-профпроба: Сборка стенда электроники',
+      );
+      expect(created).toBeTruthy();
+      expect(created?.status).toBe('DRAFT');
+      expect(created?.durationHours).toBe(5);
+      expect(created?.lessonsCount).toBe(3);
+      if (created) {
+        const lessons = getMockDb().lessonsByCourseId[created.id] ?? [];
+        expect(lessons).toHaveLength(3);
+        expect(lessons[1]?.title).toBe('Видеоразбор схемы');
+        const assignments = getMockDb().assignments.filter((a) => a.courseId === created.id);
+        expect(assignments).toHaveLength(2);
+        expect(assignments[1]?.passingScore).toBe(75);
+      }
+    });
+
+    // Open EXISTING online-trial in editor and update title + publish
+    fireEvent.press(view.getByTestId('org-course-edit-course_5_iot'));
+    await waitFor(() => {
+      expect(view.getByTestId('org-course-editor-sheet')).toBeTruthy();
+    });
+    fireEvent.changeText(
+      view.getByTestId('org-course-title-input'),
+      'Онлайн-профпроба: Умный класс и сети (обновлено)',
+    );
+    fireEvent.press(view.getByTestId('org-course-publish-btn'));
+
+    await waitFor(() => {
+      const updated = getMockDb().courses.find((c) => c.id === 'course_5_iot');
+      expect(updated?.title).toBe('Онлайн-профпроба: Умный класс и сети (обновлено)');
+      expect(updated?.status).toBe('PUBLISHED');
+    });
+
+    view.unmount();
+  });
+
+  it('edits budget and paid cutoffs and seats for СПО ГУАП specialties in OrgAdmissionsScreen', async () => {
+    await useAuthStore.getState().switchDemoRole('ORGANIZATION', 'ADMISSIONS_CAREER');
+    const view = renderWithProviders(<OrgAdmissionsScreen />, 'light');
+
+    await waitFor(() => {
+      expect(view.getByTestId('org-specialty-cutoff-spec_09_02_07')).toBeTruthy();
+    });
+
+    // Strictly 6 СПО ГУАП specialties (no VO_BACHELOR clutter)
+    expect(view.queryByTestId('org-specialty-cutoff-spec_09_03_04')).toBeNull();
+    expect(view.getByTestId('org-specialty-cutoff-spec_27_02_07')).toBeTruthy();
+
+    fireEvent.press(view.getByTestId('org-cutoff-edit-spec_09_02_07'));
+    await waitFor(() => {
+      expect(view.getByTestId('org-cutoff-sheet')).toBeTruthy();
+    });
+
+    fireEvent.changeText(view.getByTestId('org-cutoff-input'), '4.74');
+    fireEvent.changeText(view.getByTestId('org-cutoff-paid-input'), '3.95');
+    fireEvent.changeText(view.getByTestId('org-budget-seats-input'), '80');
+    fireEvent.changeText(view.getByTestId('org-paid-seats-input'), '55');
+    fireEvent.press(view.getByTestId('org-cutoff-save-btn'));
+
+    await waitFor(() => {
+      const spec = getMockDb().specialties.find((s) => s.id === 'spec_09_02_07');
+      expect(spec?.cutoffScoreLastYear).toBe(4.74);
+      expect(spec?.cutoffPaidGpa).toBe(3.95);
+      expect(spec?.budgetPlaces).toBe(80);
+      expect(getMockDb().paidSeatsBySpecialtyId.spec_09_02_07).toBe(55);
+    });
+
+    view.unmount();
+  });
+
+  it('renders distinct OrgAnalyticsScreen with period filtering and school trial stats', async () => {
+    await useAuthStore.getState().switchDemoRole('ORGANIZATION', 'ADMISSIONS_CAREER');
+    const view = renderWithProviders(<OrgAnalyticsScreen />, 'light');
+
+    await waitFor(() => {
+      expect(view.getByTestId('org-analytics-specialty-chart')).toBeTruthy();
+    });
+    expect(view.getByTestId('org-analytics-kpi-students')).toBeTruthy();
+    expect(view.getByTestId('org-analytics-kpi-completed')).toBeTruthy();
+    expect(view.getByTestId('org-analytics-kpi-target')).toBeTruthy();
+    expect(view.getByTestId('org-analytics-kpi-conversion')).toBeTruthy();
+    expect(view.getByTestId('org-analytics-trials-section')).toBeTruthy();
+
+    // Switch period to YEAR and verify metrics update
+    fireEvent.press(view.getByTestId('org-analytics-period-filter-chip-YEAR'));
+    await waitFor(() => {
+      expect(view.getByText('960')).toBeTruthy();
+    });
+
+    view.unmount();
+  });
+
+  it('shows school proforientation classes and saves curator notes in OrgGroupsStudentsScreen', async () => {
+    await useAuthStore.getState().switchDemoRole('ORGANIZATION', 'CURATOR');
+    const view = renderWithProviders(<OrgGroupsStudentsScreen />, 'light');
+
+    await waitFor(() => {
+      expect(view.getByTestId('org-group-summary-card')).toBeTruthy();
+    });
+
+    expect(view.getByText('ГБОУ СОШ № 321 · 9А')).toBeTruthy();
+    expect(view.queryByText('Готовность')).toBeNull();
+
+    fireEvent.press(view.getByTestId(`org-student-row-${DEMO_IDS.STUDENT_ARTEM}`));
+    await waitFor(() => {
+      expect(view.getByTestId('org-student-detail-sheet')).toBeTruthy();
+    });
+
+    fireEvent.changeText(
+      view.getByTestId('org-student-note-input'),
+      'Рекомендовал пройти онлайн-профпробу по сетевому администрированию',
+    );
+    fireEvent.press(view.getByTestId('org-student-save-note'));
+
+    view.unmount();
   });
 });

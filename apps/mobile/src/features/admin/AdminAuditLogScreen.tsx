@@ -3,6 +3,8 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { ScrollText } from 'lucide-react-native';
 import type { AuditLogEntry, AuditSeverity, AuditTargetType } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AppHeader,
   Badge,
   BottomSheet,
   Button,
@@ -182,97 +184,99 @@ export function AdminAuditLogScreen(): React.ReactElement {
 
   return (
     <Screen testID="admin-audit-screen">
-      <FlatList
-        data={filteredEntries}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{
-          paddingHorizontal: theme.spacing[20],
-          paddingTop: theme.spacing[16],
-          paddingBottom: theme.spacing[40],
-          gap: theme.spacing[12],
-        }}
-        ListHeaderComponent={
-          <View style={{ gap: theme.spacing[12], marginBottom: theme.spacing[4] }}>
-            <AdminOfflineBanner />
-
-            <View style={{ gap: theme.spacing[4] }}>
-              <Text variant="section" color="textPrimary" accessibilityRole="header">
-                Журнал аудита
-              </Text>
-              <Text variant="caption" color="textSecondary" tabular>
-                {`Хронология системных операций • Найдено записей: ${filteredEntries.length}`}
-              </Text>
-            </View>
-
-            <SearchInput
-              testID="admin-audit-search"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Поиск по коду события, объекту или параметру"
-            />
-
-            <FilterChips
-              testID="admin-audit-severity-filter"
-              options={severityOptions}
-              selected={[severityFilter]}
-              onToggle={(val) => setSeverityFilter(val)}
-            />
-
-            <FilterChips
-              testID="admin-audit-category-filter"
-              options={categoryOptions}
-              selected={[categoryFilter]}
-              onToggle={(val) => setCategoryFilter(val)}
-            />
-          </View>
-        }
-        renderItem={({ item }) => {
-          const sevMeta = resolveSeverityBadge(item.severity);
-          const humanTitle = ACTION_TITLES[item.action] ?? item.action;
-
-          return (
-            <Card
-              testID={`admin-audit-entry-${item.id}`}
-              padding={16}
-              onPress={() => setSelectedEntry(item)}
-              accessibilityLabel={`${humanTitle}, ${sevMeta.label}`}
-            >
-              <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                <Badge label={sevMeta.label} tone={sevMeta.tone} showDot />
-                <Text variant="caption" color="textSecondary" tabular>
-                  {formatShortDateTime(item.createdAt)}
-                </Text>
-              </View>
-
-              <Text variant="label" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
-                {humanTitle}
-              </Text>
-
-              <View
-                style={[styles.metaRow, { marginTop: theme.spacing[8], gap: theme.spacing[8] }]}
-              >
-                <ScrollText size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
-                <Text variant="caption" color="textSecondary" numberOfLines={1} style={styles.flex}>
-                  {`${item.action} · ${item.targetType}:${item.targetId}`}
-                </Text>
-              </View>
-            </Card>
-          );
-        }}
-        ListEmptyComponent={
-          <EmptyState
-            testID="admin-audit-empty"
-            title="Записи аудита не найдены"
-            description="По выбранному уровню критичности и поисковой строке событий нет"
-            actionLabel="Сбросить все фильтры"
-            onAction={() => {
-              setSeverityFilter('ALL');
-              setCategoryFilter('ALL');
-              setSearchQuery('');
-            }}
-          />
-        }
+      <AppHeader
+        title="Журнал аудита"
+        subtitle={`Хронология операций • записей: ${filteredEntries.length}`}
       />
+      <AnimatedScreen style={{ flex: 1 }}>
+        <FlatList
+          data={filteredEntries}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing[20],
+            paddingTop: theme.spacing[16],
+            paddingBottom: 112,
+            gap: theme.spacing[12],
+          }}
+          ListHeaderComponent={
+            <View style={{ gap: theme.spacing[12], marginBottom: theme.spacing[4] }}>
+              <AdminOfflineBanner />
+
+              <SearchInput
+                testID="admin-audit-search"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Поиск по коду события, объекту или параметру"
+              />
+
+              <FilterChips
+                testID="admin-audit-severity-filter"
+                options={severityOptions}
+                selected={[severityFilter]}
+                onToggle={(val) => setSeverityFilter(val)}
+              />
+
+              <FilterChips
+                testID="admin-audit-category-filter"
+                options={categoryOptions}
+                selected={[categoryFilter]}
+                onToggle={(val) => setCategoryFilter(val)}
+              />
+            </View>
+          }
+          renderItem={({ item }) => {
+            const sevMeta = resolveSeverityBadge(item.severity);
+            const humanTitle = ACTION_TITLES[item.action] ?? item.action;
+
+            return (
+              <Card
+                testID={`admin-audit-entry-${item.id}`}
+                padding={16}
+                onPress={() => setSelectedEntry(item)}
+                accessibilityLabel={`${humanTitle}, ${sevMeta.label}`}
+              >
+                <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                  <Badge label={sevMeta.label} tone={sevMeta.tone} showDot />
+                  <Text variant="caption" color="textSecondary" tabular>
+                    {formatShortDateTime(item.createdAt)}
+                  </Text>
+                </View>
+
+                <Text variant="label" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
+                  {humanTitle}
+                </Text>
+
+                <View
+                  style={[styles.metaRow, { marginTop: theme.spacing[8], gap: theme.spacing[8] }]}
+                >
+                  <ScrollText size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                  <Text
+                    variant="caption"
+                    color="textSecondary"
+                    numberOfLines={1}
+                    style={styles.flex}
+                  >
+                    {`${item.action} · ${item.targetType}:${item.targetId}`}
+                  </Text>
+                </View>
+              </Card>
+            );
+          }}
+          ListEmptyComponent={
+            <EmptyState
+              testID="admin-audit-empty"
+              title="Записи аудита не найдены"
+              description="По выбранному уровню критичности и поисковой строке событий нет"
+              actionLabel="Сбросить все фильтры"
+              onAction={() => {
+                setSeverityFilter('ALL');
+                setCategoryFilter('ALL');
+                setSearchQuery('');
+              }}
+            />
+          }
+        />
+      </AnimatedScreen>
 
       <BottomSheet
         testID="admin-audit-detail-sheet"

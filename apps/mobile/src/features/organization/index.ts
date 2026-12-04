@@ -1,4 +1,5 @@
 export { OrgAdmissionsScreen } from './OrgAdmissionsScreen';
+export { OrgAnalyticsScreen } from './OrgAnalyticsScreen';
 export { OrgCoursesScreen } from './OrgCoursesScreen';
 export { OrgDashboardScreen } from './OrgDashboardScreen';
 export { OrgGroupsStudentsScreen } from './OrgGroupsStudentsScreen';

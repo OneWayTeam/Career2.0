@@ -12,6 +12,7 @@ export interface StudentProfile {
   city: string;
   region: string;
   gpaOrExamScore: number;
+  baseGrade?: 9 | 11;
   interests: string[];
   onboardingCompleted: boolean;
   enrollmentStatus: EnrollmentStatus;

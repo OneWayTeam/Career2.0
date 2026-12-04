@@ -1,4 +1,5 @@
 export {
+  DEFAULT_TIMEOUT_MS,
   apiClient,
   generateCorrelationId,
   generateIdempotencyKey,

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react-native';
 import type { Vacancy } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
   AppHeader,
   Badge,
   Button,
@@ -218,7 +219,9 @@ export function VacancyDetailScreen({
         }
       />
 
-      <View style={{ paddingTop: theme.spacing[20], gap: theme.spacing[24] }}>
+      <AnimatedScreen
+        style={{ paddingTop: theme.spacing[20], gap: theme.spacing[24], paddingBottom: 112 }}
+      >
         <Card variant="goal" padding={20}>
           <View style={[styles.badgeRow, { gap: theme.spacing[8] }]}>
             <Badge
@@ -359,7 +362,7 @@ export function VacancyDetailScreen({
             </Text>
           </View>
         </Card>
-      </View>
+      </AnimatedScreen>
     </Screen>
   );
 }

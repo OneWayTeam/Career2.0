@@ -12,6 +12,7 @@ import type {
   StudentProfile,
 } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
   AppHeader,
   Badge,
   BarChart,
@@ -263,304 +264,306 @@ export function ParentProgressScreen({
       ) : null}
 
       {resource.status === 'ready' && activeChild ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            padding: theme.spacing[20],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[24],
-          }}
-        >
-          {childrenList.length > 1 ? (
-            <ChildSwitcherBar
-              childrenList={childrenList}
-              selectedStudentId={activeChild.studentId}
-              onSelectChild={selectChild}
-              testID="progress-child-switcher"
+        <AnimatedScreen style={styles.flex}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              padding: theme.spacing[20],
+              paddingBottom: 112,
+              gap: theme.spacing[24],
+            }}
+          >
+            {childrenList.length > 1 ? (
+              <ChildSwitcherBar
+                childrenList={childrenList}
+                selectedStudentId={activeChild.studentId}
+                onSelectChild={selectChild}
+                testID="progress-child-switcher"
+              />
+            ) : null}
+
+            <SegmentedTabs
+              testID="parent-progress-tabs"
+              options={PROGRESS_TABS}
+              value={activeTab}
+              onChange={setActiveTab}
             />
-          ) : null}
 
-          <SegmentedTabs
-            testID="parent-progress-tabs"
-            options={PROGRESS_TABS}
-            value={activeTab}
-            onChange={setActiveTab}
-          />
+            {activeTab === 'roadmap' ? (
+              <View testID="parent-progress-roadmap-panel" style={{ gap: theme.spacing[20] }}>
+                {roadmap ? (
+                  <>
+                    <Card variant="goal" padding={16} testID="parent-roadmap-summary">
+                      <View style={[styles.summaryRow, { gap: theme.spacing[16] }]}>
+                        <ProgressRing
+                          testID="parent-progress-ring"
+                          value={roadmap.completionPercent}
+                          size={68}
+                          label="Выполнение маршрута"
+                        />
+                        <View style={styles.flex}>
+                          <Text variant="caption" color="textSecondary">
+                            Текущая цель траектории
+                          </Text>
+                          <Text variant="title" style={{ marginTop: theme.spacing[4] }}>
+                            {roadmap.currentGoalTitle}
+                          </Text>
+                          <Text
+                            variant="caption"
+                            color="textSecondary"
+                            tabular
+                            style={{ marginTop: theme.spacing[4] }}
+                          >
+                            {`Выполнено ${completedStepsCount} из ${roadmap.steps.length} этапов • ${earnedXp} XP`}
+                          </Text>
+                        </View>
+                      </View>
+                    </Card>
 
-          {activeTab === 'roadmap' ? (
-            <View testID="parent-progress-roadmap-panel" style={{ gap: theme.spacing[20] }}>
-              {roadmap ? (
-                <>
-                  <Card variant="goal" padding={16} testID="parent-roadmap-summary">
-                    <View style={[styles.summaryRow, { gap: theme.spacing[16] }]}>
-                      <ProgressRing
-                        testID="parent-progress-ring"
-                        value={roadmap.completionPercent}
-                        size={68}
-                        label="Выполнение маршрута"
+                    {roadmap.steps.length > 0 ? (
+                      <View style={{ gap: theme.spacing[12] }}>
+                        {roadmap.steps.map((step) => {
+                          const badge = resolveStepBadge(step.status);
+                          return (
+                            <Card
+                              key={step.id}
+                              padding={16}
+                              testID={`parent-roadmap-step-${step.id}`}
+                            >
+                              <View style={[styles.stepHeader, { gap: theme.spacing[12] }]}>
+                                <View style={[styles.stepIconWrap, { gap: theme.spacing[8] }]}>
+                                  {step.status === 'COMPLETED' ? (
+                                    <CheckCircle2
+                                      size={18}
+                                      color={theme.colors.success}
+                                      strokeWidth={1.5}
+                                    />
+                                  ) : step.status === 'ACTIVE' ? (
+                                    <Clock
+                                      size={18}
+                                      color={theme.colors.brandBlue}
+                                      strokeWidth={1.5}
+                                    />
+                                  ) : (
+                                    <Lock
+                                      size={18}
+                                      color={theme.colors.textSecondary}
+                                      strokeWidth={1.5}
+                                    />
+                                  )}
+                                  <Text variant="caption" color="textSecondary" tabular>
+                                    {`Этап ${step.order}`}
+                                  </Text>
+                                </View>
+                                <Badge label={badge.label} tone={badge.tone} />
+                              </View>
+
+                              <Text variant="title" style={{ marginTop: theme.spacing[8] }}>
+                                {step.title}
+                              </Text>
+                              <Text
+                                variant="bodySmall"
+                                color="textSecondary"
+                                style={{ marginTop: theme.spacing[4] }}
+                              >
+                                {step.description}
+                              </Text>
+
+                              <View
+                                style={[
+                                  styles.stepMeta,
+                                  { marginTop: theme.spacing[12], gap: theme.spacing[12] },
+                                ]}
+                              >
+                                <Text variant="caption" color="textSecondary" tabular>
+                                  {`Награда: +${step.xpReward} XP`}
+                                </Text>
+                                {step.completedAt ? (
+                                  <Text variant="caption" color="textSecondary" tabular>
+                                    {`Завершён ${formatShortDate(step.completedAt)}`}
+                                  </Text>
+                                ) : null}
+                              </View>
+                            </Card>
+                          );
+                        })}
+                      </View>
+                    ) : (
+                      <EmptyState
+                        testID="parent-roadmap-empty"
+                        title="Этапы маршрута скрыты"
+                        description="Ученик ограничил видимость индивидуального маршрута в настройках доступа"
                       />
-                      <View style={styles.flex}>
-                        <Text variant="caption" color="textSecondary">
-                          Текущая цель траектории
-                        </Text>
-                        <Text variant="title" style={{ marginTop: theme.spacing[4] }}>
-                          {roadmap.currentGoalTitle}
-                        </Text>
-                        <Text
-                          variant="caption"
-                          color="textSecondary"
-                          tabular
-                          style={{ marginTop: theme.spacing[4] }}
-                        >
-                          {`Выполнено ${completedStepsCount} из ${roadmap.steps.length} этапов • ${earnedXp} XP`}
-                        </Text>
+                    )}
+                  </>
+                ) : null}
+              </View>
+            ) : null}
+
+            {activeTab === 'diagnostics' ? (
+              <View testID="parent-progress-diagnostics-panel" style={{ gap: theme.spacing[20] }}>
+                {skillProfile ? (
+                  <>
+                    <Card padding={16} testID="parent-diagnostics-card">
+                      <Text variant="title">Инженерные и ИТ-компетенции</Text>
+                      <Text
+                        variant="caption"
+                        color="textSecondary"
+                        tabular
+                        style={{ marginTop: theme.spacing[4] }}
+                      >
+                        {`Обновлено ${formatShortDate(skillProfile.updatedAt)} • Комплексная диагностика ГУАП`}
+                      </Text>
+
+                      <BarChart
+                        testID="parent-diagnostics-chart"
+                        data={chartData}
+                        maxValue={100}
+                        orientation="horizontal"
+                        unit="%"
+                        accessibilityLabel="Профиль предметных компетенций ребёнка"
+                        style={{ marginTop: theme.spacing[16] }}
+                      />
+                    </Card>
+
+                    <View style={{ gap: theme.spacing[8] }}>
+                      <Text variant="title">Ведущие направления</Text>
+                      <View style={[styles.tagsRow, { gap: theme.spacing[8] }]}>
+                        {skillProfile.dominantTracks.map((track) => (
+                          <Badge key={track} label={track} tone="brand" />
+                        ))}
                       </View>
                     </View>
-                  </Card>
 
-                  {roadmap.steps.length > 0 ? (
                     <View style={{ gap: theme.spacing[12] }}>
-                      {roadmap.steps.map((step) => {
-                        const badge = resolveStepBadge(step.status);
-                        return (
-                          <Card
-                            key={step.id}
-                            padding={16}
-                            testID={`parent-roadmap-step-${step.id}`}
+                      <Text variant="title">Гибкие навыки</Text>
+                      {skillProfile.softSkills.map((soft) => (
+                        <Card key={soft.id} padding={16} testID={`parent-soft-skill-${soft.id}`}>
+                          <View style={styles.stepHeader}>
+                            <Text variant="label" style={styles.flex}>
+                              {soft.name}
+                            </Text>
+                            <Badge
+                              label={`${soft.levelLabel} • ${soft.score}%`}
+                              tone={soft.score >= 75 ? 'success' : 'brand'}
+                            />
+                          </View>
+                          <Text
+                            variant="bodySmall"
+                            color="textSecondary"
+                            style={{ marginTop: theme.spacing[8] }}
                           >
-                            <View style={[styles.stepHeader, { gap: theme.spacing[12] }]}>
-                              <View style={[styles.stepIconWrap, { gap: theme.spacing[8] }]}>
-                                {step.status === 'COMPLETED' ? (
-                                  <CheckCircle2
-                                    size={18}
-                                    color={theme.colors.success}
-                                    strokeWidth={1.5}
-                                  />
-                                ) : step.status === 'ACTIVE' ? (
-                                  <Clock
-                                    size={18}
-                                    color={theme.colors.brandBlue}
-                                    strokeWidth={1.5}
-                                  />
-                                ) : (
-                                  <Lock
-                                    size={18}
-                                    color={theme.colors.textSecondary}
-                                    strokeWidth={1.5}
-                                  />
-                                )}
-                                <Text variant="caption" color="textSecondary" tabular>
-                                  {`Этап ${step.order}`}
-                                </Text>
-                              </View>
-                              <Badge label={badge.label} tone={badge.tone} />
-                            </View>
-
-                            <Text variant="title" style={{ marginTop: theme.spacing[8] }}>
-                              {step.title}
-                            </Text>
-                            <Text
-                              variant="bodySmall"
-                              color="textSecondary"
-                              style={{ marginTop: theme.spacing[4] }}
-                            >
-                              {step.description}
-                            </Text>
-
-                            <View
-                              style={[
-                                styles.stepMeta,
-                                { marginTop: theme.spacing[12], gap: theme.spacing[12] },
-                              ]}
-                            >
-                              <Text variant="caption" color="textSecondary" tabular>
-                                {`Награда: +${step.xpReward} XP`}
-                              </Text>
-                              {step.completedAt ? (
-                                <Text variant="caption" color="textSecondary" tabular>
-                                  {`Завершён ${formatShortDate(step.completedAt)}`}
-                                </Text>
-                              ) : null}
-                            </View>
-                          </Card>
-                        );
-                      })}
-                    </View>
-                  ) : (
-                    <EmptyState
-                      testID="parent-roadmap-empty"
-                      title="Этапы маршрута скрыты"
-                      description="Ученик ограничил видимость индивидуального маршрута в настройках доступа"
-                    />
-                  )}
-                </>
-              ) : null}
-            </View>
-          ) : null}
-
-          {activeTab === 'diagnostics' ? (
-            <View testID="parent-progress-diagnostics-panel" style={{ gap: theme.spacing[20] }}>
-              {skillProfile ? (
-                <>
-                  <Card padding={16} testID="parent-diagnostics-card">
-                    <Text variant="title">Инженерные и ИТ-компетенции</Text>
-                    <Text
-                      variant="caption"
-                      color="textSecondary"
-                      tabular
-                      style={{ marginTop: theme.spacing[4] }}
-                    >
-                      {`Обновлено ${formatShortDate(skillProfile.updatedAt)} • Комплексная диагностика ГУАП`}
-                    </Text>
-
-                    <BarChart
-                      testID="parent-diagnostics-chart"
-                      data={chartData}
-                      maxValue={100}
-                      orientation="horizontal"
-                      unit="%"
-                      accessibilityLabel="Профиль предметных компетенций ребёнка"
-                      style={{ marginTop: theme.spacing[16] }}
-                    />
-                  </Card>
-
-                  <View style={{ gap: theme.spacing[8] }}>
-                    <Text variant="title">Ведущие направления</Text>
-                    <View style={[styles.tagsRow, { gap: theme.spacing[8] }]}>
-                      {skillProfile.dominantTracks.map((track) => (
-                        <Badge key={track} label={track} tone="brand" />
+                            {soft.description}
+                          </Text>
+                        </Card>
                       ))}
                     </View>
-                  </View>
-
-                  <View style={{ gap: theme.spacing[12] }}>
-                    <Text variant="title">Гибкие навыки</Text>
-                    {skillProfile.softSkills.map((soft) => (
-                      <Card key={soft.id} padding={16} testID={`parent-soft-skill-${soft.id}`}>
-                        <View style={styles.stepHeader}>
-                          <Text variant="label" style={styles.flex}>
-                            {soft.name}
-                          </Text>
-                          <Badge
-                            label={`${soft.levelLabel} • ${soft.score}%`}
-                            tone={soft.score >= 75 ? 'success' : 'brand'}
-                          />
-                        </View>
-                        <Text
-                          variant="bodySmall"
-                          color="textSecondary"
-                          style={{ marginTop: theme.spacing[8] }}
-                        >
-                          {soft.description}
-                        </Text>
-                      </Card>
-                    ))}
-                  </View>
-                </>
-              ) : (
-                <EmptyState
-                  testID="parent-diagnostics-empty"
-                  title="Диагностика ещё не пройдена"
-                  description="Профиль компетенций появится после того, как ученик завершит профориентационную диагностику ГУАП"
-                  actionLabel="Посмотреть маршрут"
-                  onAction={() => setActiveTab('roadmap')}
-                />
-              )}
-            </View>
-          ) : null}
-
-          {activeTab === 'trials' ? (
-            <View testID="parent-progress-trials-panel" style={{ gap: theme.spacing[20] }}>
-              <View style={[styles.statsRow, { gap: theme.spacing[12] }]}>
-                <StatTile
-                  testID="parent-trials-stat-completed"
-                  label="Завершено проб"
-                  value={completedTrialsCount}
-                  delta={pluralizeRu(
-                    completedTrialsCount,
-                    'сертификат',
-                    'сертификата',
-                    'сертификатов',
-                  )}
-                  deltaTone={completedTrialsCount > 0 ? 'success' : 'neutral'}
-                  style={styles.flex}
-                />
-                <StatTile
-                  testID="parent-trials-stat-active"
-                  label="В процессе"
-                  value={inProgressTrialsCount}
-                  delta={`Всего доступно: ${trials.length}`}
-                  style={styles.flex}
-                />
+                  </>
+                ) : (
+                  <EmptyState
+                    testID="parent-diagnostics-empty"
+                    title="Диагностика ещё не пройдена"
+                    description="Профиль компетенций появится после того, как ученик завершит профориентационную диагностику ГУАП"
+                    actionLabel="Посмотреть маршрут"
+                    onAction={() => setActiveTab('roadmap')}
+                  />
+                )}
               </View>
+            ) : null}
 
-              <FilterChips
-                testID="parent-trials-filter"
-                options={TRIAL_FILTERS}
-                selected={[trialFilter]}
-                onToggle={(next) => setTrialFilter(next)}
-              />
-
-              {filteredTrials.length > 0 ? (
-                <View style={{ gap: theme.spacing[12] }}>
-                  {filteredTrials.map((trial) => {
-                    const statusBadge = resolveTrialBadge(trial.studentStatus);
-                    return (
-                      <Card key={trial.id} padding={16} testID={`parent-trial-card-${trial.id}`}>
-                        <View style={[styles.stepHeader, { gap: theme.spacing[8] }]}>
-                          <Text variant="caption" color="textSecondary" style={styles.flex}>
-                            {trial.organizationName}
-                          </Text>
-                          <Badge label={statusBadge.label} tone={statusBadge.tone} />
-                        </View>
-
-                        <Text variant="title" style={{ marginTop: theme.spacing[8] }}>
-                          {trial.title}
-                        </Text>
-                        <Text
-                          variant="bodySmall"
-                          color="textSecondary"
-                          style={{ marginTop: theme.spacing[4] }}
-                        >
-                          {trial.shortDescription}
-                        </Text>
-
-                        <ProgressBar
-                          testID={`parent-trial-progress-${trial.id}`}
-                          label={`Освоено уроков (${pluralizeRu(trial.lessonsCount, 'урок', 'урока', 'уроков')}, ${trial.durationHours} ч)`}
-                          value={trial.progressPercent}
-                          showValue
-                          style={{ marginTop: theme.spacing[12] }}
-                        />
-
-                        {trial.skillTags.length > 0 ? (
-                          <View
-                            style={[
-                              styles.tagsRow,
-                              { gap: theme.spacing[8], marginTop: theme.spacing[12] },
-                            ]}
-                          >
-                            {trial.skillTags.map((tag) => (
-                              <Badge key={tag} label={tag} tone="neutral" />
-                            ))}
-                          </View>
-                        ) : null}
-                      </Card>
-                    );
-                  })}
+            {activeTab === 'trials' ? (
+              <View testID="parent-progress-trials-panel" style={{ gap: theme.spacing[20] }}>
+                <View style={[styles.statsRow, { gap: theme.spacing[12] }]}>
+                  <StatTile
+                    testID="parent-trials-stat-completed"
+                    label="Завершено проб"
+                    value={completedTrialsCount}
+                    delta={pluralizeRu(
+                      completedTrialsCount,
+                      'сертификат',
+                      'сертификата',
+                      'сертификатов',
+                    )}
+                    deltaTone={completedTrialsCount > 0 ? 'success' : 'neutral'}
+                    style={styles.flex}
+                  />
+                  <StatTile
+                    testID="parent-trials-stat-active"
+                    label="В процессе"
+                    value={inProgressTrialsCount}
+                    delta={`Всего доступно: ${trials.length}`}
+                    style={styles.flex}
+                  />
                 </View>
-              ) : (
-                <EmptyState
-                  testID="parent-trials-filtered-empty"
-                  title="Нет начатых профпроб"
-                  description="Покажите все доступные профпробы ГУАП и партнёров, чтобы выбрать практикум вместе с ребёнком"
-                  actionLabel="Показать все"
-                  onAction={() => setTrialFilter('all')}
+
+                <FilterChips
+                  testID="parent-trials-filter"
+                  options={TRIAL_FILTERS}
+                  selected={[trialFilter]}
+                  onToggle={(next) => setTrialFilter(next)}
                 />
-              )}
-            </View>
-          ) : null}
-        </ScrollView>
+
+                {filteredTrials.length > 0 ? (
+                  <View style={{ gap: theme.spacing[12] }}>
+                    {filteredTrials.map((trial) => {
+                      const statusBadge = resolveTrialBadge(trial.studentStatus);
+                      return (
+                        <Card key={trial.id} padding={16} testID={`parent-trial-card-${trial.id}`}>
+                          <View style={[styles.stepHeader, { gap: theme.spacing[8] }]}>
+                            <Text variant="caption" color="textSecondary" style={styles.flex}>
+                              {trial.organizationName}
+                            </Text>
+                            <Badge label={statusBadge.label} tone={statusBadge.tone} />
+                          </View>
+
+                          <Text variant="title" style={{ marginTop: theme.spacing[8] }}>
+                            {trial.title}
+                          </Text>
+                          <Text
+                            variant="bodySmall"
+                            color="textSecondary"
+                            style={{ marginTop: theme.spacing[4] }}
+                          >
+                            {trial.shortDescription}
+                          </Text>
+
+                          <ProgressBar
+                            testID={`parent-trial-progress-${trial.id}`}
+                            label={`Освоено уроков (${pluralizeRu(trial.lessonsCount, 'урок', 'урока', 'уроков')}, ${trial.durationHours} ч)`}
+                            value={trial.progressPercent}
+                            showValue
+                            style={{ marginTop: theme.spacing[12] }}
+                          />
+
+                          {trial.skillTags.length > 0 ? (
+                            <View
+                              style={[
+                                styles.tagsRow,
+                                { gap: theme.spacing[8], marginTop: theme.spacing[12] },
+                              ]}
+                            >
+                              {trial.skillTags.map((tag) => (
+                                <Badge key={tag} label={tag} tone="neutral" />
+                              ))}
+                            </View>
+                          ) : null}
+                        </Card>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <EmptyState
+                    testID="parent-trials-filtered-empty"
+                    title="Нет начатых профпроб"
+                    description="Покажите все доступные профпробы ГУАП и партнёров, чтобы выбрать практикум вместе с ребёнком"
+                    actionLabel="Показать все"
+                    onAction={() => setTrialFilter('all')}
+                  />
+                )}
+              </View>
+            ) : null}
+          </ScrollView>
+        </AnimatedScreen>
       ) : null}
     </Screen>
   );

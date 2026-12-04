@@ -1,6 +1,7 @@
 export { APP_LINK_PREFIXES, linking, sanitizeDeepLinkParam } from './linking';
 export { AdminNavigator } from './AdminNavigator';
 export { AuthNavigator } from './AuthNavigator';
+export { LiquidGlassTabBar } from './LiquidGlassTabBar';
 export {
   OrgNavigator,
   resolveOrgWorkspaceConfig,

@@ -2,6 +2,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CheckCircle2 } from 'lucide-react-native';
 import {
+  AnimatedScreen,
+  AppHeader,
   Badge,
   BarChart,
   Button,
@@ -180,145 +182,151 @@ export function AdminAiMonitorScreen(): React.ReactElement {
       scroll
       padded
       testID="admin-ai-monitor-screen"
-      contentContainerStyle={{ paddingTop: theme.spacing[16], gap: theme.spacing[24] }}
+      contentContainerStyle={{ paddingBottom: 112, gap: theme.spacing[20] }}
     >
+      <AppHeader
+        title="Мониторинг «Нави»"
+        subtitle="Стабильность ответов и контур защиты ПДн"
+        style={{ marginHorizontal: -theme.spacing[20] }}
+      />
       <AdminOfflineBanner />
 
-      <View style={{ gap: theme.spacing[4] }}>
-        <Text variant="section" color="textPrimary" accessibilityRole="header">
-          Мониторинг ИИ «Нави»
-        </Text>
-        <Text variant="caption" color="textSecondary">
-          Стабильность ответов, суточная нагрузка и срабатывания контура защиты ПДн
-        </Text>
-      </View>
-
-      <View style={[styles.tilesGrid, { gap: theme.spacing[12] }]}>
-        <StatTile
-          testID="admin-ai-stat-requests"
-          label="Запросы за 24 ч"
-          value={metrics.aiRequestsLast24h}
-          delta="+11% к среднему"
-          deltaTone="success"
-          style={styles.tile}
-        />
-        <StatTile
-          testID="admin-ai-stat-latency"
-          label="Средняя задержка"
-          value={`${metrics.avgAiLatencyMs} мс`}
-          delta="Целевой порог 800 мс"
-          deltaTone="success"
-          style={styles.tile}
-        />
-        <StatTile
-          testID="admin-ai-stat-flags"
-          label="Активные флаги"
-          value={openFlagsCount}
-          delta={openFlagsCount > 0 ? 'Ожидают проверки' : 'Инцидентов нет'}
-          deltaTone={openFlagsCount > 0 ? 'warning' : 'success'}
-          style={styles.tile}
-        />
-        <StatTile
-          testID="admin-ai-stat-uptime"
-          label="Доступность контура"
-          value="99.8%"
-          delta="Обезличивание включено"
-          deltaTone="neutral"
-          style={styles.tile}
-        />
-      </View>
-
-      <Card padding={16} testID="admin-ai-chart-card">
-        <AdminSectionHeader
-          title="Динамика за 7 дней"
-          subtitle={
-            chartMode === 'requests'
-              ? 'Количество обращений студентов к ИИ-навигатору'
-              : 'Среднее время генерации ответа по дням недели'
-          }
-        />
-        <View style={{ marginTop: theme.spacing[12] }}>
-          <SegmentedTabs
-            testID="admin-ai-chart-tabs"
-            options={CHART_TABS}
-            value={chartMode}
-            onChange={(next) => setChartMode(next)}
+      <AnimatedScreen style={{ gap: theme.spacing[24] }}>
+        <View style={[styles.tilesGrid, { gap: theme.spacing[12] }]}>
+          <StatTile
+            testID="admin-ai-stat-requests"
+            label="Запросы за 24 ч"
+            value={metrics.aiRequestsLast24h}
+            delta="+11% к среднему"
+            deltaTone="success"
+            style={styles.tile}
+          />
+          <StatTile
+            testID="admin-ai-stat-latency"
+            label="Средняя задержка"
+            value={`${metrics.avgAiLatencyMs} мс`}
+            delta="Целевой порог 800 мс"
+            deltaTone="success"
+            style={styles.tile}
+          />
+          <StatTile
+            testID="admin-ai-stat-flags"
+            label="Активные флаги"
+            value={openFlagsCount}
+            delta={openFlagsCount > 0 ? 'Ожидают проверки' : 'Инцидентов нет'}
+            deltaTone={openFlagsCount > 0 ? 'warning' : 'success'}
+            style={styles.tile}
+          />
+          <StatTile
+            testID="admin-ai-stat-uptime"
+            label="Доступность контура"
+            value="99.8%"
+            delta="Обезличивание включено"
+            deltaTone="neutral"
+            style={styles.tile}
           />
         </View>
-        <View style={{ marginTop: theme.spacing[16] }}>
-          <BarChart
-            testID="admin-ai-chart"
-            data={chartMode === 'requests' ? DAILY_REQUESTS_DATA : DAILY_LATENCY_DATA}
-            orientation="vertical"
-            unit={chartMode === 'latency' ? ' мс' : ''}
-            accessibilityLabel="График показателей ИИ-навигатора Нави"
+
+        <Card padding={16} testID="admin-ai-chart-card">
+          <AdminSectionHeader
+            title="Динамика за 7 дней"
+            subtitle={
+              chartMode === 'requests'
+                ? 'Количество обращений студентов к ИИ-навигатору'
+                : 'Среднее время генерации ответа по дням недели'
+            }
           />
-        </View>
-      </Card>
+          <View style={{ marginTop: theme.spacing[12] }}>
+            <SegmentedTabs
+              testID="admin-ai-chart-tabs"
+              options={CHART_TABS}
+              value={chartMode}
+              onChange={(next) => setChartMode(next)}
+            />
+          </View>
+          <View style={{ marginTop: theme.spacing[16] }}>
+            <BarChart
+              testID="admin-ai-chart"
+              data={chartMode === 'requests' ? DAILY_REQUESTS_DATA : DAILY_LATENCY_DATA}
+              orientation="vertical"
+              unit={chartMode === 'latency' ? ' мс' : ''}
+              accessibilityLabel="График показателей ИИ-навигатора Нави"
+            />
+          </View>
+        </Card>
 
-      <View style={{ gap: theme.spacing[12] }}>
-        <AdminSectionHeader
-          title="События безопасности и Guardrails"
-          subtitle="Журнал фильтрации персональных данных и ограничений тематики"
-        />
-
-        <FilterChips
-          testID="admin-ai-flags-filter"
-          options={flagFilterOptions}
-          selected={[flagFilter]}
-          onToggle={(mode) => setFlagFilter(mode)}
-        />
-
-        {visibleFlags.length === 0 ? (
-          <EmptyState
-            testID="admin-ai-flags-empty"
-            title="В этой категории нет событий"
-            description="Все активные срабатывания фильтров безопасности разобраны"
-            actionLabel="Показать разобранные"
-            onAction={() => setFlagFilter('RESOLVED')}
+        <View style={{ gap: theme.spacing[12] }}>
+          <AdminSectionHeader
+            title="События безопасности и Guardrails"
+            subtitle="Журнал фильтрации персональных данных и ограничений тематики"
           />
-        ) : (
-          visibleFlags.map((flag) => (
-            <Card key={flag.id} testID={`admin-ai-flag-${flag.id}`} padding={16}>
-              <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                <Badge
-                  label={flag.code}
-                  tone={
-                    flag.resolved ? 'success' : flag.severity === 'warning' ? 'warning' : 'info'
-                  }
-                  showDot
-                />
-                <Text variant="caption" color="textSecondary" tabular>
-                  {flag.createdAtLabel}
-                </Text>
-              </View>
 
-              <Text variant="label" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
-                {flag.title}
-              </Text>
+          <FilterChips
+            testID="admin-ai-flags-filter"
+            options={flagFilterOptions}
+            selected={[flagFilter]}
+            onToggle={(mode) => setFlagFilter(mode)}
+          />
 
-              <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
-                {flag.detail}
-              </Text>
-
-              {!flag.resolved ? (
-                <View style={{ marginTop: theme.spacing[12] }}>
-                  <Button
-                    testID={`admin-ai-resolve-${flag.id}`}
-                    size="sm"
-                    variant="secondary"
-                    label="Отметить разобранным"
-                    leftIcon={
-                      <CheckCircle2 size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
+          {visibleFlags.length === 0 ? (
+            <EmptyState
+              testID="admin-ai-flags-empty"
+              title="В этой категории нет событий"
+              description="Все активные срабатывания фильтров безопасности разобраны"
+              actionLabel="Показать разобранные"
+              onAction={() => setFlagFilter('RESOLVED')}
+            />
+          ) : (
+            visibleFlags.map((flag) => (
+              <Card key={flag.id} testID={`admin-ai-flag-${flag.id}`} padding={16}>
+                <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                  <Badge
+                    label={flag.code}
+                    tone={
+                      flag.resolved ? 'success' : flag.severity === 'warning' ? 'warning' : 'info'
                     }
-                    onPress={() => handleResolveFlag(flag.id)}
+                    showDot
                   />
+                  <Text variant="caption" color="textSecondary" tabular>
+                    {flag.createdAtLabel}
+                  </Text>
                 </View>
-              ) : null}
-            </Card>
-          ))
-        )}
-      </View>
+
+                <Text variant="label" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
+                  {flag.title}
+                </Text>
+
+                <Text
+                  variant="caption"
+                  color="textSecondary"
+                  style={{ marginTop: theme.spacing[4] }}
+                >
+                  {flag.detail}
+                </Text>
+
+                {!flag.resolved ? (
+                  <View style={{ marginTop: theme.spacing[12] }}>
+                    <Button
+                      testID={`admin-ai-resolve-${flag.id}`}
+                      size="sm"
+                      variant="secondary"
+                      label="Отметить разобранным"
+                      leftIcon={
+                        <CheckCircle2
+                          size={16}
+                          color={theme.colors.textPrimary}
+                          strokeWidth={1.5}
+                        />
+                      }
+                      onPress={() => handleResolveFlag(flag.id)}
+                    />
+                  </View>
+                ) : null}
+              </Card>
+            ))
+          )}
+        </View>
+      </AnimatedScreen>
     </Screen>
   );
 }

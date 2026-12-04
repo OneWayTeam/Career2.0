@@ -1,8 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { RefreshCw, UserCheck, Users } from 'lucide-react-native';
+import { Activity, BookOpen, RefreshCw, UserCheck, Users } from 'lucide-react-native';
 import type { StudentGroup } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AppHeader,
   Avatar,
   Badge,
   BottomSheet,
@@ -11,10 +13,10 @@ import {
   EmptyState,
   FilterChips,
   Input,
-  ProgressBar,
   Screen,
   SearchInput,
   Text,
+  type BadgeTone,
   type FilterChipOption,
 } from '@/components/ui';
 import { normalizeError, repositories } from '@/services/api';
@@ -31,79 +33,102 @@ import {
   useSafeToast,
 } from './support';
 
-interface GroupStudentRow {
+type TrialActivityLevel = 'HIGH' | 'MEDIUM' | 'LOW';
+
+interface SchoolStudentRow {
   id: string;
   groupId: string;
   groupShortName: string;
   fullName: string;
-  gradeLabel: string;
-  targetSpecialty: string;
-  progressPercent: number;
-  completedTrials: number;
-  examScore: number;
+  schoolGradeLabel: string;
+  interestedSpecialties: string[];
+  completedTrialNames: string[];
+  completedTrialsCount: number;
+  activityLevel: TrialActivityLevel;
+  activitySummary: string;
   curatorNote: string;
 }
 
-const INITIAL_GROUP_STUDENTS: readonly GroupStudentRow[] = [
+function getActivityMeta(level: TrialActivityLevel): { label: string; tone: BadgeTone } {
+  switch (level) {
+    case 'HIGH':
+      return { label: 'Высокая активность', tone: 'success' };
+    case 'MEDIUM':
+      return { label: 'Умеренная активность', tone: 'info' };
+    case 'LOW':
+      return { label: 'Нужна поддержка', tone: 'warning' };
+  }
+}
+
+const INITIAL_SCHOOL_STUDENTS: readonly SchoolStudentRow[] = [
   {
     id: DEMO_IDS.STUDENT_ARTEM,
     groupId: 'grp_1',
-    groupShortName: 'ИШ-11А',
+    groupShortName: 'СОШ № 321 · 9А',
     fullName: 'Артём Соколов',
-    gradeLabel: '11 класс • Инженерный профиль',
-    targetSpecialty: '09.03.04 Программная инженерия',
-    progressPercent: 78,
-    completedTrials: 2,
-    examScore: 256,
-    curatorNote: 'Уверенно идёт по треку разработки ПО, готовит диплом олимпиады ГУАП.',
+    schoolGradeLabel: '9А класс · ГБОУ СОШ № 321',
+    interestedSpecialties: ['09.02.07 Программирование', '15.02.10 Робототехника'],
+    completedTrialNames: ['Веб-сервисы и Python-бот', 'Робототехника и схема БПЛА'],
+    completedTrialsCount: 2,
+    activityLevel: 'HIGH',
+    activitySummary: 'Сдал 2 профпробы на этой неделе, активен в разборах задач',
+    curatorNote:
+      'Проявляет сильный интерес к разработке ПО и Python-ботам, планирует день открытых дверей.',
   },
   {
-    id: 'stu_ish_2',
+    id: 'stu_sch_2',
     groupId: 'grp_1',
-    groupShortName: 'ИШ-11А',
+    groupShortName: 'СОШ № 321 · 9А',
     fullName: 'Максим Лебедев',
-    gradeLabel: '11 класс • Лицей № 366',
-    targetSpecialty: '24.03.02 Системы управления движением и навигация',
-    progressPercent: 64,
-    completedTrials: 1,
-    examScore: 238,
-    curatorNote: 'Прошёл практикум по телеметрии БПЛА, рекомендована консультация по физике.',
+    schoolGradeLabel: '9А класс · ГБОУ СОШ № 321',
+    interestedSpecialties: ['15.02.10 Робототехника', '11.02.16 Электроника'],
+    completedTrialNames: ['Робототехника и схема БПЛА'],
+    completedTrialsCount: 1,
+    activityLevel: 'MEDIUM',
+    activitySummary: 'Прошёл практикум по схеме датчиков, начал 2-ю пробу',
+    curatorNote:
+      'Уверенно разбирается в электронике, рекомендовал попробовать пробу по сетевым узлам.',
   },
   {
-    id: 'stu_cyber_1',
+    id: 'stu_lic_1',
     groupId: 'grp_2',
-    groupShortName: 'КБ-10',
+    groupShortName: 'Лицей № 369 · 9Б',
     fullName: 'София Крылова',
-    gradeLabel: '10 класс • Киберполигон',
-    targetSpecialty: '10.03.01 Информационная безопасность',
-    progressPercent: 61,
-    completedTrials: 1,
-    examScore: 244,
-    curatorNote: 'Активна на разборах сетевой безопасности Института № 5 ГУАП.',
+    schoolGradeLabel: '9Б класс · Лицей № 369',
+    interestedSpecialties: ['10.02.05 Кибербезопасность', '09.02.06 Сетевое адм.'],
+    completedTrialNames: ['Аудит защищённости школьной сети'],
+    completedTrialsCount: 1,
+    activityLevel: 'HIGH',
+    activitySummary: 'Выполнила все шаги кибераудита, оставила вопросы эксперту',
+    curatorNote:
+      'Понравилась роль специалиста по информационной безопасности, хочет ещё кейсы по сетям.',
   },
   {
     id: DEMO_IDS.STUDENT_DARYA,
-    groupId: 'grp_3',
-    groupShortName: 'СПО-204',
+    groupId: 'grp_2',
+    groupShortName: 'Лицей № 369 · 9Б',
     fullName: 'Дарья Морозова',
-    gradeLabel: '2 курс СПО • СПб КЭП',
-    targetSpecialty: '10.03.01 Информационная безопасность',
-    progressPercent: 67,
-    completedTrials: 1,
-    examScore: 259,
-    curatorNote: 'Отправила заявку на верификацию поступления и контракт REST API на проверку.',
+    schoolGradeLabel: '9Б класс · Лицей № 369',
+    interestedSpecialties: ['10.02.05 Кибербезопасность', '09.02.07 Программирование'],
+    completedTrialNames: ['Аудит защищённости школьной сети'],
+    completedTrialsCount: 1,
+    activityLevel: 'MEDIUM',
+    activitySummary: 'Отправила отчёт по профпробе на проверку преподавателю',
+    curatorNote:
+      'Сравнивает направления 10.02.05 и 09.02.07, ждём обратную связь эксперта по отчёту.',
   },
   {
-    id: 'stu_spo_2',
+    id: 'stu_ing_1',
     groupId: 'grp_3',
-    groupShortName: 'СПО-204',
+    groupShortName: 'Инж. класс · 8–9 кл.',
     fullName: 'Кирилл Захаров',
-    gradeLabel: '3 курс СПО • Радиотехника',
-    targetSpecialty: '11.03.02 Инфокоммуникационные технологии',
-    progressPercent: 52,
-    completedTrials: 1,
-    examScore: 224,
-    curatorNote: 'Нужно закрыть диагностику гибких навыков до конца месяца.',
+    schoolGradeLabel: '8 класс · Инженерный класс ГУАП',
+    interestedSpecialties: ['11.02.16 Электроника', '27.02.07 Качество систем'],
+    completedTrialNames: ['Анализ данных и контроль качества'],
+    completedTrialsCount: 1,
+    activityLevel: 'LOW',
+    activitySummary: 'Давно не открывал практический модуль (10 дней назад)',
+    curatorNote: 'Напомнить о завершении практического шага онлайн-профпробы на следующем занятии.',
   },
 ];
 
@@ -118,8 +143,8 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
 
   const [selectedGroupId, setSelectedGroupId] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [students, setStudents] = useState<GroupStudentRow[]>(() => [...INITIAL_GROUP_STUDENTS]);
-  const [activeStudent, setActiveStudent] = useState<GroupStudentRow | null>(null);
+  const [students, setStudents] = useState<SchoolStudentRow[]>(() => [...INITIAL_SCHOOL_STUDENTS]);
+  const [activeStudent, setActiveStudent] = useState<SchoolStudentRow | null>(null);
   const [noteDraft, setNoteDraft] = useState<string>('');
   const [regeneratingGroupId, setRegeneratingGroupId] = useState<string | null>(null);
 
@@ -135,10 +160,10 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
 
   const groupChipOptions = useMemo<FilterChipOption<string>[]>(() => {
     const base: FilterChipOption<string>[] = [
-      { value: 'ALL', label: 'Все группы', count: students.length },
+      { value: 'ALL', label: 'Все классы', count: students.length },
     ];
     for (const grp of groups) {
-      const shortTitle = grp.name.split('•')[0]?.trim() || grp.name;
+      const shortTitle = grp.name.split('·')[0]?.trim() || grp.name;
       const count = students.filter((s) => s.groupId === grp.id).length;
       base.push({ value: grp.id, label: shortTitle, count });
     }
@@ -157,13 +182,14 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
       }
       return (
         student.fullName.toLowerCase().includes(normalized) ||
-        student.targetSpecialty.toLowerCase().includes(normalized) ||
-        student.groupShortName.toLowerCase().includes(normalized)
+        student.groupShortName.toLowerCase().includes(normalized) ||
+        student.interestedSpecialties.some((spec) => spec.toLowerCase().includes(normalized)) ||
+        student.completedTrialNames.some((trial) => trial.toLowerCase().includes(normalized))
       );
     });
   }, [searchQuery, selectedGroupId, students]);
 
-  const handleOpenStudent = useCallback((student: GroupStudentRow) => {
+  const handleOpenStudent = useCallback((student: SchoolStudentRow) => {
     setActiveStudent(student);
     setNoteDraft(student.curatorNote);
   }, []);
@@ -198,7 +224,7 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
           });
         }
         toast.showToast({
-          message: `Новый код группы: ${updatedGroup.inviteCode}`,
+          message: `Новый код школьного класса: ${updatedGroup.inviteCode}`,
           tone: 'success',
         });
       } catch (error) {
@@ -218,7 +244,7 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
       <Screen testID="org-groups-screen">
         <OrgAccessDenied
           testID="org-groups-access-denied"
-          description="Раздел учебных групп и прогресса учеников доступен куратору учебных групп и администратору организации"
+          description="Раздел школьных профориентационных классов доступен куратору и администратору Колледжа СПО ГУАП"
           requiredSubRole="CURATOR"
         />
       </Screen>
@@ -248,170 +274,197 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
   const selectedGroupObj =
     selectedGroupId === 'ALL' ? groups[0] : groups.find((g) => g.id === selectedGroupId);
 
+  const selectedGroupStudents = selectedGroupObj
+    ? students.filter((s) => s.groupId === selectedGroupObj.id)
+    : [];
+  const selectedGroupCompletedTrials = selectedGroupStudents.reduce(
+    (sum, s) => sum + s.completedTrialsCount,
+    0,
+  );
+
   return (
     <Screen testID="org-groups-screen">
-      <FlatList
-        data={filteredStudents}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{
-          paddingHorizontal: theme.spacing[20],
-          paddingTop: theme.spacing[16],
-          paddingBottom: theme.spacing[40],
-          gap: theme.spacing[12],
-        }}
-        ListHeaderComponent={
-          <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[4] }}>
-            <OrgOfflineBanner />
+      <AppHeader
+        title="Школьные группы"
+        subtitle={
+          canManageGroups
+            ? 'Классы-партнёры · Профориентация и онлайн-профпробы'
+            : 'Обзор школьных профориентационных классов Колледжа ГУАП'
+        }
+        rightAction={<OrgSubRoleHeaderBadge />}
+      />
+      <AnimatedScreen style={{ flex: 1 }}>
+        <FlatList
+          data={filteredStudents}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing[20],
+            paddingTop: theme.spacing[16],
+            paddingBottom: 112,
+            gap: theme.spacing[12],
+          }}
+          ListHeaderComponent={
+            <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[4] }}>
+              <OrgOfflineBanner />
 
-            <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-              <View style={styles.flex}>
-                <Text variant="section" color="textPrimary" accessibilityRole="header">
-                  Учебные группы и ученики
-                </Text>
-                <Text
-                  variant="caption"
-                  color="textSecondary"
-                  style={{ marginTop: theme.spacing[4] }}
-                >
-                  {canManageGroups
-                    ? 'Управление кодами приглашений и сопровождение учеников'
-                    : 'Обзор состава и среднего прогресса учебных групп ГУАП'}
-                </Text>
-              </View>
-              <OrgSubRoleHeaderBadge />
-            </View>
+              {selectedGroupObj ? (
+                <Card variant="subtle" padding={16} testID="org-group-summary-card">
+                  <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
+                    <Users size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
+                    <View style={styles.flex}>
+                      <Text variant="label" color="textPrimary">
+                        {selectedGroupObj.name}
+                      </Text>
+                      <Text
+                        variant="caption"
+                        color="textSecondary"
+                        tabular
+                        style={{ marginTop: theme.spacing[2] }}
+                      >
+                        {`Школьников в группе: ${selectedGroupObj.studentCount} • Пройдено профпроб: ${selectedGroupCompletedTrials}`}
+                      </Text>
+                    </View>
+                  </View>
 
-            {selectedGroupObj ? (
-              <Card variant="subtle" padding={16} testID="org-group-summary-card">
-                <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
                   <View
                     style={[
-                      styles.groupIcon,
-                      { backgroundColor: theme.colors.surface, borderRadius: theme.radii.md },
+                      styles.inviteRow,
+                      { marginTop: theme.spacing[12], gap: theme.spacing[8] },
                     ]}
                   >
-                    <Users size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
+                    <Badge
+                      testID="org-group-invite-badge"
+                      label={`Код класса: ${selectedGroupObj.inviteCode}`}
+                      tone="brand"
+                    />
+                    {canManageGroups ? (
+                      <Button
+                        testID="org-group-regenerate-code"
+                        size="sm"
+                        variant="secondary"
+                        label="Обновить код"
+                        loading={regeneratingGroupId === selectedGroupObj.id}
+                        leftIcon={
+                          <RefreshCw size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
+                        }
+                        onPress={() => void handleRegenerateInvite(selectedGroupObj.id)}
+                      />
+                    ) : (
+                      <Badge label="Только просмотр" tone="neutral" />
+                    )}
                   </View>
+                </Card>
+              ) : null}
+
+              <SearchInput
+                testID="org-groups-search"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Поиск школьника, класса или направления СПО"
+              />
+
+              <FilterChips
+                testID="org-groups-filter"
+                options={groupChipOptions}
+                selected={[selectedGroupId]}
+                onToggle={(groupId) => setSelectedGroupId(groupId)}
+              />
+            </View>
+          }
+          renderItem={({ item }) => {
+            const activityMeta = getActivityMeta(item.activityLevel);
+            return (
+              <Card
+                testID={`org-student-row-${item.id}`}
+                padding={16}
+                onPress={() => handleOpenStudent(item)}
+                accessibilityLabel={`${item.fullName}, пройдено профпроб: ${item.completedTrialsCount}`}
+              >
+                <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
+                  <Avatar size="sm" accessibilityLabel={item.fullName} />
                   <View style={styles.flex}>
-                    <Text variant="label" color="textPrimary">
-                      {selectedGroupObj.name}
-                    </Text>
+                    <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                      <Text
+                        variant="label"
+                        color="textPrimary"
+                        style={styles.flex}
+                        numberOfLines={1}
+                      >
+                        {item.fullName}
+                      </Text>
+                      <Badge label={item.groupShortName} tone="neutral" />
+                    </View>
                     <Text
                       variant="caption"
                       color="textSecondary"
-                      tabular
+                      numberOfLines={1}
                       style={{ marginTop: theme.spacing[2] }}
                     >
-                      {`Учеников: ${selectedGroupObj.studentCount} • Средний прогресс: ${selectedGroupObj.averageProgressPercent}%`}
+                      {item.schoolGradeLabel}
                     </Text>
                   </View>
                 </View>
 
                 <View
                   style={[
-                    styles.inviteRow,
+                    styles.metaStrip,
                     { marginTop: theme.spacing[12], gap: theme.spacing[8] },
                   ]}
                 >
-                  <Badge
-                    testID="org-group-invite-badge"
-                    label={`Код группы: ${selectedGroupObj.inviteCode}`}
-                    tone="brand"
-                  />
-                  {canManageGroups ? (
-                    <Button
-                      testID="org-group-regenerate-code"
-                      size="sm"
-                      variant="secondary"
-                      label="Обновить код"
-                      loading={regeneratingGroupId === selectedGroupObj.id}
-                      leftIcon={
-                        <RefreshCw size={16} color={theme.colors.textPrimary} strokeWidth={1.5} />
-                      }
-                      onPress={() => void handleRegenerateInvite(selectedGroupObj.id)}
-                    />
-                  ) : (
-                    <Badge label="Только просмотр" tone="neutral" />
-                  )}
+                  <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                    <BookOpen size={14} color={theme.colors.brandBlue} strokeWidth={1.5} />
+                    <Text variant="caption" color="textPrimary" tabular>
+                      {`Профпроб пройдено: ${item.completedTrialsCount}`}
+                    </Text>
+                  </View>
+                  <Badge label={activityMeta.label} tone={activityMeta.tone} />
+                </View>
+
+                <View
+                  style={[styles.metaStrip, { marginTop: theme.spacing[8], gap: theme.spacing[8] }]}
+                >
+                  {item.interestedSpecialties.map((spec) => (
+                    <Badge key={spec} label={spec} tone="info" />
+                  ))}
+                </View>
+
+                <View
+                  style={[styles.metaItem, { marginTop: theme.spacing[8], gap: theme.spacing[8] }]}
+                >
+                  <Activity size={14} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                  <Text
+                    variant="caption"
+                    color="textSecondary"
+                    numberOfLines={1}
+                    style={styles.flex}
+                  >
+                    {item.activitySummary}
+                  </Text>
                 </View>
               </Card>
-            ) : null}
-
-            <SearchInput
-              testID="org-groups-search"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Поиск ученика или специальности"
+            );
+          }}
+          ListEmptyComponent={
+            <EmptyState
+              testID="org-groups-empty"
+              title="Школьники не найдены"
+              description="Измените параметры поиска или выберите другой школьный класс"
+              actionLabel="Сбросить фильтры"
+              onAction={() => {
+                setSearchQuery('');
+                setSelectedGroupId('ALL');
+              }}
             />
-
-            <FilterChips
-              testID="org-groups-filter"
-              options={groupChipOptions}
-              selected={[selectedGroupId]}
-              onToggle={(groupId) => setSelectedGroupId(groupId)}
-            />
-          </View>
-        }
-        renderItem={({ item }) => (
-          <Card
-            testID={`org-student-row-${item.id}`}
-            padding={16}
-            onPress={() => handleOpenStudent(item)}
-            accessibilityLabel={`${item.fullName}, прогресс ${item.progressPercent}%`}
-          >
-            <View style={[styles.headerRow, { gap: theme.spacing[12] }]}>
-              <Avatar size="sm" accessibilityLabel={item.fullName} />
-              <View style={styles.flex}>
-                <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                  <Text variant="label" color="textPrimary" style={styles.flex} numberOfLines={1}>
-                    {item.fullName}
-                  </Text>
-                  <Badge label={item.groupShortName} tone="neutral" />
-                </View>
-                <Text
-                  variant="caption"
-                  color="textSecondary"
-                  numberOfLines={1}
-                  style={{ marginTop: theme.spacing[2] }}
-                >
-                  {item.targetSpecialty}
-                </Text>
-              </View>
-            </View>
-
-            <View style={{ marginTop: theme.spacing[12] }}>
-              <ProgressBar
-                label={`Траектория • ЕГЭ/балл ${item.examScore}`}
-                value={item.progressPercent}
-                showValue
-              />
-            </View>
-          </Card>
-        )}
-        ListEmptyComponent={
-          <EmptyState
-            testID="org-groups-empty"
-            title="Ученики не найдены"
-            description="Измените параметры поиска или выберите другую учебную группу"
-            actionLabel="Сбросить фильтры"
-            onAction={() => {
-              setSearchQuery('');
-              setSelectedGroupId('ALL');
-            }}
-          />
-        }
-      />
+          }
+        />
+      </AnimatedScreen>
 
       <BottomSheet
         testID="org-student-detail-sheet"
         visible={Boolean(activeStudent)}
         onClose={() => setActiveStudent(null)}
-        title={activeStudent?.fullName ?? 'Карточка ученика'}
-        subtitle={
-          activeStudent
-            ? `${activeStudent.groupShortName} • ${activeStudent.gradeLabel}`
-            : undefined
-        }
+        title={activeStudent?.fullName ?? 'Карточка школьника'}
+        subtitle={activeStudent ? activeStudent.schoolGradeLabel : undefined}
         footer={
           canEditStudentNotes ? (
             <Button
@@ -435,42 +488,41 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
           <View style={{ gap: theme.spacing[16] }}>
             <Card variant="subtle" padding={12}>
               <Text variant="caption" color="textSecondary">
-                Целевое направление ГУАП
-              </Text>
-              <Text variant="label" color="textPrimary" style={{ marginTop: theme.spacing[4] }}>
-                {activeStudent.targetSpecialty}
+                Интересные направления СПО ГУАП
               </Text>
               <View
-                style={[
-                  styles.metricsRow,
-                  { marginTop: theme.spacing[12], gap: theme.spacing[16] },
-                ]}
+                style={[styles.metaStrip, { marginTop: theme.spacing[8], gap: theme.spacing[8] }]}
               >
-                <View>
-                  <Text variant="caption" color="textSecondary">
-                    Ориентир баллов
-                  </Text>
-                  <Text variant="title" color="textPrimary" tabular>
-                    {activeStudent.examScore}
-                  </Text>
-                </View>
-                <View>
-                  <Text variant="caption" color="textSecondary">
-                    Завершено профпроб
-                  </Text>
-                  <Text variant="title" color="textPrimary" tabular>
-                    {activeStudent.completedTrials}
-                  </Text>
-                </View>
-                <View>
-                  <Text variant="caption" color="textSecondary">
-                    Готовность
-                  </Text>
-                  <Text variant="title" color="brandBlue" tabular>
-                    {`${activeStudent.progressPercent}%`}
-                  </Text>
-                </View>
+                {activeStudent.interestedSpecialties.map((spec) => (
+                  <Badge key={spec} label={spec} tone="brand" />
+                ))}
               </View>
+
+              <Text
+                variant="caption"
+                color="textSecondary"
+                style={{ marginTop: theme.spacing[12] }}
+              >
+                {`Пройденные онлайн-профпробы (${activeStudent.completedTrialsCount})`}
+              </Text>
+              <View style={{ marginTop: theme.spacing[4], gap: theme.spacing[4] }}>
+                {activeStudent.completedTrialNames.map((trialName) => (
+                  <Text key={trialName} variant="bodySmall" color="textPrimary">
+                    {`• ${trialName}`}
+                  </Text>
+                ))}
+              </View>
+
+              <Text
+                variant="caption"
+                color="textSecondary"
+                style={{ marginTop: theme.spacing[12] }}
+              >
+                Активность на пробах
+              </Text>
+              <Text variant="bodySmall" color="textPrimary" style={{ marginTop: theme.spacing[4] }}>
+                {activeStudent.activitySummary}
+              </Text>
             </Card>
 
             <Input
@@ -480,10 +532,10 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
               disabled={!canEditStudentNotes}
               value={noteDraft}
               onChangeText={setNoteDraft}
-              placeholder="Зафиксируйте договорённости и рекомендации для ученика"
+              placeholder="Зафиксируйте интересы школьника и рекомендации по профпробам"
               helper={
                 canEditStudentNotes
-                  ? 'Видна только куратору учебной группы'
+                  ? 'Видна только куратору школьной профориентационной группы'
                   : 'Редактирование заметок доступно только подроли «Куратор»'
               }
             />
@@ -506,15 +558,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  metricsRow: {
+  metaStrip: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
   },
-  groupIcon: {
-    width: 36,
-    height: 36,
+  metaItem: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
   },
   flex: {
     flex: 1,

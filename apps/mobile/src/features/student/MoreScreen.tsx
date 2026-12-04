@@ -10,7 +10,6 @@ import {
   Compass,
   Cpu,
   GraduationCap,
-  KeyRound,
   Layers,
   Map,
   Settings,
@@ -19,12 +18,14 @@ import {
   UserCircle,
 } from 'lucide-react-native';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
   AppHeader,
   Avatar,
   Badge,
+  BrandLogo,
   Card,
   EmptyState,
-  NaviAvatarArt,
   QuickActionGrid,
   Screen,
   SearchInput,
@@ -88,7 +89,7 @@ export function MoreScreen(): React.ReactElement {
           {
             key: 'diagnostics',
             label: 'Диагностика',
-            subtitle: 'Оценка склонностей ГУАП',
+            subtitle: 'Адаптивный тест склонностей',
             icon: Compass,
             tone: 'emerald',
             testID: 'more-link-diagnostics',
@@ -97,7 +98,7 @@ export function MoreScreen(): React.ReactElement {
           {
             key: 'trials',
             label: 'Профпробы',
-            subtitle: 'Инженерные кейсы кафедр',
+            subtitle: 'Практические кейсы кафедр',
             icon: Cpu,
             tone: 'amber',
             testID: 'more-link-trials',
@@ -123,9 +124,9 @@ export function MoreScreen(): React.ReactElement {
           },
           {
             key: 'navi',
-            label: 'Нави · ИИ',
-            subtitle: 'Персональный консультант',
-            icon: <NaviAvatarArt size={26} />,
+            label: 'Нави · Консультант',
+            subtitle: 'Персональный разбор СПО',
+            icon: <BrandLogo size={22} variant="plain" />,
             tone: 'cobalt',
             testID: 'more-link-assistant',
             onPress: () => nav.navigate('AssistantTab', { screen: 'AiAssistant' }),
@@ -134,12 +135,12 @@ export function MoreScreen(): React.ReactElement {
       },
       {
         key: 'career',
-        title: 'Поступление и карьера',
+        title: 'Поступление в колледж и карьера',
         items: [
           {
             key: 'specialties',
             label: 'Специальности ГУАП',
-            subtitle: 'Институты и бюджетные места',
+            subtitle: 'Колледж СПО и бюджетные места',
             icon: GraduationCap,
             tone: 'cobalt',
             testID: 'more-link-specialties',
@@ -147,8 +148,8 @@ export function MoreScreen(): React.ReactElement {
           },
           {
             key: 'calculator',
-            label: 'Калькулятор ЕГЭ',
-            subtitle: 'Шансы на бюджет и контракт',
+            label: 'Калькулятор аттестата',
+            subtitle: 'Шансы на бюджет и контракт СПО',
             icon: Calculator,
             tone: 'indigo',
             testID: 'more-link-calculator',
@@ -157,7 +158,7 @@ export function MoreScreen(): React.ReactElement {
           {
             key: 'matching',
             label: 'Подбор по интересам',
-            subtitle: 'Рейтинг направлений ГУАП',
+            subtitle: 'Рейтинг специальностей ГУАП',
             icon: SlidersHorizontal,
             tone: 'emerald',
             testID: 'more-link-matching',
@@ -166,7 +167,7 @@ export function MoreScreen(): React.ReactElement {
           {
             key: 'admission-analytics',
             label: 'Аналитика приёма',
-            subtitle: 'Динамика проходных баллов',
+            subtitle: 'Динамика баллов аттестата',
             icon: TrendingUp,
             tone: 'amber',
             testID: 'more-link-admission-analytics',
@@ -261,7 +262,7 @@ export function MoreScreen(): React.ReactElement {
 
   return (
     <Screen edges={['top', 'left', 'right']} testID="more-screen">
-      <AppHeader title="Все сервисы" subtitle="Каталог возможностей навигатора ГУАП" />
+      <AppHeader title="Все сервисы" subtitle="Каталог возможностей Колледжа ГУАП" showLogo />
 
       {summaryResource.status === 'loading' ? <ScreenSkeleton testID="more-loading" /> : null}
       {summaryResource.status === 'error' ? (
@@ -273,98 +274,90 @@ export function MoreScreen(): React.ReactElement {
       ) : null}
 
       {summaryResource.status === 'ready' ? (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingHorizontal: theme.spacing[20],
-            paddingTop: theme.spacing[8],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[20],
-          }}
-        >
-          <SearchInput
-            testID="more-services-search"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="Поиск сервисов и разделов"
-          />
-
-          <Card
-            variant="goal"
-            padding={16}
-            testID="more-profile-card"
-            onPress={() => nav.navigate('MoreTab', { screen: 'Profile' })}
-            accessibilityLabel="Открыть профиль"
+        <AnimatedScreen style={styles.flexContainer}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              paddingHorizontal: theme.spacing[20],
+              paddingTop: theme.spacing[12],
+              paddingBottom: 112,
+              gap: theme.spacing[20],
+            }}
           >
-            <View style={[styles.profileRow, { gap: theme.spacing[12] }]}>
-              <View
-                style={[
-                  styles.avatarAccentRing,
-                  {
-                    backgroundColor: theme.colors.categoryCobaltBg,
-                    borderColor: theme.colors.categoryCobalt,
-                  },
-                ]}
+            <SearchInput
+              testID="more-services-search"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Поиск сервисов и разделов"
+            />
+
+            <AnimatedStaggerItem index={0}>
+              <Card
+                variant="goal"
+                padding={16}
+                testID="more-profile-card"
+                onPress={() => nav.navigate('MoreTab', { screen: 'Profile' })}
+                accessibilityLabel="Открыть профиль"
               >
-                <Avatar uri={user?.avatarUrl} size="md" />
-              </View>
-              <View style={styles.flex}>
-                <Text variant="title" numberOfLines={1}>
-                  {user?.fullName ?? 'Артём Соколов'}
-                </Text>
-                <Text variant="caption" color="textSecondary" numberOfLines={1}>
-                  {user?.email ?? 'artem.sokolov@guap.ru'}
-                </Text>
-                <View style={[styles.profilePillsRow, { marginTop: theme.spacing[8] }]}>
-                  <Badge label={user ? ROLE_LABELS[user.role] : ROLE_LABELS.STUDENT} tone="brand" />
-                  <View
-                    style={[
-                      styles.codePill,
-                      {
-                        backgroundColor: theme.colors.categoryEmeraldBg,
-                      },
-                    ]}
-                  >
-                    <KeyRound size={12} color={theme.colors.categoryEmerald} strokeWidth={1.8} />
-                    <Text variant="micro" style={{ color: theme.colors.categoryEmerald }} tabular>
-                      Код GUAP26
+                <View style={[styles.profileRow, { gap: theme.spacing[12] }]}>
+                  <Avatar uri={user?.avatarUrl} size="md" />
+                  <View style={styles.flex}>
+                    <Text variant="title" numberOfLines={1}>
+                      {user?.fullName ?? 'Артём Соколов'}
                     </Text>
+                    <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                      {user?.email ?? 'artem.sokolov@guap.ru'}
+                    </Text>
+                    <View style={[styles.profilePillsRow, { marginTop: theme.spacing[8] }]}>
+                      <Badge
+                        label={user ? ROLE_LABELS[user.role] : ROLE_LABELS.STUDENT}
+                        tone="brand"
+                      />
+                      <Badge label="Код GUAP26" tone="success" showDot />
+                    </View>
                   </View>
                 </View>
-              </View>
-            </View>
-          </Card>
+              </Card>
+            </AnimatedStaggerItem>
 
-          {filteredCategories.length === 0 ? (
-            <EmptyState
-              testID="more-services-empty"
-              title="Разделы не найдены"
-              description="Попробуйте другой запрос — например, «калькулятор», «профпробы» или «навыки»"
-              actionLabel="Сбросить поиск"
-              onAction={() => setSearchQuery('')}
-            />
-          ) : (
-            filteredCategories.map((section) => (
-              <View key={section.key} style={{ gap: theme.spacing[12] }}>
-                <Text variant="label" color="textPrimary">
-                  {section.title}
-                </Text>
-                <QuickActionGrid
-                  columns={2}
-                  items={section.items}
-                  testID={`more-grid-${section.key}`}
-                />
-              </View>
-            ))
-          )}
-        </ScrollView>
+            {filteredCategories.length === 0 ? (
+              <EmptyState
+                testID="more-services-empty"
+                title="Разделы не найдены"
+                description="Попробуйте другой запрос — например, «аттестат», «профпробы» или «навыки»"
+                actionLabel="Сбросить поиск"
+                onAction={() => setSearchQuery('')}
+              />
+            ) : (
+              filteredCategories.map((section, idx) => (
+                <AnimatedStaggerItem
+                  key={section.key}
+                  index={idx + 1}
+                  style={{ gap: theme.spacing[12] }}
+                >
+                  <Text variant="label" color="textPrimary">
+                    {section.title}
+                  </Text>
+                  <QuickActionGrid
+                    columns={2}
+                    items={section.items}
+                    testID={`more-grid-${section.key}`}
+                  />
+                </AnimatedStaggerItem>
+              ))
+            )}
+          </ScrollView>
+        </AnimatedScreen>
       ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  flexContainer: {
+    flex: 1,
+  },
   flex: {
     flex: 1,
     minWidth: 0,
@@ -373,23 +366,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  avatarAccentRing: {
-    padding: 3,
-    borderRadius: 999,
-    borderWidth: 1.5,
-  },
   profilePillsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
-  },
-  codePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
   },
 });

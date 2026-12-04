@@ -2,9 +2,10 @@ import React, { useMemo } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import {
   createNativeStackNavigator,
+  type NativeStackNavigationOptions,
   type NativeStackScreenProps,
 } from '@react-navigation/native-stack';
-import { BookOpen, Bot, Briefcase, Home, LayoutGrid } from 'lucide-react-native';
+import { BookOpen, Briefcase, Compass, Home, LayoutGrid } from 'lucide-react-native';
 import { AiAssistantScreen } from '@/features/assistant';
 import {
   AdmissionAnalyticsScreen,
@@ -41,9 +42,11 @@ import {
 } from '@/features/student';
 import { ru } from '@/localization';
 import { useTheme } from '@/theme';
+import { LiquidGlassTabBar } from './LiquidGlassTabBar';
 import {
+  TAB_ICON_ACTIVE_STROKE_WIDTH,
+  TAB_ICON_INACTIVE_STROKE_WIDTH,
   TAB_ICON_SIZE,
-  TAB_ICON_STROKE_WIDTH,
   buildBottomTabScreenOptions,
   buildStackScreenOptions,
 } from './tabBarOptions';
@@ -178,19 +181,27 @@ function StudentTrialsStackNavigator(): React.ReactElement {
     () => buildStackScreenOptions(theme, reduceMotion),
     [theme, reduceMotion],
   );
+  const hubOptions = useMemo<NativeStackNavigationOptions>(
+    () => ({
+      animation: reduceMotion ? 'none' : 'fade',
+      animationDuration: reduceMotion ? 0 : 150,
+      gestureEnabled: true,
+    }),
+    [reduceMotion],
+  );
 
   return (
     <TrialsStack.Navigator initialRouteName="Trials" screenOptions={options}>
-      <TrialsStack.Screen name="Trials" component={TrialsListRoute} />
+      <TrialsStack.Screen name="Trials" component={TrialsListRoute} options={hubOptions} />
       <TrialsStack.Screen name="TrialDetail" component={TrialDetailRoute} />
-      <TrialsStack.Screen name="Courses" component={CoursesCatalogRoute} />
+      <TrialsStack.Screen name="Courses" component={CoursesCatalogRoute} options={hubOptions} />
       <TrialsStack.Screen name="CourseDetail" component={CourseDetailRoute} />
       <TrialsStack.Screen name="Lesson" component={LessonRoute} />
       <TrialsStack.Screen name="Assignment" component={AssignmentRoute} />
-      <TrialsStack.Screen name="Diagnostics" component={DiagnosticsHubRoute} />
+      <TrialsStack.Screen name="Diagnostics" component={DiagnosticsHubRoute} options={hubOptions} />
       <TrialsStack.Screen name="DiagnosticRunner" component={TrialsDiagnosticRunnerRoute} />
       <TrialsStack.Screen name="DiagnosticResults" component={TrialsDiagnosticResultsRoute} />
-      <TrialsStack.Screen name="Skills" component={SkillsProfileRoute} />
+      <TrialsStack.Screen name="Skills" component={SkillsProfileRoute} options={hubOptions} />
     </TrialsStack.Navigator>
   );
 }
@@ -201,17 +212,53 @@ function StudentCatalogStackNavigator(): React.ReactElement {
     () => buildStackScreenOptions(theme, reduceMotion),
     [theme, reduceMotion],
   );
+  const hubOptions = useMemo<NativeStackNavigationOptions>(
+    () => ({
+      animation: reduceMotion ? 'none' : 'fade',
+      animationDuration: reduceMotion ? 0 : 150,
+      gestureEnabled: true,
+    }),
+    [reduceMotion],
+  );
 
   return (
     <CatalogStack.Navigator initialRouteName="Specialties" screenOptions={options}>
-      <CatalogStack.Screen name="Specialties" component={SpecialtiesListScreen} />
+      <CatalogStack.Screen
+        name="Specialties"
+        component={SpecialtiesListScreen}
+        options={hubOptions}
+      />
       <CatalogStack.Screen name="SpecialtyDetail" component={SpecialtyDetailScreen} />
-      <CatalogStack.Screen name="SpecialtyCompare" component={SpecialtyMatchingScreen} />
-      <CatalogStack.Screen name="SpecialtyMatching" component={CatalogSpecialtyMatchingRoute} />
-      <CatalogStack.Screen name="AdmissionCalculator" component={AdmissionCalculatorScreen} />
-      <CatalogStack.Screen name="AdmissionAnalytics" component={AdmissionAnalyticsScreen} />
-      <CatalogStack.Screen name="CareerAnalytics" component={CatalogCareerAnalyticsRoute} />
-      <CatalogStack.Screen name="Vacancies" component={CatalogVacanciesRoute} />
+      <CatalogStack.Screen
+        name="SpecialtyCompare"
+        component={SpecialtyMatchingScreen}
+        options={hubOptions}
+      />
+      <CatalogStack.Screen
+        name="SpecialtyMatching"
+        component={CatalogSpecialtyMatchingRoute}
+        options={hubOptions}
+      />
+      <CatalogStack.Screen
+        name="AdmissionCalculator"
+        component={AdmissionCalculatorScreen}
+        options={hubOptions}
+      />
+      <CatalogStack.Screen
+        name="AdmissionAnalytics"
+        component={AdmissionAnalyticsScreen}
+        options={hubOptions}
+      />
+      <CatalogStack.Screen
+        name="CareerAnalytics"
+        component={CatalogCareerAnalyticsRoute}
+        options={hubOptions}
+      />
+      <CatalogStack.Screen
+        name="Vacancies"
+        component={CatalogVacanciesRoute}
+        options={hubOptions}
+      />
       <CatalogStack.Screen name="VacancyDetail" component={CatalogVacancyDetailRoute} />
     </CatalogStack.Navigator>
   );
@@ -253,11 +300,18 @@ function StudentMoreStackNavigator(): React.ReactElement {
 }
 
 export function StudentNavigator(): React.ReactElement {
-  const { theme } = useTheme();
-  const tabScreenOptions = useMemo(() => buildBottomTabScreenOptions(theme), [theme]);
+  const { theme, reduceMotion } = useTheme();
+  const tabScreenOptions = useMemo(
+    () => buildBottomTabScreenOptions(theme, reduceMotion),
+    [theme, reduceMotion],
+  );
 
   return (
-    <StudentTab.Navigator initialRouteName="RoadmapTab" screenOptions={tabScreenOptions}>
+    <StudentTab.Navigator
+      initialRouteName="RoadmapTab"
+      screenOptions={tabScreenOptions}
+      tabBar={(props) => <LiquidGlassTabBar {...props} />}
+    >
       <StudentTab.Screen
         name="RoadmapTab"
         component={StudentRoadmapStackNavigator}
@@ -265,8 +319,12 @@ export function StudentNavigator(): React.ReactElement {
           title: ru.tabs.student.roadmap,
           tabBarLabel: ru.tabs.student.roadmap,
           tabBarButtonTestID: 'student-tab-roadmap',
-          tabBarIcon: ({ color }) => (
-            <Home size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <Home
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -277,8 +335,12 @@ export function StudentNavigator(): React.ReactElement {
           title: ru.tabs.student.trials,
           tabBarLabel: ru.tabs.student.trials,
           tabBarButtonTestID: 'student-tab-trials',
-          tabBarIcon: ({ color }) => (
-            <BookOpen size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <BookOpen
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -289,8 +351,12 @@ export function StudentNavigator(): React.ReactElement {
           title: ru.tabs.student.catalog,
           tabBarLabel: ru.tabs.student.catalog,
           tabBarButtonTestID: 'student-tab-catalog',
-          tabBarIcon: ({ color }) => (
-            <Briefcase size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <Briefcase
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -301,8 +367,12 @@ export function StudentNavigator(): React.ReactElement {
           title: ru.tabs.student.assistant,
           tabBarLabel: ru.tabs.student.assistant,
           tabBarButtonTestID: 'student-tab-assistant',
-          tabBarIcon: ({ color }) => (
-            <Bot size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <Compass
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />
@@ -313,8 +383,12 @@ export function StudentNavigator(): React.ReactElement {
           title: ru.tabs.student.more,
           tabBarLabel: ru.tabs.student.more,
           tabBarButtonTestID: 'student-tab-more',
-          tabBarIcon: ({ color }) => (
-            <LayoutGrid size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+          tabBarIcon: ({ color, focused }) => (
+            <LayoutGrid
+              size={TAB_ICON_SIZE}
+              color={color}
+              strokeWidth={focused ? TAB_ICON_ACTIVE_STROKE_WIDTH : TAB_ICON_INACTIVE_STROKE_WIDTH}
+            />
           ),
         }}
       />

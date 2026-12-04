@@ -30,6 +30,153 @@ export interface SpecialtyEnrichment {
 }
 
 const SPECIALTY_ENRICHMENT_MAP: Record<string, SpecialtyEnrichment> = {
+  spec_09_02_07: {
+    instituteShort: 'Колледж ГУАП',
+    description:
+      'Разработка веб- и мобильных приложений, серверных сервисов и баз данных в Колледже ГУАП на базе 9 и 11 классов с проектной практикой у ИТ-партнёров Санкт-Петербурга.',
+    contractPlaces: 75,
+    contractCutoffScore: 3.85,
+    tuitionPerYearRub: 168000,
+    competitionPerSeat: 9.8,
+    cutoffHistory: [
+      { year: '2023', score: 4.52 },
+      { year: '2024', score: 4.58 },
+      { year: '2025', score: 4.64 },
+      { year: '2026', score: 4.68 },
+    ],
+    careerProspects: [
+      {
+        role: 'Junior Frontend / Backend разработчик (TypeScript, Python)',
+        salaryRangeRub: '85 000 – 135 000 ₽',
+        employers: 'АО «Геоскан», Яндекс, VK, Selectel',
+      },
+      {
+        role: 'Инженер по тестированию и сопровождению ИС',
+        salaryRangeRub: '75 000 – 115 000 ₽',
+        employers: 'Т-Банк, Газпром нефть — Цифровые решения',
+      },
+    ],
+  },
+  spec_10_02_05: {
+    instituteShort: 'Колледж ГУАП',
+    description:
+      'Практическая защита автоматизированных систем, настройка средств криптозащиты, межсетевых экранов и мониторинг инцидентов информационной безопасности.',
+    contractPlaces: 55,
+    contractCutoffScore: 3.8,
+    tuitionPerYearRub: 164000,
+    competitionPerSeat: 8.6,
+    cutoffHistory: [
+      { year: '2023', score: 4.46 },
+      { year: '2024', score: 4.52 },
+      { year: '2025', score: 4.58 },
+      { year: '2026', score: 4.62 },
+    ],
+    careerProspects: [
+      {
+        role: 'Младший специалист центра мониторинга ИБ (SOC L1)',
+        salaryRangeRub: '88 000 – 130 000 ₽',
+        employers: 'Positive Technologies, Solar, Газинформсервис',
+      },
+      {
+        role: 'Техник по защите информации и администрированию СЗИ',
+        salaryRangeRub: '78 000 – 118 000 ₽',
+        employers: 'Группа ЦРТ, Selectel, профильные центры СПб',
+      },
+    ],
+  },
+  spec_09_02_06: {
+    instituteShort: 'Колледж ГУАП',
+    description:
+      'Построение корпоративных сетей, администрирование Linux-серверов, облачной инфраструктуры, виртуализации и отказоустойчивых узлов связи.',
+    contractPlaces: 60,
+    contractCutoffScore: 3.75,
+    tuitionPerYearRub: 158000,
+    competitionPerSeat: 7.4,
+    cutoffHistory: [
+      { year: '2023', score: 4.38 },
+      { year: '2024', score: 4.44 },
+      { year: '2025', score: 4.5 },
+      { year: '2026', score: 4.54 },
+    ],
+    careerProspects: [
+      {
+        role: 'Системный и сетевой администратор (Linux / Cloud)',
+        salaryRangeRub: '80 000 – 125 000 ₽',
+        employers: 'Selectel, YADRO, Ростелеком',
+      },
+      {
+        role: 'Младший DevOps / инфраструктурный инженер',
+        salaryRangeRub: '90 000 – 140 000 ₽',
+        employers: 'АО «Геоскан», ИТ-интеграторы Санкт-Петербурга',
+      },
+    ],
+  },
+  spec_11_02_16: {
+    instituteShort: 'Колледж ГУАП',
+    description:
+      'Сборка, диагностика, пайка и стендовая настройка современных электронных модулей, бортовой телеметрии и микропроцессорных устройств.',
+    contractPlaces: 50,
+    contractCutoffScore: 3.6,
+    tuitionPerYearRub: 148000,
+    competitionPerSeat: 5.9,
+    cutoffHistory: [
+      { year: '2023', score: 4.22 },
+      { year: '2024', score: 4.28 },
+      { year: '2025', score: 4.34 },
+      { year: '2026', score: 4.38 },
+    ],
+    careerProspects: [
+      {
+        role: 'Радиомонтажник и инженер-испытатель электроники',
+        salaryRangeRub: '75 000 – 120 000 ₽',
+        employers: 'АО «Геоскан», НПП «Радар ммс», ЦНИИ «Электроприбор»',
+      },
+    ],
+  },
+  spec_15_02_10: {
+    instituteShort: 'Колледж ГУАП',
+    description:
+      'Проектирование и программирование мехатронных узлов, промышленных манипуляторов, контроллеров ПЛК и автономных робототехнических платформ.',
+    contractPlaces: 45,
+    contractCutoffScore: 3.7,
+    tuitionPerYearRub: 156000,
+    competitionPerSeat: 6.8,
+    cutoffHistory: [
+      { year: '2023', score: 4.32 },
+      { year: '2024', score: 4.38 },
+      { year: '2025', score: 4.44 },
+      { year: '2026', score: 4.48 },
+    ],
+    careerProspects: [
+      {
+        role: 'Техник-робототехник и наладчик мехатронных систем',
+        salaryRangeRub: '82 000 – 130 000 ₽',
+        employers: 'АО «Геоскан», ЦНИИ РТК, Силовые машины',
+      },
+    ],
+  },
+  spec_27_02_07: {
+    instituteShort: 'Колледж ГУАП',
+    description:
+      'Контроль качества наукоёмкой продукции, метрологическая экспертиза, стандартизация процессов и аудит производственных и ИТ-систем.',
+    contractPlaces: 50,
+    contractCutoffScore: 3.55,
+    tuitionPerYearRub: 144000,
+    competitionPerSeat: 5.2,
+    cutoffHistory: [
+      { year: '2023', score: 4.12 },
+      { year: '2024', score: 4.17 },
+      { year: '2025', score: 4.21 },
+      { year: '2026', score: 4.25 },
+    ],
+    careerProspects: [
+      {
+        role: 'Специалист по управлению качеством и сертификации',
+        salaryRangeRub: '72 000 – 110 000 ₽',
+        employers: 'Индустриальные и приборостроительные предприятия СПб',
+      },
+    ],
+  },
   spec_09_03_01: {
     instituteShort: 'Институт № 1',
     description:
@@ -201,23 +348,34 @@ export function getSpecialtyEnrichment(specialty: Specialty): SpecialtyEnrichmen
   }
 
   const instMatch = specialty.instituteName.match(/Институт №\s*\d+/);
-  const instituteShort = instMatch ? instMatch[0] : 'Институт ГУАП';
+  const instituteShort =
+    specialty.level === 'SPO' ? 'Колледж ГУАП' : instMatch ? instMatch[0] : 'Колледж ГУАП';
   const base = specialty.cutoffScoreLastYear;
+  const isGpa = base <= 5;
 
   return {
     instituteShort,
     description:
       'Профильная образовательная программа ГУАП с проектной практикой в инженерных лабораториях и компаниях-партнёрах Санкт-Петербурга.',
     contractPlaces: 50,
-    contractCutoffScore: Math.max(150, base - 72),
-    tuitionPerYearRub: 285000,
+    contractCutoffScore: isGpa
+      ? (specialty.cutoffPaidGpa ?? Math.max(3.5, Math.round((base - 0.8) * 100) / 100))
+      : Math.max(150, base - 72),
+    tuitionPerYearRub: isGpa ? 156000 : 285000,
     competitionPerSeat: 7.8,
-    cutoffHistory: [
-      { year: '2023', score: Math.max(180, base - 11) },
-      { year: '2024', score: Math.max(180, base - 7) },
-      { year: '2025', score: Math.max(180, base - 3) },
-      { year: '2026', score: base },
-    ],
+    cutoffHistory: isGpa
+      ? [
+          { year: '2023', score: Math.max(3.5, Math.round((base - 0.16) * 100) / 100) },
+          { year: '2024', score: Math.max(3.5, Math.round((base - 0.1) * 100) / 100) },
+          { year: '2025', score: Math.max(3.5, Math.round((base - 0.05) * 100) / 100) },
+          { year: '2026', score: base },
+        ]
+      : [
+          { year: '2023', score: Math.max(180, base - 11) },
+          { year: '2024', score: Math.max(180, base - 7) },
+          { year: '2025', score: Math.max(180, base - 3) },
+          { year: '2026', score: base },
+        ],
     careerProspects: [
       {
         role: 'Младший инженер по профилю направления',
@@ -228,6 +386,42 @@ export function getSpecialtyEnrichment(specialty: Specialty): SpecialtyEnrichmen
       },
     ],
   };
+}
+
+export function normalizeScoreToGpa(score: number): number {
+  if (score <= 5) {
+    return Math.round(Math.min(5, Math.max(3, score)) * 100) / 100;
+  }
+  const mapped = 3.4 + ((score - 170) / 110) * 1.4;
+  return Math.round(Math.min(5, Math.max(3.4, mapped)) * 100) / 100;
+}
+
+export function resolveCollegeBudgetGpa(specialty: Specialty): number {
+  return normalizeScoreToGpa(specialty.cutoffScoreLastYear);
+}
+
+export function resolveCollegePaidGpa(specialty: Specialty): number {
+  if (specialty.cutoffPaidGpa !== undefined && specialty.cutoffPaidGpa <= 5) {
+    return Math.round(specialty.cutoffPaidGpa * 100) / 100;
+  }
+  const enrichment = getSpecialtyEnrichment(specialty);
+  if (enrichment.contractCutoffScore <= 5) {
+    return Math.round(enrichment.contractCutoffScore * 100) / 100;
+  }
+  return Math.round(Math.max(3.5, resolveCollegeBudgetGpa(specialty) - 0.82) * 100) / 100;
+}
+
+export function resolveGpaCutoffHistory(specialty: Specialty): readonly CutoffYearPoint[] {
+  const enrichment = getSpecialtyEnrichment(specialty);
+  return enrichment.cutoffHistory.map((pt) => ({
+    year: pt.year,
+    score: normalizeScoreToGpa(pt.score),
+  }));
+}
+
+export function formatSignedGpaDelta(delta: number): string {
+  const abs = Math.abs(delta).toFixed(2);
+  return delta >= 0 ? `+${abs}` : `-${abs}`;
 }
 
 export interface VacancyEnrichment {

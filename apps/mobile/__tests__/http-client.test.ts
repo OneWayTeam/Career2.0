@@ -1,7 +1,17 @@
 import { ApiError } from '@career-nav/api-contracts';
 import type { Session } from '@career-nav/shared-types';
-import { DATA_SOURCE_MODE, IS_MOCK_MODE, resolveDataSourceMode } from '@/services/api';
 import {
+  DATA_SOURCE_MODE,
+  IS_MOCK_MODE,
+  isForceMockMode,
+  repositories,
+  resetRepositoriesToHttp,
+  resetRepositoriesToMock,
+  resolveDataSourceMode,
+  setForceMockMode,
+} from '@/services/api';
+import {
+  DEFAULT_TIMEOUT_MS,
   apiClient,
   clearOfflineQueue,
   enqueueOfflineMutation,
@@ -12,6 +22,7 @@ import {
   setSessionExpiredHandler,
 } from '@/services/http';
 import { secureStorage } from '@/storage/secureStorage';
+import { useAuthStore } from '@/store';
 
 function makeSession(overrides?: Partial<Session>): Session {
   const now = new Date().toISOString();
@@ -293,5 +304,55 @@ describe('Mobile HTTP apiClient, offlineQueue & data-source switching', () => {
       'parent',
       'student',
     ]);
+  });
+
+  it('aborts hanging fetch requests after timeout and rejects with NETWORK_OFFLINE', async () => {
+    expect(DEFAULT_TIMEOUT_MS).toBe(8000);
+
+    const fetchMock = jest.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            const abortErr = new Error('The operation was aborted.');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        }),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await expect(
+      apiClient.get('/student/profile', undefined, { skipAuth: true, timeoutMs: 25 }),
+    ).rejects.toMatchObject({
+      name: 'ApiError',
+      code: 'NETWORK_OFFLINE',
+      statusCode: 0,
+      retryable: true,
+    });
+  });
+
+  it('routes repositories to mockRepositories when Demo Mode activates setForceMockMode even if HTTP mode is configured', async () => {
+    const fetchMock = jest.fn(async () => {
+      throw new Error('Should not hit network in Demo Mode');
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    resetRepositoriesToHttp();
+    setForceMockMode(true);
+    expect(isForceMockMode()).toBe(true);
+
+    const page = await repositories.career.listSpecialties({ page: 1, pageSize: 5 });
+    expect(page.items.length).toBeGreaterThan(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await useAuthStore.getState().switchDemoRole('STUDENT');
+    expect(isForceMockMode()).toBe(true);
+    const profile = await repositories.student.getProfile();
+    expect(profile.userId).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await useAuthStore.getState().logout();
+    expect(isForceMockMode()).toBe(false);
+    resetRepositoriesToMock();
   });
 });

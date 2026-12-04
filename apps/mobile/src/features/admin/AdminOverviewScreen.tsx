@@ -10,15 +10,18 @@ import {
   ShieldCheck,
 } from 'lucide-react-native';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
+  AppHeader,
   Badge,
   Card,
+  HERO_IMAGES,
   HeroBanner,
   ListItem,
   QuickActionGrid,
   Screen,
   StatTile,
   Text,
-  WelcomeHeroArt,
   type QuickActionItem,
 } from '@/components/ui';
 import type { AdminTabParamList } from '@/navigation/types';
@@ -160,7 +163,7 @@ export function AdminOverviewScreen(): React.ReactElement {
     {
       id: 'orgs',
       title: 'Реестр организаций и пользователей',
-      subtitle: 'Верификация заявок вузов, колледжей и работодателей-партнёров',
+      subtitle: 'Верификация колледжей, партнёрских площадок ГУАП и работодателей',
       badge: `${kpi.pendingOrganizationsCount} в очереди`,
       tab: 'AdminOrgsTab',
       icon: 'orgs',
@@ -193,29 +196,14 @@ export function AdminOverviewScreen(): React.ReactElement {
 
   const renderJumpIcon = (kind: QuickJumpItem['icon']) => {
     const iconProps = { size: 18, color: theme.colors.textSecondary, strokeWidth: 1.5 };
-    const iconNode =
-      kind === 'orgs' ? (
-        <Building2 {...iconProps} />
-      ) : kind === 'content' ? (
-        <FileCheck2 {...iconProps} />
-      ) : kind === 'ai' ? (
-        <Activity {...iconProps} />
-      ) : (
-        <ScrollText {...iconProps} />
-      );
-    return (
-      <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: theme.radii.md,
-          backgroundColor: theme.colors.surfaceSubtle,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {iconNode}
-      </View>
+    return kind === 'orgs' ? (
+      <Building2 {...iconProps} />
+    ) : kind === 'content' ? (
+      <FileCheck2 {...iconProps} />
+    ) : kind === 'ai' ? (
+      <Activity {...iconProps} />
+    ) : (
+      <ScrollText {...iconProps} />
     );
   };
 
@@ -224,146 +212,156 @@ export function AdminOverviewScreen(): React.ReactElement {
       scroll
       padded
       testID="admin-overview-screen"
-      contentContainerStyle={{ paddingTop: theme.spacing[16], gap: theme.spacing[20] }}
+      contentContainerStyle={{ paddingBottom: 112, gap: theme.spacing[20] }}
     >
+      <AppHeader
+        title="Пульт оператора"
+        subtitle="Платформа Карьерный навигатор ГУАП"
+        showLogo
+        style={{ marginHorizontal: -theme.spacing[20] }}
+      />
       <AdminOfflineBanner />
 
-      <HeroBanner
-        tone="navy"
-        eyebrow={
-          user?.fullName
-            ? `${user.fullName} · Контур платформы ГУАП`
-            : 'Операторский контур платформы ГУАП'
-        }
-        badge="152-ФЗ"
-        title="Пульт оператора"
-        subtitle="Изолированная сессия администрирования экосистемы ГУАП"
-        artwork={<WelcomeHeroArt width={92} height={92} />}
-        testID="admin-session-indicator"
-      >
-        <View style={styles.sessionCard}>
-          <View style={styles.headerRow}>
-            <View style={styles.twoFaPill}>
-              <ShieldCheck size={14} color="#4CC38A" strokeWidth={2} />
-              <Text variant="micro" style={styles.heroWhiteText}>
-                2FA подтверждена
-              </Text>
-            </View>
-
-            <View style={styles.inlineRow}>
-              <Clock size={14} color="rgba(255,255,255,0.82)" strokeWidth={1.7} />
-              <Text
-                testID="admin-session-minutes"
-                variant="label"
-                style={styles.heroWhiteText}
-                tabular
-              >
-                {`${sessionMinutes} из 30 мин`}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.sessionTrack}>
-            <View
-              style={[
-                styles.sessionFill,
-                { width: `${Math.min(100, Math.max(6, sessionRatio))}%` },
-              ]}
-            />
-          </View>
-
-          <Pressable
-            testID="admin-session-extend-btn"
-            disabled={refreshingSession}
-            onPress={() => void handleExtendSession()}
-            accessibilityRole="button"
-            accessibilityLabel="Продлить сессию на 30 мин"
-            style={({ pressed }) => [
-              styles.extendPill,
-              { opacity: pressed || refreshingSession ? 0.84 : 1 },
-            ]}
-          >
-            <RefreshCw size={15} color="#102347" strokeWidth={1.9} />
-            <Text variant="label" style={styles.extendPillText}>
-              {refreshingSession ? 'Продление…' : 'Продлить сессию на 30 мин'}
-            </Text>
-          </Pressable>
-        </View>
-      </HeroBanner>
-
-      <View style={{ gap: theme.spacing[12] }}>
-        <Text variant="label" color="textPrimary">
-          Быстрые разделы оператора
-        </Text>
-        <QuickActionGrid columns={4} items={quickGridItems} testID="admin-quick-grid" />
-      </View>
-
-      <View style={{ gap: theme.spacing[12] }}>
-        <AdminSectionHeader
-          title="Ключевые метрики платформы"
-          subtitle="Сводка активности экосистемы Карьерного навигатора"
-        />
-        <View style={[styles.kpiGrid, { gap: theme.spacing[12] }]}>
-          <StatTile
-            testID="admin-kpi-users"
-            label="Пользователи"
-            value={kpi.totalUsers}
-            delta={`Учеников: ${kpi.activeStudentsCount}`}
-            deltaTone="neutral"
-            style={styles.kpiTile}
-          />
-          <StatTile
-            testID="admin-kpi-orgs"
-            label="Организации"
-            value={kpi.verifiedOrganizationsCount}
-            delta={
-              kpi.pendingOrganizationsCount > 0
-                ? `На проверке: ${kpi.pendingOrganizationsCount}`
-                : 'Все заявки проверены'
+      <AnimatedScreen style={{ gap: theme.spacing[20] }}>
+        <AnimatedStaggerItem index={0}>
+          <HeroBanner
+            tone="navy"
+            backgroundImage={HERO_IMAGES.college}
+            eyebrow={
+              user?.fullName
+                ? `${user.fullName} · Контур платформы ГУАП`
+                : 'Операторский контур платформы ГУАП'
             }
-            deltaTone={kpi.pendingOrganizationsCount > 0 ? 'warning' : 'success'}
-            style={styles.kpiTile}
-          />
-          <StatTile
-            testID="admin-kpi-ai-requests"
-            label="Запросы к «Нави»"
-            value={kpi.aiRequestsLast24h}
-            delta="За последние 24 ч"
-            deltaTone="success"
-            style={styles.kpiTile}
-          />
-          <StatTile
-            testID="admin-kpi-ai-latency"
-            label="Задержка ответа ИИ"
-            value={`${kpi.avgAiLatencyMs} мс`}
-            delta="В пределах SLA < 900 мс"
-            deltaTone="success"
-            style={styles.kpiTile}
-          />
-        </View>
-      </View>
+            badge="152-ФЗ"
+            title="Пульт оператора"
+            subtitle="Изолированная сессия администрирования экосистемы ГУАП"
+            testID="admin-session-indicator"
+          >
+            <View style={styles.sessionCard}>
+              <View style={styles.headerRow}>
+                <View style={styles.twoFaPill}>
+                  <ShieldCheck size={14} color="#4CC38A" strokeWidth={2} />
+                  <Text variant="micro" style={styles.heroWhiteText}>
+                    2FA подтверждена
+                  </Text>
+                </View>
 
-      <View style={{ gap: theme.spacing[12] }}>
-        <AdminSectionHeader
-          title="Оперативные разделы"
-          subtitle="Быстрый переход к мобильным сценариям администрирования"
-        />
-        <Card padding={0} testID="admin-quick-jumps">
-          {quickJumps.map((jump, index) => (
-            <ListItem
-              key={jump.id}
-              testID={`admin-jump-${jump.id}`}
-              title={jump.title}
-              subtitle={jump.subtitle}
-              leading={renderJumpIcon(jump.icon)}
-              trailing={<Badge label={jump.badge} tone="neutral" />}
-              showChevron
-              bordered={index < quickJumps.length - 1}
-              onPress={() => nav.navigateTab(jump.tab)}
+                <View style={styles.inlineRow}>
+                  <Clock size={14} color="rgba(255,255,255,0.82)" strokeWidth={1.7} />
+                  <Text
+                    testID="admin-session-minutes"
+                    variant="label"
+                    style={styles.heroWhiteText}
+                    tabular
+                  >
+                    {`${sessionMinutes} из 30 мин`}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.sessionTrack}>
+                <View
+                  style={[
+                    styles.sessionFill,
+                    { width: `${Math.min(100, Math.max(6, sessionRatio))}%` },
+                  ]}
+                />
+              </View>
+
+              <Pressable
+                testID="admin-session-extend-btn"
+                disabled={refreshingSession}
+                onPress={() => void handleExtendSession()}
+                accessibilityRole="button"
+                accessibilityLabel="Продлить сессию на 30 мин"
+                style={({ pressed }) => [
+                  styles.extendPill,
+                  { opacity: pressed || refreshingSession ? 0.84 : 1 },
+                ]}
+              >
+                <RefreshCw size={15} color="#102347" strokeWidth={1.9} />
+                <Text variant="label" style={styles.extendPillText}>
+                  {refreshingSession ? 'Продление…' : 'Продлить сессию на 30 мин'}
+                </Text>
+              </Pressable>
+            </View>
+          </HeroBanner>
+        </AnimatedStaggerItem>
+
+        <View style={{ gap: theme.spacing[12] }}>
+          <Text variant="label" color="textPrimary">
+            Быстрые разделы оператора
+          </Text>
+          <QuickActionGrid columns={4} items={quickGridItems} testID="admin-quick-grid" />
+        </View>
+
+        <View style={{ gap: theme.spacing[12] }}>
+          <AdminSectionHeader
+            title="Ключевые метрики платформы"
+            subtitle="Сводка активности экосистемы Карьерного навигатора"
+          />
+          <View style={[styles.kpiGrid, { gap: theme.spacing[12] }]}>
+            <StatTile
+              testID="admin-kpi-users"
+              label="Пользователи"
+              value={kpi.totalUsers}
+              delta={`Учеников: ${kpi.activeStudentsCount}`}
+              deltaTone="neutral"
+              style={styles.kpiTile}
             />
-          ))}
-        </Card>
-      </View>
+            <StatTile
+              testID="admin-kpi-orgs"
+              label="Организации"
+              value={kpi.verifiedOrganizationsCount}
+              delta={
+                kpi.pendingOrganizationsCount > 0
+                  ? `На проверке: ${kpi.pendingOrganizationsCount}`
+                  : 'Все заявки проверены'
+              }
+              deltaTone={kpi.pendingOrganizationsCount > 0 ? 'warning' : 'success'}
+              style={styles.kpiTile}
+            />
+            <StatTile
+              testID="admin-kpi-ai-requests"
+              label="Запросы к «Нави»"
+              value={kpi.aiRequestsLast24h}
+              delta="За последние 24 ч"
+              deltaTone="success"
+              style={styles.kpiTile}
+            />
+            <StatTile
+              testID="admin-kpi-ai-latency"
+              label="Задержка ответа ИИ"
+              value={`${kpi.avgAiLatencyMs} мс`}
+              delta="В пределах SLA < 900 мс"
+              deltaTone="success"
+              style={styles.kpiTile}
+            />
+          </View>
+        </View>
+
+        <View style={{ gap: theme.spacing[12] }}>
+          <AdminSectionHeader
+            title="Оперативные разделы"
+            subtitle="Быстрый переход к мобильным сценариям администрирования"
+          />
+          <Card padding={0} testID="admin-quick-jumps">
+            {quickJumps.map((jump, index) => (
+              <ListItem
+                key={jump.id}
+                testID={`admin-jump-${jump.id}`}
+                title={jump.title}
+                subtitle={jump.subtitle}
+                leading={renderJumpIcon(jump.icon)}
+                trailing={<Badge label={jump.badge} tone="neutral" />}
+                showChevron
+                bordered={index < quickJumps.length - 1}
+                onPress={() => nav.navigateTab(jump.tab)}
+              />
+            ))}
+          </Card>
+        </View>
+      </AnimatedScreen>
     </Screen>
   );
 }

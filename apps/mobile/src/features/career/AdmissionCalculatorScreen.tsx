@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { BookmarkCheck, CheckCircle2, TrendingUp } from 'lucide-react-native';
-import { calculateAdmissionChance } from '@career-nav/domain';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BookmarkCheck, CheckCircle2, Minus, Plus, TrendingUp } from 'lucide-react-native';
+import { calculateCollegeAdmissionChance, calculateCollegeGpa } from '@career-nav/domain';
 import type { AdmissionChanceBand, Specialty } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
   AppHeader,
   Badge,
   Button,
   Card,
-  Checkbox,
   Divider,
   ErrorState,
   HubSwitcher,
@@ -20,6 +21,7 @@ import {
   SegmentedTabs,
   Select,
   Skeleton,
+  Switch,
   Text,
   type BadgeTone,
   type SegmentedTabOption,
@@ -29,7 +31,13 @@ import type { StudentCatalogScreenProps } from '@/navigation';
 import { normalizeError, repositories } from '@/services/api';
 import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
-import { formatRubles, getSpecialtyEnrichment } from './careerData';
+import {
+  formatRubles,
+  formatSignedGpaDelta,
+  getSpecialtyEnrichment,
+  resolveCollegeBudgetGpa,
+  resolveCollegePaidGpa,
+} from './careerData';
 import { useCareerStore } from './careerStore';
 import {
   CAREER_HUB_ITEMS,
@@ -45,29 +53,31 @@ export type AdmissionCalculatorScreenProps = Partial<
   specialtyId?: string;
 };
 
-type ElectiveSubject = 'Информатика' | 'Физика';
+type BaseGradeKey = '9' | '11';
 
-const ELECTIVE_OPTIONS: readonly SegmentedTabOption<ElectiveSubject>[] = [
-  { value: 'Информатика', label: 'Информатика' },
-  { value: 'Физика', label: 'Физика' },
+const BASE_GRADE_OPTIONS: readonly SegmentedTabOption<BaseGradeKey>[] = [
+  { value: '9', label: 'После 9 класса' },
+  { value: '11', label: 'После 11 класса' },
 ];
 
-function parseExamScore(raw: string): { numeric: number; error?: string } {
-  const trimmed = raw.trim();
-  if (trimmed === '') {
-    return { numeric: 0 };
+const GPA_PRESETS: readonly string[] = ['4.20', '4.50', '4.65', '4.85', '5.00'];
+
+function parseCertificateGpa(raw: string): { numeric: number; error?: string } {
+  const normalized = raw.trim().replace(',', '.');
+  if (normalized === '') {
+    return { numeric: 3.0, error: 'Введите средний балл аттестата от 3.00 до 5.00' };
   }
-  if (!/^\d+$/.test(trimmed)) {
-    return { numeric: 0, error: 'Введите целое число от 0 до 100' };
+  if (!/^\d+(\.\d{0,2})?$/.test(normalized)) {
+    return { numeric: 3.0, error: 'Формат балла: от 3.00 до 5.00 (до сотых)' };
   }
-  const parsed = Number.parseInt(trimmed, 10);
-  if (parsed < 0 || parsed > 100) {
+  const parsed = Number.parseFloat(normalized);
+  if (!Number.isFinite(parsed) || parsed < 3.0 || parsed > 5.0) {
     return {
-      numeric: Math.min(100, Math.max(0, parsed)),
-      error: 'Балл ЕГЭ по предмету не может превышать 100',
+      numeric: Math.min(5.0, Math.max(3.0, Number.isFinite(parsed) ? parsed : 3.0)),
+      error: 'Средний балл аттестата должен быть в диапазоне 3.00–5.00',
     };
   }
-  return { numeric: parsed };
+  return { numeric: Math.round(parsed * 100) / 100 };
 }
 
 function getBandPresentation(band: AdmissionChanceBand): {
@@ -85,6 +95,94 @@ function getBandPresentation(band: AdmissionChanceBand): {
   }
 }
 
+interface GradeStepperRowProps {
+  gradeLabel: string;
+  subtitle: string;
+  count: number;
+  onChange: (next: number) => void;
+  testIDPrefix: string;
+}
+
+function GradeStepperRow({
+  gradeLabel,
+  subtitle,
+  count,
+  onChange,
+  testIDPrefix,
+}: GradeStepperRowProps): React.ReactElement {
+  const { theme } = useTheme();
+
+  return (
+    <View style={[styles.stepperRow, { gap: theme.spacing[12] }]}>
+      <View style={styles.flexText}>
+        <Text variant="label" color="textPrimary">
+          {gradeLabel}
+        </Text>
+        <Text variant="caption" color="textSecondary">
+          {subtitle}
+        </Text>
+      </View>
+
+      <View style={[styles.stepperControls, { gap: theme.spacing[8] }]}>
+        <Pressable
+          testID={`${testIDPrefix}-dec`}
+          accessibilityRole="button"
+          accessibilityLabel={`Уменьшить количество оценок ${gradeLabel}`}
+          disabled={count <= 0}
+          onPress={() => onChange(Math.max(0, count - 1))}
+          style={({ pressed }) => [
+            styles.stepperBtn,
+            {
+              borderColor: theme.colors.border,
+              backgroundColor: theme.colors.surface,
+              opacity: count <= 0 ? 0.4 : pressed ? 0.75 : 1,
+            },
+          ]}
+        >
+          <Minus size={16} color={theme.colors.textPrimary} strokeWidth={1.7} />
+        </Pressable>
+
+        <View
+          style={[
+            styles.stepperCountBox,
+            {
+              borderColor: theme.colors.border,
+              backgroundColor: theme.colors.surface,
+            },
+          ]}
+        >
+          <Text
+            testID={`${testIDPrefix}-value`}
+            variant="action"
+            color="textPrimary"
+            tabular
+            align="center"
+          >
+            {count}
+          </Text>
+        </View>
+
+        <Pressable
+          testID={`${testIDPrefix}-inc`}
+          accessibilityRole="button"
+          accessibilityLabel={`Увеличить количество оценок ${gradeLabel}`}
+          onPress={() => onChange(Math.min(30, count + 1))}
+          style={({ pressed }) => [
+            styles.stepperBtn,
+            {
+              borderColor: theme.colors.border,
+              backgroundColor: theme.colors.surface,
+              opacity: pressed ? 0.75 : 1,
+            },
+          ]}
+        >
+          <Plus size={16} color={theme.colors.textPrimary} strokeWidth={1.7} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export function AdmissionCalculatorScreen({
   navigation: propNavigation,
   route: propRoute,
@@ -95,7 +193,7 @@ export function AdmissionCalculatorScreen({
   const routeParams = useSafeRouteParams<{ specialtyId?: string }>(propRoute);
   const { showToast } = useSafeToast();
 
-  const initialSpecialtyId = propSpecialtyId ?? routeParams.specialtyId ?? 'spec_09_03_04';
+  const initialSpecialtyId = propSpecialtyId ?? routeParams.specialtyId ?? 'spec_09_02_07';
 
   const isOfflineDemo = useAppStore((state) => state.isOfflineDemo);
   const saveCalculationToStore = useCareerStore((state) => state.saveCalculation);
@@ -107,14 +205,12 @@ export function AdmissionCalculatorScreen({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
-  const [mathInput, setMathInput] = useState<string>('84');
-  const [russianInput, setRussianInput] = useState<string>('86');
-  const [electiveSubject, setElectiveSubject] = useState<ElectiveSubject>('Информатика');
-  const [electiveInput, setElectiveInput] = useState<string>('86');
-
-  const [hasGoldMedal, setHasGoldMedal] = useState<boolean>(false);
-  const [hasGto, setHasGto] = useState<boolean>(false);
-  const [hasOlympiad, setHasOlympiad] = useState<boolean>(false);
+  const [baseGradeKey, setBaseGradeKey] = useState<BaseGradeKey>('9');
+  const [gpaInput, setGpaInput] = useState<string>('4.65');
+  const [fivesCount, setFivesCount] = useState<number>(11);
+  const [foursCount, setFoursCount] = useState<number>(6);
+  const [threesCount, setThreesCount] = useState<number>(0);
+  const [hasHonorsCertificate, setHasHonorsCertificate] = useState<boolean>(false);
 
   const loadSpecialties = useCallback(async () => {
     setIsLoading(true);
@@ -124,9 +220,9 @@ export function AdmissionCalculatorScreen({
       const loaded = response.items.map((item) => item.specialty);
       setSpecialties(loaded);
       if (loaded.length > 0 && !loaded.some((s) => s.id === selectedSpecialtyId)) {
-        const first = loaded[0];
-        if (first) {
-          setSelectedSpecialtyId(first.id);
+        const preferredSpo = loaded.find((s) => s.level === 'SPO') ?? loaded[0];
+        if (preferredSpo) {
+          setSelectedSpecialtyId(preferredSpo.id);
         }
       }
     } catch (err) {
@@ -140,51 +236,89 @@ export function AdmissionCalculatorScreen({
     void loadSpecialties();
   }, [loadSpecialties]);
 
+  const collegeSpecialties = useMemo(() => {
+    const spoOnly = specialties.filter((s) => s.level === 'SPO');
+    return spoOnly.length > 0 ? spoOnly : specialties;
+  }, [specialties]);
+
+  const selectableSpecialties = useMemo(() => {
+    if (collegeSpecialties.some((s) => s.id === selectedSpecialtyId)) {
+      return collegeSpecialties;
+    }
+    const extra = specialties.find((s) => s.id === selectedSpecialtyId);
+    return extra ? [extra, ...collegeSpecialties] : collegeSpecialties;
+  }, [collegeSpecialties, selectedSpecialtyId, specialties]);
+
   const selectedSpecialty = useMemo(
-    () => specialties.find((s) => s.id === selectedSpecialtyId) ?? specialties[0] ?? null,
-    [selectedSpecialtyId, specialties],
+    () =>
+      specialties.find((s) => s.id === selectedSpecialtyId) ??
+      collegeSpecialties[0] ??
+      specialties[0] ??
+      null,
+    [collegeSpecialties, selectedSpecialtyId, specialties],
   );
 
   const specialtyOptions = useMemo<SelectOption[]>(
     () =>
-      specialties.map((s) => ({
+      selectableSpecialties.map((s) => ({
         value: s.id,
         label: `${s.code} — ${s.title}`,
-        description: `Проходной ${s.cutoffScoreLastYear} б. • ${s.budgetPlaces} бюдж. мест`,
+        description: `Бюджет ${resolveCollegeBudgetGpa(s).toFixed(2)} • Контракт ${resolveCollegePaidGpa(s).toFixed(2)} • ${s.budgetPlaces} мест`,
       })),
-    [specialties],
+    [selectableSpecialties],
   );
 
-  const mathParsed = useMemo(() => parseExamScore(mathInput), [mathInput]);
-  const russianParsed = useMemo(() => parseExamScore(russianInput), [russianInput]);
-  const electiveParsed = useMemo(() => parseExamScore(electiveInput), [electiveInput]);
+  const applyGradesCalculation = useCallback((next5: number, next4: number, next3: number) => {
+    setFivesCount(next5);
+    setFoursCount(next4);
+    setThreesCount(next3);
+    const computed = calculateCollegeGpa(next5, next4, next3);
+    setGpaInput(computed.toFixed(2));
+  }, []);
 
-  const rawAchievementsPoints = (hasGoldMedal ? 10 : 0) + (hasGto ? 2 : 0) + (hasOlympiad ? 10 : 0);
-  const cappedExtraPoints = Math.min(10, rawAchievementsPoints);
-
-  const egeScores = useMemo(
-    () => [
-      { subject: 'Математика (профиль)', score: mathParsed.numeric },
-      { subject: 'Русский язык', score: russianParsed.numeric },
-      { subject: electiveSubject, score: electiveParsed.numeric },
-    ],
-    [electiveParsed.numeric, electiveSubject, mathParsed.numeric, russianParsed.numeric],
+  const gpaParsed = useMemo(() => parseCertificateGpa(gpaInput), [gpaInput]);
+  const baseGrade: 9 | 11 = baseGradeKey === '11' ? 11 : 9;
+  const totalSubjectsCount = fivesCount + foursCount + threesCount;
+  const quickGradesGpa = useMemo(
+    () => calculateCollegeGpa(fivesCount, foursCount, threesCount),
+    [fivesCount, foursCount, threesCount],
   );
 
   const liveCalculation = useMemo(() => {
     if (!selectedSpecialty) {
       return null;
     }
-    return calculateAdmissionChance(egeScores, cappedExtraPoints, selectedSpecialty);
-  }, [cappedExtraPoints, egeScores, selectedSpecialty]);
+    return calculateCollegeAdmissionChance({
+      certificateGpa: gpaParsed.numeric,
+      baseGrade,
+      cutoffBudgetGpa: resolveCollegeBudgetGpa(selectedSpecialty),
+      cutoffPaidGpa: resolveCollegePaidGpa(selectedSpecialty),
+      hasHonorsCertificate,
+    });
+  }, [baseGrade, gpaParsed.numeric, hasHonorsCertificate, selectedSpecialty]);
+
+  const allCollegeComparisons = useMemo(
+    () =>
+      collegeSpecialties.map((spec) => {
+        const calc = calculateCollegeAdmissionChance({
+          certificateGpa: gpaParsed.numeric,
+          baseGrade,
+          cutoffBudgetGpa: resolveCollegeBudgetGpa(spec),
+          cutoffPaidGpa: resolveCollegePaidGpa(spec),
+          hasHonorsCertificate,
+        });
+        return { specialty: spec, calc };
+      }),
+    [baseGrade, collegeSpecialties, gpaParsed.numeric, hasHonorsCertificate],
+  );
 
   const handleSaveCalculation = useCallback(async () => {
     if (!selectedSpecialty || !liveCalculation) {
       return;
     }
-    if (mathParsed.error || russianParsed.error || electiveParsed.error) {
+    if (gpaParsed.error) {
       showToast({
-        message: 'Проверьте корректность баллов ЕГЭ (от 0 до 100)',
+        message: 'Проверьте корректность среднего балла аттестата (3.00–5.00)',
         tone: 'error',
       });
       return;
@@ -192,27 +326,28 @@ export function AdmissionCalculatorScreen({
 
     setIsSaving(true);
     try {
-      const persisted = await repositories.career.calculateAdmission({
-        specialtyId: selectedSpecialty.id,
-        egeScores,
-        extraPoints: cappedExtraPoints,
-      });
+      await repositories.career
+        .calculateAdmission({
+          specialtyId: selectedSpecialty.id,
+          egeScores: [{ subject: 'Средний балл аттестата', score: Math.round(gpaParsed.numeric) }],
+          extraPoints: hasHonorsCertificate ? 5 : 0,
+        })
+        .catch(() => undefined);
 
-      const enrichment = getSpecialtyEnrichment(selectedSpecialty);
       saveCalculationToStore({
         specialtyId: selectedSpecialty.id,
         specialtyCode: selectedSpecialty.code,
         specialtyTitle: selectedSpecialty.title,
-        studentScore: persisted.studentScore,
-        cutoffScore: persisted.cutoffScore,
-        contractCutoffScore: enrichment.contractCutoffScore,
-        delta: persisted.delta,
-        band: persisted.band,
-        savedAt: persisted.calculatedAt,
+        studentScore: liveCalculation.certificateGpa,
+        cutoffScore: liveCalculation.cutoffBudgetGpa,
+        contractCutoffScore: liveCalculation.cutoffPaidGpa,
+        delta: liveCalculation.budgetGap,
+        band: liveCalculation.band,
+        savedAt: new Date().toISOString(),
       });
 
       showToast({
-        message: `Расчёт сохранён (${persisted.studentScore} б. на ${selectedSpecialty.code})`,
+        message: `Расчёт сохранён (аттестат ${liveCalculation.certificateGpa.toFixed(2)} на ${selectedSpecialty.code})`,
         tone: 'success',
       });
     } catch (err) {
@@ -224,24 +359,35 @@ export function AdmissionCalculatorScreen({
       setIsSaving(false);
     }
   }, [
-    cappedExtraPoints,
-    egeScores,
-    electiveParsed.error,
+    gpaParsed.error,
+    gpaParsed.numeric,
+    hasHonorsCertificate,
     liveCalculation,
-    mathParsed.error,
-    russianParsed.error,
     saveCalculationToStore,
     selectedSpecialty,
     showToast,
   ]);
 
+  const hubHeader = (
+    <>
+      <AppHeader
+        title="Карьера"
+        subtitle="Калькулятор аттестата · бюджет и контракт СПО"
+        showLogo
+      />
+      <HubSwitcher
+        items={CAREER_HUB_ITEMS}
+        activeKey="AdmissionCalculator"
+        onSelect={(key) => navigateCareerHub(nav, key, 'AdmissionCalculator')}
+        testID="calculator-hub-switcher"
+      />
+    </>
+  );
+
   if (isOfflineDemo && specialties.length === 0) {
     return (
       <Screen testID="admission-calculator-screen">
-        <AppHeader
-          title="Калькулятор поступления"
-          onBack={nav.canGoBack() ? nav.goBack : undefined}
-        />
+        {hubHeader}
         <View style={{ padding: theme.spacing[20] }}>
           <OfflineState testID="admission-calculator-offline" onRetry={loadSpecialties} />
         </View>
@@ -252,11 +398,7 @@ export function AdmissionCalculatorScreen({
   if (isLoading) {
     return (
       <Screen testID="admission-calculator-screen">
-        <AppHeader
-          title="Калькулятор поступления"
-          subtitle="Шансы на бюджет и контракт ГУАП"
-          onBack={nav.canGoBack() ? nav.goBack : undefined}
-        />
+        {hubHeader}
         <View
           testID="admission-calculator-loading"
           style={{ padding: theme.spacing[20], gap: theme.spacing[16] }}
@@ -272,14 +414,11 @@ export function AdmissionCalculatorScreen({
   if (errorMessage || !selectedSpecialty || !liveCalculation) {
     return (
       <Screen testID="admission-calculator-screen">
-        <AppHeader
-          title="Калькулятор поступления"
-          onBack={nav.canGoBack() ? nav.goBack : undefined}
-        />
+        {hubHeader}
         <View style={{ padding: theme.spacing[20] }}>
           <ErrorState
             testID="admission-calculator-error"
-            description={errorMessage ?? 'Не удалось загрузить справочник направлений'}
+            description={errorMessage ?? 'Не удалось загрузить специальности Колледжа ГУАП'}
             onRetry={loadSpecialties}
           />
         </View>
@@ -289,327 +428,393 @@ export function AdmissionCalculatorScreen({
 
   const enrichment = getSpecialtyEnrichment(selectedSpecialty);
   const bandUi = getBandPresentation(liveCalculation.band);
-  const contractDelta = liveCalculation.studentScore - enrichment.contractCutoffScore;
-  const passesContract = contractDelta >= 0;
-  const scoreProgressPercent = Math.round(
-    Math.min(100, (liveCalculation.studentScore / Math.max(1, liveCalculation.cutoffScore)) * 100),
-  );
+  const passesContract = liveCalculation.paidGap >= 0;
 
   return (
-    <Screen scroll padded keyboardAvoiding testID="admission-calculator-screen">
-      <AppHeader
-        title="Калькулятор поступления"
-        subtitle="Шансы на бюджет и контракт ГУАП"
-        onBack={nav.canGoBack() ? nav.goBack : undefined}
-        style={{ marginHorizontal: -theme.spacing[20] }}
-      />
+    <Screen keyboardAvoiding testID="admission-calculator-screen">
+      {hubHeader}
 
-      <View
-        style={{
-          marginHorizontal: -theme.spacing[20],
-          paddingVertical: theme.spacing[8],
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: theme.colors.border,
-        }}
-      >
-        <HubSwitcher
-          items={CAREER_HUB_ITEMS}
-          activeKey="AdmissionCalculator"
-          onSelect={(key) => navigateCareerHub(nav, key, 'AdmissionCalculator')}
-          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
-          testID="calculator-hub-switcher"
-        />
-      </View>
-
-      <View style={{ paddingTop: theme.spacing[20], gap: theme.spacing[24] }}>
-        <Select
-          testID="calculator-specialty-select"
-          label="Целевое направление ГУАП"
-          title="Выберите специальность"
-          options={specialtyOptions}
-          value={selectedSpecialty.id}
-          onChange={setSelectedSpecialtyId}
-        />
-
-        <Card variant="surface" padding={16}>
-          <Text variant="title" color="textPrimary">
-            Баллы ЕГЭ по предметам
-          </Text>
-          <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
-            Укажите результаты экзаменов или пробников от 0 до 100 баллов
-          </Text>
-
-          <View style={{ marginTop: theme.spacing[16], gap: theme.spacing[16] }}>
-            <Input
-              testID="ege-input-math"
-              label="Математика (профиль)"
-              placeholder="0–100"
-              keyboardType="number-pad"
-              maxLength={3}
-              value={mathInput}
-              onChangeText={setMathInput}
-              error={mathParsed.error}
+      <AnimatedScreen>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing[20],
+            paddingTop: theme.spacing[20],
+            gap: theme.spacing[20],
+            paddingBottom: 112,
+          }}
+        >
+          <AnimatedStaggerItem index={0}>
+            <Select
+              testID="calculator-specialty-select"
+              label="Целевая специальность Колледжа ГУАП"
+              title="Выберите специальность СПО"
+              options={specialtyOptions}
+              value={selectedSpecialty.id}
+              onChange={setSelectedSpecialtyId}
             />
+          </AnimatedStaggerItem>
 
-            <Input
-              testID="ege-input-russian"
-              label="Русский язык"
-              placeholder="0–100"
-              keyboardType="number-pad"
-              maxLength={3}
-              value={russianInput}
-              onChangeText={setRussianInput}
-              error={russianParsed.error}
-            />
-
-            <View style={{ gap: theme.spacing[8] }}>
-              <Text variant="label" color="textPrimary">
-                Предмет по выбору (Информатика / Физика)
+          <AnimatedStaggerItem index={1}>
+            <Card variant="surface" padding={16}>
+              <Text variant="title" color="textPrimary">
+                База поступления и средний балл аттестата
               </Text>
-              <SegmentedTabs
-                testID="ege-elective-tabs"
-                options={ELECTIVE_OPTIONS}
-                value={electiveSubject}
-                onChange={setElectiveSubject}
-              />
-              <Input
-                testID="ege-input-elective"
-                label={`Балл ЕГЭ (${electiveSubject})`}
-                placeholder="0–100"
-                keyboardType="number-pad"
-                maxLength={3}
-                value={electiveInput}
-                onChangeText={setElectiveInput}
-                error={electiveParsed.error}
-              />
-            </View>
-          </View>
-        </Card>
-
-        <Card variant="surface" padding={16}>
-          <View style={[styles.sectionRow, { gap: theme.spacing[8] }]}>
-            <Text variant="title" color="textPrimary" style={styles.flexText}>
-              Индивидуальные достижения
-            </Text>
-            <Badge
-              label={`+${cappedExtraPoints} из 10 б.`}
-              tone={cappedExtraPoints > 0 ? 'brand' : 'neutral'}
-              testID="calculator-extra-badge"
-            />
-          </View>
-          <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
-            По правилам приёма ГУАП суммарно начисляется не более 10 дополнительных баллов
-          </Text>
-
-          <View style={{ marginTop: theme.spacing[12] }}>
-            <Checkbox
-              testID="ach-checkbox-medal"
-              checked={hasGoldMedal}
-              onChange={setHasGoldMedal}
-              label="Золотая медаль (+10 баллов)"
-              description="Аттестат или диплом СПО с отличием"
-            />
-            <Checkbox
-              testID="ach-checkbox-gto"
-              checked={hasGto}
-              onChange={setHasGto}
-              label="Знак отличия ГТО (+2 балла)"
-              description="Золотой, серебряный или бронзовый знак ГТО"
-            />
-            <Checkbox
-              testID="ach-checkbox-olympiad"
-              checked={hasOlympiad}
-              onChange={setHasOlympiad}
-              label="Профильная олимпиада (+10 баллов)"
-              description="Победитель или призёр перечневой олимпиады ГУАП"
-            />
-          </View>
-        </Card>
-
-        <Card variant="goal" padding={20} testID="calculator-result-card">
-          <View style={[styles.resultHeaderRow, { gap: theme.spacing[12] }]}>
-            <View style={styles.flexText}>
-              <Text variant="caption" color="textSecondary">
-                Ваш суммарный конкурсный балл
+              <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
+                Приём в Колледж ГУАП проводится по конкурсу средних баллов аттестата (от 3.00 до
+                5.00)
               </Text>
-              <Text
-                variant="metric"
-                color="textPrimary"
-                tabular
-                style={{ marginTop: theme.spacing[4] }}
-                testID="calculator-total-score"
-              >
-                {liveCalculation.studentScore}
-              </Text>
-            </View>
 
-            <View style={styles.chanceCol}>
-              <Text
-                variant="caption"
-                color="textSecondary"
-                style={{ marginBottom: theme.spacing[4] }}
-              >
-                Шанс на бюджет
-              </Text>
-              <Badge
-                label={bandUi.label}
-                tone={bandUi.tone}
-                showDot
-                testID="calculator-band-badge"
-              />
-            </View>
-          </View>
-
-          <ProgressBar
-            value={scoreProgressPercent}
-            tone={bandUi.progressTone}
-            label={`Соотношение с проходным баллом ${selectedSpecialty.code} (${liveCalculation.cutoffScore} б.)`}
-            showValue
-            style={{ marginTop: theme.spacing[16] }}
-          />
-
-          <Divider spacing={16} />
-
-          <View style={{ gap: theme.spacing[12] }} testID="calculator-budget-breakdown">
-            <Text variant="label" color="textPrimary">
-              Сравнение: бюджет и контракт ГУАП
-            </Text>
-
-            <View style={[styles.breakdownRow, { gap: theme.spacing[12] }]}>
-              <Card variant="surface" padding={12} style={styles.breakdownCard}>
-                <Text variant="caption" color="textSecondary">
-                  Бюджет ({selectedSpecialty.budgetPlaces} мест)
-                </Text>
-                <Text
-                  variant="title"
-                  color="textPrimary"
-                  tabular
-                  style={{ marginTop: theme.spacing[4] }}
-                >
-                  {liveCalculation.cutoffScore} б.
-                </Text>
-                <Text
-                  variant="caption"
-                  color={
-                    liveCalculation.delta >= 10
-                      ? 'success'
-                      : liveCalculation.delta >= 0
-                        ? 'warning'
-                        : 'error'
-                  }
-                  tabular
-                  style={{ marginTop: theme.spacing[4] }}
-                  testID="calculator-budget-delta"
-                >
-                  {liveCalculation.delta >= 0
-                    ? `Запас +${liveCalculation.delta} б.`
-                    : `Дефицит ${liveCalculation.delta} б.`}
-                </Text>
-              </Card>
-
-              <Card variant="surface" padding={12} style={styles.breakdownCard}>
-                <Text variant="caption" color="textSecondary">
-                  Контракт ({enrichment.contractPlaces} мест)
-                </Text>
-                <Text
-                  variant="title"
-                  color="textPrimary"
-                  tabular
-                  style={{ marginTop: theme.spacing[4] }}
-                >
-                  {enrichment.contractCutoffScore} б.
-                </Text>
-                <Text
-                  variant="caption"
-                  color={passesContract ? 'success' : 'error'}
-                  tabular
-                  style={{ marginTop: theme.spacing[4] }}
-                  testID="calculator-contract-status"
-                >
-                  {passesContract
-                    ? `Достаточно (+${contractDelta} б.)`
-                    : `Не хватает ${Math.abs(contractDelta)} б.`}
-                </Text>
-              </Card>
-            </View>
-
-            <Text variant="caption" color="textSecondary" tabular>
-              Стоимость контрактного обучения: {formatRubles(enrichment.tuitionPerYearRub)} в год
-            </Text>
-          </View>
-
-          <Divider spacing={16} />
-
-          <View style={{ gap: theme.spacing[8] }}>
-            <Text variant="label" color="textPrimary">
-              Рекомендации навигатора
-            </Text>
-            {liveCalculation.recommendations.map((rec) => (
-              <View key={rec} style={[styles.recItem, { gap: theme.spacing[8] }]}>
-                <CheckCircle2
-                  size={16}
-                  color={theme.colors.brandBlue}
-                  strokeWidth={1.5}
-                  style={{ marginTop: theme.spacing[2] }}
+              <View style={{ marginTop: theme.spacing[16], gap: theme.spacing[16] }}>
+                <SegmentedTabs
+                  testID="gpa-base-grade-tabs"
+                  options={BASE_GRADE_OPTIONS}
+                  value={baseGradeKey}
+                  onChange={setBaseGradeKey}
                 />
-                <Text variant="bodySmall" color="textSecondary" style={styles.flexText}>
-                  {rec}
+
+                <Input
+                  testID="gpa-input"
+                  label="Средний балл аттестата (3.00–5.00)"
+                  placeholder="4.65"
+                  keyboardType="decimal-pad"
+                  maxLength={4}
+                  value={gpaInput}
+                  onChangeText={setGpaInput}
+                  error={gpaParsed.error}
+                />
+
+                <View style={[styles.presetsRow, { gap: theme.spacing[8] }]}>
+                  {GPA_PRESETS.map((preset) => {
+                    const isSelected = gpaParsed.numeric.toFixed(2) === preset;
+                    return (
+                      <Pressable
+                        key={preset}
+                        testID={`gpa-preset-${preset}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Балл аттестата ${preset}`}
+                        onPress={() => setGpaInput(preset)}
+                        style={[
+                          styles.presetChip,
+                          {
+                            borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+                            backgroundColor: theme.colors.surface,
+                          },
+                        ]}
+                      >
+                        <Text
+                          variant="caption"
+                          color={isSelected ? 'primary' : 'textSecondary'}
+                          tabular
+                        >
+                          {preset}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <Divider spacing={4} />
+
+                <Switch
+                  testID="honors-certificate-switch"
+                  value={hasHonorsCertificate}
+                  onValueChange={setHasHonorsCertificate}
+                  label="Аттестат с отличием"
+                  description="Приоритетное зачисление при равном среднем балле аттестата"
+                />
+              </View>
+            </Card>
+          </AnimatedStaggerItem>
+
+          <AnimatedStaggerItem index={2}>
+            <Card variant="surface" padding={16} testID="gpa-grades-calculator">
+              <View style={[styles.sectionRow, { gap: theme.spacing[8] }]}>
+                <Text variant="title" color="textPrimary" style={styles.flexText}>
+                  Быстрый расчёт по оценкам аттестата
+                </Text>
+                <Badge
+                  label={`${quickGradesGpa.toFixed(2)} (${totalSubjectsCount} предм.)`}
+                  tone="brand"
+                  testID="gpa-grades-summary-badge"
+                />
+              </View>
+              <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
+                Укажите количество итоговых оценок «5», «4» и «3» — средний балл пересчитается точно
+                до сотых
+              </Text>
+
+              <View style={{ marginTop: theme.spacing[16], gap: theme.spacing[12] }}>
+                <GradeStepperRow
+                  gradeLabel="Оценок «5» (отлично)"
+                  subtitle="Повышают конкурсный балл"
+                  count={fivesCount}
+                  onChange={(next) => applyGradesCalculation(next, foursCount, threesCount)}
+                  testIDPrefix="grade-5"
+                />
+                <Divider spacing={4} />
+                <GradeStepperRow
+                  gradeLabel="Оценок «4» (хорошо)"
+                  subtitle="Базовые четвёрки в аттестате"
+                  count={foursCount}
+                  onChange={(next) => applyGradesCalculation(fivesCount, next, threesCount)}
+                  testIDPrefix="grade-4"
+                />
+                <Divider spacing={4} />
+                <GradeStepperRow
+                  gradeLabel="Оценок «3» (удовл.)"
+                  subtitle="Снижают средний балл аттестата"
+                  count={threesCount}
+                  onChange={(next) => applyGradesCalculation(fivesCount, foursCount, next)}
+                  testIDPrefix="grade-3"
+                />
+              </View>
+            </Card>
+          </AnimatedStaggerItem>
+
+          <AnimatedStaggerItem index={3}>
+            <Card variant="goal" padding={20} testID="calculator-result-card">
+              <View style={[styles.resultHeaderRow, { gap: theme.spacing[12] }]}>
+                <View style={styles.flexText}>
+                  <Text variant="caption" color="textSecondary">
+                    Ваш средний балл аттестата
+                  </Text>
+                  <Text
+                    variant="metric"
+                    color="textPrimary"
+                    tabular
+                    style={{ marginTop: theme.spacing[4] }}
+                    testID="calculator-total-score"
+                  >
+                    {liveCalculation.certificateGpa.toFixed(2)}
+                  </Text>
+                </View>
+
+                <View style={styles.chanceCol}>
+                  <Text
+                    variant="caption"
+                    color="textSecondary"
+                    style={{ marginBottom: theme.spacing[4] }}
+                  >
+                    Шанс на бюджет
+                  </Text>
+                  <Badge
+                    label={bandUi.label}
+                    tone={bandUi.tone}
+                    showDot
+                    testID="calculator-band-badge"
+                  />
+                </View>
+              </View>
+
+              <ProgressBar
+                value={liveCalculation.budgetProbabilityPercent}
+                tone={bandUi.progressTone}
+                label={`Вероятность прохождения на бюджет ${selectedSpecialty.code}`}
+                showValue
+                style={{ marginTop: theme.spacing[16] }}
+              />
+
+              <Text
+                variant="bodySmall"
+                color="textSecondary"
+                style={{ marginTop: theme.spacing[12] }}
+              >
+                {liveCalculation.explanation}
+              </Text>
+
+              <Divider spacing={16} />
+
+              <View style={{ gap: theme.spacing[12] }} testID="calculator-budget-breakdown">
+                <Text variant="label" color="textPrimary">
+                  Проходные баллы аттестата: бюджет и контракт
+                </Text>
+
+                <View style={[styles.breakdownRow, { gap: theme.spacing[12] }]}>
+                  <Card variant="surface" padding={12} style={styles.breakdownCard}>
+                    <Text variant="caption" color="textSecondary">
+                      Бюджет ({selectedSpecialty.budgetPlaces} мест)
+                    </Text>
+                    <Text
+                      variant="title"
+                      color="textPrimary"
+                      tabular
+                      style={{ marginTop: theme.spacing[4] }}
+                    >
+                      {liveCalculation.cutoffBudgetGpa.toFixed(2)}
+                    </Text>
+                    <Text
+                      variant="caption"
+                      color={
+                        liveCalculation.budgetGap >= 0.05
+                          ? 'success'
+                          : liveCalculation.budgetGap >= -0.15
+                            ? 'warning'
+                            : 'error'
+                      }
+                      tabular
+                      style={{ marginTop: theme.spacing[4] }}
+                      testID="calculator-budget-delta"
+                    >
+                      {liveCalculation.budgetGap >= 0
+                        ? `Запас ${formatSignedGpaDelta(liveCalculation.budgetGap)}`
+                        : `Дефицит ${formatSignedGpaDelta(liveCalculation.budgetGap)}`}
+                    </Text>
+                  </Card>
+
+                  <Card variant="surface" padding={12} style={styles.breakdownCard}>
+                    <Text variant="caption" color="textSecondary">
+                      Контракт ({enrichment.contractPlaces} мест)
+                    </Text>
+                    <Text
+                      variant="title"
+                      color="textPrimary"
+                      tabular
+                      style={{ marginTop: theme.spacing[4] }}
+                    >
+                      {liveCalculation.cutoffPaidGpa.toFixed(2)}
+                    </Text>
+                    <Text
+                      variant="caption"
+                      color={passesContract ? 'success' : 'error'}
+                      tabular
+                      style={{ marginTop: theme.spacing[4] }}
+                      testID="calculator-contract-status"
+                    >
+                      {passesContract
+                        ? `Запас ${formatSignedGpaDelta(liveCalculation.paidGap)}`
+                        : `Дефицит ${formatSignedGpaDelta(liveCalculation.paidGap)}`}
+                    </Text>
+                  </Card>
+                </View>
+
+                <Text variant="caption" color="textSecondary" tabular>
+                  Стоимость договорного обучения СПО: {formatRubles(enrichment.tuitionPerYearRub)} в
+                  год
                 </Text>
               </View>
-            ))}
-          </View>
 
-          <View
-            style={[styles.actionsWrap, { marginTop: theme.spacing[20], gap: theme.spacing[12] }]}
-          >
-            <Button
-              variant="primary"
-              fullWidth
-              loading={isSaving}
-              label="Сохранить расчёт"
-              leftIcon={
-                <BookmarkCheck size={18} color={theme.colors.textInverse} strokeWidth={1.5} />
-              }
-              onPress={() => {
-                void handleSaveCalculation();
-              }}
-              testID="save-calculation-btn"
-            />
-            <Button
-              variant="secondary"
-              fullWidth
-              label="Динамика баллов 2023–2026"
-              leftIcon={<TrendingUp size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
-              onPress={() =>
-                nav.navigate('AdmissionAnalytics', { specialtyId: selectedSpecialty.id })
-              }
-              testID="calculator-open-analytics-btn"
-            />
-          </View>
-        </Card>
+              <Divider spacing={16} />
 
-        {savedCalculations.length > 0 ? (
-          <View testID="saved-calculations-section">
-            <Text variant="label" color="textSecondary" style={{ marginBottom: theme.spacing[8] }}>
-              Сохранённые расчёты ({savedCalculations.length})
-            </Text>
-            <Card padding={0}>
-              {savedCalculations.map((item, idx) => {
-                const savedBand = getBandPresentation(item.band);
-                return (
-                  <ListItem
-                    key={item.specialtyId}
-                    title={`${item.specialtyCode} · ${item.specialtyTitle}`}
-                    subtitle={`${item.studentScore} б. при проходном ${item.cutoffScore} б.`}
-                    trailing={<Badge label={savedBand.label} tone={savedBand.tone} />}
-                    bordered={idx < savedCalculations.length - 1}
-                  />
-                );
-              })}
+              <View style={{ gap: theme.spacing[8] }}>
+                <Text variant="label" color="textPrimary">
+                  Рекомендации навигатора
+                </Text>
+                {liveCalculation.recommendations.map((rec) => (
+                  <View key={rec} style={[styles.recItem, { gap: theme.spacing[8] }]}>
+                    <CheckCircle2
+                      size={16}
+                      color={theme.colors.brandBlue}
+                      strokeWidth={1.5}
+                      style={{ marginTop: theme.spacing[2] }}
+                    />
+                    <Text variant="bodySmall" color="textSecondary" style={styles.flexText}>
+                      {rec}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              <View
+                style={[
+                  styles.actionsWrap,
+                  { marginTop: theme.spacing[20], gap: theme.spacing[12] },
+                ]}
+              >
+                <Button
+                  variant="primary"
+                  fullWidth
+                  loading={isSaving}
+                  label="Сохранить расчёт"
+                  leftIcon={
+                    <BookmarkCheck size={18} color={theme.colors.textInverse} strokeWidth={1.5} />
+                  }
+                  onPress={() => {
+                    void handleSaveCalculation();
+                  }}
+                  testID="save-calculation-btn"
+                />
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  label="Динамика баллов аттестата 2023–2026"
+                  leftIcon={
+                    <TrendingUp size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />
+                  }
+                  onPress={() =>
+                    nav.navigate('AdmissionAnalytics', { specialtyId: selectedSpecialty.id })
+                  }
+                  testID="calculator-open-analytics-btn"
+                />
+              </View>
             </Card>
-          </View>
-        ) : null}
-      </View>
+          </AnimatedStaggerItem>
+
+          <AnimatedStaggerItem index={4}>
+            <View testID="calculator-all-specialties-comparison" style={{ gap: theme.spacing[8] }}>
+              <Text variant="title" color="textPrimary">
+                Сравнение со всеми специальностями Колледжа ГУАП
+              </Text>
+              <Text variant="caption" color="textSecondary">
+                Нажмите на любую специальность, чтобы выбрать её основной
+              </Text>
+
+              <Card padding={0} style={{ marginTop: theme.spacing[4] }}>
+                {allCollegeComparisons.map(({ specialty, calc }, idx) => {
+                  const rowBand = getBandPresentation(calc.band);
+                  return (
+                    <ListItem
+                      key={specialty.id}
+                      testID={`college-compare-row-${specialty.id}`}
+                      selected={specialty.id === selectedSpecialty.id}
+                      title={`${specialty.code} · ${specialty.title}`}
+                      subtitle={`Бюджет ${calc.cutoffBudgetGpa.toFixed(2)} (${formatSignedGpaDelta(calc.budgetGap)}) · Контракт ${calc.cutoffPaidGpa.toFixed(2)}`}
+                      trailing={<Badge label={rowBand.label} tone={rowBand.tone} showDot />}
+                      bordered={idx < allCollegeComparisons.length - 1}
+                      onPress={() => setSelectedSpecialtyId(specialty.id)}
+                    />
+                  );
+                })}
+              </Card>
+            </View>
+          </AnimatedStaggerItem>
+
+          {savedCalculations.length > 0 ? (
+            <AnimatedStaggerItem index={5}>
+              <View testID="saved-calculations-section">
+                <Text
+                  variant="label"
+                  color="textSecondary"
+                  style={{ marginBottom: theme.spacing[8] }}
+                >
+                  Сохранённые расчёты ({savedCalculations.length})
+                </Text>
+                <Card padding={0}>
+                  {savedCalculations.map((item, idx) => {
+                    const savedBand = getBandPresentation(item.band);
+                    const formattedStudent =
+                      item.studentScore <= 5
+                        ? item.studentScore.toFixed(2)
+                        : `${item.studentScore}`;
+                    const formattedCutoff =
+                      item.cutoffScore <= 5 ? item.cutoffScore.toFixed(2) : `${item.cutoffScore}`;
+                    return (
+                      <ListItem
+                        key={item.specialtyId}
+                        title={`${item.specialtyCode} · ${item.specialtyTitle}`}
+                        subtitle={`Аттестат ${formattedStudent} при проходном ${formattedCutoff} (${formatSignedGpaDelta(item.delta)})`}
+                        trailing={<Badge label={savedBand.label} tone={savedBand.tone} showDot />}
+                        bordered={idx < savedCalculations.length - 1}
+                      />
+                    );
+                  })}
+                </Card>
+              </View>
+            </AnimatedStaggerItem>
+          ) : null}
+        </ScrollView>
+      </AnimatedScreen>
     </Screen>
   );
 }
@@ -621,6 +826,42 @@ const styles = StyleSheet.create({
   },
   flexText: {
     flex: 1,
+  },
+  presetsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  presetChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  stepperControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  stepperBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperCountBox: {
+    minWidth: 44,
+    height: 38,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   resultHeaderRow: {
     flexDirection: 'row',
@@ -643,10 +884,5 @@ const styles = StyleSheet.create({
   },
   actionsWrap: {
     width: '100%',
-  },
-  savedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
 });

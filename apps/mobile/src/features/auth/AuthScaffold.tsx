@@ -1,13 +1,13 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ArrowLeft } from 'lucide-react-native';
-import { IconButton, Screen, Text } from '@/components/ui';
+import { AnimatedScreen, AppHeader, BrandLogo, Screen, Text } from '@/components/ui';
 import { useTheme } from '@/theme';
 
 export interface AuthScaffoldProps {
   title: string;
   subtitle?: string;
   onBack?: () => void;
+  brandSlot?: React.ReactNode;
   children: React.ReactNode;
   testID?: string;
 }
@@ -16,6 +16,7 @@ export function AuthScaffold({
   title,
   subtitle,
   onBack,
+  brandSlot,
   children,
   testID,
 }: AuthScaffoldProps): React.ReactElement {
@@ -23,36 +24,34 @@ export function AuthScaffold({
 
   return (
     <Screen scroll keyboardAvoiding padded testID={testID}>
-      <View style={[styles.backRow, { minHeight: theme.touchTargets.minSize }]}>
-        {onBack ? (
-          <IconButton
-            testID={testID ? `${testID}-back` : undefined}
-            icon={<ArrowLeft size={18} color={theme.colors.textPrimary} strokeWidth={1.5} />}
-            accessibilityLabel="Назад"
-            onPress={onBack}
-          />
-        ) : null}
-      </View>
+      <AppHeader
+        title="Карьерный навигатор"
+        subtitle="Колледж ГУАП · СПО"
+        onBack={onBack}
+        rightAction={brandSlot ?? <BrandLogo size={32} variant="badge" />}
+        style={{ marginHorizontal: -theme.spacing[20] }}
+      />
 
-      <View style={{ marginTop: theme.spacing[8], marginBottom: theme.spacing[24] }}>
-        <Text variant="mobileTitle" color="textPrimary" accessibilityRole="header">
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text variant="body" color="textSecondary" style={{ marginTop: theme.spacing[8] }}>
-            {subtitle}
+      <AnimatedScreen style={styles.contentWrap}>
+        <View style={{ marginTop: theme.spacing[20], marginBottom: theme.spacing[24] }}>
+          <Text variant="mobileTitle" color="textPrimary" accessibilityRole="header">
+            {title}
           </Text>
-        ) : null}
-      </View>
+          {subtitle ? (
+            <Text variant="body" color="textSecondary" style={{ marginTop: theme.spacing[8] }}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
 
-      {children}
+        {children}
+      </AnimatedScreen>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  backRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  contentWrap: {
+    flex: 1,
   },
 });

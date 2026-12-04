@@ -171,80 +171,64 @@ describe('Diagnostics & Education Screens', () => {
     });
   });
 
-  it('completes diagnostic questions in DiagnosticRunnerScreen and navigates to DiagnosticResults', async () => {
+  it('adapts question sequence in DiagnosticRunnerScreen and navigates to DiagnosticResults when confidence >= 85%', async () => {
     const nav = createDiagnosticsNav();
     const runner = renderWithProviders(<DiagnosticRunnerScreen navigation={nav} />, 'light');
 
     await waitFor(() => {
       expect(runner.getByTestId('question-counter')).toBeTruthy();
     });
+    expect(runner.getByTestId('diagnostic-confidence')).toBeTruthy();
+    expect(runner.getByText('Вопрос 1 · базовый профиль')).toBeTruthy();
 
-    // Q1: SINGLE
-    expect(runner.getByText('Вопрос 1 из 10')).toBeTruthy();
-    fireEvent.press(runner.getByTestId('question-options-option-dq_1_opt_1'));
+    // Q1 (CORE SINGLE): it_dev
+    fireEvent.press(runner.getByTestId('question-options-option-adq_1_opt_1'));
     fireEvent.press(runner.getByTestId('diagnostic-next'));
 
-    // Q2: MULTI
+    // Q2 (CORE SINGLE): it_dev
     await waitFor(() => {
-      expect(runner.getByText('Вопрос 2 из 10')).toBeTruthy();
+      expect(runner.getByText('Вопрос 2 · базовый профиль')).toBeTruthy();
     });
-    fireEvent.press(runner.getByTestId('option-dq_2_opt_1'));
+    fireEvent.press(runner.getByTestId('question-options-option-adq_2_opt_1'));
     fireEvent.press(runner.getByTestId('diagnostic-next'));
 
-    // Q3: SCALE
+    // Q3 (CORE MULTI): it_dev
     await waitFor(() => {
-      expect(runner.getByText('Вопрос 3 из 10')).toBeTruthy();
+      expect(runner.getByText('Вопрос 3 · базовый профиль')).toBeTruthy();
     });
-    fireEvent.press(runner.getByTestId('scale-5'));
+    fireEvent.press(runner.getByTestId('option-adq_3_opt_1'));
     fireEvent.press(runner.getByTestId('diagnostic-next'));
 
-    // Q4: CASE
+    // Q4 (CORE CASE): it_dev
     await waitFor(() => {
-      expect(runner.getByText('Вопрос 4 из 10')).toBeTruthy();
+      expect(runner.getByText('Вопрос 4 · базовый профиль')).toBeTruthy();
     });
-    fireEvent.press(runner.getByTestId('question-options-option-dq_4_opt_2'));
+    fireEvent.press(runner.getByTestId('question-options-option-adq_4_opt_1'));
     fireEvent.press(runner.getByTestId('diagnostic-next'));
 
-    // Q5: SCALE
+    // Q5 (CORE SINGLE): it_dev
     await waitFor(() => {
-      expect(runner.getByText('Вопрос 5 из 10')).toBeTruthy();
+      expect(runner.getByText('Вопрос 5 · базовый профиль')).toBeTruthy();
     });
-    fireEvent.press(runner.getByTestId('scale-4'));
+    fireEvent.press(runner.getByTestId('question-options-option-adq_5_opt_1'));
     fireEvent.press(runner.getByTestId('diagnostic-next'));
 
-    // Q6: SCENARIO
+    // Q6 (Adaptive DEEP confirmation for it_dev -> adq_12 SCALE)
     await waitFor(() => {
-      expect(runner.getByText('Вопрос 6 из 10')).toBeTruthy();
-    });
-    fireEvent.press(runner.getByTestId('question-options-option-dq_6_opt_1'));
-    fireEvent.press(runner.getByTestId('diagnostic-next'));
-
-    // Q7: SINGLE
-    await waitFor(() => {
-      expect(runner.getByText('Вопрос 7 из 10')).toBeTruthy();
-    });
-    fireEvent.press(runner.getByTestId('question-options-option-dq_7_opt_3'));
-    fireEvent.press(runner.getByTestId('diagnostic-next'));
-
-    // Q8: SCALE
-    await waitFor(() => {
-      expect(runner.getByText('Вопрос 8 из 10')).toBeTruthy();
-    });
-    fireEvent.press(runner.getByTestId('scale-4'));
-    fireEvent.press(runner.getByTestId('diagnostic-next'));
-
-    // Q9: CASE
-    await waitFor(() => {
-      expect(runner.getByText('Вопрос 9 из 10')).toBeTruthy();
-    });
-    fireEvent.press(runner.getByTestId('question-options-option-dq_9_opt_1'));
-    fireEvent.press(runner.getByTestId('diagnostic-next'));
-
-    // Q10: SCALE + Submit
-    await waitFor(() => {
-      expect(runner.getByText('Вопрос 10 из 10')).toBeTruthy();
+      expect(runner.getByText('Вопрос 6 · глубокая проверка')).toBeTruthy();
     });
     fireEvent.press(runner.getByTestId('scale-5'));
+    fireEvent.press(runner.getByTestId('diagnostic-next'));
+
+    // Q7 (Adaptive SOFT_SKILL calibration -> adq_18 SCENARIO; once answered, confidence >= 85% & shouldFinish = true!)
+    await waitFor(() => {
+      expect(runner.getByText('Вопрос 7 · личные качества')).toBeTruthy();
+    });
+    fireEvent.press(runner.getByTestId('question-options-option-adq_18_opt_1'));
+
+    await waitFor(() => {
+      expect(runner.getByTestId('diagnostic-submit')).toBeTruthy();
+    });
     fireEvent.press(runner.getByTestId('diagnostic-submit'));
 
     await waitFor(() => {
@@ -260,6 +244,53 @@ describe('Diagnostics & Education Screens', () => {
       expect(resultsView.getByTestId('results-summary-card')).toBeTruthy();
       expect(resultsView.getByTestId('results-radar-chart')).toBeTruthy();
     });
+  });
+
+  it('dynamically injects clarifying questions when answers split between competing directions', async () => {
+    const nav = createDiagnosticsNav();
+    const runner = renderWithProviders(<DiagnosticRunnerScreen navigation={nav} />, 'light');
+
+    await waitFor(() => {
+      expect(runner.getByText('Вопрос 1 · базовый профиль')).toBeTruthy();
+    });
+
+    // Split CORE answers evenly between it_dev (opt_1) and cyber (opt_2)
+    fireEvent.press(runner.getByTestId('question-options-option-adq_1_opt_1'));
+    fireEvent.press(runner.getByTestId('diagnostic-next'));
+
+    await waitFor(() => {
+      expect(runner.getByText('Вопрос 2 · базовый профиль')).toBeTruthy();
+    });
+    fireEvent.press(runner.getByTestId('question-options-option-adq_2_opt_2'));
+    fireEvent.press(runner.getByTestId('diagnostic-next'));
+
+    await waitFor(() => {
+      expect(runner.getByText('Вопрос 3 · базовый профиль')).toBeTruthy();
+    });
+    fireEvent.press(runner.getByTestId('option-adq_3_opt_1'));
+    fireEvent.press(runner.getByTestId('option-adq_3_opt_2'));
+    fireEvent.press(runner.getByTestId('diagnostic-next'));
+
+    await waitFor(() => {
+      expect(runner.getByText('Вопрос 4 · базовый профиль')).toBeTruthy();
+    });
+    fireEvent.press(runner.getByTestId('question-options-option-adq_4_opt_1'));
+    fireEvent.press(runner.getByTestId('diagnostic-next'));
+
+    await waitFor(() => {
+      expect(runner.getByText('Вопрос 5 · базовый профиль')).toBeTruthy();
+    });
+    fireEvent.press(runner.getByTestId('question-options-option-adq_5_opt_2'));
+    fireEvent.press(runner.getByTestId('diagnostic-next'));
+
+    // Q6 MUST be a dynamically injected CLARIFYING question comparing Разработку ПО & Кибербезопасность!
+    await waitFor(() => {
+      expect(runner.getByText('Вопрос 6 · уточняем направление')).toBeTruthy();
+    });
+    expect(runner.getByTestId('diagnostic-adaptive-reason').props.children).toContain(
+      'Сравниваем «Разработку ПО» и «Кибербезопасность»',
+    );
+    runner.unmount();
   });
 
   it('marks a lesson complete on LessonScreen and shows confirmation toast', async () => {

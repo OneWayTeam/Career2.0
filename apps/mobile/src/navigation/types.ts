@@ -177,6 +177,7 @@ export type OrgWorkspaceStackParamList = {
 };
 
 export type OrgAnalyticsStackParamList = {
+  OrgAnalytics: undefined;
   Reports: undefined;
   PassingScores: undefined;
   Admissions: undefined;

@@ -3,6 +3,8 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { FileCheck2, Plus, Sliders } from 'lucide-react-native';
 import type { DiagnosticQuestion, LegalDocument } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AppHeader,
   Badge,
   BottomSheet,
   Button,
@@ -176,15 +178,6 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
     <View style={{ gap: theme.spacing[16], marginBottom: theme.spacing[4] }}>
       <AdminOfflineBanner />
 
-      <View style={{ gap: theme.spacing[4] }}>
-        <Text variant="section" color="textPrimary" accessibilityRole="header">
-          Контент и нормативная база
-        </Text>
-        <Text variant="caption" color="textSecondary">
-          Конфигурация профориентационной диагностики и реестр документов 152-ФЗ
-        </Text>
-      </View>
-
       <SegmentedTabs
         testID="admin-content-tabs"
         options={CONTENT_TABS}
@@ -247,103 +240,113 @@ export function AdminContentDiagnosticsScreen(): React.ReactElement {
 
   return (
     <Screen testID="admin-content-screen">
-      {activeTab === 'diagnostics' ? (
-        <FlatList
-          data={questions}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{
-            paddingHorizontal: theme.spacing[20],
-            paddingTop: theme.spacing[16],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[12],
-          }}
-          ListHeaderComponent={headerSection}
-          renderItem={({ item }) => (
-            <Card testID={`admin-question-card-${item.id}`} padding={16}>
-              <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                <Badge label={`Вопрос №${item.order} • ${item.type}`} tone="brand" />
-                <Badge
-                  label={item.isPublished ? 'Активен' : 'На паузе'}
-                  tone={item.isPublished ? 'success' : 'neutral'}
-                  showDot
-                />
-              </View>
+      <AppHeader
+        title="Контент и 152-ФЗ"
+        subtitle="Банк адаптивной диагностики и правовые версии"
+      />
+      <AnimatedScreen style={{ flex: 1 }}>
+        {activeTab === 'diagnostics' ? (
+          <FlatList
+            data={questions}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{
+              paddingHorizontal: theme.spacing[20],
+              paddingTop: theme.spacing[16],
+              paddingBottom: 112,
+              gap: theme.spacing[12],
+            }}
+            ListHeaderComponent={headerSection}
+            renderItem={({ item }) => (
+              <Card testID={`admin-question-card-${item.id}`} padding={16}>
+                <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                  <Badge label={`Вопрос №${item.order} • ${item.type}`} tone="brand" />
+                  <Badge
+                    label={item.isPublished ? 'Активен' : 'На паузе'}
+                    tone={item.isPublished ? 'success' : 'neutral'}
+                    showDot
+                  />
+                </View>
 
-              <Text variant="label" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
-                {item.prompt}
-              </Text>
+                <Text variant="label" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
+                  {item.prompt}
+                </Text>
 
-              <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
-                {`Шкала компетенций: ${item.skillDomain}`}
-              </Text>
+                <Text
+                  variant="caption"
+                  color="textSecondary"
+                  style={{ marginTop: theme.spacing[4] }}
+                >
+                  {`Шкала компетенций: ${item.skillDomain}`}
+                </Text>
 
-              <View style={{ marginTop: theme.spacing[8] }}>
-                <Switch
-                  testID={`admin-question-toggle-${item.id}`}
-                  value={item.isPublished}
-                  onValueChange={(nextVal) => void handleToggleQuestion(item, nextVal)}
-                  label={item.isPublished ? 'Участвует в расчёте профиля' : 'Скрыт из опросника'}
-                />
-              </View>
-            </Card>
-          )}
-          ListEmptyComponent={
-            <EmptyState
-              title="Банк вопросов пуст"
-              description="Загрузите вопросы методики ГУАП"
-              actionLabel="Обновить"
-              onAction={bundleResource.reload}
-            />
-          }
-        />
-      ) : (
-        <FlatList
-          data={legalDocuments}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{
-            paddingHorizontal: theme.spacing[20],
-            paddingTop: theme.spacing[16],
-            paddingBottom: theme.spacing[40],
-            gap: theme.spacing[12],
-          }}
-          ListHeaderComponent={headerSection}
-          renderItem={({ item }) => (
-            <Card testID={`admin-legal-doc-${item.id}`} padding={16}>
-              <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                <Badge
-                  label={`Версия ${item.version}`}
-                  tone={item.isCurrent ? 'success' : 'neutral'}
-                />
-                <Badge
-                  label={item.isCurrent ? 'Действующая редакция' : 'Архив'}
-                  tone={item.isCurrent ? 'brand' : 'neutral'}
-                />
-              </View>
+                <View style={{ marginTop: theme.spacing[8] }}>
+                  <Switch
+                    testID={`admin-question-toggle-${item.id}`}
+                    value={item.isPublished}
+                    onValueChange={(nextVal) => void handleToggleQuestion(item, nextVal)}
+                    label={item.isPublished ? 'Участвует в расчёте профиля' : 'Скрыт из опросника'}
+                  />
+                </View>
+              </Card>
+            )}
+            ListEmptyComponent={
+              <EmptyState
+                title="Банк вопросов пуст"
+                description="Загрузите вопросы методики ГУАП"
+                actionLabel="Обновить"
+                onAction={bundleResource.reload}
+              />
+            }
+          />
+        ) : (
+          <FlatList
+            data={legalDocuments}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{
+              paddingHorizontal: theme.spacing[20],
+              paddingTop: theme.spacing[16],
+              paddingBottom: 112,
+              gap: theme.spacing[12],
+            }}
+            ListHeaderComponent={headerSection}
+            renderItem={({ item }) => (
+              <Card testID={`admin-legal-doc-${item.id}`} padding={16}>
+                <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                  <Badge
+                    label={`Версия ${item.version}`}
+                    tone={item.isCurrent ? 'success' : 'neutral'}
+                  />
+                  <Badge
+                    label={item.isCurrent ? 'Действующая редакция' : 'Архив'}
+                    tone={item.isCurrent ? 'brand' : 'neutral'}
+                  />
+                </View>
 
-              <Text variant="title" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
-                {item.title}
-              </Text>
+                <Text variant="title" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
+                  {item.title}
+                </Text>
 
-              <Text
-                variant="caption"
-                color="textSecondary"
-                tabular
-                style={{ marginTop: theme.spacing[8] }}
-              >
-                {`Вступила в силу: ${formatShortDateTime(item.effectiveFrom)}`}
-              </Text>
-            </Card>
-          )}
-          ListEmptyComponent={
-            <EmptyState
-              title="Юридические документы не найдены"
-              description="Опубликуйте актуальную редакцию Политики 152-ФЗ"
-              actionLabel="Обновить"
-              onAction={bundleResource.reload}
-            />
-          }
-        />
-      )}
+                <Text
+                  variant="caption"
+                  color="textSecondary"
+                  tabular
+                  style={{ marginTop: theme.spacing[8] }}
+                >
+                  {`Вступила в силу: ${formatShortDateTime(item.effectiveFrom)}`}
+                </Text>
+              </Card>
+            )}
+            ListEmptyComponent={
+              <EmptyState
+                title="Юридические документы не найдены"
+                description="Опубликуйте актуальную редакцию Политики 152-ФЗ"
+                actionLabel="Обновить"
+                onAction={bundleResource.reload}
+              />
+            }
+          />
+        )}
+      </AnimatedScreen>
 
       <BottomSheet
         testID="admin-legal-publish-sheet"

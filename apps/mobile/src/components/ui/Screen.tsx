@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -9,6 +9,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useTheme } from '@/theme';
@@ -19,6 +20,7 @@ export interface ScreenProps {
   scroll?: boolean;
   keyboardAvoiding?: boolean;
   padded?: boolean;
+  hasFloatingTabBar?: boolean;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
   scrollProps?: Omit<ScrollViewProps, 'style' | 'contentContainerStyle'>;
@@ -26,21 +28,30 @@ export interface ScreenProps {
 }
 
 const DEFAULT_EDGES: readonly Edge[] = ['top', 'bottom', 'left', 'right'];
+const TAB_BAR_EDGES: readonly Edge[] = ['top', 'left', 'right'];
+const FLOATING_TAB_CLEARANCE = 112;
 
 export function Screen({
   children,
-  edges = DEFAULT_EDGES,
+  edges,
   scroll = false,
   keyboardAvoiding = false,
   padded = false,
+  hasFloatingTabBar,
   style,
   contentContainerStyle,
   scrollProps,
   testID,
 }: ScreenProps): React.ReactElement {
   const { theme, isDark } = useTheme();
+  const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
+  const insideTabs = hasFloatingTabBar ?? tabBarHeight > 0;
+  const resolvedEdges = edges ?? (insideTabs ? TAB_BAR_EDGES : DEFAULT_EDGES);
 
   const horizontalPadding = padded ? theme.spacing[20] : theme.spacing[0];
+  const scrollBottomPadding = insideTabs
+    ? Math.max(tabBarHeight + theme.spacing[20], FLOATING_TAB_CLEARANCE)
+    : theme.spacing[40];
 
   const innerContent = scroll ? (
     <ScrollView
@@ -51,7 +62,7 @@ export function Screen({
         styles.scrollContent,
         {
           paddingHorizontal: horizontalPadding,
-          paddingBottom: theme.spacing[40],
+          paddingBottom: scrollBottomPadding,
         },
         contentContainerStyle,
       ]}
@@ -86,7 +97,7 @@ export function Screen({
 
   return (
     <SafeAreaView
-      edges={[...edges]}
+      edges={[...resolvedEdges]}
       testID={testID}
       style={[
         styles.flex,

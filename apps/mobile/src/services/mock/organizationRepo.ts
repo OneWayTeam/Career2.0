@@ -7,11 +7,17 @@ import {
 } from '@career-nav/api-contracts';
 import { generateAccessCode } from '@career-nav/domain';
 import type {
+  Assignment,
+  AssignmentCheckMode,
   AssignmentSubmission,
   Course,
+  CourseStatus,
   EnrollmentRequest,
+  Lesson,
+  LessonType,
   OrgMember,
   OrgSubRole,
+  RubricCriterion,
   Specialty,
   StudentGroup,
 } from '@career-nav/shared-types';
@@ -454,10 +460,12 @@ export const mockOrganizationRepository: OrganizationRepository = {
     specialtyId: string,
     cutoffScoreLastYear: number,
   ): Promise<Specialty> {
-    if (cutoffScoreLastYear < 90 || cutoffScoreLastYear > 310) {
+    const isGpa = cutoffScoreLastYear >= 3.0 && cutoffScoreLastYear <= 5.0;
+    const isLegacyEge = cutoffScoreLastYear >= 90 && cutoffScoreLastYear <= 310;
+    if (!Number.isFinite(cutoffScoreLastYear) || (!isGpa && !isLegacyEge)) {
       throw new ApiError({
         code: 'VALIDATION_ERROR',
-        message: 'Проходной балл должен находиться в диапазоне от 90 до 310',
+        message: 'Проходной балл аттестата должен быть в диапазоне от 3.00 до 5.00',
         statusCode: 400,
       });
     }
@@ -472,7 +480,9 @@ export const mockOrganizationRepository: OrganizationRepository = {
       });
     }
 
-    specialty.cutoffScoreLastYear = Math.round(cutoffScoreLastYear);
+    specialty.cutoffScoreLastYear = isGpa
+      ? Math.round(cutoffScoreLastYear * 100) / 100
+      : Math.round(cutoffScoreLastYear);
     return {
       ...specialty,
       requiredExams: [...specialty.requiredExams],
@@ -480,3 +490,312 @@ export const mockOrganizationRepository: OrganizationRepository = {
     };
   },
 };
+
+export type CourseTargetGrades = '8-9' | '10-11';
+
+export interface CourseEditorLessonDraft {
+  id?: string;
+  title: string;
+  type: LessonType;
+  durationMinutes?: number;
+}
+
+export interface CourseEditorAssignmentDraft {
+  id?: string;
+  title: string;
+  instructions?: string;
+  checkMode: AssignmentCheckMode;
+  passingScore: number;
+  rubric: RubricCriterion[];
+}
+
+export interface CourseConstructorInput {
+  courseId?: string;
+  title: string;
+  shortDescription: string;
+  specialtyId: string;
+  targetGrades: CourseTargetGrades;
+  durationHours: number;
+  status?: CourseStatus;
+  lessons: CourseEditorLessonDraft[];
+  assignments: CourseEditorAssignmentDraft[];
+}
+
+export interface CourseEditorBundle {
+  course: Course;
+  targetGrades: CourseTargetGrades;
+  lessons: Lesson[];
+  assignments: Assignment[];
+}
+
+export function getCourseEditorBundle(courseId: string): CourseEditorBundle | null {
+  const db = getMockDb();
+  const course = db.courses.find((c) => c.id === courseId);
+  if (!course) {
+    return null;
+  }
+  const lessons = (db.lessonsByCourseId[courseId] ?? []).map((lesson) => ({
+    ...lesson,
+    checklistItems: lesson.checklistItems?.map((item) => ({ ...item })),
+  }));
+  const assignments = db.assignments
+    .filter((assignment) => assignment.courseId === courseId)
+    .map((assignment) => ({
+      ...assignment,
+      rubric: assignment.rubric.map((criterion) => ({ ...criterion })),
+    }));
+  return {
+    course: {
+      ...course,
+      specialtyIds: [...course.specialtyIds],
+      skillTags: [...course.skillTags],
+    },
+    targetGrades: db.courseTargetGradesByCourseId[courseId] ?? '8-9',
+    lessons,
+    assignments,
+  };
+}
+
+export async function saveCourseConstructor(input: CourseConstructorInput): Promise<Course> {
+  const trimmedTitle = input.title.trim();
+  if (trimmedTitle.length < 3) {
+    throw new ApiError({
+      code: 'VALIDATION_ERROR',
+      message: 'Название онлайн-профпробы должно содержать не менее 3 символов',
+      statusCode: 400,
+    });
+  }
+
+  const durationHours = Math.max(1, Math.min(40, Math.round(input.durationHours || 4)));
+  const db = getMockDb();
+  const orgId = getActiveOrganizationId();
+  const nowIso = new Date().toISOString();
+
+  const specialty = db.specialties.find((s) => s.id === input.specialtyId);
+  const specialtyIds = specialty ? [specialty.id] : [];
+  const defaultSkillTags =
+    specialty && specialty.keySkills.length > 0
+      ? specialty.keySkills.slice(0, 2)
+      : ['Алгоритмы и программирование'];
+
+  let courseId = input.courseId;
+  let targetCourse: Course | undefined;
+
+  if (courseId) {
+    targetCourse = db.courses.find((c) => c.id === courseId);
+    if (!targetCourse) {
+      throw new ApiError({
+        code: 'NOT_FOUND',
+        message: 'Онлайн-профпроба не найдена',
+        statusCode: 404,
+      });
+    }
+    targetCourse.title = trimmedTitle;
+    targetCourse.shortDescription =
+      input.shortDescription.trim() ||
+      'Практическая онлайн-профпроба Колледжа СПО ГУАП для школьников.';
+    targetCourse.durationHours = durationHours;
+    targetCourse.specialtyIds = specialtyIds;
+    targetCourse.skillTags = defaultSkillTags;
+    targetCourse.level = 'SCHOOL';
+    targetCourse.organizationName = 'Колледж СПО ГУАП';
+    if (input.status !== undefined) {
+      targetCourse.status = input.status;
+    }
+    targetCourse.updatedAt = nowIso;
+  } else {
+    courseId = nextMockId('course');
+    targetCourse = {
+      id: courseId,
+      organizationId: orgId,
+      organizationName: 'Колледж СПО ГУАП',
+      title: trimmedTitle,
+      shortDescription:
+        input.shortDescription.trim() ||
+        'Практическая онлайн-профпроба Колледжа СПО ГУАП для школьников.',
+      level: 'SCHOOL',
+      durationHours,
+      specialtyIds,
+      skillTags: defaultSkillTags,
+      status: input.status ?? 'DRAFT',
+      lessonsCount: Math.max(1, input.lessons.length),
+      hasCertificate: true,
+      updatedAt: nowIso,
+    };
+    db.courses.unshift(targetCourse);
+  }
+
+  const normalizedLessons: Lesson[] =
+    input.lessons.length > 0
+      ? input.lessons.map((draft, index) => ({
+          id: draft.id ?? nextMockId('les'),
+          courseId: courseId as string,
+          order: index + 1,
+          title: draft.title.trim() || `Урок ${index + 1}`,
+          type: draft.type,
+          durationMinutes: draft.durationMinutes ?? (draft.type === 'ASSIGNMENT' ? 35 : 20),
+          theoryMarkdown:
+            draft.type === 'THEORY'
+              ? `# ${draft.title.trim() || `Урок ${index + 1}`}\nУчебный материал онлайн-профпробы Колледжа СПО ГУАП.`
+              : undefined,
+          videoUrl:
+            draft.type === 'VIDEO'
+              ? `https://navigator.guap.ru/video/${courseId}-${index + 1}.mp4`
+              : undefined,
+          isCompleted: false,
+        }))
+      : [
+          {
+            id: nextMockId('les'),
+            courseId,
+            order: 1,
+            title: 'Знакомство с профессией',
+            type: 'THEORY',
+            durationMinutes: 20,
+            theoryMarkdown: `# ${trimmedTitle}\nВводный урок онлайн-профпробы Колледжа СПО ГУАП.`,
+            isCompleted: false,
+          },
+        ];
+
+  db.lessonsByCourseId[courseId] = normalizedLessons;
+  targetCourse.lessonsCount = normalizedLessons.length;
+  db.courseTargetGradesByCourseId[courseId] = input.targetGrades;
+
+  const firstPracticeLessonId =
+    normalizedLessons.find((l) => l.type === 'ASSIGNMENT')?.id ?? normalizedLessons[0]?.id ?? '';
+
+  db.assignments = db.assignments.filter((a) => a.courseId !== courseId);
+  const createdAssignments: Assignment[] = input.assignments.map((draft, idx) => {
+    const rubric: RubricCriterion[] =
+      draft.rubric.length > 0
+        ? draft.rubric.map((criterion, cIdx) => ({
+            id: criterion.id || nextMockId('rub'),
+            title: criterion.title.trim() || `Критерий ${cIdx + 1}`,
+            description: criterion.description.trim() || 'Оценка выполнения критерия профпробы',
+            maxScore: Math.max(5, Math.round(criterion.maxScore || 25)),
+          }))
+        : [
+            {
+              id: nextMockId('rub'),
+              title: 'Полнота выполнения практической задачи',
+              description: 'Корректность и самостоятельность решения школьника',
+              maxScore: 100,
+            },
+          ];
+    const maxScore = rubric.reduce((sum, item) => sum + item.maxScore, 0);
+    const passingScore = Math.max(1, Math.min(maxScore, Math.round(draft.passingScore || 70)));
+    const assignmentId = draft.id ?? nextMockId('asgn');
+    const targetLesson =
+      normalizedLessons.filter((l) => l.type === 'ASSIGNMENT')[idx] ?? normalizedLessons[0];
+    if (targetLesson) {
+      targetLesson.assignmentId = assignmentId;
+    }
+    return {
+      id: assignmentId,
+      courseId: courseId as string,
+      lessonId: targetLesson?.id ?? firstPracticeLessonId,
+      title: draft.title.trim() || `Практическое задание ${idx + 1}`,
+      instructions:
+        draft.instructions?.trim() ||
+        'Выполните практический шаг онлайн-профпробы и прикрепите результат на проверку.',
+      checkMode: draft.checkMode,
+      maxScore,
+      passingScore,
+      rubric,
+      allowFileUpload: draft.checkMode !== 'AUTO_TEST',
+    };
+  });
+  db.assignments.push(...createdAssignments);
+
+  return {
+    ...targetCourse,
+    specialtyIds: [...targetCourse.specialtyIds],
+    skillTags: [...targetCourse.skillTags],
+  };
+}
+
+export interface SpecialtyAdmissionQuotaInput {
+  specialtyId: string;
+  cutoffBudgetGpa: number;
+  cutoffPaidGpa: number;
+  budgetSeats: number;
+  paidSeats: number;
+}
+
+export interface SpecialtyQuotaUpdateResult {
+  specialty: Specialty;
+  paidSeats: number;
+}
+
+export function getSpecialtyPaidSeats(specialtyId: string): number {
+  const db = getMockDb();
+  return db.paidSeatsBySpecialtyId[specialtyId] ?? 25;
+}
+
+export async function updateSpecialtyAdmissionQuota(
+  input: SpecialtyAdmissionQuotaInput,
+): Promise<SpecialtyQuotaUpdateResult> {
+  if (
+    !Number.isFinite(input.cutoffBudgetGpa) ||
+    input.cutoffBudgetGpa < 3.0 ||
+    input.cutoffBudgetGpa > 5.0
+  ) {
+    throw new ApiError({
+      code: 'VALIDATION_ERROR',
+      message: 'Проходной балл аттестата (бюджет) должен быть от 3.00 до 5.00',
+      statusCode: 400,
+    });
+  }
+
+  if (
+    !Number.isFinite(input.cutoffPaidGpa) ||
+    input.cutoffPaidGpa < 3.0 ||
+    input.cutoffPaidGpa > 5.0
+  ) {
+    throw new ApiError({
+      code: 'VALIDATION_ERROR',
+      message: 'Проходной балл аттестата (платное) должен быть от 3.00 до 5.00',
+      statusCode: 400,
+    });
+  }
+
+  if (!Number.isInteger(input.budgetSeats) || input.budgetSeats < 0 || input.budgetSeats > 500) {
+    throw new ApiError({
+      code: 'VALIDATION_ERROR',
+      message: 'Количество бюджетных мест должно быть целым числом от 0 до 500',
+      statusCode: 400,
+    });
+  }
+
+  if (!Number.isInteger(input.paidSeats) || input.paidSeats < 0 || input.paidSeats > 500) {
+    throw new ApiError({
+      code: 'VALIDATION_ERROR',
+      message: 'Количество платных мест должно быть целым числом от 0 до 500',
+      statusCode: 400,
+    });
+  }
+
+  const db = getMockDb();
+  const specialty = db.specialties.find((s) => s.id === input.specialtyId);
+  if (!specialty) {
+    throw new ApiError({
+      code: 'NOT_FOUND',
+      message: 'Специальность СПО ГУАП не найдена',
+      statusCode: 404,
+    });
+  }
+
+  specialty.cutoffScoreLastYear = Math.round(input.cutoffBudgetGpa * 100) / 100;
+  specialty.cutoffPaidGpa = Math.round(input.cutoffPaidGpa * 100) / 100;
+  specialty.budgetPlaces = input.budgetSeats;
+  db.paidSeatsBySpecialtyId[specialty.id] = input.paidSeats;
+
+  return {
+    specialty: {
+      ...specialty,
+      requiredExams: [...specialty.requiredExams],
+      keySkills: [...specialty.keySkills],
+    },
+    paidSeats: input.paidSeats,
+  };
+}

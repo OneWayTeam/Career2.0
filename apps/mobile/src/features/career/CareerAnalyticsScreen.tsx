@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Briefcase } from 'lucide-react-native';
 import type { CareerMarketOverview, Specialty } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
   AppHeader,
   Badge,
   BarChart,
@@ -105,13 +107,22 @@ export function CareerAnalyticsScreen({
     }));
   }, [specialties]);
 
+  const hubHeader = (
+    <>
+      <AppHeader title="Карьера" subtitle="Зарплаты выпускников и спрос в СПб" showLogo />
+      <HubSwitcher
+        items={CAREER_HUB_ITEMS}
+        activeKey="Analytics"
+        onSelect={(key) => navigateCareerHub(nav, key)}
+        testID="career-analytics-hub-switcher"
+      />
+    </>
+  );
+
   if (isOfflineDemo && !overview) {
     return (
       <Screen testID="career-analytics-screen">
-        <AppHeader
-          title="Аналитика рынка труда"
-          onBack={nav.canGoBack() ? nav.goBack : undefined}
-        />
+        {hubHeader}
         <View style={{ padding: theme.spacing[20] }}>
           <OfflineState testID="career-analytics-offline" onRetry={loadMarket} />
         </View>
@@ -122,11 +133,7 @@ export function CareerAnalyticsScreen({
   if (isLoading) {
     return (
       <Screen testID="career-analytics-screen">
-        <AppHeader
-          title="Аналитика рынка труда"
-          subtitle="Зарплаты выпускников и спрос в СПб"
-          onBack={nav.canGoBack() ? nav.goBack : undefined}
-        />
+        {hubHeader}
         <View
           testID="career-analytics-loading"
           style={{ padding: theme.spacing[20], gap: theme.spacing[16] }}
@@ -142,10 +149,7 @@ export function CareerAnalyticsScreen({
   if (errorMessage || !overview) {
     return (
       <Screen testID="career-analytics-screen">
-        <AppHeader
-          title="Аналитика рынка труда"
-          onBack={nav.canGoBack() ? nav.goBack : undefined}
-        />
+        {hubHeader}
         <View style={{ padding: theme.spacing[20] }}>
           <ErrorState
             testID="career-analytics-error"
@@ -170,178 +174,178 @@ export function CareerAnalyticsScreen({
       : 0;
 
   return (
-    <Screen scroll padded testID="career-analytics-screen">
-      <AppHeader
-        title="Аналитика рынка труда"
-        subtitle="Зарплаты выпускников и спрос в СПб"
-        onBack={nav.canGoBack() ? nav.goBack : undefined}
-        style={{ marginHorizontal: -theme.spacing[20] }}
-      />
+    <Screen testID="career-analytics-screen">
+      {hubHeader}
 
-      <View
-        style={{
-          marginHorizontal: -theme.spacing[20],
-          paddingVertical: theme.spacing[8],
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: theme.colors.border,
-        }}
-      >
-        <HubSwitcher
-          items={CAREER_HUB_ITEMS}
-          activeKey="Analytics"
-          onSelect={(key) => navigateCareerHub(nav, key)}
-          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
-          testID="career-analytics-hub-switcher"
-        />
-      </View>
-
-      <View style={{ paddingTop: theme.spacing[20], gap: theme.spacing[24] }}>
-        <SegmentedTabs
-          testID="career-analytics-mode-tabs"
-          options={[
-            { value: 'admission', label: 'Приём и баллы' },
-            { value: 'career', label: 'Рынок труда СПб' },
-          ]}
-          value="career"
-          onChange={(next) => {
-            if (next === 'admission') {
-              nav.navigate('AdmissionAnalytics');
-            }
+      <AnimatedScreen>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing[20],
+            paddingTop: theme.spacing[20],
+            gap: theme.spacing[24],
+            paddingBottom: 112,
           }}
-        />
-        <View style={[styles.tilesRow, { gap: theme.spacing[12] }]}>
-          <StatTile
-            label="Открытых вакансий СПб"
-            value={totalOpenVacancies}
-            delta="инженерный и ИТ-сектор"
-            deltaTone="neutral"
-            style={styles.tileHalf}
-            testID="market-vacancies-tile"
-          />
-          <StatTile
-            label="Рост спроса за год"
-            value={`+${avgGrowth}%`}
-            delta="по партнёрским трекам ГУАП"
-            deltaTone="success"
-            style={styles.tileHalf}
-            testID="market-growth-tile"
-          />
-        </View>
-
-        <Card variant="surface" padding={16}>
-          <View style={styles.flexText}>
-            <Text variant="title" color="textPrimary">
-              Стартовые зарплаты по направлениям ГУАП
-            </Text>
-            <Text variant="caption" color="textSecondary" style={{ marginTop: theme.spacing[4] }}>
-              Полоса — старт Junior, вертикальная засечка — ориентир через 1.5–2 года
-            </Text>
-          </View>
-
-          <View style={{ marginTop: theme.spacing[16] }}>
-            <BarChart
-              testID="career-salary-chart"
-              orientation="horizontal"
-              unit=" тыс. ₽"
-              data={salaryChartData}
-              accessibilityLabel="Зарплатные ориентиры выпускников ГУАП по направлениям"
+        >
+          <AnimatedStaggerItem index={0} style={{ gap: theme.spacing[16] }}>
+            <SegmentedTabs
+              testID="career-analytics-mode-tabs"
+              options={[
+                { value: 'admission', label: 'Приём и аттестат' },
+                { value: 'career', label: 'Рынок труда СПб' },
+              ]}
+              value="career"
+              onChange={(next) => {
+                if (next === 'admission') {
+                  nav.navigate('AdmissionAnalytics');
+                }
+              }}
             />
-          </View>
-        </Card>
+            <View style={[styles.tilesRow, { gap: theme.spacing[12] }]}>
+              <StatTile
+                label="Открытых вакансий СПб"
+                value={totalOpenVacancies}
+                delta="инженерный и ИТ-сектор"
+                deltaTone="neutral"
+                style={styles.tileHalf}
+                testID="market-vacancies-tile"
+              />
+              <StatTile
+                label="Рост спроса за год"
+                value={`+${avgGrowth}%`}
+                delta="по партнёрским трекам ГУАП"
+                deltaTone="success"
+                style={styles.tileHalf}
+                testID="market-growth-tile"
+              />
+            </View>
+          </AnimatedStaggerItem>
 
-        <View style={{ gap: theme.spacing[12] }}>
-          <Text variant="title" color="textPrimary">
-            Индикаторы спроса по отраслям
-          </Text>
-
-          {overview.topDemandTracks.map((track) => (
-            <Card
-              key={track.trackName}
-              variant="surface"
-              padding={16}
-              testID={`demand-track-${track.trackName}`}
-            >
-              <View style={[styles.trackTopRow, { gap: theme.spacing[8] }]}>
-                <Text variant="label" color="textPrimary" style={styles.flexText}>
-                  {track.trackName}
+          <AnimatedStaggerItem index={1}>
+            <Card variant="surface" padding={16}>
+              <View style={styles.flexText}>
+                <Text variant="title" color="textPrimary">
+                  Стартовые зарплаты по направлениям ГУАП
                 </Text>
-                <Badge label={`+${track.yoyGrowthPercent}% в год`} tone="success" showDot />
+                <Text
+                  variant="caption"
+                  color="textSecondary"
+                  style={{ marginTop: theme.spacing[4] }}
+                >
+                  Полоса — старт Junior, вертикальная засечка — ориентир через 1.5–2 года
+                </Text>
               </View>
 
-              <Text
-                variant="caption"
-                color="textSecondary"
-                tabular
-                style={{ marginTop: theme.spacing[4] }}
-              >
-                Активных позиций в регионе: {track.openVacanciesCount}
-              </Text>
-
-              <Divider spacing={12} />
-
-              <View style={[styles.gradesRow, { gap: theme.spacing[8] }]}>
-                <View style={styles.gradeCell}>
-                  <Text variant="caption" color="textSecondary">
-                    Junior
-                  </Text>
-                  <Text variant="action" color="textPrimary" tabular>
-                    {formatRubles(track.juniorSalaryRub)}
-                  </Text>
-                </View>
-                <View style={styles.gradeCell}>
-                  <Text variant="caption" color="textSecondary">
-                    Middle
-                  </Text>
-                  <Text variant="action" color="brandBlue" tabular>
-                    {formatRubles(track.middleSalaryRub)}
-                  </Text>
-                </View>
-                <View style={styles.gradeCellEnd}>
-                  <Text variant="caption" color="textSecondary">
-                    Senior
-                  </Text>
-                  <Text variant="action" color="textPrimary" tabular>
-                    {formatRubles(track.seniorSalaryRub)}
-                  </Text>
-                </View>
+              <View style={{ marginTop: theme.spacing[16] }}>
+                <BarChart
+                  testID="career-salary-chart"
+                  orientation="horizontal"
+                  unit=" тыс. ₽"
+                  data={salaryChartData}
+                  accessibilityLabel="Зарплатные ориентиры выпускников ГУАП по направлениям"
+                />
               </View>
             </Card>
-          ))}
-        </View>
+          </AnimatedStaggerItem>
 
-        <Card variant="goal" padding={16} testID="skill-demand-card">
-          <Text variant="title" color="textPrimary">
-            Востребованность компетенций у работодателей
-          </Text>
+          <AnimatedStaggerItem index={2} style={{ gap: theme.spacing[12] }}>
+            <Text variant="title" color="textPrimary">
+              Индикаторы спроса по отраслям
+            </Text>
 
-          <View style={{ marginTop: theme.spacing[16], gap: theme.spacing[16] }}>
-            {SKILL_DEMAND_BREAKDOWN.map((item) => (
-              <View key={item.skill} style={{ gap: theme.spacing[4] }}>
-                <ProgressBar
-                  label={item.skill}
-                  value={item.sharePercent}
-                  showValue
-                  tone={item.sharePercent >= 75 ? 'success' : 'brand'}
-                />
-                <Text variant="caption" color="textSecondary">
-                  {item.vacanciesHint}
+            {overview.topDemandTracks.map((track) => (
+              <Card
+                key={track.trackName}
+                variant="surface"
+                padding={16}
+                testID={`demand-track-${track.trackName}`}
+              >
+                <View style={[styles.trackTopRow, { gap: theme.spacing[8] }]}>
+                  <Text variant="label" color="textPrimary" style={styles.flexText}>
+                    {track.trackName}
+                  </Text>
+                  <Badge label={`+${track.yoyGrowthPercent}% в год`} tone="success" showDot />
+                </View>
+
+                <Text
+                  variant="caption"
+                  color="textSecondary"
+                  tabular
+                  style={{ marginTop: theme.spacing[4] }}
+                >
+                  Активных позиций в регионе: {track.openVacanciesCount}
                 </Text>
-              </View>
-            ))}
-          </View>
 
-          <View style={{ marginTop: theme.spacing[20] }}>
-            <Button
-              variant="primary"
-              fullWidth
-              label="Перейти к витрине стажировок ГУАП"
-              leftIcon={<Briefcase size={18} color={theme.colors.textInverse} strokeWidth={1.5} />}
-              onPress={() => nav.navigate('Vacancies')}
-              testID="career-open-vacancies-btn"
-            />
-          </View>
-        </Card>
-      </View>
+                <Divider spacing={12} />
+
+                <View style={[styles.gradesRow, { gap: theme.spacing[8] }]}>
+                  <View style={styles.gradeCell}>
+                    <Text variant="caption" color="textSecondary">
+                      Junior
+                    </Text>
+                    <Text variant="action" color="textPrimary" tabular>
+                      {formatRubles(track.juniorSalaryRub)}
+                    </Text>
+                  </View>
+                  <View style={styles.gradeCell}>
+                    <Text variant="caption" color="textSecondary">
+                      Middle
+                    </Text>
+                    <Text variant="action" color="brandBlue" tabular>
+                      {formatRubles(track.middleSalaryRub)}
+                    </Text>
+                  </View>
+                  <View style={styles.gradeCellEnd}>
+                    <Text variant="caption" color="textSecondary">
+                      Senior
+                    </Text>
+                    <Text variant="action" color="textPrimary" tabular>
+                      {formatRubles(track.seniorSalaryRub)}
+                    </Text>
+                  </View>
+                </View>
+              </Card>
+            ))}
+          </AnimatedStaggerItem>
+
+          <AnimatedStaggerItem index={3}>
+            <Card variant="goal" padding={16} testID="skill-demand-card">
+              <Text variant="title" color="textPrimary">
+                Востребованность компетенций у работодателей
+              </Text>
+
+              <View style={{ marginTop: theme.spacing[16], gap: theme.spacing[16] }}>
+                {SKILL_DEMAND_BREAKDOWN.map((item) => (
+                  <View key={item.skill} style={{ gap: theme.spacing[4] }}>
+                    <ProgressBar
+                      label={item.skill}
+                      value={item.sharePercent}
+                      showValue
+                      tone={item.sharePercent >= 75 ? 'success' : 'brand'}
+                    />
+                    <Text variant="caption" color="textSecondary">
+                      {item.vacanciesHint}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              <View style={{ marginTop: theme.spacing[20] }}>
+                <Button
+                  variant="primary"
+                  fullWidth
+                  label="Перейти к витрине стажировок ГУАП"
+                  leftIcon={
+                    <Briefcase size={18} color={theme.colors.textInverse} strokeWidth={1.5} />
+                  }
+                  onPress={() => nav.navigate('Vacancies')}
+                  testID="career-open-vacancies-btn"
+                />
+              </View>
+            </Card>
+          </AnimatedStaggerItem>
+        </ScrollView>
+      </AnimatedScreen>
     </Screen>
   );
 }

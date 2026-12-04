@@ -58,6 +58,7 @@ export interface MockDatabase {
   childLinks: ChildLink[];
   diagnostic: Diagnostic;
   diagnosticQuestions: DiagnosticQuestion[];
+  adaptiveDiagnosticQuestions: DiagnosticQuestion[];
   diagnosticAttempts: DiagnosticAttempt[];
   diagnosticResults: DiagnosticResult[];
   roadmapsByStudentId: Record<string, CareerRoadmap>;
@@ -69,6 +70,8 @@ export interface MockDatabase {
   submissions: AssignmentSubmission[];
   submissionMessages: SubmissionMessage[];
   specialties: Specialty[];
+  paidSeatsBySpecialtyId: Record<string, number>;
+  courseTargetGradesByCourseId: Record<string, '8-9' | '10-11'>;
   enrollmentRequests: EnrollmentRequest[];
   careerMarketOverview: CareerMarketOverview;
   vacancies: Vacancy[];
@@ -327,15 +330,16 @@ export function createSeedDatabase(): MockDatabase {
       birthDate: '2009-05-14',
       isMinor: true,
       educationStage: 'SCHOOL',
-      gradeOrCourse: '11 класс (Инженерный профиль)',
+      gradeOrCourse: '9 класс (аттестат 4.65)',
       city: 'Санкт-Петербург',
       region: 'Санкт-Петербург',
-      gpaOrExamScore: 256,
+      gpaOrExamScore: 4.65,
+      baseGrade: 9,
       interests: [
-        'Программная инженерия',
-        'Беспилотные авиационные системы',
-        'Искусственный интеллект',
+        'Информационные системы и программирование',
         'Кибербезопасность',
+        'Мехатроника и робототехника',
+        'Сетевое администрирование',
       ],
       onboardingCompleted: true,
       enrollmentStatus: 'CONFIRMED',
@@ -401,6 +405,139 @@ export function createSeedDatabase(): MockDatabase {
 
   const specialties: Specialty[] = [
     {
+      id: 'spec_09_02_07',
+      code: '09.02.07',
+      title: 'Информационные системы и программирование',
+      level: 'SPO',
+      organizationId: DEMO_IDS.ORG_GUAP,
+      organizationName: 'Колледж ГУАП',
+      instituteName: 'Факультет СПО — Колледж ГУАП',
+      durationYears: 4,
+      budgetPlaces: 75,
+      cutoffScoreLastYear: 4.68,
+      cutoffPaidGpa: 3.85,
+      admissionScale: 'COLLEGE_GPA',
+      baseGrades: [9, 11],
+      requiredExams: ['Конкурс аттестатов (средний балл 3.00–5.00)'],
+      keySkills: [
+        'Алгоритмы и программирование',
+        'Системное проектирование',
+        'Анализ данных и ИИ',
+        'Командная работа',
+      ],
+      averageJuniorSalaryRub: 85000,
+    },
+    {
+      id: 'spec_10_02_05',
+      code: '10.02.05',
+      title: 'Обеспечение информационной безопасности АС',
+      level: 'SPO',
+      organizationId: DEMO_IDS.ORG_GUAP,
+      organizationName: 'Колледж ГУАП',
+      instituteName: 'Факультет СПО — Колледж ГУАП',
+      durationYears: 4,
+      budgetPlaces: 50,
+      cutoffScoreLastYear: 4.62,
+      cutoffPaidGpa: 3.8,
+      admissionScale: 'COLLEGE_GPA',
+      baseGrades: [9, 11],
+      requiredExams: ['Конкурс аттестатов (средний балл 3.00–5.00)'],
+      keySkills: [
+        'Информационная безопасность',
+        'Телекоммуникации и сети',
+        'Алгоритмы и программирование',
+        'Аналитическое мышление',
+      ],
+      averageJuniorSalaryRub: 88000,
+    },
+    {
+      id: 'spec_09_02_06',
+      code: '09.02.06',
+      title: 'Сетевое и системное администрирование',
+      level: 'SPO',
+      organizationId: DEMO_IDS.ORG_GUAP,
+      organizationName: 'Колледж ГУАП',
+      instituteName: 'Факультет СПО — Колледж ГУАП',
+      durationYears: 4,
+      budgetPlaces: 50,
+      cutoffScoreLastYear: 4.54,
+      cutoffPaidGpa: 3.75,
+      admissionScale: 'COLLEGE_GPA',
+      baseGrades: [9, 11],
+      requiredExams: ['Конкурс аттестатов (средний балл 3.00–5.00)'],
+      keySkills: [
+        'Телекоммуникации и сети',
+        'Информационная безопасность',
+        'Системное проектирование',
+        'Командная работа',
+      ],
+      averageJuniorSalaryRub: 80000,
+    },
+    {
+      id: 'spec_11_02_16',
+      code: '11.02.16',
+      title: 'Монтаж, ТО и ремонт электронных приборов',
+      level: 'SPO',
+      organizationId: DEMO_IDS.ORG_GUAP,
+      organizationName: 'Колледж ГУАП',
+      instituteName: 'Факультет СПО — Колледж ГУАП',
+      durationYears: 4,
+      budgetPlaces: 50,
+      cutoffScoreLastYear: 4.38,
+      cutoffPaidGpa: 3.6,
+      admissionScale: 'COLLEGE_GPA',
+      baseGrades: [9, 11],
+      requiredExams: ['Конкурс аттестатов (средний балл 3.00–5.00)'],
+      keySkills: ['Электроника и навигация', 'Системное проектирование', 'Аналитическое мышление'],
+      averageJuniorSalaryRub: 75000,
+    },
+    {
+      id: 'spec_15_02_10',
+      code: '15.02.10',
+      title: 'Мехатроника и робототехника',
+      level: 'SPO',
+      organizationId: DEMO_IDS.ORG_GUAP,
+      organizationName: 'Колледж ГУАП',
+      instituteName: 'Факультет СПО — Колледж ГУАП',
+      durationYears: 4,
+      budgetPlaces: 40,
+      cutoffScoreLastYear: 4.48,
+      cutoffPaidGpa: 3.7,
+      admissionScale: 'COLLEGE_GPA',
+      baseGrades: [9, 11],
+      requiredExams: ['Конкурс аттестатов (средний балл 3.00–5.00)'],
+      keySkills: [
+        'Мехатроника и робототехника',
+        'Электроника и навигация',
+        'Алгоритмы и программирование',
+        'Системное проектирование',
+      ],
+      averageJuniorSalaryRub: 82000,
+    },
+    {
+      id: 'spec_27_02_07',
+      code: '27.02.07',
+      title: 'Управление качеством продукции и систем',
+      level: 'SPO',
+      organizationId: DEMO_IDS.ORG_GUAP,
+      organizationName: 'Колледж ГУАП',
+      instituteName: 'Факультет СПО — Колледж ГУАП',
+      durationYears: 3,
+      budgetPlaces: 45,
+      cutoffScoreLastYear: 4.25,
+      cutoffPaidGpa: 3.55,
+      admissionScale: 'COLLEGE_GPA',
+      baseGrades: [9, 11],
+      requiredExams: ['Конкурс аттестатов (средний балл 3.00–5.00)'],
+      keySkills: [
+        'Управление качеством',
+        'Аналитическое мышление',
+        'Командная работа',
+        'Системное проектирование',
+      ],
+      averageJuniorSalaryRub: 72000,
+    },
+    {
       id: 'spec_09_03_01',
       code: '09.03.01',
       title: 'Информатика и вычислительная техника',
@@ -411,6 +548,7 @@ export function createSeedDatabase(): MockDatabase {
       durationYears: 4,
       budgetPlaces: 145,
       cutoffScoreLastYear: 252,
+      admissionScale: 'EGE',
       requiredExams: ['Математика (профиль)', 'Информатика или Физика', 'Русский язык'],
       keySkills: [
         'Алгоритмы и программирование',
@@ -431,6 +569,7 @@ export function createSeedDatabase(): MockDatabase {
       durationYears: 4,
       budgetPlaces: 110,
       cutoffScoreLastYear: 268,
+      admissionScale: 'EGE',
       requiredExams: ['Математика (профиль)', 'Информатика', 'Русский язык'],
       keySkills: [
         'Алгоритмы и программирование',
@@ -451,6 +590,7 @@ export function createSeedDatabase(): MockDatabase {
       durationYears: 4,
       budgetPlaces: 90,
       cutoffScoreLastYear: 258,
+      admissionScale: 'EGE',
       requiredExams: ['Математика (профиль)', 'Информатика или Физика', 'Русский язык'],
       keySkills: [
         'Информационная безопасность',
@@ -471,6 +611,7 @@ export function createSeedDatabase(): MockDatabase {
       durationYears: 4,
       budgetPlaces: 85,
       cutoffScoreLastYear: 226,
+      admissionScale: 'EGE',
       requiredExams: ['Математика (профиль)', 'Физика или Информатика', 'Русский язык'],
       keySkills: [
         'Электроника и навигация',
@@ -491,6 +632,7 @@ export function createSeedDatabase(): MockDatabase {
       durationYears: 4,
       budgetPlaces: 95,
       cutoffScoreLastYear: 219,
+      admissionScale: 'EGE',
       requiredExams: ['Математика (профиль)', 'Физика или Информатика', 'Русский язык'],
       keySkills: [
         'Телекоммуникации и сети',
@@ -511,6 +653,7 @@ export function createSeedDatabase(): MockDatabase {
       durationYears: 4,
       budgetPlaces: 75,
       cutoffScoreLastYear: 234,
+      admissionScale: 'EGE',
       requiredExams: ['Математика (профиль)', 'Информатика или Физика', 'Русский язык'],
       keySkills: [
         'Электроника и навигация',
@@ -522,16 +665,33 @@ export function createSeedDatabase(): MockDatabase {
     },
   ];
 
+  const paidSeatsBySpecialtyId: Record<string, number> = {
+    spec_09_02_07: 45,
+    spec_10_02_05: 35,
+    spec_09_02_06: 30,
+    spec_11_02_16: 25,
+    spec_15_02_10: 25,
+    spec_27_02_07: 20,
+  };
+
+  const courseTargetGradesByCourseId: Record<string, '8-9' | '10-11'> = {
+    course_trial_1: '8-9',
+    course_trial_2: '8-9',
+    course_trial_3: '8-9',
+    course_trial_4: '10-11',
+    course_5_iot: '10-11',
+  };
+
   const diagnostic: Diagnostic = {
     id: DEMO_IDS.DIAGNOSTIC_MAIN,
     title: 'Комплексная инженерно-цифровая диагностика ГУАП',
     description:
-      'Оценка склонностей к разработке ПО, кибербезопасности, аэрокосмическим системам, анализу данных и командному решению инженерных кейсов.',
+      'Адаптивная оценка склонностей к программированию, кибербезопасности, сетевому администрированию, электронике, робототехнике и управлению качеством.',
     methodologySummary:
-      'Методика разработана Инженерной школой ГУАП и учитывает прикладные кейсы (CASE/SCENARIO), самооценку компетенций (SCALE) и предметные предпочтения для расчёта совпадения с направлениями подготовки.',
-    estimatedMinutes: 12,
+      'Адаптивная методика Колледжа ГУАП (от 7 до 16 вопросов из банка 20 заданий в зависимости от уверенности профиля): базовый срез CORE, динамические уточняющие вопросы CLARIFYING при близких направлениях, профильная проверка SPECIALTY_DEEP и калибровка гибких навыков.',
+    estimatedMinutes: 10,
     questionCount: 10,
-    version: '2.4.0',
+    version: '3.0.0',
   };
 
   const diagnosticQuestions: DiagnosticQuestion[] = [
@@ -540,6 +700,8 @@ export function createSeedDatabase(): MockDatabase {
       diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
       order: 1,
       type: 'SINGLE',
+      adaptiveStage: 'CORE',
+      targetDirections: ['it_dev', 'embedded', 'cyber', 'networks'],
       prompt: 'Какая задача в командном технологическом проекте привлекает вас сильнее всего?',
       skillDomain: 'Алгоритмы и программирование',
       isPublished: true,
@@ -583,6 +745,8 @@ export function createSeedDatabase(): MockDatabase {
       diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
       order: 2,
       type: 'MULTI',
+      adaptiveStage: 'CORE',
+      targetDirections: ['it_dev', 'cyber', 'embedded', 'networks'],
       prompt: 'Выберите темы, в которых вам интересно разбираться глубже (можно несколько):',
       skillDomain: 'Системное проектирование',
       isPublished: true,
@@ -623,6 +787,8 @@ export function createSeedDatabase(): MockDatabase {
       diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
       order: 3,
       type: 'SCALE',
+      adaptiveStage: 'CORE',
+      targetDirections: ['it_dev'],
       prompt:
         'Насколько уверенно вы чувствуете себя при написании кода и отладке нетривиальных алгоритмов?',
       scaleMin: 1,
@@ -637,6 +803,8 @@ export function createSeedDatabase(): MockDatabase {
       diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
       order: 4,
       type: 'CASE',
+      adaptiveStage: 'CORE',
+      targetDirections: ['embedded', 'networks', 'it_dev', 'cyber'],
       caseContext:
         'Команда студенческого КБ ГУАП готовит беспилотник для мониторинга лесных массивов. На испытаниях связь с аппаратом периодически прерывается при удалении свыше 3 км.',
       prompt: 'С какого шага вы начнёте инженерное расследование проблемы?',
@@ -674,6 +842,8 @@ export function createSeedDatabase(): MockDatabase {
       diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
       order: 5,
       type: 'SCALE',
+      adaptiveStage: 'CORE',
+      targetDirections: ['it_dev'],
       prompt:
         'Насколько вам нравится искать закономерности в таблицах, графиках и экспериментальных замерах?',
       scaleMin: 1,
@@ -688,6 +858,7 @@ export function createSeedDatabase(): MockDatabase {
       diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
       order: 6,
       type: 'SCENARIO',
+      adaptiveStage: 'SOFT_SKILL',
       caseContext:
         'За 24 часа до сдачи хакатона выясняется, что внешний API погоды изменил формат ответа, и приложение команды падает.',
       prompt: 'Как вы поведёте себя в этой ситуации?',
@@ -726,6 +897,8 @@ export function createSeedDatabase(): MockDatabase {
       diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
       order: 7,
       type: 'SINGLE',
+      adaptiveStage: 'CLARIFYING',
+      targetDirections: ['cyber', 'embedded', 'it_dev'],
       prompt: 'Какой формат лабораторного практикума даёт вам максимум мотивации?',
       skillDomain: 'Информационная безопасность',
       isPublished: true,
@@ -761,6 +934,8 @@ export function createSeedDatabase(): MockDatabase {
       diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
       order: 8,
       type: 'SCALE',
+      adaptiveStage: 'SPECIALTY_DEEP',
+      targetDirections: ['networks'],
       prompt: 'Оцените интерес к устройству компьютерных сетей, маршрутизации и радиосвязи:',
       scaleMin: 1,
       scaleMax: 5,
@@ -774,6 +949,8 @@ export function createSeedDatabase(): MockDatabase {
       diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
       order: 9,
       type: 'CASE',
+      adaptiveStage: 'CLARIFYING',
+      targetDirections: ['it_dev', 'cyber'],
       caseContext:
         'Университет запускает сервис рекомендаций факультативов для первокурсников на основе их интересов и успеваемости.',
       prompt: 'На чём вы сделаете главный инженерный акцент?',
@@ -811,6 +988,7 @@ export function createSeedDatabase(): MockDatabase {
       diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
       order: 10,
       type: 'SCALE',
+      adaptiveStage: 'SOFT_SKILL',
       prompt:
         'Насколько вам комфортно сравнивать альтернативные решения по критериям и защищать свой выбор цифрами?',
       scaleMin: 1,
@@ -818,6 +996,649 @@ export function createSeedDatabase(): MockDatabase {
       scaleMinLabel: 'Решаю интуитивно',
       scaleMaxLabel: 'Всегда опираюсь на критерии и расчёты',
       skillDomain: 'Аналитическое мышление',
+      isPublished: true,
+    },
+  ];
+
+  // Full 20-question adaptive diagnostic bank (5 CORE + 6 CLARIFYING + 6 SPECIALTY_DEEP + 3 SOFT_SKILL)
+  const adaptiveDiagnosticQuestions: DiagnosticQuestion[] = [
+    // ==================== CORE (5 broad orientation questions) ====================
+    {
+      id: 'adq_1',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 1,
+      type: 'SINGLE',
+      adaptiveStage: 'CORE',
+      targetDirections: ['it_dev', 'cyber', 'networks', 'embedded', 'robotics', 'quality'],
+      prompt: 'Какая задача в командном технологическом проекте привлекает вас сильнее всего?',
+      skillDomain: 'Алгоритмы и программирование',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_1_opt_1',
+          label: 'Разработка архитектуры приложений, веб-сервисов и алгоритмов обработки данных',
+          weightMap: {
+            'Алгоритмы и программирование': 35,
+            'Системное проектирование': 15,
+          },
+        },
+        {
+          id: 'adq_1_opt_2',
+          label: 'Аудит защищённости систем, поиск уязвимостей и защита данных от атак',
+          weightMap: {
+            'Информационная безопасность': 35,
+          },
+        },
+        {
+          id: 'adq_1_opt_3',
+          label: 'Настройка серверов, локальных сетей, маршрутизаторов и отказоустойчивой связи',
+          weightMap: {
+            'Телекоммуникации и сети': 35,
+          },
+        },
+        {
+          id: 'adq_1_opt_4',
+          label: 'Сборка электронных плат, настройка датчиков, приводов и робототехнических узлов',
+          weightMap: {
+            'Электроника и навигация': 25,
+            'Мехатроника и робототехника': 25,
+          },
+        },
+        {
+          id: 'adq_1_opt_5',
+          label: 'Проверка соответствия стандартам, контроль качества и оптимизация процессов',
+          weightMap: {
+            'Управление качеством': 35,
+            'Аналитическое мышление': 15,
+          },
+        },
+      ],
+    },
+    {
+      id: 'adq_2',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 2,
+      type: 'SINGLE',
+      adaptiveStage: 'CORE',
+      targetDirections: ['it_dev', 'cyber', 'networks', 'embedded', 'robotics', 'quality'],
+      prompt: 'Какой формат лабораторного практикума в колледже даёт вам максимум интереса?',
+      skillDomain: 'Системное проектирование',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_2_opt_1',
+          label: 'Написание кода, работа с базами данных и запуск собственного приложения',
+          weightMap: {
+            'Алгоритмы и программирование': 35,
+          },
+        },
+        {
+          id: 'adq_2_opt_2',
+          label: 'Киберполигон CTF: расследование инцидента и закрытие уязвимости патчем',
+          weightMap: {
+            'Информационная безопасность': 35,
+          },
+        },
+        {
+          id: 'adq_2_opt_3',
+          label: 'Коммутация сетевой стойки, настройка VLAN, VPN и мониторинга трафика',
+          weightMap: {
+            'Телекоммуникации и сети': 35,
+          },
+        },
+        {
+          id: 'adq_2_opt_4',
+          label: 'Паяльная станция, осциллограф, диагностика и ремонт электронных модулей',
+          weightMap: {
+            'Электроника и навигация': 35,
+          },
+        },
+        {
+          id: 'adq_2_opt_5',
+          label: 'Сборка и программирование манипуляторов, приводов и автономных роботов',
+          weightMap: {
+            'Мехатроника и робототехника': 35,
+          },
+        },
+        {
+          id: 'adq_2_opt_6',
+          label: 'Измерительные стенды, аудит качества изделий и анализ причин брака',
+          weightMap: {
+            'Управление качеством': 35,
+          },
+        },
+      ],
+    },
+    {
+      id: 'adq_3',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 3,
+      type: 'MULTI',
+      adaptiveStage: 'CORE',
+      targetDirections: ['it_dev', 'cyber', 'networks', 'embedded', 'robotics', 'quality'],
+      prompt:
+        'Какие рабочие инструменты вам хочется освоить на профессиональном уровне (выберите 1–2)?',
+      skillDomain: 'Алгоритмы и программирование',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_3_opt_1',
+          label: 'Языки программирования (Python, TypeScript, C#), Git и SQL',
+          weightMap: {
+            'Алгоритмы и программирование': 30,
+          },
+        },
+        {
+          id: 'adq_3_opt_2',
+          label: 'Сканеры уязвимостей, SIEM-системы и средства криптозащиты',
+          weightMap: {
+            'Информационная безопасность': 30,
+          },
+        },
+        {
+          id: 'adq_3_opt_3',
+          label: 'Linux-серверы, маршрутизаторы, DNS/DHCP и системы виртуализации',
+          weightMap: {
+            'Телекоммуникации и сети': 30,
+          },
+        },
+        {
+          id: 'adq_3_opt_4',
+          label: 'Мультиметры, осциллографы, микроконтроллеры и схемы питания',
+          weightMap: {
+            'Электроника и навигация': 30,
+          },
+        },
+        {
+          id: 'adq_3_opt_5',
+          label: 'ПЛК-контроллеры, сервоприводы, 3D-кинематика и промышленные роботы',
+          weightMap: {
+            'Мехатроника и робототехника': 30,
+          },
+        },
+        {
+          id: 'adq_3_opt_6',
+          label: 'Стандарты ГОСТ/ISO, карты контроля качества и статистический анализ дефектов',
+          weightMap: {
+            'Управление качеством': 30,
+          },
+        },
+      ],
+    },
+    {
+      id: 'adq_4',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 4,
+      type: 'CASE',
+      adaptiveStage: 'CORE',
+      targetDirections: ['it_dev', 'cyber', 'networks', 'embedded', 'robotics', 'quality'],
+      caseContext:
+        'На учебном производстве Колледжа ГУАП умный сортировочный стенд начал пропускать часть деталей и отправлять неполные отчёты на сервер.',
+      prompt: 'Какую роль в устранении сбоя вы выберете в первую очередь?',
+      skillDomain: 'Системное проектирование',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_4_opt_1',
+          label: 'Отлажу программу обработки событий и исправлю логику сохранения отчётов в БД',
+          weightMap: {
+            'Алгоритмы и программирование': 35,
+          },
+        },
+        {
+          id: 'adq_4_opt_2',
+          label: 'Проверю журнал доступа и защищённость канала передачи данных на подмену пакетов',
+          weightMap: {
+            'Информационная безопасность': 35,
+          },
+        },
+        {
+          id: 'adq_4_opt_3',
+          label: 'Продиагностирую сетевое подключение, потери пакетов и настройки шлюза',
+          weightMap: {
+            'Телекоммуникации и сети': 35,
+          },
+        },
+        {
+          id: 'adq_4_opt_4',
+          label: 'Прозвоню датчики на плате и проверю питание электронных модулей стенда',
+          weightMap: {
+            'Электроника и навигация': 35,
+          },
+        },
+        {
+          id: 'adq_4_opt_5',
+          label: 'Откалибрую привод манипулятора и синхронизирую механику сортировки',
+          weightMap: {
+            'Мехатроника и робототехника': 35,
+          },
+        },
+        {
+          id: 'adq_4_opt_6',
+          label:
+            'Составлю карту дефектов, проанализирую процент брака и обновлю регламент проверки',
+          weightMap: {
+            'Управление качеством': 35,
+          },
+        },
+      ],
+    },
+    {
+      id: 'adq_5',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 5,
+      type: 'SINGLE',
+      adaptiveStage: 'CORE',
+      targetDirections: ['it_dev', 'cyber', 'networks', 'embedded', 'robotics', 'quality'],
+      prompt: 'Какой результат вашей работы через 3 года принесёт вам наибольшее удовлетворение?',
+      skillDomain: 'Аналитическое мышление',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_5_opt_1',
+          label:
+            'Запущенный цифровой сервис или мобильное приложение, которым пользуются тысячи людей',
+          weightMap: {
+            'Алгоритмы и программирование': 35,
+          },
+        },
+        {
+          id: 'adq_5_opt_2',
+          label: 'Отражённая кибератака и надёжно защищённая инфраструктура предприятия',
+          weightMap: {
+            'Информационная безопасность': 35,
+          },
+        },
+        {
+          id: 'adq_5_opt_3',
+          label: 'Бесперебойная корпоративная сеть и серверный кластер с аптаймом 99.99%',
+          weightMap: {
+            'Телекоммуникации и сети': 35,
+          },
+        },
+        {
+          id: 'adq_5_opt_4',
+          label: 'Собранный и отремонтированный своими руками высокоточный электронный прибор',
+          weightMap: {
+            'Электроника и навигация': 35,
+          },
+        },
+        {
+          id: 'adq_5_opt_5',
+          label: 'Автоматизированная роботизированная ячейка, точно выполняющая сложный цикл',
+          weightMap: {
+            'Мехатроника и робототехника': 35,
+          },
+        },
+        {
+          id: 'adq_5_opt_6',
+          label:
+            'Снижение доли производственного брака в два раза благодаря выстроенной системе качества',
+          weightMap: {
+            'Управление качеством': 35,
+          },
+        },
+      ],
+    },
+
+    // ==================== CLARIFYING (6 cross-direction discriminator questions) ====================
+    {
+      id: 'adq_6',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 6,
+      type: 'CASE',
+      adaptiveStage: 'CLARIFYING',
+      targetDirections: ['it_dev', 'cyber'],
+      caseContext:
+        'Команда запускает личный кабинет абитуриента. До релиза осталось два дня, и нужно закрыть две критичные задачи.',
+      prompt: 'Что вам ближе: создавать новую функциональность или проверять систему на взлом?',
+      skillDomain: 'Алгоритмы и программирование',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_6_opt_1',
+          label: 'Спроектировать удобный интерфейс, написать API и ускорить загрузку страниц',
+          weightMap: {
+            'Алгоритмы и программирование': 40,
+            'Системное проектирование': 15,
+          },
+        },
+        {
+          id: 'adq_6_opt_2',
+          label:
+            'Провести пентест, проверить SQL-инъекции, токены и политики разграничения доступа',
+          weightMap: {
+            'Информационная безопасность': 40,
+            'Аналитическое мышление': 15,
+          },
+        },
+      ],
+    },
+    {
+      id: 'adq_7',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 7,
+      type: 'CASE',
+      adaptiveStage: 'CLARIFYING',
+      targetDirections: ['cyber', 'networks'],
+      caseContext:
+        'В компьютерном классе колледжа зафиксирован резкий скачок трафика и замедление доступа к учебному порталу.',
+      prompt: 'С какого аспекта вам интереснее работать в такой ситуации?',
+      skillDomain: 'Информационная безопасность',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_7_opt_1',
+          label:
+            'Найти источник атаки, проанализировать вредоносную активность и настроить правила защиты',
+          weightMap: {
+            'Информационная безопасность': 40,
+          },
+        },
+        {
+          id: 'adq_7_opt_2',
+          label:
+            'Перенастроить маршрутизацию, балансировку нагрузки и пропускную способность коммутаторов',
+          weightMap: {
+            'Телекоммуникации и сети': 40,
+          },
+        },
+      ],
+    },
+    {
+      id: 'adq_8',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 8,
+      type: 'SINGLE',
+      adaptiveStage: 'CLARIFYING',
+      targetDirections: ['it_dev', 'networks'],
+      prompt: 'Если выбирать ежедневную практику, какой формат задач заряжает вас больше?',
+      skillDomain: 'Телекоммуникации и сети',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_8_opt_1',
+          label: 'Писать код, проектировать структуры данных и выпускать новые версии программ',
+          weightMap: {
+            'Алгоритмы и программирование': 40,
+          },
+        },
+        {
+          id: 'adq_8_opt_2',
+          label:
+            'Разворачивать серверы, настраивать сети, резервное копирование и мониторинг сервисов',
+          weightMap: {
+            'Телекоммуникации и сети': 40,
+          },
+        },
+      ],
+    },
+    {
+      id: 'adq_9',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 9,
+      type: 'CASE',
+      adaptiveStage: 'CLARIFYING',
+      targetDirections: ['embedded', 'robotics'],
+      caseContext:
+        'В мастерской собирают мобильную платформу для инспекции помещений. Нужно довести прототип до стабильной работы.',
+      prompt: 'Какую часть работы вы заберёте себе без колебаний?',
+      skillDomain: 'Электроника и навигация',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_9_opt_1',
+          label: 'Разводку и пайку печатной платы, подбор компонентов и диагностику цепей питания',
+          weightMap: {
+            'Электроника и навигация': 40,
+          },
+        },
+        {
+          id: 'adq_9_opt_2',
+          label:
+            'Механику движения, кинематику приводов и алгоритм автономного объезда препятствий',
+          weightMap: {
+            'Мехатроника и робототехника': 40,
+          },
+        },
+      ],
+    },
+    {
+      id: 'adq_10',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 10,
+      type: 'SINGLE',
+      adaptiveStage: 'CLARIFYING',
+      targetDirections: ['embedded', 'networks'],
+      prompt: 'Что для вас интереснее при работе с техническим оборудованием?',
+      skillDomain: 'Электроника и навигация',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_10_opt_1',
+          label: 'Разбираться в элементной базе, схемах, сигналах и ремонтировать электронные узлы',
+          weightMap: {
+            'Электроника и навигация': 40,
+          },
+        },
+        {
+          id: 'adq_10_opt_2',
+          label:
+            'Объединять устройства в защищённые сети, настраивать протоколы передачи и серверы',
+          weightMap: {
+            'Телекоммуникации и сети': 40,
+          },
+        },
+      ],
+    },
+    {
+      id: 'adq_11',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 11,
+      type: 'CASE',
+      adaptiveStage: 'CLARIFYING',
+      targetDirections: ['quality', 'it_dev', 'robotics'],
+      caseContext:
+        'Партия электронных контроллеров готовится к передаче заказчику. Обнаружены расхождения в показаниях на 4% устройств.',
+      prompt: 'Какой подход вам ближе по духу?',
+      skillDomain: 'Управление качеством',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_11_opt_1',
+          label:
+            'Провести аудит технологической цепочки, оформить методику контроля и исключить причину брака',
+          weightMap: {
+            'Управление качеством': 40,
+            'Аналитическое мышление': 15,
+          },
+        },
+        {
+          id: 'adq_11_opt_2',
+          label:
+            'Написать программу автоматической калибровки и тестирования прошивки контроллеров',
+          weightMap: {
+            'Алгоритмы и программирование': 35,
+          },
+        },
+        {
+          id: 'adq_11_opt_3',
+          label: 'Перенастроить роботизированный сборочный стенд и датчики позиционирования',
+          weightMap: {
+            'Мехатроника и робототехника': 35,
+          },
+        },
+      ],
+    },
+
+    // ==================== SPECIALTY_DEEP (6 deep specialty confirmation questions) ====================
+    {
+      id: 'adq_12',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 12,
+      type: 'SCALE',
+      adaptiveStage: 'SPECIALTY_DEEP',
+      targetDirections: ['it_dev'],
+      prompt:
+        'Насколько вам интересно ежедневно писать код, проектировать базы данных и доводить программные продукты до релиза?',
+      scaleMin: 1,
+      scaleMax: 5,
+      scaleMinLabel: 'Скорее не моё',
+      scaleMaxLabel: 'Точно хочу развиваться в программировании',
+      skillDomain: 'Алгоритмы и программирование',
+      isPublished: true,
+    },
+    {
+      id: 'adq_13',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 13,
+      type: 'SCALE',
+      adaptiveStage: 'SPECIALTY_DEEP',
+      targetDirections: ['cyber'],
+      prompt:
+        'Насколько вам близка работа с расследованием киберинцидентов, шифрованием и защитой автоматизированных систем?',
+      scaleMin: 1,
+      scaleMax: 5,
+      scaleMinLabel: 'Мало интересно',
+      scaleMaxLabel: 'Хочу стать специалистом по инфобезопасности',
+      skillDomain: 'Информационная безопасность',
+      isPublished: true,
+    },
+    {
+      id: 'adq_14',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 14,
+      type: 'SCALE',
+      adaptiveStage: 'SPECIALTY_DEEP',
+      targetDirections: ['networks'],
+      prompt:
+        'Насколько вам нравится настраивать операционные системы, сетевую маршрутизацию и поддерживать работу серверов?',
+      scaleMin: 1,
+      scaleMax: 5,
+      scaleMinLabel: 'Предпочитаю другие задачи',
+      scaleMaxLabel: 'Хочу администрировать сети и инфраструктуру',
+      skillDomain: 'Телекоммуникации и сети',
+      isPublished: true,
+    },
+    {
+      id: 'adq_15',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 15,
+      type: 'SCALE',
+      adaptiveStage: 'SPECIALTY_DEEP',
+      targetDirections: ['embedded'],
+      prompt:
+        'Насколько вас увлекает работа руками с электронными схемами, пайкой, измерительными приборами и ремонтом техники?',
+      scaleMin: 1,
+      scaleMax: 5,
+      scaleMinLabel: 'Редко сталкивался',
+      scaleMaxLabel: 'Обожаю электронику и приборостроение',
+      skillDomain: 'Электроника и навигация',
+      isPublished: true,
+    },
+    {
+      id: 'adq_16',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 16,
+      type: 'SCALE',
+      adaptiveStage: 'SPECIALTY_DEEP',
+      targetDirections: ['robotics'],
+      prompt:
+        'Насколько вам интересно объединять механику, датчики и контроллеры для создания умных роботов и станков?',
+      scaleMin: 1,
+      scaleMax: 5,
+      scaleMinLabel: 'Не планирую заниматься этим',
+      scaleMaxLabel: 'Мечтаю проектировать мехатронные системы',
+      skillDomain: 'Мехатроника и робототехника',
+      isPublished: true,
+    },
+    {
+      id: 'adq_17',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 17,
+      type: 'SCALE',
+      adaptiveStage: 'SPECIALTY_DEEP',
+      targetDirections: ['quality'],
+      prompt:
+        'Насколько вам комфортно работать со стандартами качества, проверять точность измерений и выстраивать порядок в процессах?',
+      scaleMin: 1,
+      scaleMax: 5,
+      scaleMinLabel: 'Скучно работать со стандартами',
+      scaleMaxLabel: 'Люблю системность, точность и контроль качества',
+      skillDomain: 'Управление качеством',
+      isPublished: true,
+    },
+
+    // ==================== SOFT_SKILL (3 soft-skill calibration questions) ====================
+    {
+      id: 'adq_18',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 18,
+      type: 'SCENARIO',
+      adaptiveStage: 'SOFT_SKILL',
+      prompt:
+        'Как вы действуете, если за сутки до защиты учебного проекта ключевой модуль перестал работать?',
+      caseContext:
+        'Ваша команда готовит итоговую презентацию на конкурсе Колледжа ГУАП, и на финальном прогоне обнаруживается критическая ошибка.',
+      skillDomain: 'Командная работа',
+      isPublished: true,
+      options: [
+        {
+          id: 'adq_18_opt_1',
+          label:
+            'Быстро соберу команду на 10 минут, разделим поиск причины и подготовим резервный сценарий показа',
+          weightMap: {
+            'Командная работа': 35,
+            'Аналитическое мышление': 20,
+          },
+        },
+        {
+          id: 'adq_18_opt_2',
+          label:
+            'Системно проверю логи, локализую ошибку и предложу минимальное надёжное исправление',
+          weightMap: {
+            'Аналитическое мышление': 35,
+            'Командная работа': 15,
+          },
+        },
+        {
+          id: 'adq_18_opt_3',
+          label: 'Постараюсь молча переписать всё самостоятельно ночью без обсуждения с группой',
+          weightMap: {
+            'Командная работа': 10,
+            'Аналитическое мышление': 15,
+          },
+        },
+      ],
+    },
+    {
+      id: 'adq_19',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 19,
+      type: 'SCALE',
+      adaptiveStage: 'SOFT_SKILL',
+      prompt:
+        'Насколько вам комфортно сравнивать альтернативные технические решения по критериям и аргументировать свой выбор цифрами?',
+      scaleMin: 1,
+      scaleMax: 5,
+      scaleMinLabel: 'Обычно решаю интуитивно',
+      scaleMaxLabel: 'Всегда опираюсь на факты, критерии и расчёты',
+      skillDomain: 'Аналитическое мышление',
+      isPublished: true,
+    },
+    {
+      id: 'adq_20',
+      diagnosticId: DEMO_IDS.DIAGNOSTIC_MAIN,
+      order: 20,
+      type: 'SCALE',
+      adaptiveStage: 'SOFT_SKILL',
+      prompt:
+        'Насколько уверенно вы распределяете роли в команде и договариваетесь при разных точках зрения?',
+      scaleMin: 1,
+      scaleMax: 5,
+      scaleMinLabel: 'Предпочитаю работать в одиночку',
+      scaleMaxLabel: 'Легко организую командную работу',
+      skillDomain: 'Командная работа',
       isPublished: true,
     },
   ];
@@ -940,13 +1761,13 @@ export function createSeedDatabase(): MockDatabase {
     {
       id: 'course_trial_1',
       organizationId: DEMO_IDS.ORG_GUAP,
-      organizationName: 'Инженерная школа ГУАП',
-      title: 'Профпроба: Проектирование REST API и микросервисов на TypeScript',
+      organizationName: 'Колледж СПО ГУАП',
+      title: 'Онлайн-профпроба: Веб-сервисы и Python-бот для школы',
       shortDescription:
-        'Создайте отказоустойчивый сервис расписания рейсов и защитите архитектуру перед преподавателем Института № 4.',
+        'Соберите прототип учебного сервиса и Python-бота, проверьте сценарии работы и получите обратную связь от преподавателя Колледжа ГУАП.',
       level: 'SCHOOL',
       durationHours: 6,
-      specialtyIds: ['spec_09_03_04', 'spec_09_03_01'],
+      specialtyIds: ['spec_09_02_07'],
       skillTags: ['Алгоритмы и программирование', 'Системное проектирование'],
       status: 'PUBLISHED',
       lessonsCount: 3,
@@ -955,15 +1776,15 @@ export function createSeedDatabase(): MockDatabase {
     },
     {
       id: 'course_trial_2',
-      organizationId: DEMO_IDS.ORG_GEOSCAN,
-      organizationName: 'АО «Геоскан» × ГУАП',
-      title: 'Профпроба: Алгоритмы автономной навигации БПЛА',
+      organizationId: DEMO_IDS.ORG_GUAP,
+      organizationName: 'Колледж СПО ГУАП',
+      title: 'Онлайн-профпроба: Робототехника и схема управления БПЛА',
       shortDescription:
-        'Рассчитайте маршрут облёта территории по телеметрии и протестируйте фильтр координат бортового модуля.',
+        'Спроектируйте схему датчиков и маршрут облёта территории, чтобы примерить профессию специалиста по мехатронике и робототехнике.',
       level: 'SCHOOL',
       durationHours: 5,
-      specialtyIds: ['spec_24_03_02', 'spec_27_03_04'],
-      skillTags: ['Электроника и навигация', 'Системное проектирование'],
+      specialtyIds: ['spec_15_02_10', 'spec_11_02_16'],
+      skillTags: ['Электроника и навигация', 'Мехатроника и робототехника'],
       status: 'PUBLISHED',
       lessonsCount: 3,
       hasCertificate: true,
@@ -972,13 +1793,13 @@ export function createSeedDatabase(): MockDatabase {
     {
       id: 'course_trial_3',
       organizationId: DEMO_IDS.ORG_GUAP,
-      organizationName: 'Институт кибербезопасности ГУАП',
-      title: 'Профпроба: Расследование инцидента в защищённой сети (SOC)',
+      organizationName: 'Колледж СПО ГУАП',
+      title: 'Онлайн-профпроба: Аудит защищённости школьной сети',
       shortDescription:
-        'Проанализируйте дампы сетевого трафика, выявите вектор атаки и составьте регламент реагирования.',
-      level: 'SPO',
+        'Разберите учебный инцидент безопасности, найдите уязвимости в конфигурации и подготовьте краткий отчёт киберзащитника.',
+      level: 'SCHOOL',
       durationHours: 4,
-      specialtyIds: ['spec_10_03_01', 'spec_11_03_02'],
+      specialtyIds: ['spec_10_02_05', 'spec_09_02_06'],
       skillTags: ['Информационная безопасность', 'Телекоммуникации и сети'],
       status: 'PUBLISHED',
       lessonsCount: 3,
@@ -988,13 +1809,13 @@ export function createSeedDatabase(): MockDatabase {
     {
       id: 'course_trial_4',
       organizationId: DEMO_IDS.ORG_GUAP,
-      organizationName: 'Лаборатория ИИ ГУАП',
-      title: 'Профпроба: Прикладной анализ данных телеметрии спутника',
+      organizationName: 'Колледж СПО ГУАП',
+      title: 'Онлайн-профпроба: Анализ данных и контроль качества систем',
       shortDescription:
-        'Очистите поток данных орбитальных датчиков от выбросов и обучите модель детекции аномалий.',
+        'Изучите показатели работы цифрового сервиса, найдите отклонения и предложите план повышения качества.',
       level: 'SCHOOL',
       durationHours: 5,
-      specialtyIds: ['spec_09_03_01', 'spec_27_03_04'],
+      specialtyIds: ['spec_27_02_07', 'spec_09_02_07'],
       skillTags: ['Анализ данных и ИИ', 'Аналитическое мышление'],
       status: 'PUBLISHED',
       lessonsCount: 3,
@@ -1004,15 +1825,15 @@ export function createSeedDatabase(): MockDatabase {
     {
       id: 'course_5_iot',
       organizationId: DEMO_IDS.ORG_GUAP,
-      organizationName: 'Институт радиотехники и связи ГУАП',
-      title: 'Киберфизические IoT-системы и протокол MQTT',
+      organizationName: 'Колледж СПО ГУАП',
+      title: 'Онлайн-профпроба: Умный класс и настройка сетевых узлов',
       shortDescription:
-        'Новый практикум по сбору данных с промышленных контроллеров и настройке брокера сообщений.',
-      level: 'VO',
-      durationHours: 8,
-      specialtyIds: ['spec_11_03_02', 'spec_27_03_04'],
+        'Черновик практической пробы по сборке сетевой схемы, диагностике датчиков и контролю передачи данных.',
+      level: 'SCHOOL',
+      durationHours: 6,
+      specialtyIds: ['spec_09_02_06', 'spec_11_02_16'],
       skillTags: ['Телекоммуникации и сети', 'Электроника и навигация'],
-      status: 'REVIEW',
+      status: 'DRAFT',
       lessonsCount: 3,
       hasCertificate: true,
       updatedAt: '2026-02-14T12:00:00.000Z',
@@ -1380,7 +2201,7 @@ export function createSeedDatabase(): MockDatabase {
       attemptNumber: 1,
       textAnswer:
         'POST /api/v1/lab-slots/book принимает { standId, startIso, endIso, idempotencyKey }. При пересечении интервалов в БД возвращается 409 Conflict с кодом SLOT_ALREADY_BOOKED.',
-      attachmentUrls: ['https://navigator.guap.ru/uploads/darya-api-contract.pdf'],
+      attachmentUrls: ['https://navigator.guap.ru/uploads/darya-cyber-audit-report.pdf'],
       status: 'MANUAL_PENDING',
       rubricScores: [],
       submittedAt: '2026-02-15T14:20:00.000Z',
@@ -1391,8 +2212,11 @@ export function createSeedDatabase(): MockDatabase {
       studentId: DEMO_IDS.STUDENT_ARTEM,
       studentName: 'Артём Соколов',
       attemptNumber: 1,
-      textAnswer: 'Автотест выполнен на 100 баллов.',
-      attachmentUrls: [],
+      textAnswer: 'Практическая работа и автотест по профпробе выполнены на 100 баллов.',
+      attachmentUrls: [
+        'https://navigator.guap.ru/uploads/artem-python-bot-trial.zip',
+        'https://navigator.guap.ru/uploads/maxim-robotics-scheme.pdf',
+      ],
       status: 'ACCEPTED',
       totalScore: 100,
       rubricScores: [
@@ -1415,7 +2239,7 @@ export function createSeedDatabase(): MockDatabase {
       senderId: DEMO_IDS.STUDENT_DARYA,
       senderName: 'Дарья Морозова',
       senderRole: 'STUDENT',
-      body: 'Здравствуйте! Добавила схему обработки идемпотентного ключа в PDF-вложении.',
+      body: 'Здравствуйте! Прикрепила отчёт по практическому заданию профпробы в PDF-вложении.',
       createdAt: '2026-02-15T14:22:00.000Z',
     },
     {
@@ -1424,7 +2248,7 @@ export function createSeedDatabase(): MockDatabase {
       senderId: DEMO_IDS.ORG_REVIEWER,
       senderName: 'Дмитрий Игоревич Громов',
       senderRole: 'TEACHER_REVIEWER',
-      body: 'Принято в работу, проверю контракт сегодня до конца дня.',
+      body: 'Принято в работу, проверю отчёт сегодня до конца дня.',
       createdAt: '2026-02-15T15:05:00.000Z',
     },
   ];
@@ -1837,30 +2661,30 @@ export function createSeedDatabase(): MockDatabase {
       id: 'grp_1',
       organizationId: DEMO_IDS.ORG_GUAP,
       curatorId: DEMO_IDS.ORG_CURATOR,
-      name: 'ИШ-11А • Инженерный класс ГУАП (Лицей № 366)',
-      inviteCode: 'ISH366A',
-      studentCount: 26,
-      averageProgressPercent: 68,
+      name: 'ГБОУ СОШ № 321 · 9А',
+      inviteCode: 'SCH321A',
+      studentCount: 24,
+      averageProgressPercent: 72,
       createdAt: '2025-09-05T09:00:00.000Z',
     },
     {
       id: 'grp_2',
       organizationId: DEMO_IDS.ORG_GUAP,
       curatorId: DEMO_IDS.ORG_CURATOR,
-      name: 'КБ-10 • Профильная группа кибербезопасности',
-      inviteCode: 'CYBER10',
-      studentCount: 22,
-      averageProgressPercent: 54,
+      name: 'Лицей № 369 · 9Б',
+      inviteCode: 'LIC369B',
+      studentCount: 21,
+      averageProgressPercent: 64,
       createdAt: '2025-09-10T10:00:00.000Z',
     },
     {
       id: 'grp_3',
       organizationId: DEMO_IDS.ORG_GUAP,
       curatorId: DEMO_IDS.ORG_CURATOR,
-      name: 'СПО-204 • Резерв поступления из колледжей',
-      inviteCode: 'GUAPSPO',
-      studentCount: 19,
-      averageProgressPercent: 61,
+      name: 'Инженерный класс ГУАП · 8–9 кл.',
+      inviteCode: 'GUAP89',
+      studentCount: 18,
+      averageProgressPercent: 69,
       createdAt: '2025-10-01T11:00:00.000Z',
     },
   ];
@@ -1871,13 +2695,14 @@ export function createSeedDatabase(): MockDatabase {
       studentId: DEMO_IDS.STUDENT_ARTEM,
       studentName: 'Артём Соколов',
       organizationId: DEMO_IDS.ORG_GUAP,
-      specialtyId: 'spec_09_03_04',
-      specialtyCode: '09.03.04',
-      specialtyTitle: 'Программная инженерия',
-      examScore: 274,
+      specialtyId: 'spec_09_02_07',
+      specialtyCode: '09.02.07',
+      specialtyTitle: 'Информационные системы и программирование',
+      examScore: 4.65,
       status: 'CONFIRMED',
-      documentUrl: 'https://navigator.guap.ru/uploads/artem-olymp-diploma.pdf',
-      reviewerComment: 'Подтверждено участие в профильной олимпиаде и целевой учёт абитуриента.',
+      documentUrl: 'https://navigator.guap.ru/uploads/artem-attestat-9.pdf',
+      reviewerComment:
+        'Подтверждён средний балл аттестата и завершение онлайн-профпробы Колледжа ГУАП.',
       submittedAt: '2026-02-13T10:00:00.000Z',
       decidedAt: '2026-02-14T11:00:00.000Z',
     },
@@ -1886,12 +2711,12 @@ export function createSeedDatabase(): MockDatabase {
       studentId: DEMO_IDS.STUDENT_DARYA,
       studentName: 'Дарья Морозова',
       organizationId: DEMO_IDS.ORG_GUAP,
-      specialtyId: 'spec_10_03_01',
-      specialtyCode: '10.03.01',
-      specialtyTitle: 'Информационная безопасность',
-      examScore: 259,
+      specialtyId: 'spec_10_02_05',
+      specialtyCode: '10.02.05',
+      specialtyTitle: 'Обеспечение информационной безопасности АС',
+      examScore: 4.58,
       status: 'PENDING',
-      documentUrl: 'https://navigator.guap.ru/uploads/darya-spo-transcript.pdf',
+      documentUrl: 'https://navigator.guap.ru/uploads/darya-attestat-9.pdf',
       submittedAt: '2026-02-15T12:30:00.000Z',
     },
   ];
@@ -2135,6 +2960,7 @@ export function createSeedDatabase(): MockDatabase {
     childLinks,
     diagnostic,
     diagnosticQuestions,
+    adaptiveDiagnosticQuestions,
     diagnosticAttempts: [],
     diagnosticResults,
     roadmapsByStudentId,
@@ -2146,6 +2972,8 @@ export function createSeedDatabase(): MockDatabase {
     submissions,
     submissionMessages,
     specialties,
+    paidSeatsBySpecialtyId,
+    courseTargetGradesByCourseId,
     enrollmentRequests,
     careerMarketOverview,
     vacancies,

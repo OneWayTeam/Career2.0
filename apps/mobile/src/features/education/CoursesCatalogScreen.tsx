@@ -3,18 +3,20 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { Award, BookOpen, Clock } from 'lucide-react-native';
 import type { EducationStage, ProfessionalTrial } from '@career-nav/shared-types';
 import {
+  AnimatedScreen,
+  AnimatedStaggerItem,
   AppHeader,
   Badge,
   Card,
   EmptyState,
   FilterChips,
+  HERO_IMAGES,
   HeroBanner,
   HubSwitcher,
   ProgressBar,
   Screen,
   SearchInput,
   Text,
-  TrialsArt,
 } from '@/components/ui';
 import { repositories } from '@/services/api';
 import { useTheme } from '@/theme';
@@ -42,8 +44,8 @@ type CategoryFilter =
 const LEVEL_OPTIONS: ReadonlyArray<{ value: LevelFilter; label: string }> = [
   { value: 'ALL', label: 'Все уровни' },
   { value: 'SCHOOL', label: '8–11 класс' },
-  { value: 'SPO', label: 'СПО' },
-  { value: 'VO', label: 'Бакалавриат' },
+  { value: 'SPO', label: 'Колледж СПО' },
+  { value: 'VO', label: 'Продвинутый' },
 ];
 
 const CATEGORY_OPTIONS: ReadonlyArray<{ value: CategoryFilter; label: string }> = [
@@ -85,26 +87,17 @@ export function CoursesCatalogScreen({
   return (
     <Screen testID="courses-catalog-screen">
       <AppHeader
-        title="Каталог курсов ГУАП"
-        subtitle="Образовательные модули и практикумы"
-        onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined}
+        title="Онлайн-профпробы"
+        subtitle="Интерактивные онлайн-профпробы Колледжа ГУАП для школьников 8–11 классов"
+        showLogo
       />
 
-      <View
-        style={{
-          paddingVertical: theme.spacing[8],
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: theme.colors.border,
-        }}
-      >
-        <HubSwitcher
-          items={EDUCATION_HUB_ITEMS}
-          activeKey="Courses"
-          onSelect={handleHubSelect}
-          contentContainerStyle={{ paddingHorizontal: theme.spacing[20] }}
-          testID="courses-hub-switcher"
-        />
-      </View>
+      <HubSwitcher
+        items={EDUCATION_HUB_ITEMS}
+        activeKey="Trials"
+        onSelect={handleHubSelect}
+        testID="courses-hub-switcher"
+      />
 
       <AsyncBoundary resource={resource} skeletonRows={4} testID="courses-catalog">
         {(courses) => (
@@ -195,153 +188,161 @@ function CoursesCatalogBody({
   };
 
   return (
-    <FlatList
-      testID="courses-flatlist"
-      data={filteredCourses}
-      keyExtractor={(item) => item.id}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={{
-        paddingHorizontal: horizontalPadding,
-        paddingTop: theme.spacing[16],
-        paddingBottom: theme.spacing[40],
-        gap: theme.spacing[16],
-      }}
-      ListHeaderComponent={
-        <View style={{ gap: theme.spacing[12], marginBottom: theme.spacing[4] }}>
-          <HeroBanner
-            tone="indigo"
-            eyebrow="Образовательная экосистема"
-            badge={
-              enrolledSummary.count > 0
-                ? `Активно: ${enrolledSummary.count}`
-                : `${courses.length} курсов`
-            }
-            title="Модули и практикумы ГУАП"
-            subtitle="Инженерная подготовка для школьников, студентов СПО и абитуриентов"
-            artwork={<TrialsArt width={102} height={86} />}
-            testID="courses-hero-banner"
+    <AnimatedScreen style={{ flex: 1 }}>
+      <FlatList
+        testID="courses-flatlist"
+        data={filteredCourses}
+        keyExtractor={(item) => item.id}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: horizontalPadding,
+          paddingTop: theme.spacing[16],
+          paddingBottom: 112,
+          gap: theme.spacing[16],
+        }}
+        ListHeaderComponent={
+          <View style={{ gap: theme.spacing[12], marginBottom: theme.spacing[4] }}>
+            <AnimatedStaggerItem index={0}>
+              <HeroBanner
+                tone="indigo"
+                backgroundImage={HERO_IMAGES.trials}
+                eyebrow="Колледж ГУАП · 8–11 классы"
+                badge={
+                  enrolledSummary.count > 0
+                    ? `Активно: ${enrolledSummary.count}`
+                    : `${courses.length} программ`
+                }
+                title="Онлайн-профпробы"
+                subtitle="Интерактивные онлайн-профпробы Колледжа ГУАП для школьников 8–11 классов"
+                testID="courses-hero-banner"
+              />
+            </AnimatedStaggerItem>
+
+            <AnimatedStaggerItem index={1} style={{ gap: theme.spacing[12] }}>
+              {enrolledSummary.count > 0 ? (
+                <Card variant="subtle" padding={16} testID="enrolled-summary-card">
+                  <View style={{ gap: theme.spacing[8] }}>
+                    <View style={styles.rowBetween}>
+                      <Text variant="label" color="textPrimary">
+                        Моё обучение в ГУАП
+                      </Text>
+                      <Text variant="caption" color="textSecondary" tabular>
+                        Активных программ: {enrolledSummary.count}
+                      </Text>
+                    </View>
+                    <ProgressBar
+                      testID="courses-overall-progress"
+                      label="Средний прогресс по выбранным программам"
+                      value={enrolledSummary.averageProgress}
+                      showValue
+                    />
+                  </View>
+                </Card>
+              ) : null}
+
+              <SearchInput
+                testID="courses-search-input"
+                value={searchQuery}
+                onChangeText={onSearchChange}
+                placeholder="Поиск онлайн-профпробы или навыка"
+              />
+
+              <FilterChips
+                testID="courses-level-chips"
+                options={LEVEL_OPTIONS}
+                selected={[levelFilter]}
+                onToggle={(val) => onLevelChange(val === levelFilter ? 'ALL' : val)}
+              />
+
+              <FilterChips
+                testID="courses-category-chips"
+                options={CATEGORY_OPTIONS}
+                selected={[categoryFilter]}
+                onToggle={(val) => onCategoryChange(val === categoryFilter ? 'ALL' : val)}
+              />
+            </AnimatedStaggerItem>
+          </View>
+        }
+        ListEmptyComponent={
+          <EmptyState
+            testID="courses-empty-state"
+            title="Онлайн-профпробы не найдены"
+            description="Измените параметры поиска или сбросьте фильтры уровня и направления"
+            actionLabel="Сбросить фильтры"
+            onAction={resetFilters}
           />
+        }
+        renderItem={({ item, index }) => {
+          const statusMeta = getTrialStatusMeta(item.studentStatus);
+          const isEnrolled =
+            item.studentStatus === 'IN_PROGRESS' || item.studentStatus === 'COMPLETED';
 
-          {enrolledSummary.count > 0 ? (
-            <Card variant="subtle" padding={16} testID="enrolled-summary-card">
-              <View style={{ gap: theme.spacing[8] }}>
-                <View style={styles.rowBetween}>
-                  <Text variant="label" color="textPrimary">
-                    Моё обучение в ГУАП
-                  </Text>
-                  <Text variant="caption" color="textSecondary" tabular>
-                    Активных курсов: {enrolledSummary.count}
-                  </Text>
-                </View>
-                <ProgressBar
-                  testID="courses-overall-progress"
-                  label="Средний прогресс по выбранным курсам"
-                  value={enrolledSummary.averageProgress}
-                  showValue
-                />
-              </View>
-            </Card>
-          ) : null}
+          return (
+            <AnimatedStaggerItem index={index + 2}>
+              <Card
+                testID={`course-card-${item.id}`}
+                padding={16}
+                onPress={() => onOpenCourse(item.id)}
+                accessibilityLabel={item.title}
+              >
+                <View style={{ gap: theme.spacing[12] }}>
+                  <View style={[styles.rowBetween, { gap: theme.spacing[8] }]}>
+                    <Badge tone="brand" label={getEducationStageLabel(item.level)} />
+                    <Badge tone={statusMeta.tone} showDot label={statusMeta.label} />
+                  </View>
 
-          <SearchInput
-            testID="courses-search-input"
-            value={searchQuery}
-            onChangeText={onSearchChange}
-            placeholder="Поиск курса по названию или навыку"
-          />
-
-          <FilterChips
-            testID="courses-level-chips"
-            options={LEVEL_OPTIONS}
-            selected={[levelFilter]}
-            onToggle={(val) => onLevelChange(val === levelFilter ? 'ALL' : val)}
-          />
-
-          <FilterChips
-            testID="courses-category-chips"
-            options={CATEGORY_OPTIONS}
-            selected={[categoryFilter]}
-            onToggle={(val) => onCategoryChange(val === categoryFilter ? 'ALL' : val)}
-          />
-        </View>
-      }
-      ListEmptyComponent={
-        <EmptyState
-          testID="courses-empty-state"
-          title="Курсы по запросу не найдены"
-          description="Измените параметры поиска или сбросьте фильтры уровня и направления"
-          actionLabel="Сбросить фильтры"
-          onAction={resetFilters}
-        />
-      }
-      renderItem={({ item }) => {
-        const statusMeta = getTrialStatusMeta(item.studentStatus);
-        const isEnrolled =
-          item.studentStatus === 'IN_PROGRESS' || item.studentStatus === 'COMPLETED';
-
-        return (
-          <Card
-            testID={`course-card-${item.id}`}
-            padding={16}
-            onPress={() => onOpenCourse(item.id)}
-            accessibilityLabel={item.title}
-          >
-            <View style={{ gap: theme.spacing[12] }}>
-              <View style={[styles.rowBetween, { gap: theme.spacing[8] }]}>
-                <Badge tone="brand" label={getEducationStageLabel(item.level)} />
-                <Badge tone={statusMeta.tone} showDot label={statusMeta.label} />
-              </View>
-
-              <View style={{ gap: theme.spacing[4] }}>
-                <Text variant="caption" color="textSecondary">
-                  {item.organizationName}
-                </Text>
-                <Text variant="title" color="textPrimary">
-                  {item.title}
-                </Text>
-                <Text variant="bodySmall" color="textSecondary" numberOfLines={2}>
-                  {item.shortDescription}
-                </Text>
-              </View>
-
-              <View style={[styles.metaRow, { gap: theme.spacing[16] }]}>
-                <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <BookOpen size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
-                  <Text variant="caption" color="textSecondary" tabular>
-                    {item.lessonsCount} модулей
-                  </Text>
-                </View>
-                <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                  <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
-                  <Text variant="caption" color="textSecondary" tabular>
-                    {item.durationHours} ч
-                  </Text>
-                </View>
-                {item.hasCertificate ? (
-                  <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
-                    <Award size={16} color={theme.colors.brandBlue} strokeWidth={1.5} />
-                    <Text variant="caption" color="brandBlue">
-                      Сертификат ГУАП
+                  <View style={{ gap: theme.spacing[4] }}>
+                    <Text variant="caption" color="textSecondary">
+                      {item.organizationName}
+                    </Text>
+                    <Text variant="title" color="textPrimary">
+                      {item.title}
+                    </Text>
+                    <Text variant="bodySmall" color="textSecondary" numberOfLines={2}>
+                      {item.shortDescription}
                     </Text>
                   </View>
-                ) : null}
-              </View>
 
-              {isEnrolled ? (
-                <ProgressBar
-                  testID={`course-progress-${item.id}`}
-                  label="Освоено материала"
-                  value={item.progressPercent}
-                  showValue
-                  height={6}
-                />
-              ) : null}
-            </View>
-          </Card>
-        );
-      }}
-    />
+                  <View style={[styles.metaRow, { gap: theme.spacing[16] }]}>
+                    <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                      <BookOpen size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                      <Text variant="caption" color="textSecondary" tabular>
+                        {item.lessonsCount} модулей
+                      </Text>
+                    </View>
+                    <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                      <Clock size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                      <Text variant="caption" color="textSecondary" tabular>
+                        {item.durationHours} ч
+                      </Text>
+                    </View>
+                    {item.hasCertificate ? (
+                      <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                        <Award size={16} color={theme.colors.brandBlue} strokeWidth={1.5} />
+                        <Text variant="caption" color="brandBlue">
+                          Сертификат ГУАП
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  {isEnrolled ? (
+                    <ProgressBar
+                      testID={`course-progress-${item.id}`}
+                      label="Освоено материала"
+                      value={item.progressPercent}
+                      showValue
+                      height={6}
+                    />
+                  ) : null}
+                </View>
+              </Card>
+            </AnimatedStaggerItem>
+          );
+        }}
+      />
+    </AnimatedScreen>
   );
 }
 

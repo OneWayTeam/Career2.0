@@ -98,9 +98,9 @@ export function getEducationStageLabel(stage: EducationStage): string {
     case 'SCHOOL':
       return '8–11 класс';
     case 'SPO':
-      return 'СПО';
+      return 'Колледж СПО';
     case 'VO':
-      return 'Бакалавриат';
+      return 'Программа ГУАП';
   }
 }
 
