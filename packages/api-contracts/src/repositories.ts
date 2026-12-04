@@ -1,0 +1,261 @@
+import type {
+  AccessCode,
+  Achievement,
+  AdmissionCalculation,
+  AiChatMessage,
+  AiChatThread,
+  AppNotification,
+  Assignment,
+  AssignmentSubmission,
+  AuditLogEntry,
+  CareerMarketOverview,
+  CareerRoadmap,
+  ChildLink,
+  ChildVisibilityScope,
+  Consent,
+  Course,
+  Diagnostic,
+  DiagnosticAttempt,
+  DiagnosticQuestion,
+  DiagnosticResult,
+  EducationStage,
+  EnrollmentRequest,
+  LegalDocument,
+  Lesson,
+  NotificationChannelPreferences,
+  Organization,
+  OrganizationVerificationStatus,
+  OrgMember,
+  OrgSubRole,
+  ProfessionalTrial,
+  Session,
+  SkillProfile,
+  Specialty,
+  SpecialtyLevel,
+  SpecialtyMatch,
+  StudentGroup,
+  StudentProfile,
+  SubmissionMessage,
+  Vacancy,
+  VacancyEmploymentType,
+  VacancyFormat,
+} from '@career-nav/shared-types';
+import type {
+  AdmissionCalculatorInput,
+  AiPromptInput,
+  AssignmentSubmissionInput,
+  LoginInput,
+  OnboardingInput,
+  OperatorLoginInput,
+  OrganizationRegisterInput,
+  OrgReviewInput,
+  ParentRegisterInput,
+  ProfileUpdateInput,
+  StudentRegisterInput,
+} from '@career-nav/shared-validation';
+import type { PaginatedResult, PaginationParams } from './common';
+
+export interface AuthRepository {
+  login(input: LoginInput): Promise<Session>;
+  operatorLogin(input: OperatorLoginInput): Promise<Session>;
+  registerStudent(input: StudentRegisterInput): Promise<Session>;
+  registerParent(input: ParentRegisterInput): Promise<Session>;
+  registerOrganization(input: OrganizationRegisterInput): Promise<Session>;
+  refreshSession(refreshToken: string): Promise<Session>;
+  requestPasswordReset(email: string): Promise<{ sent: boolean }>;
+  verifyEmail(token: string): Promise<{ verified: boolean }>;
+  logout(): Promise<void>;
+}
+
+export interface StudentRepository {
+  getProfile(): Promise<StudentProfile>;
+  completeOnboarding(input: OnboardingInput): Promise<StudentProfile>;
+  updateProfile(input: ProfileUpdateInput): Promise<StudentProfile>;
+  getRoadmap(): Promise<CareerRoadmap>;
+  getAchievements(): Promise<Achievement[]>;
+  generateParentAccessCode(scope: ChildVisibilityScope): Promise<AccessCode>;
+  revokeParentAccessCode(code: string): Promise<void>;
+  listConsents(): Promise<Consent[]>;
+  signConsent(consentId: string): Promise<Consent>;
+}
+
+export interface DiagnosticsRepository {
+  getActiveDiagnostic(): Promise<{
+    diagnostic: Diagnostic;
+    questions: DiagnosticQuestion[];
+  }>;
+  getCurrentAttempt(): Promise<DiagnosticAttempt | null>;
+  startAttempt(diagnosticId: string): Promise<DiagnosticAttempt>;
+  saveAttemptProgress(attempt: DiagnosticAttempt): Promise<DiagnosticAttempt>;
+  submitAttempt(attemptId: string): Promise<DiagnosticResult>;
+  getLatestResult(): Promise<DiagnosticResult | null>;
+}
+
+export interface TrialsFilterParams extends PaginationParams {
+  level?: EducationStage;
+  organizationId?: string;
+  skillTag?: string;
+  onlyRecommended?: boolean;
+}
+
+export interface EducationRepository {
+  listTrials(params: TrialsFilterParams): Promise<PaginatedResult<ProfessionalTrial>>;
+  getTrialDetail(trialId: string): Promise<{
+    trial: ProfessionalTrial;
+    lessons: Lesson[];
+  }>;
+  completeLesson(trialId: string, lessonId: string): Promise<Lesson>;
+  getAssignment(assignmentId: string): Promise<Assignment>;
+  submitAutoTest(
+    assignmentId: string,
+    answers: Record<string, string[]>,
+  ): Promise<AssignmentSubmission>;
+  submitAssignment(
+    assignmentId: string,
+    input: AssignmentSubmissionInput,
+  ): Promise<AssignmentSubmission>;
+  appealAiResult(submissionId: string, reason: string): Promise<AssignmentSubmission>;
+  getSubmissionMessages(submissionId: string): Promise<SubmissionMessage[]>;
+  sendSubmissionMessage(submissionId: string, body: string): Promise<SubmissionMessage>;
+}
+
+export interface SpecialtiesFilterParams extends PaginationParams {
+  level?: SpecialtyLevel;
+  organizationId?: string;
+  maxCutoffScore?: number;
+}
+
+export interface VacanciesFilterParams extends PaginationParams {
+  city?: string;
+  format?: VacancyFormat;
+  employmentType?: VacancyEmploymentType;
+  onlySaved?: boolean;
+}
+
+export interface CareerRepository {
+  listSpecialties(params: SpecialtiesFilterParams): Promise<PaginatedResult<SpecialtyMatch>>;
+  getSpecialtyDetail(specialtyId: string): Promise<Specialty>;
+  calculateAdmission(input: AdmissionCalculatorInput): Promise<AdmissionCalculation>;
+  submitEnrollmentRequest(input: {
+    organizationId: string;
+    specialtyId: string;
+    examScore: number;
+    documentUrl?: string;
+  }): Promise<EnrollmentRequest>;
+  getEnrollmentStatus(): Promise<EnrollmentRequest | null>;
+  getCareerMarketOverview(): Promise<CareerMarketOverview>;
+  listVacancies(params: VacanciesFilterParams): Promise<PaginatedResult<Vacancy>>;
+  toggleSaveVacancy(vacancyId: string): Promise<Vacancy>;
+}
+
+export interface ParentRepository {
+  listChildren(): Promise<ChildLink[]>;
+  linkChildByCode(childAccessCode: string): Promise<ChildLink>;
+  getChildReport(childId: string): Promise<{
+    profile: StudentProfile;
+    skillProfile: SkillProfile | null;
+    roadmap: CareerRoadmap;
+  }>;
+  listChildTrials(
+    childId: string,
+    params: PaginationParams,
+  ): Promise<PaginatedResult<ProfessionalTrial>>;
+  listConsents(): Promise<Consent[]>;
+  signConsent(consentId: string): Promise<Consent>;
+  withdrawConsent(consentId: string, reason: string): Promise<Consent>;
+}
+
+export interface OrgDashboardMetrics {
+  organization: Organization;
+  activeStaffCount: number;
+  publishedCoursesCount: number;
+  pendingReviewsCount: number;
+  pendingEnrollmentsCount: number;
+  activeStudentsCount: number;
+}
+
+export interface OrganizationRepository {
+  getDashboard(): Promise<OrgDashboardMetrics>;
+  listStaff(params: PaginationParams): Promise<PaginatedResult<OrgMember>>;
+  updateStaffRoles(memberId: string, subRoles: OrgSubRole[]): Promise<OrgMember>;
+  createInviteLink(subRoles: OrgSubRole[]): Promise<{ inviteUrl: string; expiresAt: string }>;
+  listCourses(params: PaginationParams): Promise<PaginatedResult<Course>>;
+  upsertCourse(course: Partial<Course> & { title: string }): Promise<Course>;
+  publishCourse(courseId: string): Promise<Course>;
+  listReviewQueue(params: PaginationParams): Promise<PaginatedResult<AssignmentSubmission>>;
+  submitReviewDecision(input: OrgReviewInput): Promise<AssignmentSubmission>;
+  listGroups(params: PaginationParams): Promise<PaginatedResult<StudentGroup>>;
+  regenerateGroupInviteCode(groupId: string): Promise<StudentGroup>;
+  listEnrollmentRequests(params: PaginationParams): Promise<PaginatedResult<EnrollmentRequest>>;
+  decideEnrollmentRequest(
+    requestId: string,
+    decision: 'CONFIRMED' | 'REJECTED',
+    comment?: string,
+  ): Promise<EnrollmentRequest>;
+  updateSpecialtyCutoff(specialtyId: string, cutoffScoreLastYear: number): Promise<Specialty>;
+}
+
+export interface PlatformDashboardMetrics {
+  totalUsers: number;
+  activeStudentsCount: number;
+  verifiedOrganizationsCount: number;
+  pendingOrganizationsCount: number;
+  aiRequestsLast24h: number;
+  avgAiLatencyMs: number;
+}
+
+export interface AdminRepository {
+  getPlatformDashboard(): Promise<PlatformDashboardMetrics>;
+  listOrganizations(
+    params: PaginationParams & { status?: OrganizationVerificationStatus },
+  ): Promise<PaginatedResult<Organization>>;
+  decideOrganizationVerification(
+    organizationId: string,
+    decision: 'APPROVED' | 'REJECTED',
+    reason?: string,
+  ): Promise<Organization>;
+  listDiagnosticQuestions(params: PaginationParams): Promise<PaginatedResult<DiagnosticQuestion>>;
+  upsertDiagnosticQuestion(
+    question: Partial<DiagnosticQuestion> & { prompt: string },
+  ): Promise<DiagnosticQuestion>;
+  listLegalDocuments(): Promise<LegalDocument[]>;
+  publishLegalVersion(
+    doc: Pick<LegalDocument, 'type' | 'version' | 'title' | 'contentMarkdown'>,
+  ): Promise<LegalDocument>;
+  listConsentRegistry(params: PaginationParams): Promise<PaginatedResult<Consent>>;
+  listAuditLogs(params: PaginationParams): Promise<PaginatedResult<AuditLogEntry>>;
+}
+
+export interface NotificationsRepository {
+  listNotifications(params: PaginationParams): Promise<PaginatedResult<AppNotification>>;
+  markAsRead(notificationId: string): Promise<AppNotification>;
+  markAllAsRead(): Promise<void>;
+  getChannelPreferences(): Promise<NotificationChannelPreferences>;
+  updateChannelPreferences(
+    prefs: NotificationChannelPreferences,
+  ): Promise<NotificationChannelPreferences>;
+  registerDeviceToken(token: string, platform: 'ios' | 'android'): Promise<void>;
+}
+
+export interface AiAssistantRepository {
+  listThreads(): Promise<AiChatThread[]>;
+  getThreadMessages(threadId: string): Promise<AiChatMessage[]>;
+  sendMessage(input: AiPromptInput): Promise<{
+    thread: AiChatThread;
+    userMessage: AiChatMessage;
+    assistantMessage: AiChatMessage;
+  }>;
+}
+
+export interface Repositories {
+  auth: AuthRepository;
+  student: StudentRepository;
+  diagnostics: DiagnosticsRepository;
+  education: EducationRepository;
+  career: CareerRepository;
+  parent: ParentRepository;
+  organization: OrganizationRepository;
+  admin: AdminRepository;
+  notifications: NotificationsRepository;
+  aiAssistant: AiAssistantRepository;
+}
