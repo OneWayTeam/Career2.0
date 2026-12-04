@@ -1,19 +1,37 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  FlatList,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ImageSourcePropType,
+} from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import {
   ArrowDown,
   ArrowUp,
   BookOpen,
+  ChevronUp,
   Clock,
   Eye,
+  FileText,
+  Image as ImageIcon,
+  Link2,
+  Paperclip,
   Pencil,
   Plus,
   Trash2,
+  Upload,
+  Video,
+  X,
 } from 'lucide-react-native';
 import type {
   AssignmentCheckMode,
   Course,
   CourseStatus,
+  LessonAttachment,
   LessonType,
   RubricCriterion,
 } from '@career-nav/shared-types';
@@ -26,6 +44,7 @@ import {
   Card,
   EmptyState,
   FilterChips,
+  HERO_IMAGES,
   IconButton,
   Input,
   Screen,
@@ -61,7 +80,12 @@ interface LessonDraftState {
   id?: string;
   title: string;
   type: LessonType;
-  durationMinutes: number;
+  durationMinutes: string;
+  description: string;
+  theoryMarkdown: string;
+  videoUrl: string;
+  imageUrls: string[];
+  attachments: LessonAttachment[];
 }
 
 interface AssignmentDraftState {
@@ -110,6 +134,76 @@ const LESSON_TYPE_OPTIONS: FilterChipOption<LessonType>[] = [
   { value: 'VIDEO', label: 'Видео' },
 ];
 
+const ATTACHMENT_KIND_OPTIONS: FilterChipOption<LessonAttachment['kind']>[] = [
+  { value: 'FILE', label: 'Файл' },
+  { value: 'LINK', label: 'Ссылка' },
+  { value: 'IMAGE', label: 'Схема' },
+];
+
+const MARKDOWN_SNIPPETS = [
+  { id: 'heading', label: '+ Заголовок', snippet: '## Новый раздел\n' },
+  { id: 'list', label: '+ Список', snippet: '- Пункт 1\n- Пункт 2\n' },
+  { id: 'code', label: '+ Блок кода', snippet: '```\n// Пример кода или команды\n```\n' },
+  {
+    id: 'tip',
+    label: '+ Важный совет',
+    snippet: '> Важно: проверьте схему и контрольные значения перед сдачей.\n',
+  },
+] as const;
+
+const GUAP_LAB_IMAGE_PRESETS = [
+  { id: 'campus', label: 'Кампус ГУАП', uri: 'asset://guap-campus', source: HERO_IMAGES.campus },
+  { id: 'college', label: 'Колледж СПО', uri: 'asset://guap-college', source: HERO_IMAGES.college },
+  {
+    id: 'trials',
+    label: 'Лаборатория профпроб',
+    uri: 'asset://guap-trials',
+    source: HERO_IMAGES.trials,
+  },
+  {
+    id: 'diagnostics',
+    label: 'Инженерный стенд',
+    uri: 'asset://guap-diagnostics',
+    source: HERO_IMAGES.diagnostics,
+  },
+] as const;
+
+function resolveLessonImageSource(uri: string): ImageSourcePropType {
+  const preset = GUAP_LAB_IMAGE_PRESETS.find((item) => item.uri === uri);
+  if (preset) {
+    return preset.source;
+  }
+  return { uri };
+}
+
+function getLessonTypeMeta(type: LessonType): { label: string; tone: BadgeTone } {
+  switch (type) {
+    case 'THEORY':
+      return { label: 'Теория', tone: 'brand' };
+    case 'ASSIGNMENT':
+      return { label: 'Практика', tone: 'info' };
+    case 'VIDEO':
+      return { label: 'Видео', tone: 'warning' };
+    case 'CHECKLIST':
+      return { label: 'Чек-лист', tone: 'neutral' };
+  }
+}
+
+function buildLessonExcerpt(lesson: LessonDraftState): string {
+  const desc = lesson.description.trim();
+  if (desc) {
+    return desc;
+  }
+  const firstBodyLine = lesson.theoryMarkdown
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => line.length > 0 && !line.startsWith('#') && !line.startsWith('```'));
+  if (firstBodyLine) {
+    return firstBodyLine.replace(/^[-*>]\s*/, '');
+  }
+  return 'Нажмите «Редактировать», чтобы добавить описание, текст, фото и материалы урока.';
+}
+
 const CHECK_MODE_OPTIONS: FilterChipOption<AssignmentCheckMode>[] = [
   { value: 'AUTO_TEST', label: 'AUTO' },
   { value: 'AI_RUBRIC', label: 'AI_RUBRIC' },
@@ -144,13 +238,24 @@ function makeDefaultLessons(): LessonDraftState[] {
       localId: 'draft_les_1',
       title: 'Знакомство с профессией и задачей',
       type: 'THEORY',
-      durationMinutes: 20,
+      durationMinutes: '20',
+      description: 'Разберём роль специалиста, инструменты и итоговый результат профпробы.',
+      theoryMarkdown:
+        '# Знакомство с профессией и задачей\nИзучите вводные материалы и подготовьте рабочее место.',
+      videoUrl: '',
+      imageUrls: [],
+      attachments: [],
     },
     {
       localId: 'draft_les_2',
       title: 'Практический разбор кейса',
       type: 'ASSIGNMENT',
-      durationMinutes: 35,
+      durationMinutes: '35',
+      description: 'Выполните пошаговое инженерное задание и проверьте решение по критериям.',
+      theoryMarkdown: '',
+      videoUrl: '',
+      imageUrls: [],
+      attachments: [],
     },
   ];
 }
@@ -204,6 +309,11 @@ export function OrgCoursesScreen(): React.ReactElement {
   const [deliveryFormat, setDeliveryFormat] = useState<CourseDeliveryFormat>('ONLINE');
   const [durationHoursInput, setDurationHoursInput] = useState<string>('4');
   const [lessonDrafts, setLessonDrafts] = useState<LessonDraftState[]>(makeDefaultLessons);
+  const [expandedLessonLocalId, setExpandedLessonLocalId] = useState<string | null>(null);
+  const [imageUrlDraft, setImageUrlDraft] = useState<string>('');
+  const [attachmentNameDraft, setAttachmentNameDraft] = useState<string>('');
+  const [attachmentUrlDraft, setAttachmentUrlDraft] = useState<string>('');
+  const [attachmentKindDraft, setAttachmentKindDraft] = useState<LessonAttachment['kind']>('FILE');
   const [assignmentDrafts, setAssignmentDrafts] =
     useState<AssignmentDraftState[]>(makeDefaultAssignments);
   const [savingEditor, setSavingEditor] = useState<boolean>(false);
@@ -267,6 +377,13 @@ export function OrgCoursesScreen(): React.ReactElement {
     });
   }, [courses, searchQuery, statusFilter]);
 
+  const resetLessonSubInputs = useCallback(() => {
+    setImageUrlDraft('');
+    setAttachmentNameDraft('');
+    setAttachmentUrlDraft('');
+    setAttachmentKindDraft('FILE');
+  }, []);
+
   const handleOpenCreateEditor = useCallback(() => {
     setEditingCourseId(undefined);
     setEditingStatus('DRAFT');
@@ -277,73 +394,110 @@ export function OrgCoursesScreen(): React.ReactElement {
     setDeliveryFormat('ONLINE');
     setDurationHoursInput('4');
     setLessonDrafts(makeDefaultLessons());
+    setExpandedLessonLocalId(null);
+    resetLessonSubInputs();
     setAssignmentDrafts(makeDefaultAssignments());
     setEditorOpen(true);
-  }, []);
+  }, [resetLessonSubInputs]);
 
-  const handleOpenEditEditor = useCallback((course: Course) => {
-    const bundle = getCourseEditorBundle(course.id);
-    setEditingCourseId(course.id);
-    setEditingStatus(course.status);
-    setTitleInput(course.title);
-    setDescriptionInput(course.shortDescription);
-    const matchingSpo = course.specialtyIds.find((id) =>
-      SPO_GUAP_SPECIALTIES.some((spec) => spec.id === id),
-    );
-    setSpecialtyId(matchingSpo ?? 'spec_09_02_07');
-    setTargetGrades(bundle?.targetGrades ?? '8-9');
-    setDeliveryFormat(bundle?.deliveryFormat ?? 'ONLINE');
-    setDurationHoursInput(String(course.durationHours));
-
-    if (bundle && bundle.lessons.length > 0) {
-      setLessonDrafts(
-        bundle.lessons.map((lesson, idx) => ({
-          localId: lesson.id || `les_${idx}`,
-          id: lesson.id,
-          title: lesson.title,
-          type: lesson.type === 'CHECKLIST' ? 'THEORY' : lesson.type,
-          durationMinutes: lesson.durationMinutes,
-        })),
+  const handleOpenEditEditor = useCallback(
+    (course: Course) => {
+      const bundle = getCourseEditorBundle(course.id);
+      setEditingCourseId(course.id);
+      setEditingStatus(course.status);
+      setTitleInput(course.title);
+      setDescriptionInput(course.shortDescription);
+      const matchingSpo = course.specialtyIds.find((id) =>
+        SPO_GUAP_SPECIALTIES.some((spec) => spec.id === id),
       );
-    } else {
-      setLessonDrafts(makeDefaultLessons());
-    }
+      setSpecialtyId(matchingSpo ?? 'spec_09_02_07');
+      setTargetGrades(bundle?.targetGrades ?? '8-9');
+      setDeliveryFormat(bundle?.deliveryFormat ?? 'ONLINE');
+      setDurationHoursInput(String(course.durationHours));
 
-    if (bundle && bundle.assignments.length > 0) {
-      setAssignmentDrafts(
-        bundle.assignments.map((asgn, idx) => ({
-          localId: asgn.id || `asgn_${idx}`,
-          id: asgn.id,
-          title: asgn.title,
-          instructions: asgn.instructions,
-          checkMode: asgn.checkMode,
-          passingScore: String(asgn.passingScore),
-          rubric: asgn.rubric.map((r) => ({
-            id: r.id,
-            title: r.title,
-            description: r.description,
-            maxScore: String(r.maxScore),
+      if (bundle && bundle.lessons.length > 0) {
+        setLessonDrafts(
+          bundle.lessons.map((lesson, idx) => ({
+            localId: lesson.id || `les_${idx}`,
+            id: lesson.id,
+            title: lesson.title,
+            type: lesson.type === 'CHECKLIST' ? 'THEORY' : lesson.type,
+            durationMinutes: String(lesson.durationMinutes),
+            description: lesson.description ?? '',
+            theoryMarkdown: lesson.theoryMarkdown ?? '',
+            videoUrl: lesson.videoUrl ?? '',
+            imageUrls: lesson.imageUrls ? [...lesson.imageUrls] : [],
+            attachments: lesson.attachments ? lesson.attachments.map((att) => ({ ...att })) : [],
           })),
-        })),
-      );
-    } else {
-      setAssignmentDrafts(makeDefaultAssignments());
-    }
+        );
+      } else {
+        setLessonDrafts(makeDefaultLessons());
+      }
+      setExpandedLessonLocalId(null);
+      resetLessonSubInputs();
 
-    setEditorOpen(true);
-  }, []);
+      if (bundle && bundle.assignments.length > 0) {
+        setAssignmentDrafts(
+          bundle.assignments.map((asgn, idx) => ({
+            localId: asgn.id || `asgn_${idx}`,
+            id: asgn.id,
+            title: asgn.title,
+            instructions: asgn.instructions,
+            checkMode: asgn.checkMode,
+            passingScore: String(asgn.passingScore),
+            rubric: asgn.rubric.map((r) => ({
+              id: r.id,
+              title: r.title,
+              description: r.description,
+              maxScore: String(r.maxScore),
+            })),
+          })),
+        );
+      } else {
+        setAssignmentDrafts(makeDefaultAssignments());
+      }
+
+      setEditorOpen(true);
+    },
+    [resetLessonSubInputs],
+  );
+
+  const handleToggleLessonEditor = useCallback(
+    (localId: string) => {
+      setExpandedLessonLocalId((prev) => (prev === localId ? null : localId));
+      resetLessonSubInputs();
+    },
+    [resetLessonSubInputs],
+  );
+
+  const updateLessonByLocalId = useCallback(
+    (localId: string, updater: (lesson: LessonDraftState) => LessonDraftState) => {
+      setLessonDrafts((prev) =>
+        prev.map((item) => (item.localId === localId ? updater(item) : item)),
+      );
+    },
+    [],
+  );
 
   const handleAddLesson = useCallback(() => {
+    const newLocalId = `les_new_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     setLessonDrafts((prev) => [
       ...prev,
       {
-        localId: `les_new_${Date.now()}_${prev.length}`,
+        localId: newLocalId,
         title: `Урок ${prev.length + 1}`,
         type: 'THEORY',
-        durationMinutes: 20,
+        durationMinutes: '20',
+        description: '',
+        theoryMarkdown: '',
+        videoUrl: '',
+        imageUrls: [],
+        attachments: [],
       },
     ]);
-  }, []);
+    setExpandedLessonLocalId(newLocalId);
+    resetLessonSubInputs();
+  }, [resetLessonSubInputs]);
 
   const handleMoveLesson = useCallback((index: number, direction: -1 | 1) => {
     setLessonDrafts((prev) => {
@@ -364,8 +518,150 @@ export function OrgCoursesScreen(): React.ReactElement {
   }, []);
 
   const handleDeleteLesson = useCallback((index: number) => {
-    setLessonDrafts((prev) => prev.filter((_, idx) => idx !== index));
+    setLessonDrafts((prev) => {
+      const target = prev[index];
+      if (target) {
+        setExpandedLessonLocalId((expanded) => (expanded === target.localId ? null : expanded));
+      }
+      return prev.filter((_, idx) => idx !== index);
+    });
   }, []);
+
+  const handleInsertMarkdownSnippet = useCallback(
+    (localId: string, snippet: string) => {
+      updateLessonByLocalId(localId, (lesson) => {
+        const current = lesson.theoryMarkdown;
+        const prefix = current.trim().length === 0 ? '' : current.endsWith('\n') ? '\n' : '\n\n';
+        return {
+          ...lesson,
+          theoryMarkdown: `${current}${prefix}${snippet}`,
+        };
+      });
+    },
+    [updateLessonByLocalId],
+  );
+
+  const handlePickImageFromGallery = useCallback(
+    async (localId: string) => {
+      try {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          toast.showToast({
+            message:
+              'Нет доступа к галерее. Выберите фото ГУАП или вставьте ссылку на изображение.',
+            tone: 'warning',
+          });
+          return;
+        }
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.85,
+          allowsMultipleSelection: false,
+        });
+        if (result.canceled || !result.assets || result.assets.length === 0) {
+          return;
+        }
+        const pickedUri = result.assets[0]?.uri?.trim();
+        if (!pickedUri) {
+          return;
+        }
+        updateLessonByLocalId(localId, (lesson) => ({
+          ...lesson,
+          imageUrls: lesson.imageUrls.includes(pickedUri)
+            ? lesson.imageUrls
+            : [...lesson.imageUrls, pickedUri],
+        }));
+        toast.showToast({
+          message: 'Фотография прикреплена к уроку',
+          tone: 'success',
+        });
+      } catch {
+        toast.showToast({
+          message: 'Галерея недоступна. Добавьте фото лабораторий ГУАП или укажите URL.',
+          tone: 'warning',
+        });
+      }
+    },
+    [toast, updateLessonByLocalId],
+  );
+
+  const handleAddPresetImage = useCallback(
+    (localId: string, uri: string) => {
+      updateLessonByLocalId(localId, (lesson) => ({
+        ...lesson,
+        imageUrls: lesson.imageUrls.includes(uri) ? lesson.imageUrls : [...lesson.imageUrls, uri],
+      }));
+    },
+    [updateLessonByLocalId],
+  );
+
+  const handleAddManualImageUrl = useCallback(
+    (localId: string) => {
+      const cleaned = imageUrlDraft.trim();
+      if (!cleaned) {
+        toast.showToast({
+          message: 'Введите URL изображения для добавления',
+          tone: 'warning',
+        });
+        return;
+      }
+      updateLessonByLocalId(localId, (lesson) => ({
+        ...lesson,
+        imageUrls: lesson.imageUrls.includes(cleaned)
+          ? lesson.imageUrls
+          : [...lesson.imageUrls, cleaned],
+      }));
+      setImageUrlDraft('');
+    },
+    [imageUrlDraft, toast, updateLessonByLocalId],
+  );
+
+  const handleRemoveLessonImage = useCallback(
+    (localId: string, imageIndex: number) => {
+      updateLessonByLocalId(localId, (lesson) => ({
+        ...lesson,
+        imageUrls: lesson.imageUrls.filter((_, idx) => idx !== imageIndex),
+      }));
+    },
+    [updateLessonByLocalId],
+  );
+
+  const handleAddLessonAttachment = useCallback(
+    (localId: string) => {
+      const name = attachmentNameDraft.trim();
+      const url = attachmentUrlDraft.trim();
+      if (!name || !url) {
+        toast.showToast({
+          message: 'Укажите название и ссылку (или имя файла) дополнительного материала',
+          tone: 'warning',
+        });
+        return;
+      }
+      const nextAttachment: LessonAttachment = {
+        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        url,
+        kind: attachmentKindDraft,
+      };
+      updateLessonByLocalId(localId, (lesson) => ({
+        ...lesson,
+        attachments: [...lesson.attachments, nextAttachment],
+      }));
+      setAttachmentNameDraft('');
+      setAttachmentUrlDraft('');
+    },
+    [attachmentKindDraft, attachmentNameDraft, attachmentUrlDraft, toast, updateLessonByLocalId],
+  );
+
+  const handleRemoveLessonAttachment = useCallback(
+    (localId: string, attachmentIndex: number) => {
+      updateLessonByLocalId(localId, (lesson) => ({
+        ...lesson,
+        attachments: lesson.attachments.filter((_, idx) => idx !== attachmentIndex),
+      }));
+    },
+    [updateLessonByLocalId],
+  );
 
   const handleAddAssignment = useCallback(() => {
     setAssignmentDrafts((prev) => [
@@ -450,7 +746,15 @@ export function OrgCoursesScreen(): React.ReactElement {
             id: les.id,
             title: les.title,
             type: les.type,
-            durationMinutes: les.durationMinutes,
+            durationMinutes: Math.max(
+              1,
+              Number(les.durationMinutes) || (les.type === 'ASSIGNMENT' ? 35 : 20),
+            ),
+            description: les.description,
+            theoryMarkdown: les.theoryMarkdown,
+            videoUrl: les.videoUrl,
+            imageUrls: les.imageUrls,
+            attachments: les.attachments,
           })),
           assignments: assignmentDrafts.map((asgn) => {
             const rubric: RubricCriterion[] = asgn.rubric.map((r) => ({
@@ -865,66 +1169,478 @@ export function OrgCoursesScreen(): React.ReactElement {
               />
             </View>
 
-            {lessonDrafts.map((lesson, idx) => (
-              <Card
-                key={lesson.localId}
-                testID={`org-course-lesson-${idx}`}
-                variant="subtle"
-                padding={12}
-              >
-                <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
-                  <Badge label={`Урок ${idx + 1}`} tone="neutral" />
-                  <View style={[styles.actionsRow, { gap: theme.spacing[4] }]}>
-                    <IconButton
-                      testID={`org-course-lesson-up-${idx}`}
-                      accessibilityLabel="Переместить урок вверх"
-                      size={38}
-                      disabled={idx === 0}
-                      icon={<ArrowUp size={15} color={theme.colors.textPrimary} />}
-                      onPress={() => handleMoveLesson(idx, -1)}
-                    />
-                    <IconButton
-                      testID={`org-course-lesson-down-${idx}`}
-                      accessibilityLabel="Переместить урок вниз"
-                      size={38}
-                      disabled={idx === lessonDrafts.length - 1}
-                      icon={<ArrowDown size={15} color={theme.colors.textPrimary} />}
-                      onPress={() => handleMoveLesson(idx, 1)}
-                    />
-                    <IconButton
-                      testID={`org-course-lesson-delete-${idx}`}
-                      accessibilityLabel="Удалить урок"
-                      size={38}
-                      icon={<Trash2 size={15} color={theme.colors.error} />}
-                      onPress={() => handleDeleteLesson(idx)}
+            {lessonDrafts.map((lesson, idx) => {
+              const isExpanded = expandedLessonLocalId === lesson.localId;
+              const typeMeta = getLessonTypeMeta(lesson.type);
+              const excerpt = buildLessonExcerpt(lesson);
+              const parsedDuration = Math.max(
+                1,
+                Number(lesson.durationMinutes) || (lesson.type === 'ASSIGNMENT' ? 35 : 20),
+              );
+
+              return (
+                <Card
+                  key={lesson.localId}
+                  testID={`org-course-lesson-${idx}`}
+                  variant="subtle"
+                  padding={12}
+                >
+                  <View style={[styles.headerRow, { gap: theme.spacing[8] }]}>
+                    <View style={[styles.badgeGroup, { gap: theme.spacing[4], flex: 1 }]}>
+                      <Badge label={`Урок ${idx + 1}`} tone="neutral" />
+                      <Badge label={typeMeta.label} tone={typeMeta.tone} />
+                      <Text variant="caption" color="textSecondary" tabular>
+                        {`${parsedDuration} мин`}
+                      </Text>
+                    </View>
+                    <View style={[styles.actionsRow, { gap: theme.spacing[4] }]}>
+                      <IconButton
+                        testID={`org-course-lesson-up-${idx}`}
+                        accessibilityLabel="Переместить урок вверх"
+                        size={38}
+                        disabled={idx === 0}
+                        icon={<ArrowUp size={15} color={theme.colors.textPrimary} />}
+                        onPress={() => handleMoveLesson(idx, -1)}
+                      />
+                      <IconButton
+                        testID={`org-course-lesson-down-${idx}`}
+                        accessibilityLabel="Переместить урок вниз"
+                        size={38}
+                        disabled={idx === lessonDrafts.length - 1}
+                        icon={<ArrowDown size={15} color={theme.colors.textPrimary} />}
+                        onPress={() => handleMoveLesson(idx, 1)}
+                      />
+                      <IconButton
+                        testID={`org-course-lesson-delete-${idx}`}
+                        accessibilityLabel="Удалить урок"
+                        size={38}
+                        icon={<Trash2 size={15} color={theme.colors.error} />}
+                        onPress={() => handleDeleteLesson(idx)}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={{ marginTop: theme.spacing[8], gap: theme.spacing[8] }}>
+                    <Text variant="label" color="textPrimary" numberOfLines={2}>
+                      {lesson.title.trim() || `Урок ${idx + 1}`}
+                    </Text>
+
+                    {!isExpanded ? (
+                      <Text variant="caption" color="textSecondary" numberOfLines={2}>
+                        {excerpt}
+                      </Text>
+                    ) : null}
+
+                    <View style={[styles.metaStrip, { gap: theme.spacing[8] }]}>
+                      <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                        <ImageIcon size={14} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                        <Text variant="caption" color="textSecondary" tabular>
+                          {`Фото: ${lesson.imageUrls.length}`}
+                        </Text>
+                      </View>
+                      <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                        <Paperclip size={14} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                        <Text variant="caption" color="textSecondary" tabular>
+                          {`Материалы: ${lesson.attachments.length}`}
+                        </Text>
+                      </View>
+                      {lesson.videoUrl.trim().length > 0 ? (
+                        <View style={[styles.metaItem, { gap: theme.spacing[4] }]}>
+                          <Video size={14} color={theme.colors.brandBlue} strokeWidth={1.5} />
+                          <Text variant="caption" color="brandBlue">
+                            Видео
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <Button
+                      testID={`org-course-lesson-toggle-${idx}`}
+                      size="sm"
+                      variant={isExpanded ? 'ghost' : 'secondary'}
+                      label={isExpanded ? 'Свернуть редактор урока' : 'Редактировать'}
+                      leftIcon={
+                        isExpanded ? (
+                          <ChevronUp size={15} color={theme.colors.textPrimary} strokeWidth={1.5} />
+                        ) : (
+                          <Pencil size={14} color={theme.colors.textPrimary} strokeWidth={1.5} />
+                        )
+                      }
+                      onPress={() => handleToggleLessonEditor(lesson.localId)}
                     />
                   </View>
-                </View>
 
-                <View style={{ marginTop: theme.spacing[8], gap: theme.spacing[8] }}>
-                  <Input
-                    testID={`org-course-lesson-title-${idx}`}
-                    label="Название урока"
-                    value={lesson.title}
-                    onChangeText={(text) =>
-                      setLessonDrafts((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, title: text } : item)),
-                      )
-                    }
-                  />
-                  <FilterChips
-                    testID={`org-course-lesson-type-${idx}`}
-                    options={LESSON_TYPE_OPTIONS}
-                    selected={[lesson.type]}
-                    onToggle={(nextType) =>
-                      setLessonDrafts((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, type: nextType } : item)),
-                      )
-                    }
-                  />
-                </View>
-              </Card>
-            ))}
+                  {isExpanded ? (
+                    <View
+                      testID={`org-course-lesson-editor-${idx}`}
+                      style={[
+                        styles.lessonEditorPanel,
+                        {
+                          marginTop: theme.spacing[12],
+                          paddingTop: theme.spacing[12],
+                          borderTopColor: theme.colors.border,
+                          gap: theme.spacing[12],
+                        },
+                      ]}
+                    >
+                      <Input
+                        testID={`org-course-lesson-title-${idx}`}
+                        label="Название урока"
+                        value={lesson.title}
+                        onChangeText={(text) =>
+                          updateLessonByLocalId(lesson.localId, (item) => ({
+                            ...item,
+                            title: text,
+                          }))
+                        }
+                        placeholder="Например, Разбор архитектуры микроконтроллера"
+                      />
+
+                      <View style={{ gap: theme.spacing[8] }}>
+                        <Text variant="caption" color="textSecondary">
+                          Формат урока
+                        </Text>
+                        <FilterChips
+                          testID={`org-course-lesson-type-${idx}`}
+                          options={LESSON_TYPE_OPTIONS}
+                          selected={[lesson.type]}
+                          onToggle={(nextType) =>
+                            updateLessonByLocalId(lesson.localId, (item) => ({
+                              ...item,
+                              type: nextType,
+                            }))
+                          }
+                        />
+                      </View>
+
+                      <Input
+                        testID={`org-course-lesson-duration-${idx}`}
+                        label="Длительность (минут)"
+                        keyboardType="numeric"
+                        value={lesson.durationMinutes}
+                        onChangeText={(val) =>
+                          updateLessonByLocalId(lesson.localId, (item) => ({
+                            ...item,
+                            durationMinutes: val.replace(/[^0-9]/g, ''),
+                          }))
+                        }
+                        placeholder="25"
+                      />
+
+                      <Input
+                        testID={`org-course-lesson-description-${idx}`}
+                        label="Краткое описание урока"
+                        multiline
+                        value={lesson.description}
+                        onChangeText={(text) =>
+                          updateLessonByLocalId(lesson.localId, (item) => ({
+                            ...item,
+                            description: text,
+                          }))
+                        }
+                        placeholder="Что изучит школьник и какой результат получит после урока"
+                      />
+
+                      <View style={{ gap: theme.spacing[8] }}>
+                        <Text variant="label" color="textPrimary">
+                          Полный текст урока / конспект
+                        </Text>
+                        <View style={[styles.snippetRow, { gap: theme.spacing[8] }]}>
+                          {MARKDOWN_SNIPPETS.map((snippetItem) => (
+                            <Pressable
+                              key={snippetItem.id}
+                              testID={`org-course-lesson-insert-${snippetItem.id}-${idx}`}
+                              onPress={() =>
+                                handleInsertMarkdownSnippet(lesson.localId, snippetItem.snippet)
+                              }
+                              accessibilityRole="button"
+                              style={({ pressed }) => [
+                                styles.snippetChip,
+                                {
+                                  backgroundColor: theme.colors.surface,
+                                  borderColor: theme.colors.border,
+                                  borderRadius: theme.radii.sm,
+                                  opacity: pressed ? 0.72 : 1,
+                                },
+                              ]}
+                            >
+                              <Text variant="caption" color="brandBlue">
+                                {snippetItem.label}
+                              </Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                        <Input
+                          testID={`org-course-lesson-theory-${idx}`}
+                          multiline
+                          value={lesson.theoryMarkdown}
+                          onChangeText={(text) =>
+                            updateLessonByLocalId(lesson.localId, (item) => ({
+                              ...item,
+                              theoryMarkdown: text,
+                            }))
+                          }
+                          placeholder="Подробный конспект урока, шаги лабораторной работы, примеры кода и выводы..."
+                          style={styles.lessonTheoryInput}
+                        />
+                      </View>
+
+                      <View
+                        style={
+                          lesson.type === 'VIDEO'
+                            ? [
+                                styles.videoHighlightBox,
+                                {
+                                  backgroundColor: theme.colors.surface,
+                                  borderColor: theme.colors.brandBlue,
+                                  borderRadius: theme.radii.md,
+                                  padding: theme.spacing[12],
+                                  gap: theme.spacing[8],
+                                },
+                              ]
+                            : { gap: theme.spacing[8] }
+                        }
+                      >
+                        <View style={[styles.metaItem, { gap: theme.spacing[8] }]}>
+                          <Video size={16} color={theme.colors.brandBlue} strokeWidth={1.5} />
+                          <Text variant="label" color="textPrimary">
+                            {lesson.type === 'VIDEO'
+                              ? 'Основное видео урока'
+                              : 'Видео или презентация (опционально)'}
+                          </Text>
+                        </View>
+                        <Input
+                          testID={`org-course-lesson-video-${idx}`}
+                          value={lesson.videoUrl}
+                          onChangeText={(text) =>
+                            updateLessonByLocalId(lesson.localId, (item) => ({
+                              ...item,
+                              videoUrl: text,
+                            }))
+                          }
+                          placeholder="https://navigator.guap.ru/video/lesson-1.mp4"
+                          autoCapitalize="none"
+                        />
+                      </View>
+
+                      <View style={{ gap: theme.spacing[8] }}>
+                        <View style={styles.headerRow}>
+                          <Text variant="label" color="textPrimary">
+                            {`Фотографии урока (${lesson.imageUrls.length})`}
+                          </Text>
+                        </View>
+
+                        <Button
+                          testID={`org-course-lesson-pick-image-${idx}`}
+                          size="sm"
+                          variant="secondary"
+                          label="Выбрать фото из галереи"
+                          leftIcon={
+                            <Upload size={15} color={theme.colors.textPrimary} strokeWidth={1.5} />
+                          }
+                          onPress={() => void handlePickImageFromGallery(lesson.localId)}
+                        />
+
+                        <View style={{ gap: theme.spacing[4] }}>
+                          <Text variant="caption" color="textSecondary">
+                            Фото лабораторий ГУАП
+                          </Text>
+                          <View style={[styles.snippetRow, { gap: theme.spacing[8] }]}>
+                            {GUAP_LAB_IMAGE_PRESETS.map((preset) => {
+                              const attached = lesson.imageUrls.includes(preset.uri);
+                              return (
+                                <Pressable
+                                  key={preset.id}
+                                  testID={`org-course-lesson-preset-${idx}-${preset.id}`}
+                                  onPress={() => handleAddPresetImage(lesson.localId, preset.uri)}
+                                  accessibilityRole="button"
+                                  style={({ pressed }) => [
+                                    styles.snippetChip,
+                                    {
+                                      backgroundColor: attached
+                                        ? theme.colors.primarySubtle
+                                        : theme.colors.surface,
+                                      borderColor: attached
+                                        ? theme.colors.brandBlue
+                                        : theme.colors.border,
+                                      borderRadius: theme.radii.sm,
+                                      opacity: pressed ? 0.72 : 1,
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    variant="caption"
+                                    color={attached ? 'brandBlue' : 'textPrimary'}
+                                  >
+                                    {attached ? `${preset.label} · добавлено` : `+ ${preset.label}`}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        </View>
+
+                        <View style={[styles.inlineAddRow, { gap: theme.spacing[8] }]}>
+                          <View style={styles.flex}>
+                            <Input
+                              testID={`org-course-lesson-image-url-${idx}`}
+                              label="URL изображения"
+                              value={imageUrlDraft}
+                              onChangeText={setImageUrlDraft}
+                              placeholder="https://images.guap.ru/lab-stand.jpg"
+                              autoCapitalize="none"
+                            />
+                          </View>
+                          <Button
+                            testID={`org-course-lesson-image-add-${idx}`}
+                            size="sm"
+                            variant="secondary"
+                            label="Добавить"
+                            onPress={() => handleAddManualImageUrl(lesson.localId)}
+                          />
+                        </View>
+
+                        {lesson.imageUrls.length > 0 ? (
+                          <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            testID={`org-course-lesson-images-strip-${idx}`}
+                            contentContainerStyle={{ gap: theme.spacing[8] }}
+                          >
+                            {lesson.imageUrls.map((imgUri, imgIdx) => (
+                              <View
+                                key={`${imgUri}-${imgIdx}`}
+                                style={[
+                                  styles.imageThumbWrapper,
+                                  {
+                                    borderRadius: theme.radii.md,
+                                    backgroundColor: theme.colors.surface,
+                                  },
+                                ]}
+                              >
+                                <Image
+                                  source={resolveLessonImageSource(imgUri)}
+                                  style={styles.imageThumb}
+                                  resizeMode="cover"
+                                />
+                                <Pressable
+                                  testID={`org-course-lesson-image-remove-${idx}-${imgIdx}`}
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Удалить фотографию"
+                                  onPress={() => handleRemoveLessonImage(lesson.localId, imgIdx)}
+                                  style={[
+                                    styles.imageRemoveBtn,
+                                    {
+                                      backgroundColor: theme.colors.scrim,
+                                      borderRadius: theme.radii.full,
+                                    },
+                                  ]}
+                                >
+                                  <X size={14} color="#FFFFFF" strokeWidth={2} />
+                                </Pressable>
+                              </View>
+                            ))}
+                          </ScrollView>
+                        ) : null}
+                      </View>
+
+                      <View style={{ gap: theme.spacing[8] }}>
+                        <Text variant="label" color="textPrimary">
+                          {`Доп. материалы урока (${lesson.attachments.length})`}
+                        </Text>
+
+                        {lesson.attachments.map((att, attIdx) => (
+                          <View
+                            key={att.id}
+                            testID={`org-course-lesson-att-item-${idx}-${attIdx}`}
+                            style={[
+                              styles.attachmentRow,
+                              {
+                                backgroundColor: theme.colors.surface,
+                                borderColor: theme.colors.border,
+                                borderRadius: theme.radii.md,
+                                padding: theme.spacing[12],
+                                gap: theme.spacing[8],
+                              },
+                            ]}
+                          >
+                            {att.kind === 'LINK' ? (
+                              <Link2 size={16} color={theme.colors.brandBlue} strokeWidth={1.5} />
+                            ) : att.kind === 'IMAGE' ? (
+                              <ImageIcon
+                                size={16}
+                                color={theme.colors.brandBlue}
+                                strokeWidth={1.5}
+                              />
+                            ) : (
+                              <FileText
+                                size={16}
+                                color={theme.colors.brandBlue}
+                                strokeWidth={1.5}
+                              />
+                            )}
+                            <View style={styles.flex}>
+                              <Text variant="bodySmall" color="textPrimary" numberOfLines={1}>
+                                {att.name}
+                              </Text>
+                              <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                                {att.url}
+                              </Text>
+                            </View>
+                            <IconButton
+                              testID={`org-course-lesson-att-remove-${idx}-${attIdx}`}
+                              accessibilityLabel="Удалить материал"
+                              size={38}
+                              icon={<X size={15} color={theme.colors.error} />}
+                              onPress={() => handleRemoveLessonAttachment(lesson.localId, attIdx)}
+                            />
+                          </View>
+                        ))}
+
+                        <FilterChips
+                          testID={`org-course-lesson-att-kind-${idx}`}
+                          options={ATTACHMENT_KIND_OPTIONS}
+                          selected={[attachmentKindDraft]}
+                          onToggle={(nextKind) => setAttachmentKindDraft(nextKind)}
+                        />
+
+                        <Input
+                          testID={`org-course-lesson-att-name-${idx}`}
+                          label="Название файла или ссылки"
+                          value={attachmentNameDraft}
+                          onChangeText={setAttachmentNameDraft}
+                          placeholder="Методичка по сборке стенда (PDF)"
+                        />
+
+                        <Input
+                          testID={`org-course-lesson-att-url-${idx}`}
+                          label="Ссылка или путь к файлу"
+                          value={attachmentUrlDraft}
+                          onChangeText={setAttachmentUrlDraft}
+                          placeholder="https://navigator.guap.ru/files/lab-guide.pdf"
+                          autoCapitalize="none"
+                        />
+
+                        <Button
+                          testID={`org-course-lesson-att-add-${idx}`}
+                          size="sm"
+                          variant="secondary"
+                          label="Добавить материал"
+                          leftIcon={
+                            <Paperclip
+                              size={14}
+                              color={theme.colors.textPrimary}
+                              strokeWidth={1.5}
+                            />
+                          }
+                          onPress={() => handleAddLessonAttachment(lesson.localId)}
+                        />
+                      </View>
+                    </View>
+                  ) : null}
+                </Card>
+              );
+            })}
           </View>
 
           <View style={{ gap: theme.spacing[12] }}>
@@ -1113,7 +1829,54 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   editorScroll: {
-    maxHeight: 500,
+    maxHeight: 560,
+  },
+  lessonEditorPanel: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  snippetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+  },
+  snippetChip: {
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  lessonTheoryInput: {
+    minHeight: 140,
+  },
+  videoHighlightBox: {
+    borderWidth: 1,
+  },
+  inlineAddRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  imageThumbWrapper: {
+    width: 112,
+    height: 80,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  imageThumb: {
+    width: '100%',
+    height: '100%',
+  },
+  imageRemoveBtn: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  attachmentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
   },
   rubricRow: {
     flexDirection: 'row',

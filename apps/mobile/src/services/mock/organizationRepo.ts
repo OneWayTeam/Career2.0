@@ -14,6 +14,7 @@ import type {
   CourseStatus,
   EnrollmentRequest,
   Lesson,
+  LessonAttachment,
   LessonType,
   OrgMember,
   OrgSubRole,
@@ -522,7 +523,14 @@ export interface CourseEditorLessonDraft {
   title: string;
   type: LessonType;
   durationMinutes?: number;
+  description?: string;
+  theoryMarkdown?: string;
+  videoUrl?: string;
+  imageUrls?: string[];
+  attachments?: LessonAttachment[];
 }
+
+export type CourseConstructorLessonInput = CourseEditorLessonDraft;
 
 export interface CourseEditorAssignmentDraft {
   id?: string;
@@ -562,6 +570,8 @@ export function getCourseEditorBundle(courseId: string): CourseEditorBundle | nu
   }
   const lessons = (db.lessonsByCourseId[courseId] ?? []).map((lesson) => ({
     ...lesson,
+    imageUrls: lesson.imageUrls ? [...lesson.imageUrls] : undefined,
+    attachments: lesson.attachments?.map((attachment) => ({ ...attachment })),
     checklistItems: lesson.checklistItems?.map((item) => ({ ...item })),
   }));
   const assignments = db.assignments
@@ -650,25 +660,64 @@ export async function saveCourseConstructor(input: CourseConstructorInput): Prom
     db.courses.unshift(targetCourse);
   }
 
+  const existingLessonsById = new Map(
+    (db.lessonsByCourseId[courseId] ?? []).map((lesson) => [lesson.id, lesson]),
+  );
+
   const normalizedLessons: Lesson[] =
     input.lessons.length > 0
-      ? input.lessons.map((draft, index) => ({
-          id: draft.id ?? nextMockId('les'),
-          courseId: courseId as string,
-          order: index + 1,
-          title: draft.title.trim() || `Урок ${index + 1}`,
-          type: draft.type,
-          durationMinutes: draft.durationMinutes ?? (draft.type === 'ASSIGNMENT' ? 35 : 20),
-          theoryMarkdown:
-            draft.type === 'THEORY'
-              ? `# ${draft.title.trim() || `Урок ${index + 1}`}\nУчебный материал профпробы Колледжа СПО ГУАП.`
-              : undefined,
-          videoUrl:
-            draft.type === 'VIDEO'
-              ? `https://navigator.guap.ru/video/${courseId}-${index + 1}.mp4`
-              : undefined,
-          isCompleted: false,
-        }))
+      ? input.lessons.map((draft, index) => {
+          const existing = draft.id ? existingLessonsById.get(draft.id) : undefined;
+          const lessonTitle = draft.title.trim() || `Урок ${index + 1}`;
+          const description = draft.description?.trim() || undefined;
+          const explicitTheory =
+            draft.theoryMarkdown !== undefined ? draft.theoryMarkdown.trim() : undefined;
+          const theoryMarkdown =
+            explicitTheory !== undefined
+              ? explicitTheory || undefined
+              : draft.type === 'THEORY'
+                ? (existing?.theoryMarkdown ??
+                  `# ${lessonTitle}\nУчебный материал профпробы Колледжа СПО ГУАП.`)
+                : existing?.theoryMarkdown;
+          const explicitVideoUrl = draft.videoUrl !== undefined ? draft.videoUrl.trim() : undefined;
+          const videoUrl =
+            explicitVideoUrl !== undefined
+              ? explicitVideoUrl || undefined
+              : draft.type === 'VIDEO'
+                ? (existing?.videoUrl ??
+                  `https://navigator.guap.ru/video/${courseId}-${index + 1}.mp4`)
+                : existing?.videoUrl;
+          const cleanedImages = (draft.imageUrls ?? [])
+            .map((url) => url.trim())
+            .filter((url) => url.length > 0);
+          const cleanedAttachments: LessonAttachment[] = (draft.attachments ?? [])
+            .filter((item) => item.name.trim().length > 0 && item.url.trim().length > 0)
+            .map((item) => ({
+              id: item.id || nextMockId('att'),
+              name: item.name.trim(),
+              url: item.url.trim(),
+              kind: item.kind,
+            }));
+          const rawDuration = draft.durationMinutes ?? (draft.type === 'ASSIGNMENT' ? 35 : 20);
+          const durationMinutes = Math.max(1, Math.min(240, Math.round(rawDuration || 20)));
+
+          return {
+            id: draft.id ?? nextMockId('les'),
+            courseId: courseId as string,
+            order: index + 1,
+            title: lessonTitle,
+            type: draft.type,
+            durationMinutes,
+            description,
+            theoryMarkdown,
+            videoUrl,
+            videoTranscript: existing?.videoTranscript,
+            imageUrls: cleanedImages.length > 0 ? cleanedImages : undefined,
+            attachments: cleanedAttachments.length > 0 ? cleanedAttachments : undefined,
+            checklistItems: existing?.checklistItems?.map((item) => ({ ...item })),
+            isCompleted: existing?.isCompleted ?? false,
+          };
+        })
       : [
           {
             id: nextMockId('les'),
@@ -677,6 +726,7 @@ export async function saveCourseConstructor(input: CourseConstructorInput): Prom
             title: 'Знакомство с профессией',
             type: 'THEORY',
             durationMinutes: 20,
+            description: 'Вводный обзор профессии и задач профпробы Колледжа СПО ГУАП.',
             theoryMarkdown: `# ${trimmedTitle}\nВводный урок профпробы Колледжа СПО ГУАП.`,
             isCompleted: false,
           },

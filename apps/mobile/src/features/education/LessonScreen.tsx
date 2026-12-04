@@ -1,7 +1,25 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Check, CheckCircle2, Clock, FileCheck2, PlayCircle } from 'lucide-react-native';
-import type { Lesson, ProfessionalTrial } from '@career-nav/shared-types';
+import {
+  Image,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ImageSourcePropType,
+} from 'react-native';
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileCheck2,
+  FileText,
+  Image as ImageIcon,
+  Link2,
+  PlayCircle,
+} from 'lucide-react-native';
+import type { Lesson, LessonAttachment, ProfessionalTrial } from '@career-nav/shared-types';
 import {
   AppHeader,
   Badge,
@@ -9,6 +27,7 @@ import {
   Card,
   Checkbox,
   EmptyState,
+  HERO_IMAGES,
   Screen,
   Text,
 } from '@/components/ui';
@@ -18,7 +37,6 @@ import {
   AsyncBoundary,
   SectionHeading,
   getLessonTypeLabel,
-  stripMarkdownHeading,
   useAsyncResource,
   useErrorToast,
   useSafeToast,
@@ -27,6 +45,91 @@ import { useResolvedEducationNav, useResolvedRouteParams, type LessonScreenProps
 
 const DEFAULT_TRIAL_ID = 'course_trial_1';
 const DEFAULT_LESSON_ID = 'les_c1_2';
+
+const LESSON_IMAGE_ASSET_MAP: Record<string, ImageSourcePropType> = {
+  'asset://guap-campus': HERO_IMAGES.campus,
+  'asset://guap-college': HERO_IMAGES.college,
+  'asset://guap-trials': HERO_IMAGES.trials,
+  'asset://guap-diagnostics': HERO_IMAGES.diagnostics,
+};
+
+function resolveLessonImageSource(uri: string): ImageSourcePropType {
+  return LESSON_IMAGE_ASSET_MAP[uri] ?? { uri };
+}
+
+type MarkdownBlock =
+  | { kind: 'subheading'; text: string }
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'bullet'; text: string }
+  | { kind: 'tip'; text: string }
+  | { kind: 'code'; text: string };
+
+interface ParsedLessonContent {
+  heading: string | null;
+  blocks: MarkdownBlock[];
+}
+
+function parseLessonMarkdown(markdown: string): ParsedLessonContent {
+  const rawLines = markdown.split('\n');
+  let heading: string | null = null;
+  const blocks: MarkdownBlock[] = [];
+  let inCodeFence = false;
+  let codeLines: string[] = [];
+
+  for (const rawLine of rawLines) {
+    const trimmed = rawLine.trim();
+
+    if (trimmed.startsWith('```')) {
+      if (inCodeFence) {
+        if (codeLines.length > 0) {
+          blocks.push({ kind: 'code', text: codeLines.join('\n') });
+        }
+        codeLines = [];
+        inCodeFence = false;
+      } else {
+        inCodeFence = true;
+      }
+      continue;
+    }
+
+    if (inCodeFence) {
+      codeLines.push(rawLine);
+      continue;
+    }
+
+    if (trimmed.length === 0) {
+      continue;
+    }
+
+    if (trimmed.startsWith('# ') && heading === null) {
+      heading = trimmed.replace(/^#\s+/, '');
+      continue;
+    }
+
+    if (trimmed.startsWith('#')) {
+      blocks.push({ kind: 'subheading', text: trimmed.replace(/^#+\s*/, '') });
+      continue;
+    }
+
+    if (trimmed.startsWith('>')) {
+      blocks.push({ kind: 'tip', text: trimmed.replace(/^>\s*/, '') });
+      continue;
+    }
+
+    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+      blocks.push({ kind: 'bullet', text: trimmed.replace(/^[-*]\s+/, '') });
+      continue;
+    }
+
+    blocks.push({ kind: 'paragraph', text: trimmed });
+  }
+
+  if (inCodeFence && codeLines.length > 0) {
+    blocks.push({ kind: 'code', text: codeLines.join('\n') });
+  }
+
+  return { heading, blocks };
+}
 
 interface LessonData {
   trial: ProfessionalTrial;
@@ -138,22 +241,50 @@ function LessonBody({
     ),
   );
 
-  const parsedContent = useMemo(() => {
-    if (lesson.theoryMarkdown) {
-      return stripMarkdownHeading(lesson.theoryMarkdown);
+  const parsedContent = useMemo<ParsedLessonContent>(() => {
+    if (lesson.theoryMarkdown && lesson.theoryMarkdown.trim().length > 0) {
+      return parseLessonMarkdown(lesson.theoryMarkdown);
     }
     if (lesson.videoTranscript) {
-      return { heading: 'Конспект видеоразбора', paragraphs: [lesson.videoTranscript] };
+      return {
+        heading: 'Конспект видеоразбора',
+        blocks: [{ kind: 'paragraph', text: lesson.videoTranscript }],
+      };
     }
     return {
       heading: 'Методические указания',
-      paragraphs: [
-        `Ознакомьтесь с контрольными пунктами урока «${lesson.title}» и переходите к практической проверке.`,
+      blocks: [
+        {
+          kind: 'paragraph',
+          text: `Ознакомьтесь с контрольными пунктами урока «${lesson.title}» и переходите к практической проверке.`,
+        },
       ],
     };
   }, [lesson.theoryMarkdown, lesson.videoTranscript, lesson.title]);
 
   const takeaways = useMemo(() => buildKeyTakeaways(lesson, trial.title), [lesson, trial.title]);
+
+  const handleOpenExternalUrl = useCallback(
+    async (url: string, label: string) => {
+      try {
+        const supported = await Linking.canOpenURL(url);
+        if (supported) {
+          await Linking.openURL(url);
+          return;
+        }
+        showToast({
+          message: `Материал «${label}» доступен по ссылке: ${url}`,
+          tone: 'info',
+        });
+      } catch {
+        showToast({
+          message: `Материал «${label}» доступен по ссылке: ${url}`,
+          tone: 'info',
+        });
+      }
+    },
+    [showToast],
+  );
 
   const handleCompleteLesson = useCallback(async () => {
     setCompleting(true);
@@ -170,6 +301,16 @@ function LessonBody({
       setCompleting(false);
     }
   }, [trial.id, lesson.id, onLessonCompleted, showToast, showError]);
+
+  const renderAttachmentIcon = (kind: LessonAttachment['kind']): React.ReactElement => {
+    if (kind === 'LINK') {
+      return <Link2 size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />;
+    }
+    if (kind === 'IMAGE') {
+      return <ImageIcon size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />;
+    }
+    return <FileText size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />;
+  };
 
   return (
     <View style={{ padding: theme.spacing[20], gap: theme.spacing[24] }}>
@@ -202,10 +343,84 @@ function LessonBody({
         </Text>
       </View>
 
+      {lesson.description && lesson.description.trim().length > 0 ? (
+        <Card variant="subtle" padding={16} testID="lesson-description-card">
+          <View style={{ gap: theme.spacing[4] }}>
+            <Text variant="label" color="textSecondary">
+              О чём этот урок
+            </Text>
+            <Text variant="body" color="textPrimary">
+              {lesson.description}
+            </Text>
+          </View>
+        </Card>
+      ) : null}
+
+      {lesson.imageUrls && lesson.imageUrls.length > 0 ? (
+        <View style={{ gap: theme.spacing[8] }} testID="lesson-images-gallery">
+          {lesson.imageUrls.length === 1 ? (
+            <View
+              style={[
+                styles.singleImageContainer,
+                {
+                  borderRadius: theme.radii.md,
+                  backgroundColor: theme.colors.surfaceSubtle,
+                },
+              ]}
+            >
+              <Image
+                testID="lesson-image-0"
+                source={resolveLessonImageSource(lesson.imageUrls[0] ?? '')}
+                style={styles.fullImage}
+                resizeMode="cover"
+              />
+            </View>
+          ) : (
+            <>
+              <Text variant="caption" color="textSecondary">
+                {`Иллюстрации и фото урока (${lesson.imageUrls.length})`}
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: theme.spacing[12] }}
+              >
+                {lesson.imageUrls.map((uri, idx) => (
+                  <View
+                    key={`${uri}-${idx}`}
+                    style={[
+                      styles.galleryImageContainer,
+                      {
+                        borderRadius: theme.radii.md,
+                        backgroundColor: theme.colors.surfaceSubtle,
+                      },
+                    ]}
+                  >
+                    <Image
+                      testID={`lesson-image-${idx}`}
+                      source={resolveLessonImageSource(uri)}
+                      style={styles.fullImage}
+                      resizeMode="cover"
+                    />
+                  </View>
+                ))}
+              </ScrollView>
+            </>
+          )}
+        </View>
+      ) : null}
+
       {lesson.videoUrl ? (
         <Card variant="subtle" padding={16} testID="lesson-video-card">
-          <View style={[styles.videoRow, { gap: theme.spacing[12] }]}>
-            <PlayCircle size={18} color={theme.colors.brandBlue} strokeWidth={1.5} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void handleOpenExternalUrl(lesson.videoUrl ?? '', 'Видеоразбор урока')}
+            style={({ pressed }) => [
+              styles.videoRow,
+              { gap: theme.spacing[12], opacity: pressed ? 0.72 : 1 },
+            ]}
+          >
+            <PlayCircle size={20} color={theme.colors.brandBlue} strokeWidth={1.5} />
             <View style={styles.flex}>
               <Text variant="label" color="textPrimary">
                 Видеозапись лабораторного разбора ГУАП
@@ -214,7 +429,8 @@ function LessonBody({
                 {lesson.videoUrl}
               </Text>
             </View>
-          </View>
+            <ExternalLink size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
+          </Pressable>
         </Card>
       ) : null}
 
@@ -225,13 +441,125 @@ function LessonBody({
               {parsedContent.heading}
             </Text>
           ) : null}
-          {parsedContent.paragraphs.map((paragraph, index) => (
-            <Text key={index} variant="body" color="textPrimary">
-              {paragraph}
-            </Text>
-          ))}
+          {parsedContent.blocks.map((block, index) => {
+            if (block.kind === 'subheading') {
+              return (
+                <Text
+                  key={index}
+                  variant="label"
+                  color="textPrimary"
+                  style={{ marginTop: index > 0 ? theme.spacing[4] : 0 }}
+                >
+                  {block.text}
+                </Text>
+              );
+            }
+            if (block.kind === 'bullet') {
+              return (
+                <View key={index} style={[styles.bulletRow, { gap: theme.spacing[8] }]}>
+                  <View
+                    style={[
+                      styles.bulletDot,
+                      {
+                        backgroundColor: theme.colors.brandBlue,
+                        borderRadius: theme.radii.full,
+                      },
+                    ]}
+                  />
+                  <Text variant="body" color="textPrimary" style={styles.flex}>
+                    {block.text}
+                  </Text>
+                </View>
+              );
+            }
+            if (block.kind === 'tip') {
+              return (
+                <View
+                  key={index}
+                  style={[
+                    styles.tipBox,
+                    {
+                      backgroundColor: theme.colors.primarySubtle,
+                      borderLeftColor: theme.colors.brandBlue,
+                      borderRadius: theme.radii.sm,
+                      padding: theme.spacing[12],
+                    },
+                  ]}
+                >
+                  <Text variant="bodySmall" color="textPrimary">
+                    {block.text}
+                  </Text>
+                </View>
+              );
+            }
+            if (block.kind === 'code') {
+              return (
+                <View
+                  key={index}
+                  style={[
+                    styles.codeBox,
+                    {
+                      backgroundColor: theme.colors.surfaceSubtle,
+                      borderColor: theme.colors.border,
+                      borderRadius: theme.radii.sm,
+                      padding: theme.spacing[12],
+                    },
+                  ]}
+                >
+                  <Text variant="caption" color="textPrimary" style={styles.codeText}>
+                    {block.text}
+                  </Text>
+                </View>
+              );
+            }
+            return (
+              <Text key={index} variant="body" color="textPrimary">
+                {block.text}
+              </Text>
+            );
+          })}
         </View>
       </Card>
+
+      {lesson.attachments && lesson.attachments.length > 0 ? (
+        <View>
+          <SectionHeading title="Дополнительные материалы" />
+          <Card padding={12} testID="lesson-attachments-card">
+            <View style={{ gap: theme.spacing[8] }}>
+              {lesson.attachments.map((attachment) => (
+                <Pressable
+                  key={attachment.id}
+                  testID={`lesson-attachment-${attachment.id}`}
+                  accessibilityRole="button"
+                  onPress={() => void handleOpenExternalUrl(attachment.url, attachment.name)}
+                  style={({ pressed }) => [
+                    styles.attachmentRow,
+                    {
+                      backgroundColor: theme.colors.surfaceSubtle,
+                      borderColor: theme.colors.border,
+                      borderRadius: theme.radii.md,
+                      padding: theme.spacing[12],
+                      gap: theme.spacing[12],
+                      opacity: pressed ? 0.72 : 1,
+                    },
+                  ]}
+                >
+                  {renderAttachmentIcon(attachment.kind)}
+                  <View style={styles.flex}>
+                    <Text variant="label" color="textPrimary" numberOfLines={1}>
+                      {attachment.name}
+                    </Text>
+                    <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                      {attachment.url}
+                    </Text>
+                  </View>
+                  <ExternalLink size={16} color={theme.colors.textSecondary} strokeWidth={1.5} />
+                </Pressable>
+              ))}
+            </View>
+          </Card>
+        </View>
+      ) : null}
 
       {lesson.checklistItems && lesson.checklistItems.length > 0 ? (
         <View>
@@ -316,9 +644,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  singleImageContainer: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    overflow: 'hidden',
+  },
+  galleryImageContainer: {
+    width: 260,
+    height: 168,
+    overflow: 'hidden',
+  },
+  fullImage: {
+    width: '100%',
+    height: '100%',
+  },
   videoRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  bulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  bulletDot: {
+    width: 6,
+    height: 6,
+    marginTop: 8,
+  },
+  tipBox: {
+    borderLeftWidth: 3,
+  },
+  codeBox: {
+    borderWidth: 1,
+  },
+  codeText: {
+    fontFamily: 'monospace',
+  },
+  attachmentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
   },
   takeawayRow: {
     flexDirection: 'row',

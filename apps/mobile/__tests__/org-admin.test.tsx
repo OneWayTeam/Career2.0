@@ -10,6 +10,7 @@ import {
   AdminOrgsUsersScreen,
   AdminOverviewScreen,
 } from '@/features/admin';
+import { LessonScreen } from '@/features/education';
 import {
   OrgAdmissionsScreen,
   OrgAnalyticsScreen,
@@ -21,6 +22,7 @@ import {
   OrgStaffScreen,
 } from '@/features/organization';
 import { DEMO_IDS, getMockDb, resetMockDatabase, setMockCurrentUser } from '@/services/mock';
+import { getCourseEditorBundle } from '@/services/mock/organizationRepo';
 import { preferencesStorage } from '@/storage/preferencesStorage';
 import { useAppStore, useAuthStore } from '@/store';
 import { ThemeProvider } from '@/theme';
@@ -521,5 +523,148 @@ describe('Organization (5 Sub-Roles RBAC) & Platform Admin Experience', () => {
     fireEvent.press(view.getByTestId('org-student-save-note'));
 
     view.unmount();
+  });
+
+  it('allows methodist to author a full rich lesson (text, description, photos, video, attachments) and renders it for students', async () => {
+    await useAuthStore.getState().switchDemoRole('ORGANIZATION', 'METHODIST');
+    const view = renderWithProviders(<OrgCoursesScreen />, 'light');
+
+    await waitFor(() => {
+      expect(view.getByTestId('org-courses-create-open')).toBeTruthy();
+    });
+
+    fireEvent.press(view.getByTestId('org-courses-create-open'));
+    await waitFor(() => {
+      expect(view.getByTestId('org-course-editor-sheet')).toBeTruthy();
+    });
+
+    fireEvent.changeText(
+      view.getByTestId('org-course-title-input'),
+      'Профпроба: Лаборатория радиотехники ГУАП',
+    );
+    fireEvent.changeText(
+      view.getByTestId('org-course-desc-input'),
+      'Полный курс по диагностике и сборке радиоэлектронных узлов.',
+    );
+
+    // Clicking "+ Добавить урок" adds a 3rd lesson and immediately opens the full lesson editor
+    fireEvent.press(view.getByTestId('org-course-add-lesson'));
+    await waitFor(() => {
+      expect(view.getByTestId('org-course-lesson-editor-2')).toBeTruthy();
+    });
+
+    fireEvent.changeText(
+      view.getByTestId('org-course-lesson-title-2'),
+      'Настройка осциллографа и проверка сигнала',
+    );
+    fireEvent.changeText(view.getByTestId('org-course-lesson-duration-2'), '45');
+    fireEvent.changeText(
+      view.getByTestId('org-course-lesson-description-2'),
+      'Школьник научится снимать форму сигнала, настраивать развёртку и фиксировать показания стенда.',
+    );
+    fireEvent.changeText(
+      view.getByTestId('org-course-lesson-theory-2'),
+      '# Работа с осциллографом\nПодключите щуп к калибровочному выходу и установите масштаб 1 В/дел.',
+    );
+    fireEvent.press(view.getByTestId('org-course-lesson-insert-tip-2'));
+
+    fireEvent.changeText(
+      view.getByTestId('org-course-lesson-video-2'),
+      'https://navigator.guap.ru/video/oscilloscope-demo.mp4',
+    );
+
+    // Attach photo via ImagePicker mock + GUAP lab preset + manual URL
+    fireEvent.press(view.getByTestId('org-course-lesson-pick-image-2'));
+    await waitFor(() => {
+      expect(view.getByTestId('org-course-lesson-images-strip-2')).toBeTruthy();
+    });
+    fireEvent.press(view.getByTestId('org-course-lesson-preset-2-campus'));
+    fireEvent.changeText(
+      view.getByTestId('org-course-lesson-image-url-2'),
+      'https://images.guap.ru/oscilloscope-stand.jpg',
+    );
+    fireEvent.press(view.getByTestId('org-course-lesson-image-add-2'));
+
+    // Attach downloadable file material
+    fireEvent.changeText(
+      view.getByTestId('org-course-lesson-att-name-2'),
+      'Методичка по осциллографу (PDF)',
+    );
+    fireEvent.changeText(
+      view.getByTestId('org-course-lesson-att-url-2'),
+      'https://navigator.guap.ru/files/oscilloscope-guide.pdf',
+    );
+    fireEvent.press(view.getByTestId('org-course-lesson-att-add-2'));
+
+    await waitFor(() => {
+      expect(view.getByTestId('org-course-lesson-att-item-2-0')).toBeTruthy();
+    });
+
+    // Publish the course
+    fireEvent.press(view.getByTestId('org-course-publish-btn'));
+
+    let createdCourseId = '';
+    let richLessonId = '';
+    await waitFor(() => {
+      const created = getMockDb().courses.find(
+        (c) => c.title === 'Профпроба: Лаборатория радиотехники ГУАП',
+      );
+      expect(created).toBeTruthy();
+      expect(created?.status).toBe('PUBLISHED');
+      createdCourseId = created?.id ?? '';
+      const bundle = getCourseEditorBundle(createdCourseId);
+      expect(bundle?.lessons).toHaveLength(3);
+      const savedLesson = bundle?.lessons[2];
+      expect(savedLesson?.title).toBe('Настройка осциллографа и проверка сигнала');
+      expect(savedLesson?.durationMinutes).toBe(45);
+      expect(savedLesson?.description).toBe(
+        'Школьник научится снимать форму сигнала, настраивать развёртку и фиксировать показания стенда.',
+      );
+      expect(savedLesson?.theoryMarkdown).toContain('Работа с осциллографом');
+      expect(savedLesson?.theoryMarkdown).toContain('> Важно:');
+      expect(savedLesson?.videoUrl).toBe('https://navigator.guap.ru/video/oscilloscope-demo.mp4');
+      expect(savedLesson?.imageUrls).toEqual([
+        'https://images.guap.ru/demo-lesson.jpg',
+        'asset://guap-campus',
+        'https://images.guap.ru/oscilloscope-stand.jpg',
+      ]);
+      expect(savedLesson?.attachments).toHaveLength(1);
+      expect(savedLesson?.attachments?.[0]?.name).toBe('Методичка по осциллографу (PDF)');
+      expect(savedLesson?.attachments?.[0]?.url).toBe(
+        'https://navigator.guap.ru/files/oscilloscope-guide.pdf',
+      );
+      richLessonId = savedLesson?.id ?? '';
+    });
+
+    view.unmount();
+
+    // Switch to student view and verify LessonScreen renders all authored rich lesson fields
+    setMockCurrentUser(DEMO_IDS.STUDENT_ARTEM);
+    const studentLesson = renderWithProviders(
+      <LessonScreen
+        navigation={{ navigate: jest.fn(), goBack: jest.fn() }}
+        route={{ params: { trialId: createdCourseId, lessonId: richLessonId } }}
+      />,
+      'light',
+    );
+
+    await waitFor(() => {
+      expect(studentLesson.getByTestId('lesson-description-card')).toBeTruthy();
+    });
+    expect(studentLesson.getByTestId('lesson-images-gallery')).toBeTruthy();
+    expect(studentLesson.getByTestId('lesson-image-0')).toBeTruthy();
+    expect(studentLesson.getByTestId('lesson-image-1')).toBeTruthy();
+    expect(studentLesson.getByTestId('lesson-image-2')).toBeTruthy();
+    expect(studentLesson.getByTestId('lesson-video-card')).toBeTruthy();
+    expect(studentLesson.getByTestId('lesson-reading-card')).toBeTruthy();
+    expect(studentLesson.getByTestId('lesson-attachments-card')).toBeTruthy();
+    expect(studentLesson.getByText('Методичка по осциллографу (PDF)')).toBeTruthy();
+    expect(
+      studentLesson.getByText(
+        'Школьник научится снимать форму сигнала, настраивать развёртку и фиксировать показания стенда.',
+      ),
+    ).toBeTruthy();
+
+    studentLesson.unmount();
   });
 });

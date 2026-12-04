@@ -60,6 +60,13 @@ export interface LessonChecklistItem {
   checked: boolean;
 }
 
+export interface LessonAttachment {
+  id: string;
+  name: string;
+  url: string;
+  kind: 'IMAGE' | 'FILE' | 'LINK';
+}
+
 export interface Lesson {
   id: string;
   courseId: string;
@@ -67,9 +74,12 @@ export interface Lesson {
   title: string;
   type: LessonType;
   durationMinutes: number;
+  description?: string;
   theoryMarkdown?: string;
   videoUrl?: string;
   videoTranscript?: string;
+  imageUrls?: string[];
+  attachments?: LessonAttachment[];
   checklistItems?: LessonChecklistItem[];
   assignmentId?: string;
   isCompleted: boolean;

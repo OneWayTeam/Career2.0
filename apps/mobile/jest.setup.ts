@@ -133,3 +133,16 @@ jest.mock('expo-blur', () => {
       mockReact.createElement(View, rest, children),
   };
 });
+
+jest.mock('expo-image-picker', () => ({
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({
+    granted: true,
+    status: 'granted',
+    canAskAgain: true,
+    expires: 'never',
+  })),
+  launchImageLibraryAsync: jest.fn(async () => ({
+    canceled: false,
+    assets: [{ uri: 'https://images.guap.ru/demo-lesson.jpg' }],
+  })),
+}));
