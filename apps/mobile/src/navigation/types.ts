@@ -116,6 +116,7 @@ export type ParentHomeStackParamList = {
   ChildDetail: { childId: string };
   AddChild: { prefillCode?: string } | undefined;
   Recommendations: { childId?: string } | undefined;
+  Notifications: undefined;
 };
 
 export type ParentProgressStackParamList = {
@@ -213,6 +214,9 @@ export type AdminOrgsStackParamList = {
   Organizations: undefined;
   OrganizationDetail: { organizationId: string };
   ApproveOrganization: { organizationId: string };
+  Settings: undefined;
+  Profile: undefined;
+  Notifications: undefined;
 };
 
 export type AdminContentStackParamList = {
@@ -222,11 +226,17 @@ export type AdminContentStackParamList = {
   LegalDocs: undefined;
   LegalVersionEditor: { documentType?: string } | undefined;
   ConsentRegistry: undefined;
+  Settings: undefined;
+  Profile: undefined;
+  Notifications: undefined;
 };
 
 export type AdminAiStackParamList = {
   AiMonitor: undefined;
   AiRequestDetail: { messageId: string };
+  Settings: undefined;
+  Profile: undefined;
+  Notifications: undefined;
 };
 
 export type AdminAuditStackParamList = {

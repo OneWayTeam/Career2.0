@@ -105,7 +105,7 @@ export const lightColors: ThemeColors = {
   surfaceElevated: '#FFFFFF',
   surfaceSubtle: '#ECEFF5',
   surfaceGoal: '#EAF2FC',
-  surfaceAssistant: '#141923',
+  surfaceAssistant: '#FFFFFF',
   scrim: 'rgba(15, 23, 42, 0.48)',
 
   textPrimary: '#111827',

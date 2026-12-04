@@ -59,6 +59,7 @@ function ParentHomeStackNavigator(): React.ReactElement {
       <HomeStack.Screen name="ChildDetail" component={ParentDashboardScreen} />
       <HomeStack.Screen name="AddChild" component={ParentDashboardScreen} />
       <HomeStack.Screen name="Recommendations" component={ParentReportsScreen} />
+      <HomeStack.Screen name="Notifications" component={NotificationsScreen} />
     </HomeStack.Navigator>
   );
 }
@@ -181,6 +182,7 @@ export function ParentNavigator(): React.ReactElement {
           title: ru.tabs.parent.more,
           tabBarLabel: ru.tabs.parent.more,
           tabBarButtonTestID: 'parent-tab-more',
+          popToTopOnBlur: true,
           tabBarIcon: ({ color, focused }) => (
             <LayoutGrid
               size={TAB_ICON_SIZE}

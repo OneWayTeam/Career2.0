@@ -67,6 +67,9 @@ function AdminOrgsStackNavigator(): React.ReactElement {
       <OrgsStack.Screen name="Organizations" component={AdminOrgsUsersScreen} />
       <OrgsStack.Screen name="OrganizationDetail" component={AdminOrgsUsersScreen} />
       <OrgsStack.Screen name="ApproveOrganization" component={AdminOrgsUsersScreen} />
+      <OrgsStack.Screen name="Settings" component={SettingsScreen} />
+      <OrgsStack.Screen name="Profile" component={ProfileScreen} />
+      <OrgsStack.Screen name="Notifications" component={NotificationsScreen} />
     </OrgsStack.Navigator>
   );
 }
@@ -86,6 +89,9 @@ function AdminContentStackNavigator(): React.ReactElement {
       <ContentStack.Screen name="LegalDocs" component={AdminContentDiagnosticsScreen} />
       <ContentStack.Screen name="LegalVersionEditor" component={AdminContentDiagnosticsScreen} />
       <ContentStack.Screen name="ConsentRegistry" component={AdminContentDiagnosticsScreen} />
+      <ContentStack.Screen name="Settings" component={SettingsScreen} />
+      <ContentStack.Screen name="Profile" component={ProfileScreen} />
+      <ContentStack.Screen name="Notifications" component={NotificationsScreen} />
     </ContentStack.Navigator>
   );
 }
@@ -101,6 +107,9 @@ function AdminAiStackNavigator(): React.ReactElement {
     <AiStack.Navigator initialRouteName="AiMonitor" screenOptions={options}>
       <AiStack.Screen name="AiMonitor" component={AdminAiMonitorScreen} />
       <AiStack.Screen name="AiRequestDetail" component={AdminAiMonitorScreen} />
+      <AiStack.Screen name="Settings" component={SettingsScreen} />
+      <AiStack.Screen name="Profile" component={ProfileScreen} />
+      <AiStack.Screen name="Notifications" component={NotificationsScreen} />
     </AiStack.Navigator>
   );
 }

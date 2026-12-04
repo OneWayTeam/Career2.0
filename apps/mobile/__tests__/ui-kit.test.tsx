@@ -18,6 +18,8 @@ import {
   SegmentedTabs,
   Switch,
   Text,
+  ToastProvider,
+  useToast,
 } from '@/components/ui';
 
 function ThemeProbe(): React.ReactElement {
@@ -32,6 +34,24 @@ function ThemeProbe(): React.ReactElement {
       <Pressable testID="set-light" onPress={() => setMode('light')} />
       <Pressable testID="set-system" onPress={() => setMode('system')} />
     </>
+  );
+}
+
+function ToastProbe({ onAction }: { onAction: () => void }): React.ReactElement {
+  const { showToast } = useToast();
+  return (
+    <Pressable
+      testID="trigger-toast"
+      onPress={() =>
+        showToast({
+          message: 'Изменения сохранены',
+          tone: 'success',
+          actionLabel: 'Открыть',
+          onAction,
+          durationMs: 0,
+        })
+      }
+    />
   );
 }
 
@@ -276,5 +296,31 @@ describe.each<ThemeMode>(['light', 'dark'])('Navigator v02 UI Kit (%s theme)', (
     expect(getByTestId('skill-ring')).toBeTruthy();
     expect(getByTestId('skills-bar')).toBeTruthy();
     expect(getByTestId('skills-radar')).toBeTruthy();
+  });
+
+  it('uses bright surfaceAssistant in light theme and dark surfaceAssistant in dark theme', () => {
+    expect(lightColors.surfaceAssistant).toBe('#FFFFFF');
+    expect(darkColors.surfaceAssistant).toBe('#0D1220');
+  });
+
+  it('renders top-positioned Liquid Glass Toast with action and dismiss', () => {
+    const onAction = jest.fn();
+
+    const { getByTestId, getByText, queryByTestId } = renderWithTheme(
+      <ToastProvider>
+        <ToastProbe onAction={onAction} />
+      </ToastProvider>,
+      themeMode,
+    );
+
+    expect(queryByTestId('toast-banner')).toBeNull();
+    fireEvent.press(getByTestId('trigger-toast'));
+
+    expect(getByTestId('toast-banner')).toBeTruthy();
+    expect(getByText('Изменения сохранены')).toBeTruthy();
+
+    fireEvent.press(getByText('Открыть'));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(queryByTestId('toast-banner')).toBeNull();
   });
 });

@@ -264,6 +264,7 @@ export function OrgNavigator(): React.ReactElement {
           title: ru.tabs.organization.more,
           tabBarLabel: ru.tabs.organization.more,
           tabBarButtonTestID: 'org-tab-more',
+          popToTopOnBlur: true,
           tabBarIcon: ({ color, focused }) => (
             <Settings
               size={TAB_ICON_SIZE}

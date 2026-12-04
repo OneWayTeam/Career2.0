@@ -383,6 +383,7 @@ export function StudentNavigator(): React.ReactElement {
           title: ru.tabs.student.more,
           tabBarLabel: ru.tabs.student.more,
           tabBarButtonTestID: 'student-tab-more',
+          popToTopOnBlur: true,
           tabBarIcon: ({ color, focused }) => (
             <LayoutGrid
               size={TAB_ICON_SIZE}

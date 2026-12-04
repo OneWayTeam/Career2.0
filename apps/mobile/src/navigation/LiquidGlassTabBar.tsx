@@ -284,7 +284,7 @@ export function LiquidGlassTabBar({
     setDragHoverIndex(null);
     animateCapsuleScale(1);
 
-    if (commitNavigation && targetIndex !== currentState.index) {
+    if (commitNavigation) {
       const targetRoute = currentState.routes[targetIndex];
       if (targetRoute) {
         const event = currentNavigation.emit({
@@ -293,11 +293,11 @@ export function LiquidGlassTabBar({
           canPreventDefault: true,
         });
 
-        if (!event.defaultPrevented) {
+        if (targetIndex !== currentState.index && !event.defaultPrevented) {
           if (currentTabWidth > 0) {
             animateCapsuleTo(targetIndex * currentTabWidth, true);
           }
-          currentNavigation.navigate(targetRoute.name, targetRoute.params);
+          currentNavigation.navigate(targetRoute.name);
           return;
         }
       }
@@ -417,9 +417,16 @@ export function LiquidGlassTabBar({
     return null;
   }
 
-  const glassSheen = isDark ? 'rgba(16, 22, 36, 0.58)' : 'rgba(255, 255, 255, 0.62)';
-  const specularBorder = isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.75)';
-  const topHighlight = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.85)';
+  const glassSheen =
+    Platform.OS === 'ios'
+      ? isDark
+        ? 'rgba(14, 20, 34, 0.64)'
+        : 'rgba(255, 255, 255, 0.62)'
+      : isDark
+        ? 'rgba(15, 21, 35, 0.92)'
+        : 'rgba(255, 255, 255, 0.92)';
+  const specularBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.75)';
+  const topHighlight = isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.85)';
   const capsuleBg = isDragging
     ? isDark
       ? 'rgba(255, 255, 255, 0.22)'
@@ -444,6 +451,7 @@ export function LiquidGlassTabBar({
           bottom: bottomOffset,
           shadowColor: isDark ? '#000000' : '#0A1935',
           shadowOpacity: isDark ? 0.44 : 0.14,
+          elevation: isDark ? 0 : 10,
         },
       ]}
     >
@@ -452,14 +460,17 @@ export function LiquidGlassTabBar({
           styles.pillContainer,
           {
             borderColor: specularBorder,
+            backgroundColor: 'transparent',
           },
         ]}
       >
-        <BlurView
-          intensity={isDark ? 70 : 85}
-          tint={isDark ? 'dark' : 'light'}
-          style={StyleSheet.absoluteFill}
-        />
+        {Platform.OS === 'ios' ? (
+          <BlurView
+            intensity={isDark ? 70 : 85}
+            tint={isDark ? 'dark' : 'light'}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
 
         <View
           pointerEvents="none"
@@ -514,7 +525,7 @@ export function LiquidGlassTabBar({
               });
 
               if (!isFocused && !event.defaultPrevented) {
-                navigation.navigate(route.name, route.params);
+                navigation.navigate(route.name);
               }
             };
 
