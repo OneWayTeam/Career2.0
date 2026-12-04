@@ -38,7 +38,7 @@ export function ModalDialog({
   style,
   testID,
 }: ModalDialogProps): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
 
   return (
     <Modal
@@ -68,6 +68,7 @@ export function ModalDialog({
               borderRadius: theme.radii.lg,
               borderWidth: 1,
               borderColor: theme.colors.border,
+              borderTopColor: isDark ? 'rgba(255, 255, 255, 0.12)' : theme.colors.border,
               padding: theme.spacing[20],
             },
             style,
@@ -134,7 +135,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   dialog: {
     width: '100%',

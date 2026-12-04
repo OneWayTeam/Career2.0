@@ -43,7 +43,11 @@ export function SearchInput({
 
   const bodyType = theme.typography.body;
   const borderColor = isFocused ? theme.colors.borderFocus : theme.colors.border;
-  const borderWidth = isFocused ? 2 : 1;
+  const backgroundColor = disabled
+    ? theme.colors.surfaceSubtle
+    : isFocused
+      ? theme.colors.surface
+      : theme.colors.surfaceSubtle;
 
   const handleClear = () => {
     onChangeText('');
@@ -57,9 +61,10 @@ export function SearchInput({
         {
           minHeight: theme.touchTargets.inputMinHeight,
           borderRadius: theme.radii.md,
-          backgroundColor: disabled ? theme.colors.surfaceSubtle : theme.colors.surface,
+          backgroundColor,
           borderColor,
-          borderWidth,
+          borderWidth: 1.5,
+          opacity: disabled ? 0.72 : 1,
           paddingLeft: theme.spacing[12],
           paddingRight: value.length > 0 ? theme.spacing[4] : theme.spacing[12],
           gap: theme.spacing[8],
@@ -68,9 +73,9 @@ export function SearchInput({
       ]}
     >
       <Search
-        size={20}
+        size={18}
         color={disabled ? theme.colors.textDisabled : theme.colors.textSecondary}
-        strokeWidth={1.75}
+        strokeWidth={1.6}
       />
 
       <TextInput
@@ -98,7 +103,6 @@ export function SearchInput({
           {
             color: disabled ? theme.colors.textDisabled : theme.colors.textPrimary,
             fontFamily: bodyType.fontFamily,
-            fontWeight: bodyType.fontWeight,
             fontSize: bodyType.fontSize,
             lineHeight: bodyType.lineHeight,
           },
@@ -126,7 +130,7 @@ export function SearchInput({
             },
           ]}
         >
-          <X size={18} color={theme.colors.textSecondary} strokeWidth={1.75} />
+          <X size={16} color={theme.colors.textSecondary} strokeWidth={1.6} />
         </Pressable>
       ) : null}
     </View>

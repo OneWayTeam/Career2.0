@@ -40,7 +40,7 @@ export function BottomSheet({
   contentStyle,
   testID,
 }: BottomSheetProps): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
@@ -77,6 +77,7 @@ export function BottomSheet({
               borderLeftWidth: 1,
               borderRightWidth: 1,
               borderColor: theme.colors.border,
+              borderTopColor: isDark ? 'rgba(255, 255, 255, 0.12)' : theme.colors.border,
               paddingBottom: Math.max(insets.bottom, theme.spacing[16]),
             },
           ]}
@@ -100,7 +101,7 @@ export function BottomSheet({
                 {
                   paddingHorizontal: theme.spacing[20],
                   paddingBottom: theme.spacing[12],
-                  borderBottomWidth: 1,
+                  borderBottomWidth: StyleSheet.hairlineWidth,
                   borderBottomColor: theme.colors.border,
                 },
               ]}
@@ -122,7 +123,7 @@ export function BottomSheet({
                 ) : null}
               </View>
               <IconButton
-                icon={<X size={20} color={theme.colors.textSecondary} strokeWidth={1.75} />}
+                icon={<X size={18} color={theme.colors.textSecondary} strokeWidth={1.6} />}
                 accessibilityLabel={closeAccessibilityLabel}
                 onPress={onClose}
                 variant="ghost"
@@ -150,7 +151,7 @@ export function BottomSheet({
                 {
                   paddingHorizontal: theme.spacing[20],
                   paddingTop: theme.spacing[12],
-                  borderTopWidth: 1,
+                  borderTopWidth: StyleSheet.hairlineWidth,
                   borderTopColor: theme.colors.border,
                 },
               ]}
@@ -170,7 +171,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   sheet: {
     maxHeight: '88%',

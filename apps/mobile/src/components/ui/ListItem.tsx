@@ -37,7 +37,9 @@ export function ListItem({
 
   const content = (
     <>
-      {leading ? <View style={styles.leading}>{leading}</View> : null}
+      {leading ? (
+        <View style={[styles.leading, { borderRadius: theme.radii.sm }]}>{leading}</View>
+      ) : null}
 
       <View style={styles.textBlock}>
         <Text
@@ -63,9 +65,23 @@ export function ListItem({
 
       {showChevron ? (
         <ChevronRight
-          size={18}
+          size={16}
           color={disabled ? theme.colors.textDisabled : theme.colors.textSecondary}
-          strokeWidth={1.75}
+          strokeWidth={1.5}
+          style={disabled ? undefined : styles.chevronActive}
+        />
+      ) : null}
+
+      {bordered ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.divider,
+            {
+              left: leading ? 64 : theme.spacing[16],
+              backgroundColor: theme.colors.border,
+            },
+          ]}
         />
       ) : null}
     </>
@@ -76,8 +92,6 @@ export function ListItem({
     paddingHorizontal: theme.spacing[16],
     paddingVertical: theme.spacing[12],
     gap: theme.spacing[12],
-    borderBottomWidth: bordered ? 1 : 0,
-    borderBottomColor: theme.colors.border,
   };
 
   if (onPress) {
@@ -96,8 +110,8 @@ export function ListItem({
             backgroundColor: selected
               ? theme.colors.primarySubtle
               : pressed && !disabled
-                ? theme.colors.secondaryPressed
-                : theme.colors.surface,
+                ? theme.colors.surfaceSubtle
+                : 'transparent',
           },
           style,
         ]}
@@ -114,7 +128,7 @@ export function ListItem({
         styles.row,
         containerBase,
         {
-          backgroundColor: selected ? theme.colors.primarySubtle : theme.colors.surface,
+          backgroundColor: selected ? theme.colors.primarySubtle : 'transparent',
         },
         style,
       ]}
@@ -129,9 +143,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     width: '100%',
+    position: 'relative',
   },
   leading: {
-    width: 32,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -142,5 +158,14 @@ const styles = StyleSheet.create({
   trailing: {
     alignItems: 'flex-end',
     justifyContent: 'center',
+  },
+  chevronActive: {
+    opacity: 0.72,
+  },
+  divider: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth,
   },
 });

@@ -53,8 +53,11 @@ export function Input({
     : isFocused
       ? theme.colors.borderFocus
       : theme.colors.border;
-  const borderWidth = isFocused ? 2 : hasError ? 1.5 : 1;
-  const backgroundColor = disabled ? theme.colors.surfaceSubtle : theme.colors.surface;
+  const backgroundColor = disabled
+    ? theme.colors.surfaceSubtle
+    : isFocused
+      ? theme.colors.surface
+      : theme.colors.surfaceSubtle;
   const textColor = disabled ? theme.colors.textDisabled : theme.colors.textPrimary;
   const minHeight = multiline
     ? theme.touchTargets.textareaMinHeight
@@ -82,8 +85,9 @@ export function Input({
             minHeight,
             borderRadius: theme.radii.md,
             borderColor,
-            borderWidth,
+            borderWidth: 1.5,
             backgroundColor,
+            opacity: disabled ? 0.72 : 1,
             paddingLeft: theme.spacing[12],
             paddingRight: secureTextEntry ? theme.spacing[4] : theme.spacing[12],
             alignItems: multiline ? 'flex-start' : 'center',
@@ -117,7 +121,6 @@ export function Input({
             {
               color: textColor,
               fontFamily: bodyType.fontFamily,
-              fontWeight: bodyType.fontWeight,
               fontSize: bodyType.fontSize,
               lineHeight: bodyType.lineHeight,
               paddingVertical: multiline ? theme.spacing[12] : theme.spacing[8],
@@ -143,9 +146,9 @@ export function Input({
             ]}
           >
             {isPasswordHidden ? (
-              <Eye size={20} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <Eye size={18} color={theme.colors.textSecondary} strokeWidth={1.6} />
             ) : (
-              <EyeOff size={20} color={theme.colors.textSecondary} strokeWidth={1.75} />
+              <EyeOff size={18} color={theme.colors.textSecondary} strokeWidth={1.6} />
             )}
           </Pressable>
         ) : rightSlot ? (

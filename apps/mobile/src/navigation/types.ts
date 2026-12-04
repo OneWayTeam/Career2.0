@@ -43,6 +43,10 @@ export type StudentRoadmapStackParamList = {
   Skills: undefined;
   SoftSkills: undefined;
   DiagnosticMethodology: undefined;
+  Achievements: undefined;
+  Notifications: undefined;
+  Profile: undefined;
+  Settings: undefined;
 };
 
 export type StudentTrialsStackParamList = {
@@ -52,6 +56,10 @@ export type StudentTrialsStackParamList = {
   CourseDetail: { courseId: string };
   Lesson: { trialId: string; lessonId: string };
   Assignment: { trialId: string; assignmentId: string; submissionId?: string };
+  Diagnostics: undefined;
+  DiagnosticRunner: { diagnosticId?: string; attemptId?: string } | undefined;
+  DiagnosticResults: { resultId?: string } | undefined;
+  Skills: undefined;
   AutoTest: { trialId: string; assignmentId: string };
   AiAppeal: { submissionId: string };
   SubmissionChat: { submissionId: string };
@@ -62,8 +70,12 @@ export type StudentCatalogStackParamList = {
   Specialties: { compareIds?: string[] } | undefined;
   SpecialtyDetail: { specialtyId: string };
   SpecialtyCompare: { specialtyIds: string[] };
+  SpecialtyMatching: { specialtyIds?: string[] } | undefined;
   AdmissionCalculator: { specialtyId?: string } | undefined;
   AdmissionAnalytics: { specialtyId?: string } | undefined;
+  CareerAnalytics: undefined;
+  Vacancies: { onlySaved?: boolean } | undefined;
+  VacancyDetail: { vacancyId: string };
   EnrollmentFlow: { specialtyId?: string } | undefined;
 };
 

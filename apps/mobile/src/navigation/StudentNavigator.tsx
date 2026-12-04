@@ -4,7 +4,7 @@ import {
   createNativeStackNavigator,
   type NativeStackScreenProps,
 } from '@react-navigation/native-stack';
-import { Bot, Compass, FlaskConical, GraduationCap, LayoutGrid } from 'lucide-react-native';
+import { BookOpen, Bot, Briefcase, Home, LayoutGrid } from 'lucide-react-native';
 import { AiAssistantScreen } from '@/features/assistant';
 import {
   AdmissionAnalyticsScreen,
@@ -79,8 +79,38 @@ function DiagnosticResultsRoute(
   return <DiagnosticResultsScreen route={{ params: props.route.params }} />;
 }
 
+function TrialsDiagnosticRunnerRoute(
+  props: NativeStackScreenProps<StudentTrialsStackParamList, 'DiagnosticRunner'>,
+): React.ReactElement {
+  return <DiagnosticRunnerScreen route={{ params: props.route.params }} />;
+}
+
+function TrialsDiagnosticResultsRoute(
+  props: NativeStackScreenProps<StudentTrialsStackParamList, 'DiagnosticResults'>,
+): React.ReactElement {
+  return <DiagnosticResultsScreen route={{ params: props.route.params }} />;
+}
+
 function SkillsProfileRoute(): React.ReactElement {
   return <SkillsProfileScreen />;
+}
+
+function CatalogSpecialtyMatchingRoute(): React.ReactElement {
+  return <SpecialtyMatchingScreen />;
+}
+
+function CatalogCareerAnalyticsRoute(): React.ReactElement {
+  return <CareerAnalyticsScreen />;
+}
+
+function CatalogVacanciesRoute(): React.ReactElement {
+  return <VacanciesListScreen />;
+}
+
+function CatalogVacancyDetailRoute(
+  props: NativeStackScreenProps<StudentCatalogStackParamList, 'VacancyDetail'>,
+): React.ReactElement {
+  return <VacancyDetailScreen vacancyId={props.route.params?.vacancyId} />;
 }
 
 function TrialsListRoute(
@@ -134,6 +164,10 @@ function StudentRoadmapStackNavigator(): React.ReactElement {
       <RoadmapStack.Screen name="DiagnosticResults" component={DiagnosticResultsRoute} />
       <RoadmapStack.Screen name="Skills" component={SkillsProfileRoute} />
       <RoadmapStack.Screen name="SoftSkills" component={SkillsProfileRoute} />
+      <RoadmapStack.Screen name="Achievements" component={AchievementsScreen} />
+      <RoadmapStack.Screen name="Notifications" component={NotificationsScreen} />
+      <RoadmapStack.Screen name="Profile" component={ProfileScreen} />
+      <RoadmapStack.Screen name="Settings" component={SettingsScreen} />
     </RoadmapStack.Navigator>
   );
 }
@@ -153,6 +187,10 @@ function StudentTrialsStackNavigator(): React.ReactElement {
       <TrialsStack.Screen name="CourseDetail" component={CourseDetailRoute} />
       <TrialsStack.Screen name="Lesson" component={LessonRoute} />
       <TrialsStack.Screen name="Assignment" component={AssignmentRoute} />
+      <TrialsStack.Screen name="Diagnostics" component={DiagnosticsHubRoute} />
+      <TrialsStack.Screen name="DiagnosticRunner" component={TrialsDiagnosticRunnerRoute} />
+      <TrialsStack.Screen name="DiagnosticResults" component={TrialsDiagnosticResultsRoute} />
+      <TrialsStack.Screen name="Skills" component={SkillsProfileRoute} />
     </TrialsStack.Navigator>
   );
 }
@@ -169,8 +207,12 @@ function StudentCatalogStackNavigator(): React.ReactElement {
       <CatalogStack.Screen name="Specialties" component={SpecialtiesListScreen} />
       <CatalogStack.Screen name="SpecialtyDetail" component={SpecialtyDetailScreen} />
       <CatalogStack.Screen name="SpecialtyCompare" component={SpecialtyMatchingScreen} />
+      <CatalogStack.Screen name="SpecialtyMatching" component={CatalogSpecialtyMatchingRoute} />
       <CatalogStack.Screen name="AdmissionCalculator" component={AdmissionCalculatorScreen} />
       <CatalogStack.Screen name="AdmissionAnalytics" component={AdmissionAnalyticsScreen} />
+      <CatalogStack.Screen name="CareerAnalytics" component={CatalogCareerAnalyticsRoute} />
+      <CatalogStack.Screen name="Vacancies" component={CatalogVacanciesRoute} />
+      <CatalogStack.Screen name="VacancyDetail" component={CatalogVacancyDetailRoute} />
     </CatalogStack.Navigator>
   );
 }
@@ -224,7 +266,7 @@ export function StudentNavigator(): React.ReactElement {
           tabBarLabel: ru.tabs.student.roadmap,
           tabBarButtonTestID: 'student-tab-roadmap',
           tabBarIcon: ({ color }) => (
-            <Compass size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+            <Home size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
           ),
         }}
       />
@@ -236,7 +278,7 @@ export function StudentNavigator(): React.ReactElement {
           tabBarLabel: ru.tabs.student.trials,
           tabBarButtonTestID: 'student-tab-trials',
           tabBarIcon: ({ color }) => (
-            <FlaskConical size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+            <BookOpen size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
           ),
         }}
       />
@@ -248,7 +290,7 @@ export function StudentNavigator(): React.ReactElement {
           tabBarLabel: ru.tabs.student.catalog,
           tabBarButtonTestID: 'student-tab-catalog',
           tabBarIcon: ({ color }) => (
-            <GraduationCap size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
+            <Briefcase size={TAB_ICON_SIZE} color={color} strokeWidth={TAB_ICON_STROKE_WIDTH} />
           ),
         }}
       />

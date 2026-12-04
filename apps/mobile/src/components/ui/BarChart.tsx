@@ -105,6 +105,7 @@ export function BarChart({
                 y2={y}
                 stroke={theme.colors.chartGrid}
                 strokeWidth={1}
+                strokeDasharray={step === 0 ? undefined : '3 3'}
               />
             );
           })}
@@ -129,16 +130,16 @@ export function BarChart({
                   y={topPadding}
                   width={barWidth}
                   height={plotHeight}
-                  rx={4}
+                  rx={6}
                   fill={theme.colors.chartTrack}
-                  fillOpacity={0.45}
+                  fillOpacity={0.5}
                 />
                 <Rect
                   x={x}
                   y={y}
                   width={barWidth}
                   height={barHeight}
-                  rx={4}
+                  rx={6}
                   fill={resolveToneColor(item.tone)}
                 />
                 {targetY !== null ? (
@@ -148,15 +149,16 @@ export function BarChart({
                     x2={x + barWidth + 3}
                     y2={targetY}
                     stroke={theme.colors.chartSecondary}
-                    strokeWidth={2}
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
                   />
                 ) : null}
                 {showValues ? (
                   <SvgText
                     x={x + barWidth / 2}
                     y={Math.max(12, y - 6)}
+                    fontFamily={theme.typography.caption.fontFamily}
                     fontSize={11}
-                    fontWeight="600"
                     fill={theme.colors.textPrimary}
                     textAnchor="middle"
                   >
@@ -166,6 +168,7 @@ export function BarChart({
                 <SvgText
                   x={x + barWidth / 2}
                   y={chartHeight - 8}
+                  fontFamily={theme.typography.micro.fontFamily}
                   fontSize={11}
                   fill={theme.colors.textSecondary}
                   textAnchor="middle"
@@ -207,8 +210,8 @@ export function BarChart({
               <SvgText
                 x={0}
                 y={yBase + 14}
+                fontFamily={theme.typography.caption.fontFamily}
                 fontSize={12}
-                fontWeight="500"
                 fill={theme.colors.textPrimary}
               >
                 {item.label}
@@ -218,8 +221,8 @@ export function BarChart({
                 <SvgText
                   x={width}
                   y={yBase + 14}
+                  fontFamily={theme.typography.caption.fontFamily}
                   fontSize={12}
-                  fontWeight="600"
                   fill={theme.colors.textSecondary}
                   textAnchor="end"
                 >
@@ -252,7 +255,8 @@ export function BarChart({
                   x2={targetX}
                   y2={barY + barHeight + 3}
                   stroke={theme.colors.chartSecondary}
-                  strokeWidth={2}
+                  strokeWidth={1.5}
+                  strokeLinecap="round"
                 />
               ) : null}
             </G>

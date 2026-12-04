@@ -44,10 +44,11 @@ export function Button({
   style,
   testID,
 }: ButtonProps): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark, reduceMotion } = useTheme();
   const isDisabled = disabled || loading;
   const minHeight = size === 'sm' ? 40 : theme.touchTargets.buttonMinHeight;
   const horizontalPadding = size === 'sm' ? theme.spacing[12] : theme.spacing[20];
+  const showDarkPrimaryHighlight = isDark && variant === 'primary' && !disabled;
 
   const getTextColorKey = (): TextColorKey => {
     if (disabled) {
@@ -80,6 +81,7 @@ export function Button({
       style={({ pressed }) => {
         let backgroundColor: string = theme.colors.primary;
         let borderColor: string = 'transparent';
+        let borderTopColor: string | undefined;
         let borderWidth = 0;
 
         if (disabled) {
@@ -92,6 +94,7 @@ export function Button({
             case 'secondary':
               backgroundColor = pressed ? theme.colors.secondaryPressed : theme.colors.secondary;
               borderColor = theme.colors.border;
+              borderTopColor = isDark ? 'rgba(255, 255, 255, 0.10)' : theme.colors.border;
               borderWidth = 1;
               break;
             case 'accent':
@@ -115,15 +118,22 @@ export function Button({
             borderRadius: theme.radii.md,
             backgroundColor,
             borderColor,
+            ...(borderTopColor ? { borderTopColor } : {}),
             borderWidth,
             alignSelf: fullWidth ? 'stretch' : 'auto',
             opacity:
               pressed && !isDisabled && (variant === 'accent' || variant === 'danger') ? 0.9 : 1,
+            transform: [{ scale: pressed && !isDisabled && !reduceMotion ? 0.98 : 1 }],
           },
+          !isDark && variant === 'secondary' && !disabled && !pressed ? theme.shadows.sm : null,
           style,
         ];
       }}
     >
+      {showDarkPrimaryHighlight ? (
+        <View pointerEvents="none" style={styles.darkTopHighlight} />
+      ) : null}
+
       <View style={[styles.content, { gap: theme.spacing[8] }]}>
         {loading ? (
           <ActivityIndicator
@@ -154,6 +164,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  darkTopHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
   },
   content: {
     flexDirection: 'row',

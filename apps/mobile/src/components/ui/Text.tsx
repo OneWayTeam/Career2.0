@@ -34,19 +34,19 @@ export function Text({
 }: TextProps): React.ReactElement {
   const { theme } = useTheme();
   const typeStyle = theme.typography[variant];
+  const useTabular = tabular || variant === 'metric' || variant === 'goal';
 
   return (
     <RNText
       style={[
         {
           fontFamily: typeStyle.fontFamily,
-          fontWeight: typeStyle.fontWeight,
           fontSize: typeStyle.fontSize,
           lineHeight: typeStyle.lineHeight,
           letterSpacing: typeStyle.letterSpacing,
           color: theme.colors[color],
           textAlign: align,
-          fontVariant: tabular ? [...tabularNumsVariant] : undefined,
+          fontVariant: useTabular ? [...tabularNumsVariant] : undefined,
         },
         style,
       ]}

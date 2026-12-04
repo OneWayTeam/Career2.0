@@ -24,11 +24,13 @@ export function AppHeader({
   backAccessibilityLabel = 'Назад',
   leftSlot,
   rightAction,
-  bordered = true,
+  bordered,
   style,
   testID,
 }: AppHeaderProps): React.ReactElement {
   const { theme } = useTheme();
+  const isRootHeader = !onBack && bordered !== true;
+  const showBorder = isRootHeader ? false : bordered !== false;
 
   return (
     <View
@@ -36,20 +38,29 @@ export function AppHeader({
       accessibilityRole="header"
       style={[
         styles.container,
-        {
-          minHeight: theme.touchTargets.headerHeight,
-          backgroundColor: theme.colors.surface,
-          paddingHorizontal: theme.spacing[12],
-          borderBottomWidth: bordered ? 1 : 0,
-          borderBottomColor: theme.colors.border,
-          gap: theme.spacing[8],
-        },
+        isRootHeader
+          ? {
+              backgroundColor: 'transparent',
+              paddingHorizontal: theme.spacing[20],
+              paddingTop: theme.spacing[12],
+              paddingBottom: theme.spacing[8],
+              borderBottomWidth: 0,
+              gap: theme.spacing[12],
+            }
+          : {
+              minHeight: theme.touchTargets.headerHeight,
+              backgroundColor: theme.colors.background,
+              paddingHorizontal: theme.spacing[12],
+              borderBottomWidth: showBorder ? StyleSheet.hairlineWidth : 0,
+              borderBottomColor: theme.colors.border,
+              gap: theme.spacing[8],
+            },
         style,
       ]}
     >
       {onBack ? (
         <IconButton
-          icon={<ArrowLeft size={22} color={theme.colors.textPrimary} strokeWidth={1.75} />}
+          icon={<ArrowLeft size={20} color={theme.colors.textPrimary} strokeWidth={1.6} />}
           accessibilityLabel={backAccessibilityLabel}
           onPress={onBack}
           variant="ghost"
@@ -57,16 +68,19 @@ export function AppHeader({
         />
       ) : leftSlot ? (
         <View style={styles.slot}>{leftSlot}</View>
-      ) : (
-        <View style={{ width: theme.spacing[8] }} />
-      )}
+      ) : null}
 
       <View style={styles.titleContainer}>
-        <Text variant="brand" color="textPrimary" numberOfLines={1}>
+        <Text variant={isRootHeader ? 'section' : 'brand'} color="textPrimary" numberOfLines={1}>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" color="textSecondary" numberOfLines={1}>
+          <Text
+            variant="caption"
+            color="textSecondary"
+            numberOfLines={1}
+            style={isRootHeader ? { marginTop: theme.spacing[2] } : undefined}
+          >
             {subtitle}
           </Text>
         ) : null}

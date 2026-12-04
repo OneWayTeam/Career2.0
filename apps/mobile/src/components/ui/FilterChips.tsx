@@ -34,7 +34,7 @@ export function FilterChips<T extends string = string>({
   style,
   testID,
 }: FilterChipsProps<T>): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, reduceMotion } = useTheme();
 
   const chips = options.map((option) => {
     const isSelected = selected.includes(option.value);
@@ -55,7 +55,7 @@ export function FilterChips<T extends string = string>({
           {
             minHeight: 36,
             paddingHorizontal: theme.spacing[12],
-            paddingVertical: theme.spacing[8],
+            paddingVertical: 6,
             borderRadius: theme.radii.md,
             gap: theme.spacing[4],
             backgroundColor: isDisabled
@@ -65,12 +65,13 @@ export function FilterChips<T extends string = string>({
                 : pressed
                   ? theme.colors.secondaryPressed
                   : theme.colors.surface,
-            borderWidth: isSelected ? 1.5 : 1,
+            borderWidth: 1,
             borderColor: isDisabled
               ? theme.colors.border
               : isSelected
                 ? theme.colors.primary
                 : theme.colors.border,
+            transform: [{ scale: pressed && !isDisabled && !reduceMotion ? 0.98 : 1 }],
           },
         ]}
       >

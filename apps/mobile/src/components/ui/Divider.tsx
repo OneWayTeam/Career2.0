@@ -29,6 +29,7 @@ export function Divider({
         style={[
           styles.vertical,
           {
+            width: strong ? 1 : StyleSheet.hairlineWidth,
             backgroundColor: color,
             marginHorizontal: margin,
           },
@@ -44,6 +45,7 @@ export function Divider({
       style={[
         styles.horizontal,
         {
+          height: strong ? 1 : StyleSheet.hairlineWidth,
           backgroundColor: color,
           marginVertical: margin,
         },
@@ -55,11 +57,9 @@ export function Divider({
 
 const styles = StyleSheet.create({
   horizontal: {
-    height: 1,
     width: '100%',
   },
   vertical: {
-    width: 1,
     alignSelf: 'stretch',
   },
 });

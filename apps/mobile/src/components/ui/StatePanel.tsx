@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   StyleSheet,
   View,
   type DimensionValue,
@@ -36,9 +37,38 @@ export function Skeleton({
   testID,
 }: SkeletonProps): React.ReactElement {
   const { theme, reduceMotion } = useTheme();
+  const opacity = useRef(new Animated.Value(0.82)).current;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      opacity.setValue(0.82);
+      return;
+    }
+
+    const duration = theme.motion.skeletonPulseMs;
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.5,
+          duration,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.92,
+          duration,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    animation.start();
+    return () => {
+      animation.stop();
+    };
+  }, [opacity, reduceMotion, theme.motion.skeletonPulseMs]);
 
   return (
-    <View
+    <Animated.View
       testID={testID}
       accessibilityElementsHidden
       importantForAccessibility="no"
@@ -47,8 +77,10 @@ export function Skeleton({
           width,
           height,
           borderRadius: theme.radii[radius],
-          backgroundColor: theme.colors.chartTrack,
-          opacity: reduceMotion ? 0.8 : 0.9,
+          backgroundColor: theme.colors.surfaceSubtle,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: theme.colors.border,
+          opacity,
         },
         style,
       ]}
@@ -84,7 +116,7 @@ export function StatePanel({
   style,
   testID,
 }: StatePanelProps): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
 
   const resolveVisuals = () => {
     switch (variant) {
@@ -98,37 +130,37 @@ export function StatePanel({
         return {
           bg: theme.colors.surface,
           iconBg: theme.colors.surfaceSubtle,
-          defaultIcon: <Inbox size={24} color={theme.colors.textSecondary} strokeWidth={1.75} />,
+          defaultIcon: <Inbox size={22} color={theme.colors.textSecondary} strokeWidth={1.6} />,
         };
       case 'error':
         return {
           bg: theme.colors.errorBg,
           iconBg: theme.colors.surface,
-          defaultIcon: <AlertCircle size={24} color={theme.colors.error} strokeWidth={1.75} />,
+          defaultIcon: <AlertCircle size={22} color={theme.colors.error} strokeWidth={1.6} />,
         };
       case 'offline':
         return {
           bg: theme.colors.surfaceSubtle,
           iconBg: theme.colors.surface,
-          defaultIcon: <WifiOff size={24} color={theme.colors.textSecondary} strokeWidth={1.75} />,
+          defaultIcon: <WifiOff size={22} color={theme.colors.textSecondary} strokeWidth={1.6} />,
         };
       case 'locked':
         return {
           bg: theme.colors.surfaceSubtle,
           iconBg: theme.colors.surface,
-          defaultIcon: <Lock size={24} color={theme.colors.textSecondary} strokeWidth={1.75} />,
+          defaultIcon: <Lock size={22} color={theme.colors.textSecondary} strokeWidth={1.6} />,
         };
       case 'success':
         return {
           bg: theme.colors.successBg,
           iconBg: theme.colors.surface,
-          defaultIcon: <CheckCircle2 size={24} color={theme.colors.success} strokeWidth={1.75} />,
+          defaultIcon: <CheckCircle2 size={22} color={theme.colors.success} strokeWidth={1.6} />,
         };
       case 'warning':
         return {
           bg: theme.colors.warningBg,
           iconBg: theme.colors.surface,
-          defaultIcon: <AlertTriangle size={24} color={theme.colors.warning} strokeWidth={1.75} />,
+          defaultIcon: <AlertTriangle size={22} color={theme.colors.warning} strokeWidth={1.6} />,
         };
     }
   };
@@ -141,11 +173,13 @@ export function StatePanel({
       accessibilityLiveRegion={variant === 'loading' || variant === 'error' ? 'polite' : 'none'}
       style={[
         styles.panel,
+        !isDark && variant === 'empty' ? theme.shadows.sm : null,
         {
           backgroundColor: bg,
           borderRadius: theme.radii.lg,
           borderWidth: 1,
           borderColor: theme.colors.border,
+          borderTopColor: isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.border,
           padding: theme.spacing[24],
         },
         style,

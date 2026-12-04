@@ -102,22 +102,22 @@ export function ToastProvider({ children }: ToastProviderProps): React.ReactElem
       case 'success':
         return {
           accent: theme.colors.success,
-          icon: <CheckCircle2 size={18} color={theme.colors.success} strokeWidth={1.75} />,
+          icon: <CheckCircle2 size={18} color={theme.colors.success} strokeWidth={1.6} />,
         };
       case 'warning':
         return {
           accent: theme.colors.warning,
-          icon: <AlertTriangle size={18} color={theme.colors.warning} strokeWidth={1.75} />,
+          icon: <AlertTriangle size={18} color={theme.colors.warning} strokeWidth={1.6} />,
         };
       case 'error':
         return {
           accent: theme.colors.error,
-          icon: <AlertCircle size={18} color={theme.colors.error} strokeWidth={1.75} />,
+          icon: <AlertCircle size={18} color={theme.colors.error} strokeWidth={1.6} />,
         };
       case 'info':
         return {
           accent: theme.colors.info,
-          icon: <Info size={18} color={theme.colors.info} strokeWidth={1.75} />,
+          icon: <Info size={18} color={theme.colors.info} strokeWidth={1.6} />,
         };
     }
   };
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
   },
   accentBar: {
-    width: 4,
+    width: 3,
   },
   body: {
     flex: 1,

@@ -51,7 +51,7 @@ export function StatTile({
         {icon ? <View style={styles.iconSlot}>{icon}</View> : null}
       </View>
 
-      <Text variant="metric" color="textPrimary" tabular style={{ marginTop: theme.spacing[4] }}>
+      <Text variant="metric" color="textPrimary" tabular style={{ marginTop: theme.spacing[8] }}>
         {String(value)}
       </Text>
 
@@ -79,6 +79,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   iconSlot: {
+    width: 16,
+    height: 16,
+    opacity: 0.55,
     alignItems: 'center',
     justifyContent: 'center',
   },

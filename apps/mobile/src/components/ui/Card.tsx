@@ -28,9 +28,16 @@ export function Card({
   style,
   testID,
 }: CardProps): React.ReactElement {
-  const { theme, isDark } = useTheme();
+  const { theme, isDark, reduceMotion } = useTheme();
 
-  const resolveColors = (pressed: boolean) => {
+  const shouldClip = padding === 0 || variant === 'goal';
+  const showGoalStripe = variant === 'goal' && !disabled;
+  const lightElevation =
+    !isDark && !disabled && !selected && variant === 'surface' && !shouldClip
+      ? theme.shadows.sm
+      : undefined;
+
+  const resolveColors = (pressed: boolean): ViewStyle => {
     if (selected) {
       return {
         backgroundColor: theme.colors.primarySubtle,
@@ -47,29 +54,34 @@ export function Card({
       };
     }
 
+    const darkTopHighlight = isDark ? 'rgba(255, 255, 255, 0.10)' : undefined;
+
     switch (variant) {
       case 'surface':
         return {
           backgroundColor: pressed ? theme.colors.secondaryPressed : theme.colors.surface,
           borderColor: theme.colors.border,
+          borderTopColor: darkTopHighlight ?? theme.colors.border,
           borderWidth: 1,
         };
       case 'subtle':
         return {
           backgroundColor: pressed ? theme.colors.secondaryPressed : theme.colors.surfaceSubtle,
-          borderColor: 'transparent',
-          borderWidth: 0,
+          borderColor: theme.colors.border,
+          borderWidth: 1,
         };
       case 'goal':
         return {
           backgroundColor: pressed ? theme.colors.secondaryPressed : theme.colors.surfaceGoal,
           borderColor: theme.colors.border,
+          borderTopColor: darkTopHighlight ?? theme.colors.border,
           borderWidth: 1,
         };
       case 'assistant':
         return {
           backgroundColor: theme.colors.surfaceAssistant,
           borderColor: isDark ? theme.colors.border : 'transparent',
+          borderTopColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
           borderWidth: isDark ? 1 : 0,
         };
       case 'outlined':
@@ -84,7 +96,15 @@ export function Card({
   const baseStyle: ViewStyle = {
     borderRadius: theme.radii.lg,
     padding: theme.spacing[padding],
+    overflow: shouldClip ? 'hidden' : 'visible',
   };
+
+  const goalStripe = showGoalStripe ? (
+    <View
+      pointerEvents="none"
+      style={[styles.goalStripe, { backgroundColor: theme.colors.brandBlue }]}
+    />
+  ) : null;
 
   if (onPress) {
     return (
@@ -98,18 +118,25 @@ export function Card({
         style={({ pressed }) => [
           styles.card,
           baseStyle,
+          lightElevation,
           resolveColors(pressed),
+          pressed && !disabled && !reduceMotion ? { transform: [{ scale: 0.985 }] } : null,
           pressed && variant === 'assistant' && !disabled ? { opacity: 0.94 } : null,
           style,
         ]}
       >
+        {goalStripe}
         {children}
       </Pressable>
     );
   }
 
   return (
-    <View testID={testID} style={[styles.card, baseStyle, resolveColors(false), style]}>
+    <View
+      testID={testID}
+      style={[styles.card, baseStyle, lightElevation, resolveColors(false), style]}
+    >
+      {goalStripe}
       {children}
     </View>
   );
@@ -118,5 +145,13 @@ export function Card({
 const styles = StyleSheet.create({
   card: {
     width: '100%',
+    position: 'relative',
+  },
+  goalStripe: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 3,
   },
 });

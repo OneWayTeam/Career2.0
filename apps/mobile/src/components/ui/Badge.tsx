@@ -23,62 +23,75 @@ export function Badge({
   style,
   testID,
 }: BadgeProps): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
 
-  const resolveTone = (): { bg: string; textColor: TextColorKey; dotColor: string } => {
+  const resolveTone = (): {
+    bg: string;
+    borderColor: string;
+    textColor: TextColorKey;
+    dotColor: string;
+  } => {
     switch (tone) {
       case 'neutral':
         return {
           bg: theme.colors.surfaceSubtle,
+          borderColor: theme.colors.border,
           textColor: 'textSecondary',
           dotColor: theme.colors.textSecondary,
         };
       case 'brand':
         return {
           bg: theme.colors.primarySubtle,
+          borderColor: isDark ? 'rgba(59, 147, 245, 0.24)' : 'rgba(0, 90, 170, 0.16)',
           textColor: 'brandBlue',
           dotColor: theme.colors.brandBlue,
         };
       case 'raspberry':
         return {
           bg: theme.colors.accentSubtle,
+          borderColor: isDark ? 'rgba(240, 86, 140, 0.24)' : 'rgba(231, 43, 112, 0.16)',
           textColor: 'brandRaspberry',
           dotColor: theme.colors.brandRaspberry,
         };
       case 'success':
         return {
           bg: theme.colors.successBg,
+          borderColor: isDark ? 'rgba(76, 195, 138, 0.24)' : 'rgba(21, 128, 61, 0.16)',
           textColor: 'success',
           dotColor: theme.colors.success,
         };
       case 'warning':
         return {
           bg: theme.colors.warningBg,
+          borderColor: isDark ? 'rgba(234, 179, 72, 0.24)' : 'rgba(161, 98, 7, 0.16)',
           textColor: 'warning',
           dotColor: theme.colors.warning,
         };
       case 'revision':
         return {
           bg: theme.colors.revisionBg,
+          borderColor: isDark ? 'rgba(240, 86, 140, 0.24)' : 'rgba(184, 31, 88, 0.16)',
           textColor: 'revision',
           dotColor: theme.colors.revision,
         };
       case 'error':
         return {
           bg: theme.colors.errorBg,
+          borderColor: isDark ? 'rgba(229, 72, 77, 0.24)' : 'rgba(220, 38, 38, 0.16)',
           textColor: 'error',
           dotColor: theme.colors.error,
         };
       case 'info':
         return {
           bg: theme.colors.infoBg,
+          borderColor: isDark ? 'rgba(90, 166, 248, 0.24)' : 'rgba(0, 90, 170, 0.16)',
           textColor: 'info',
           dotColor: theme.colors.info,
         };
     }
   };
 
-  const { bg, textColor, dotColor } = resolveTone();
+  const { bg, borderColor, textColor, dotColor } = resolveTone();
 
   return (
     <View
@@ -87,9 +100,11 @@ export function Badge({
         styles.badge,
         {
           backgroundColor: bg,
+          borderColor,
+          borderWidth: 1,
           borderRadius: theme.radii.sm,
           paddingHorizontal: theme.spacing[8],
-          paddingVertical: theme.spacing[4],
+          paddingVertical: 3,
           gap: theme.spacing[4],
         },
         style,

@@ -81,7 +81,7 @@ export function ProgressBar({
           styles.track,
           {
             height,
-            borderRadius: theme.radii.sm,
+            borderRadius: theme.radii.full,
             backgroundColor: theme.colors.chartTrack,
           },
         ]}
@@ -93,7 +93,7 @@ export function ProgressBar({
             {
               width: `${clamped}%`,
               height,
-              borderRadius: theme.radii.sm,
+              borderRadius: theme.radii.full,
               backgroundColor: resolveFillColor(),
             },
           ]}

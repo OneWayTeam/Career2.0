@@ -27,7 +27,7 @@ export function IconButton({
   style,
   testID,
 }: IconButtonProps): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, reduceMotion } = useTheme();
 
   return (
     <Pressable
@@ -72,6 +72,7 @@ export function IconButton({
             borderColor,
             borderWidth,
             opacity: disabled ? 0.6 : 1,
+            transform: [{ scale: pressed && !disabled && !reduceMotion ? 0.96 : 1 }],
           },
           style,
         ];

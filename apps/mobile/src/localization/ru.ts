@@ -64,11 +64,11 @@ export const ru = {
   },
   tabs: {
     student: {
-      roadmap: 'Маршрут',
-      trials: 'Пробы',
-      catalog: 'Каталог',
+      roadmap: 'Главная',
+      trials: 'Обучение',
+      catalog: 'Карьера',
       assistant: 'Нави',
-      more: 'Ещё',
+      more: 'Сервисы',
     },
     parent: {
       home: 'Обзор',

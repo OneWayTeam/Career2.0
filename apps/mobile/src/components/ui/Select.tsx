@@ -116,13 +116,16 @@ export function Select<T extends string = string>({
           {
             minHeight: theme.touchTargets.inputMinHeight,
             borderRadius: theme.radii.md,
-            borderWidth: open ? 2 : hasError ? 1.5 : 1,
+            borderWidth: 1.5,
             borderColor,
+            opacity: disabled ? 0.72 : 1,
             backgroundColor: disabled
               ? theme.colors.surfaceSubtle
-              : pressed
-                ? theme.colors.secondaryPressed
-                : theme.colors.surface,
+              : open
+                ? theme.colors.surface
+                : pressed
+                  ? theme.colors.secondaryPressed
+                  : theme.colors.surfaceSubtle,
             paddingHorizontal: theme.spacing[12],
             gap: theme.spacing[8],
           },
@@ -137,9 +140,9 @@ export function Select<T extends string = string>({
           {selectedOption ? selectedOption.label : placeholder}
         </Text>
         <ChevronDown
-          size={20}
+          size={18}
           color={disabled ? theme.colors.textDisabled : theme.colors.textSecondary}
-          strokeWidth={1.75}
+          strokeWidth={1.6}
         />
       </Pressable>
 

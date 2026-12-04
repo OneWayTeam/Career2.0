@@ -41,7 +41,7 @@ export function RadarChart({
   style,
   testID,
 }: RadarChartProps): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
 
   if (axes.length < 3) {
     return (
@@ -92,6 +92,7 @@ export function RadarChart({
             const ringPoints = axes.map((_, axisIdx) =>
               polarToCartesian(center, center, levelRadius, startAngle + axisIdx * angleStep),
             );
+            const isOuterRing = levelIdx === levels - 1;
             return (
               <Polygon
                 key={`ring-${levelIdx}`}
@@ -99,6 +100,7 @@ export function RadarChart({
                 fill="none"
                 stroke={theme.colors.chartGrid}
                 strokeWidth={1}
+                strokeDasharray={isOuterRing ? undefined : '3 3'}
               />
             );
           })}
@@ -123,8 +125,8 @@ export function RadarChart({
                 <SvgText
                   x={labelPos.x}
                   y={labelPos.y + 4}
+                  fontFamily={theme.typography.micro.fontFamily}
                   fontSize={11}
-                  fontWeight="500"
                   fill={theme.colors.textSecondary}
                   textAnchor={textAnchor}
                 >
@@ -138,9 +140,9 @@ export function RadarChart({
             <Polygon
               points={toPointsAttr(targetPoints)}
               fill={theme.colors.chartSecondary}
-              fillOpacity={0.12}
+              fillOpacity={0.1}
               stroke={theme.colors.chartSecondary}
-              strokeWidth={1.5}
+              strokeWidth={1.25}
               strokeDasharray="4 3"
             />
           ) : null}
@@ -148,9 +150,9 @@ export function RadarChart({
           <Polygon
             points={toPointsAttr(valuePoints)}
             fill={theme.colors.chartPrimary}
-            fillOpacity={0.18}
+            fillOpacity={isDark ? 0.22 : 0.14}
             stroke={theme.colors.chartPrimary}
-            strokeWidth={2}
+            strokeWidth={1.75}
           />
 
           {valuePoints.map((pt, index) => (
@@ -158,7 +160,7 @@ export function RadarChart({
               key={`dot-${index}`}
               cx={pt.x}
               cy={pt.y}
-              r={3.5}
+              r={3}
               fill={theme.colors.chartPrimary}
               stroke={theme.colors.surface}
               strokeWidth={1.5}

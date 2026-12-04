@@ -15,8 +15,8 @@ export type SpacingScale = typeof spacing;
 
 export const radii = {
   xs: 4,
-  sm: 6,
-  md: 10,
+  sm: 8,
+  md: 12,
   lg: 16,
   full: 9999,
 } as const;
@@ -44,25 +44,25 @@ export interface ShadowScale {
 export const shadows = {
   light: {
     none: {
-      shadowColor: '#0F1216',
+      shadowColor: '#0F172A',
       shadowOffset: { width: 0, height: 0 },
       shadowOpacity: 0,
       shadowRadius: 0,
       elevation: 0,
     },
     sm: {
-      shadowColor: '#0F1216',
-      shadowOffset: { width: 0, height: -2 },
-      shadowOpacity: 0.06,
-      shadowRadius: 8,
-      elevation: 3,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 3,
+      elevation: 1,
     },
     overlay: {
-      shadowColor: '#0F1216',
+      shadowColor: '#0F172A',
       shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.14,
-      shadowRadius: 20,
-      elevation: 10,
+      shadowOpacity: 0.08,
+      shadowRadius: 24,
+      elevation: 8,
     },
   },
   dark: {
@@ -75,16 +75,16 @@ export const shadows = {
     },
     sm: {
       shadowColor: '#000000',
-      shadowOffset: { width: 0, height: -2 },
-      shadowOpacity: 0.24,
-      shadowRadius: 8,
-      elevation: 2,
+      shadowOffset: { width: 0, height: 0 },
+      shadowOpacity: 0,
+      shadowRadius: 0,
+      elevation: 0,
     },
     overlay: {
       shadowColor: '#000000',
       shadowOffset: { width: 0, height: 8 },
       shadowOpacity: 0.36,
-      shadowRadius: 20,
+      shadowRadius: 24,
       elevation: 8,
     },
   },
@@ -95,8 +95,8 @@ export const touchTargets = {
   buttonMinHeight: 48,
   inputMinHeight: 48,
   textareaMinHeight: 112,
-  headerHeight: 56,
-  bottomNavHeight: 56,
+  headerHeight: 52,
+  bottomNavHeight: 62,
   defaultHitSlop: {
     top: 10,
     bottom: 10,

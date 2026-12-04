@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { getInnerRadius } from '@career-nav/design-tokens';
 import { useTheme } from '@/theme';
 import { Text } from './Text';
 
@@ -24,7 +25,10 @@ export function SegmentedTabs<T extends string = string>({
   style,
   testID,
 }: SegmentedTabsProps<T>): React.ReactElement {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
+  const outerRadius = theme.radii.md;
+  const containerPadding = theme.spacing[4];
+  const innerRadius = getInnerRadius(outerRadius, containerPadding);
 
   return (
     <View
@@ -35,8 +39,10 @@ export function SegmentedTabs<T extends string = string>({
         {
           minHeight: theme.touchTargets.minSize,
           backgroundColor: theme.colors.surfaceSubtle,
-          borderRadius: theme.radii.md,
-          padding: theme.spacing[4],
+          borderRadius: outerRadius,
+          borderWidth: 1,
+          borderColor: theme.colors.border,
+          padding: containerPadding,
           gap: theme.spacing[4],
         },
         style,
@@ -58,17 +64,25 @@ export function SegmentedTabs<T extends string = string>({
             style={({ pressed }) => [
               styles.tab,
               {
-                borderRadius: theme.radii.sm,
+                borderRadius: innerRadius,
                 paddingHorizontal: theme.spacing[12],
                 paddingVertical: theme.spacing[8],
                 backgroundColor: isSelected
-                  ? theme.colors.surface
+                  ? isDark
+                    ? theme.colors.surfaceElevated
+                    : theme.colors.surface
                   : pressed && !isDisabled
                     ? theme.colors.secondaryPressed
                     : 'transparent',
-                borderWidth: isSelected ? 1 : 0,
+                borderWidth: 1,
                 borderColor: isSelected ? theme.colors.border : 'transparent',
+                borderTopColor: isSelected
+                  ? isDark
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : theme.colors.border
+                  : 'transparent',
               },
+              isSelected && !isDark ? theme.shadows.sm : null,
             ]}
           >
             <Text

@@ -26,7 +26,7 @@ function clampProgress(value: number): number {
 export function ProgressRing({
   value,
   size = 64,
-  strokeWidth = 6,
+  strokeWidth = 7,
   showValue = true,
   label,
   tone = 'auto',
@@ -89,7 +89,11 @@ export function ProgressRing({
 
       {showValue ? (
         <View style={styles.centerLabel}>
-          <Text variant={size >= 64 ? 'label' : 'micro'} color="textPrimary" tabular>
+          <Text
+            variant={size >= 76 ? 'title' : size >= 56 ? 'label' : 'micro'}
+            color="textPrimary"
+            tabular
+          >
             {clamped}%
           </Text>
         </View>
@@ -105,7 +109,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   centerLabel: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
   },

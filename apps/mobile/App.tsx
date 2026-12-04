@@ -1,7 +1,11 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
+import {
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+} from '@expo-google-fonts/manrope';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -14,6 +18,7 @@ import { queryClient } from '@/services/api';
 import { ThemeProvider, useTheme } from '@/theme';
 
 const APP_FONTS = {
+  Manrope_500Medium,
   Manrope_600SemiBold,
   Manrope_700Bold,
   Inter_400Regular,
