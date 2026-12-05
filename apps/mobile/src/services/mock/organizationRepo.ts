@@ -490,6 +490,24 @@ export const mockOrganizationRepository: OrganizationRepository = {
       keySkills: [...specialty.keySkills],
     };
   },
+
+  async getCourseEditorBundle(courseId: string): Promise<CourseEditorBundle | null> {
+    return getCourseEditorBundle(courseId);
+  },
+
+  async saveCourseConstructor(input: CourseConstructorInput): Promise<Course> {
+    return saveCourseConstructor(input);
+  },
+
+  async getOrgAdmissions(params: PaginationParams): Promise<PaginatedResult<EnrollmentRequest>> {
+    return mockOrganizationRepository.listEnrollmentRequests(params);
+  },
+
+  async updateSpecialtyQuota(
+    input: SpecialtyAdmissionQuotaInput,
+  ): Promise<SpecialtyQuotaUpdateResult> {
+    return updateSpecialtyAdmissionQuota(input);
+  },
 };
 
 export type CourseTargetGrades = '8-9' | '10-11';

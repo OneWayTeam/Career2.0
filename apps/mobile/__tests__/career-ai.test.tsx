@@ -222,14 +222,14 @@ describe('Career, Admission & AI Assistant Screens', () => {
       expect(getByTestId('navi-message-input')).toBeTruthy();
     });
 
-    const promptText = 'Составь мой план подготовки к ЕГЭ для поступления в ГУАП';
+    const promptText = 'Составь личный план поступления для абитуриента ГУАП';
     fireEvent.changeText(getByTestId('navi-message-input'), promptText);
     fireEvent.press(getByTestId('navi-send-button'));
 
     await waitFor(() => {
       expect(getByText(promptText)).toBeTruthy();
       expect(
-        getByText(/Рассчитать точный запас баллов с учётом ИД в калькуляторе ГУАП/),
+        getByText(/Рассчитать шансы на бюджет и контракт по среднему баллу аттестата/),
       ).toBeTruthy();
     });
 
@@ -297,7 +297,7 @@ describe('Career, Admission & AI Assistant Screens', () => {
     ).toBe('Settings');
     expect(matchLocalNavigationScript('Открой калькулятор аттестата', 3)).toBeNull();
     expect(
-      matchLocalNavigationScript('Составь мой план подготовки к ЕГЭ для поступления в ГУАП', 1),
+      matchLocalNavigationScript('Составь личный план поступления для абитуриента ГУАП', 1),
     ).toBeNull();
 
     const sendSpy = jest.spyOn(repositories.aiAssistant, 'sendMessage');

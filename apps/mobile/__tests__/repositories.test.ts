@@ -379,13 +379,23 @@ describe('Career Navigator 2.0 — Stateful Mock Repositories & Mobile Infra', (
     });
 
     const aiResponse = await repositories.aiAssistant.sendMessage({
-      prompt: 'Какие направления ГУАП подойдут под мои баллы ЕГЭ и информатику?',
+      prompt: 'Какие специальности Колледжа ГУАП подойдут под мой средний балл аттестата?',
     });
 
     expect(aiResponse.userMessage.sender).toBe('USER');
     expect(aiResponse.assistantMessage.sender).toBe('ASSISTANT');
-    expect(aiResponse.assistantMessage.content).toContain('09.03.04');
+    expect(aiResponse.assistantMessage.content).toContain('09.02.07');
     expect(aiResponse.assistantMessage.structuredPlan).toHaveLength(3);
+
+    const calc = await repositories.career.calculateAdmission({
+      specialtyId: 'spec_09_02_07',
+      certificateGpa: 4.72,
+      baseGrade: 9,
+      honorsCertificate: true,
+    });
+    expect(calc.specialtyId).toBe('spec_09_02_07');
+    expect(calc.studentScore).toBe(4.72);
+    expect(calc.band).toBe('HIGH');
 
     const threadMessages = await repositories.aiAssistant.getThreadMessages(aiResponse.thread.id);
     expect(threadMessages).toHaveLength(2);
@@ -424,11 +434,11 @@ describe('Career Navigator 2.0 — Stateful Mock Repositories & Mobile Infra', (
     await useAuthStore.getState().switchDemoRole('STUDENT');
     await useAuthStore.getState().updateUserProfile({
       fullName: 'Артём Андреевич Соколов',
-      gpaOrExamScore: 264,
+      gpaOrExamScore: 4.82,
     });
     expect(useAuthStore.getState().user?.fullName).toBe('Артём Андреевич Соколов');
     const updatedProfile = await repositories.student.getProfile();
-    expect(updatedProfile.gpaOrExamScore).toBe(264);
+    expect(updatedProfile.gpaOrExamScore).toBe(4.82);
 
     const updatedRoadmap = await completeStudentRoadmapStep('step_3');
     expect(updatedRoadmap.steps.find((s) => s.id === 'step_3')?.status).toBe('COMPLETED');

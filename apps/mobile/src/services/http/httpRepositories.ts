@@ -4,6 +4,8 @@ import {
   ApiError,
   type AuthRepository,
   type CareerRepository,
+  type CourseConstructorInput,
+  type CourseEditorBundle,
   type DiagnosticsRepository,
   type EducationRepository,
   type NotificationsRepository,
@@ -15,7 +17,10 @@ import {
   type PlatformDashboardMetrics,
   type Repositories,
   type SpecialtiesFilterParams,
+  type SpecialtyAdmissionQuotaInput,
+  type SpecialtyQuotaUpdateResult,
   type StudentRepository,
+  type SubmitEnrollmentRequestInput,
   type TrialsFilterParams,
   type VacanciesFilterParams,
 } from '@career-nav/api-contracts';
@@ -165,11 +170,19 @@ export const httpAuthRepository: AuthRepository = {
 
   async operatorLogin(input: OperatorLoginInput): Promise<Session> {
     const raw = await apiClient.post<BackendAuthResponse>(
-      '/auth/login',
+      '/auth/operator/login',
       { email: input.email, password: input.password, totpCode: input.totpCode },
       { skipAuth: true },
     );
     const session = normalizeSessionPayload(raw);
+    await secureStorage.saveSession(session);
+    return session;
+  },
+
+  async extendOperatorSession(): Promise<Session> {
+    const previousSession = await secureStorage.loadSession();
+    const raw = await apiClient.post<BackendAuthResponse>('/auth/operator/extend-session');
+    const session = normalizeSessionPayload(raw, previousSession);
     await secureStorage.saveSession(session);
     return session;
   },
@@ -427,31 +440,31 @@ export const httpCareerRepository: CareerRepository = {
   },
 
   calculateAdmission(input: AdmissionCalculatorInput): Promise<AdmissionCalculation> {
-    const totalScore =
-      input.egeScores.reduce((sum, entry) => sum + entry.score, 0) + input.extraPoints;
     return apiClient.get<AdmissionCalculation>(
       `/specialties/${encodeURIComponent(input.specialtyId)}/admission-chance`,
       {
-        score: totalScore,
-        extraPoints: input.extraPoints,
+        gpa: input.certificateGpa,
+        baseGrade: input.baseGrade === 11 ? 'GRADE_11' : 'GRADE_9',
+        honorsCertificate: input.honorsCertificate,
       },
     );
   },
 
-  submitEnrollmentRequest(input: {
-    organizationId: string;
-    specialtyId: string;
-    examScore: number;
-    documentUrl?: string;
-  }): Promise<EnrollmentRequest> {
-    return apiClient.post<EnrollmentRequest>(
-      `/org/${encodeURIComponent(input.organizationId)}/admissions/confirm`,
-      input,
-    );
+  submitEnrollmentRequest(input: SubmitEnrollmentRequestInput): Promise<EnrollmentRequest> {
+    const gpa = input.certificateGpa ?? input.examScore;
+    return apiClient.post<EnrollmentRequest>('/admission/enrollment', {
+      organizationId: input.organizationId,
+      specialtyId: input.specialtyId,
+      gpa,
+      certificateGpa: gpa,
+      baseGrade: input.baseGrade === 11 ? 'GRADE_11' : 'GRADE_9',
+      fundingType: input.fundingType ?? 'BUDGET',
+      documentUrl: input.documentUrl,
+    });
   },
 
   getEnrollmentStatus(): Promise<EnrollmentRequest | null> {
-    return getOrNullOnNotFound(() => apiClient.get<EnrollmentRequest>('/admissions/status'));
+    return getOrNullOnNotFound(() => apiClient.get<EnrollmentRequest>('/admission/status'));
   },
 
   getCareerMarketOverview(): Promise<CareerMarketOverview> {
@@ -565,6 +578,134 @@ export const httpOrganizationRepository: OrganizationRepository = {
     );
   },
 
+  async getCourseEditorBundle(courseId: string): Promise<CourseEditorBundle | null> {
+    const orgId = await resolveCurrentOrganizationId();
+    return getOrNullOnNotFound(async () => {
+      const detail = await apiClient.get<{
+        course?: Course;
+        lessons?: Lesson[];
+        assignments?: Assignment[];
+        targetGrades?: '8-9' | '10-11';
+        deliveryFormat?: 'ONLINE' | 'OFFLINE';
+      }>(`/org/${encodeURIComponent(orgId)}/courses/${encodeURIComponent(courseId)}`);
+      if (!detail.course) {
+        return null;
+      }
+      return {
+        course: detail.course,
+        targetGrades: detail.targetGrades ?? '8-9',
+        deliveryFormat: detail.deliveryFormat ?? 'ONLINE',
+        lessons: detail.lessons ?? [],
+        assignments: detail.assignments ?? [],
+      };
+    });
+  },
+
+  async saveCourseConstructor(input: CourseConstructorInput): Promise<Course> {
+    const orgId = await resolveCurrentOrganizationId();
+    const coursePayload = {
+      title: input.title,
+      shortDescription: input.shortDescription,
+      level: input.targetGrades === '10-11' ? 'SCHOOL_10_11' : 'SCHOOL_9',
+      durationHours: input.durationHours,
+      specialtyIds: input.specialtyId ? [input.specialtyId] : undefined,
+      hasCertificate: true,
+    };
+
+    const course = input.courseId
+      ? await apiClient.patch<Course>(
+          `/org/${encodeURIComponent(orgId)}/courses/${encodeURIComponent(input.courseId)}`,
+          coursePayload,
+        )
+      : await apiClient.post<Course>(`/org/${encodeURIComponent(orgId)}/courses`, coursePayload);
+
+    const savedLessons: Lesson[] = [];
+    for (let idx = 0; idx < input.lessons.length; idx += 1) {
+      const lessonDraft = input.lessons[idx];
+      if (!lessonDraft) {
+        continue;
+      }
+      const lessonPayload = {
+        moduleOrder: 1,
+        orderIndex: idx + 1,
+        title: lessonDraft.title,
+        type: lessonDraft.type,
+        durationMinutes:
+          lessonDraft.durationMinutes ?? (lessonDraft.type === 'ASSIGNMENT' ? 35 : 20),
+        description: lessonDraft.description ?? null,
+        theoryMarkdown: lessonDraft.theoryMarkdown ?? null,
+        videoUrl: lessonDraft.videoUrl ?? null,
+        imageUrls: lessonDraft.imageUrls ?? [],
+        attachments: lessonDraft.attachments ?? [],
+      };
+
+      const savedLesson = lessonDraft.id
+        ? await apiClient.patch<Lesson>(
+            `/org/${encodeURIComponent(orgId)}/lessons/${encodeURIComponent(lessonDraft.id)}`,
+            lessonPayload,
+          )
+        : await apiClient.post<Lesson>(
+            `/org/${encodeURIComponent(orgId)}/courses/${encodeURIComponent(course.id)}/lessons`,
+            lessonPayload,
+          );
+      savedLessons.push(savedLesson);
+    }
+
+    for (let idx = 0; idx < input.assignments.length; idx += 1) {
+      const assignmentDraft = input.assignments[idx];
+      if (!assignmentDraft) {
+        continue;
+      }
+      const targetLesson =
+        savedLessons.filter((item) => item.type === 'ASSIGNMENT')[idx] ?? savedLessons[0];
+      if (!targetLesson) {
+        continue;
+      }
+      const maxScore = assignmentDraft.rubric.reduce((sum, item) => sum + item.maxScore, 0) || 100;
+      const evaluationMode =
+        assignmentDraft.checkMode === 'AUTO_TEST' ? 'AUTO' : assignmentDraft.checkMode;
+      const assignmentPayload = {
+        title: assignmentDraft.title,
+        instructions:
+          assignmentDraft.instructions ??
+          'Выполните практический шаг профпробы и прикрепите результат на проверку.',
+        evaluationMode,
+        maxScore,
+        passingScore: assignmentDraft.passingScore,
+        allowFileUpload: assignmentDraft.checkMode !== 'AUTO_TEST',
+        rubric: {
+          criteria: assignmentDraft.rubric.map((criterion, cIdx) => ({
+            orderIndex: cIdx + 1,
+            title: criterion.title,
+            description: criterion.description,
+            maxScore: criterion.maxScore,
+          })),
+        },
+      };
+
+      if (assignmentDraft.id) {
+        await apiClient.patch(
+          `/org/${encodeURIComponent(orgId)}/assignments/${encodeURIComponent(assignmentDraft.id)}`,
+          assignmentPayload,
+        );
+      } else {
+        await apiClient.post(
+          `/org/${encodeURIComponent(orgId)}/courses/${encodeURIComponent(course.id)}/assignments`,
+          {
+            lessonId: targetLesson.id,
+            ...assignmentPayload,
+          },
+        );
+      }
+    }
+
+    if (input.status === 'PUBLISHED' && course.status !== 'PUBLISHED') {
+      return httpOrganizationRepository.publishCourse(course.id);
+    }
+
+    return course;
+  },
+
   async listReviewQueue(params: PaginationParams): Promise<PaginatedResult<AssignmentSubmission>> {
     const orgId = await resolveCurrentOrganizationId();
     return getPaginated<AssignmentSubmission>(
@@ -600,6 +741,10 @@ export const httpOrganizationRepository: OrganizationRepository = {
     return getPaginated<EnrollmentRequest>(`/org/${encodeURIComponent(orgId)}/admissions`, params);
   },
 
+  getOrgAdmissions(params: PaginationParams): Promise<PaginatedResult<EnrollmentRequest>> {
+    return httpOrganizationRepository.listEnrollmentRequests(params);
+  },
+
   async decideEnrollmentRequest(
     requestId: string,
     decision: 'CONFIRMED' | 'REJECTED',
@@ -608,7 +753,7 @@ export const httpOrganizationRepository: OrganizationRepository = {
     const orgId = await resolveCurrentOrganizationId();
     return apiClient.post<EnrollmentRequest>(
       `/org/${encodeURIComponent(orgId)}/admissions/confirm`,
-      { requestId, decision, comment },
+      { enrollmentRequestId: requestId, decision, comment },
     );
   },
 
@@ -619,7 +764,32 @@ export const httpOrganizationRepository: OrganizationRepository = {
     const orgId = await resolveCurrentOrganizationId();
     return apiClient.patch<Specialty>(
       `/org/${encodeURIComponent(orgId)}/specialties/${encodeURIComponent(specialtyId)}/passing-scores`,
-      { cutoffScoreLastYear },
+      {
+        passingScores: [
+          {
+            year: 2026,
+            baseGrade: 'GRADE_9',
+            fundingType: 'BUDGET',
+            studyForm: 'FULL_TIME',
+            passingScore: cutoffScoreLastYear,
+          },
+        ],
+      },
+    );
+  },
+
+  async updateSpecialtyQuota(
+    input: SpecialtyAdmissionQuotaInput,
+  ): Promise<SpecialtyQuotaUpdateResult> {
+    const orgId = await resolveCurrentOrganizationId();
+    return apiClient.patch<SpecialtyQuotaUpdateResult>(
+      `/org/${encodeURIComponent(orgId)}/specialties/${encodeURIComponent(input.specialtyId)}/quota`,
+      {
+        budgetSeats: input.budgetSeats,
+        paidSeats: input.paidSeats,
+        cutoffBudgetGpa: input.cutoffBudgetGpa,
+        cutoffPaidGpa: input.cutoffPaidGpa,
+      },
     );
   },
 };
@@ -709,7 +879,10 @@ export const httpNotificationsRepository: NotificationsRepository = {
   },
 
   async registerDeviceToken(token: string, platform: 'ios' | 'android'): Promise<void> {
-    await apiClient.post('/notifications/push-subscriptions', { token, platform });
+    await apiClient.post('/notifications/push-subscriptions', {
+      token,
+      platform: platform.toUpperCase(),
+    });
   },
 };
 

@@ -355,4 +355,81 @@ describe('Mobile HTTP apiClient, offlineQueue & data-source switching', () => {
     expect(isForceMockMode()).toBe(false);
     resetRepositoriesToMock();
   });
+
+  it('calls updated backend endpoints for operatorLogin, admission GPA, enrollment, quota, and uppercase push platform', async () => {
+    const calls: Array<{ url: string; method: string; body?: string }> = [];
+    const fetchMock = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({
+        url,
+        method: init?.method ?? 'GET',
+        body: typeof init?.body === 'string' ? init.body : undefined,
+      });
+
+      if (url.endsWith('/auth/operator/login')) {
+        return mockJsonResponse({
+          success: true,
+          data: {
+            accessToken: 'op-access',
+            refreshToken: 'op-refresh',
+            expiresIn: 1800,
+            user: { id: 'admin-1', email: 'admin@guap.ru', role: 'PLATFORM_ADMIN' },
+          },
+        });
+      }
+      return mockJsonResponse({ success: true, data: {} });
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await httpRepositories.auth.operatorLogin({
+      email: 'admin@guap.ru',
+      password: 'Password123',
+      totpCode: '123456',
+    });
+
+    await secureStorage.saveSession(
+      makeSession({
+        user: {
+          ...makeSession().user,
+          role: 'ORGANIZATION',
+          organizationId: 'org-guap-uuid',
+        },
+      }),
+    );
+
+    await httpRepositories.career.calculateAdmission({
+      specialtyId: 'spec_09_02_07',
+      certificateGpa: 4.65,
+      baseGrade: 9,
+      honorsCertificate: true,
+    });
+    await httpRepositories.career.submitEnrollmentRequest({
+      organizationId: 'org-guap-uuid',
+      specialtyId: 'spec_09_02_07',
+      examScore: 4.65,
+      certificateGpa: 4.65,
+      baseGrade: 9,
+      fundingType: 'BUDGET',
+    });
+    await httpRepositories.career.getEnrollmentStatus();
+    await httpRepositories.organization.updateSpecialtyQuota?.({
+      specialtyId: 'spec_09_02_07',
+      cutoffBudgetGpa: 4.68,
+      cutoffPaidGpa: 3.85,
+      budgetSeats: 50,
+      paidSeats: 45,
+    });
+    await httpRepositories.notifications.registerDeviceToken('push-token-1', 'ios');
+
+    expect(calls[0]?.url).toContain('/auth/operator/login');
+    expect(calls[1]?.url).toContain(
+      '/specialties/spec_09_02_07/admission-chance?gpa=4.65&baseGrade=GRADE_9&honorsCertificate=true',
+    );
+    expect(calls[2]?.url).toContain('/admission/enrollment');
+    expect(calls[2]?.body).toContain('"certificateGpa":4.65');
+    expect(calls[3]?.url).toContain('/admission/status');
+    expect(calls[4]?.url).toContain('/org/org-guap-uuid/specialties/spec_09_02_07/quota');
+    expect(calls[5]?.url).toContain('/notifications/push-subscriptions');
+    expect(calls[5]?.body).toContain('"platform":"IOS"');
+  });
 });

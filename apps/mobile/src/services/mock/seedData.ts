@@ -354,10 +354,11 @@ export function createSeedDatabase(): MockDatabase {
       birthDate: '2008-11-03',
       isMinor: true,
       educationStage: 'SPO',
-      gradeOrCourse: '2 курс СПО',
+      gradeOrCourse: '9 класс (аттестат 4.45)',
       city: 'Санкт-Петербург',
       region: 'Санкт-Петербург',
-      gpaOrExamScore: 232,
+      gpaOrExamScore: 4.45,
+      baseGrade: 9,
       interests: ['Информационная безопасность', 'Сетевые технологии'],
       onboardingCompleted: true,
       enrollmentStatus: 'NOT_APPLIED',
@@ -1685,8 +1686,8 @@ export function createSeedDatabase(): MockDatabase {
       id: 'step_2',
       roadmapId: 'roadmap_artem',
       order: 2,
-      title: 'Выбор целевых направлений бакалавриата',
-      description: 'Изучите специальности ГУАП и сопоставьте требуемые предметы ЕГЭ.',
+      title: 'Выбор целевых специальностей Колледжа ГУАП',
+      description: 'Изучите специальности СПО и сравните проходные баллы аттестата.',
       category: 'SPECIALTY' as const,
       status: 'COMPLETED' as const,
       targetRoute: 'Specialties',
@@ -1720,7 +1721,8 @@ export function createSeedDatabase(): MockDatabase {
       roadmapId: 'roadmap_artem',
       order: 5,
       title: 'Расчёт шансов поступления и подача заявки',
-      description: 'Проверьте сумму баллов ЕГЭ + ИД в калькуляторе абитуриента ГУАП.',
+      description:
+        'Проверьте средний балл аттестата и шансы на бюджет/контракт в калькуляторе СПО.',
       category: 'ADMISSION' as const,
       status: 'LOCKED' as const,
       targetRoute: 'AdmissionCalculator',
@@ -2823,16 +2825,17 @@ export function createSeedDatabase(): MockDatabase {
     {
       id: 'thread_1',
       studentId: DEMO_IDS.STUDENT_ARTEM,
-      title: 'Как добрать баллы на 09.03.04 «Программная инженерия» ГУАП?',
+      title: 'Как повысить шансы на 09.02.07 в Колледже ГУАП по аттестату?',
       lastMessagePreview:
-        'Собрал для вас пошаговый план на ближайшие 6 недель с учётом 256 баллов.',
+        'Собрал для вас пошаговый план на ближайшие 6 недель с учётом аттестата 4.48.',
       updatedAt: '2026-02-12T13:20:00.000Z',
     },
     {
       id: 'thread_2',
       studentId: DEMO_IDS.STUDENT_ARTEM,
-      title: 'Сравнение 09.03.01 и 24.03.02 по практике в Геоскане',
-      lastMessagePreview: 'Оба направления сотрудничают с Геосканом, но акцент задач различается.',
+      title: 'Сравнение 09.02.07 и 10.02.05 в Колледже ГУАП',
+      lastMessagePreview:
+        'Обе специальности СПО готовят к практике у ИТ-партнёров Санкт-Петербурга.',
       updatedAt: '2026-02-14T18:45:00.000Z',
     },
   ];
@@ -2843,7 +2846,7 @@ export function createSeedDatabase(): MockDatabase {
       threadId: 'thread_1',
       sender: 'USER',
       content:
-        'Привет, Нави! У меня сейчас ориентир 256 баллов по пробникам ЕГЭ, хочу на 09.03.04 в ГУАП (проходной 268). Что делать?',
+        'Привет, Нави! У меня сейчас средний балл аттестата 4.48, хочу поступить на 09.02.07 в Колледж ГУАП (проходной бюджет 4.68). Что делать?',
       status: 'SENT',
       createdAt: '2026-02-12T13:19:10.000Z',
     },
@@ -2852,7 +2855,7 @@ export function createSeedDatabase(): MockDatabase {
       threadId: 'thread_1',
       sender: 'ASSISTANT',
       content:
-        'Отличная цель! До прошлогоднего ориентира на **09.03.04 «Программная инженерия»** (268 б.) вам не хватает всего **12 баллов**. Эту разницу реально перекрыть сочетанием индивидуальных достижений ГУАП (до +10 б.) и точечной проработки заданий второй части ЕГЭ по информатике.',
+        'Отличная цель! До прошлогоднего бюджетного ориентира на **09.02.07 «Информационные системы и программирование»** (4.68) не хватает **0.20 балла** аттестата, при этом на платную основу (ориентир 3.85) вы уже проходите уверенно. Улучшение 3–4 итоговых оценок и аттестат с отличием (+0.05 при равенстве) существенно усилят позицию в конкурсе.',
       structuredPlan: [
         {
           order: 1,
@@ -2862,14 +2865,14 @@ export function createSeedDatabase(): MockDatabase {
         },
         {
           order: 2,
-          title: 'Проверить сумму ЕГЭ + индивидуальные достижения в калькуляторе поступления',
+          title: 'Проверить средний балл аттестата и шансы на бюджет/контракт в калькуляторе',
           timeframe: 'За 15 минут',
           actionRoute: 'AdmissionCalculator',
         },
         {
           order: 3,
           title:
-            'Добавить 09.03.01 «Информатика и вычислительная техника» (252 б.) как надёжный второй приоритет',
+            'Добавить 15.02.10 «Мехатроника и робототехника» (4.48) как надёжный второй приоритет СПО',
           timeframe: 'До подачи документов',
           actionRoute: 'Specialties',
         },
@@ -2940,7 +2943,7 @@ export function createSeedDatabase(): MockDatabase {
       targetType: 'USER',
       targetId: DEMO_IDS.STUDENT_ARTEM,
       severity: 'INFO',
-      metadata: { specialtyCode: '09.03.04', examScore: 274 },
+      metadata: { specialtyCode: '09.03.04', certificateGpa: 4.75 },
       createdAt: '2026-02-14T11:00:00.000Z',
     },
     {

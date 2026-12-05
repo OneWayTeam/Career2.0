@@ -733,7 +733,9 @@ export function OrgCoursesScreen(): React.ReactElement {
       setSavingEditor(true);
       try {
         const parsedHours = Math.max(1, Number(durationHoursInput) || 4);
-        const saved = await saveCourseConstructor({
+        const saved = await (
+          repositories.organization.saveCourseConstructor ?? saveCourseConstructor
+        )({
           courseId: editingCourseId,
           title: titleInput,
           shortDescription: descriptionInput,
