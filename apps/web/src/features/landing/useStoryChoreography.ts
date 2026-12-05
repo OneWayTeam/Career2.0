@@ -255,35 +255,45 @@ export function useStoryChoreography({
       }
 
       if (opening && heroDisplay) {
-        gsap.to(heroDisplay, {
-          x: -44,
-          yPercent: -18,
-          opacity: 0.1,
-          force3D: true,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: opening,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: 0.55,
+        gsap.fromTo(
+          heroDisplay,
+          { x: 0, yPercent: 0, opacity: 1, force3D: true },
+          {
+            x: -44,
+            yPercent: -18,
+            opacity: 0.1,
+            force3D: true,
+            ease: 'none',
+            immediateRender: false,
+            scrollTrigger: {
+              trigger: opening,
+              start: 'top+=32 top',
+              end: 'bottom top',
+              scrub: 0.55,
+            },
           },
-        });
+        );
       }
 
       if (opening && heroWeight) {
-        gsap.to(heroWeight, {
-          x: 40,
-          yPercent: -12,
-          opacity: 0.08,
-          force3D: true,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: opening,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: 0.55,
+        gsap.fromTo(
+          heroWeight,
+          { x: 0, yPercent: 0, opacity: 1, force3D: true },
+          {
+            x: 36,
+            yPercent: -12,
+            opacity: 0,
+            force3D: true,
+            ease: 'none',
+            immediateRender: false,
+            scrollTrigger: {
+              trigger: opening,
+              start: 'top+=32 top',
+              end: 'bottom top',
+              scrub: 0.55,
+            },
           },
-        });
+        );
       }
 
       if (opening && heroOrbit) {
@@ -469,42 +479,6 @@ export function useStoryChoreography({
             )
             .to(body, { y: 0, opacity: 1, duration: 0.35 })
             .to(body, { y: -14, opacity: 0.42, duration: 0.3, ease: 'power1.in' });
-        }
-      }
-
-      const culminationFrame = root.querySelector<HTMLElement>('.story-culmination-portal');
-      if (culminationFrame) {
-        gsap.fromTo(
-          culminationFrame,
-          { clipPath: 'inset(12% 14% 12% 14% round 160px)' },
-          {
-            clipPath: 'inset(0% 0% 0% 0% round 24px)',
-            ease: 'power2.out',
-            scrollTrigger: {
-              trigger: culminationFrame,
-              start: 'top 92%',
-              end: 'top 40%',
-              scrub: 0.55,
-            },
-          },
-        );
-        const culminationImg = culminationFrame.querySelector<HTMLElement>('img');
-        if (culminationImg) {
-          gsap.fromTo(
-            culminationImg,
-            { scale: 1.08, force3D: true },
-            {
-              scale: 1,
-              force3D: true,
-              ease: 'none',
-              scrollTrigger: {
-                trigger: culminationFrame,
-                start: 'top bottom',
-                end: 'bottom top',
-                scrub: 0.55,
-              },
-            },
-          );
         }
       }
 

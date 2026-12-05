@@ -1,7 +1,6 @@
 import { Link, useInRouterContext } from 'react-router-dom';
 import { env } from '@/config/env';
 import { homeFor } from '@/router/roles';
-import { ThemeSelect } from '@/router/ThemeSelect';
 import { useAuthStore } from '@/store/authStore';
 import { BrandLogo } from '@/ui';
 
@@ -48,7 +47,6 @@ export function LandingSiteHeader({ visible }: LandingSiteHeaderProps) {
         </nav>
 
         <div className="story-site-actions">
-          <ThemeSelect />
           {user ? (
             <SafeLink
               href={homeFor(user.role)}

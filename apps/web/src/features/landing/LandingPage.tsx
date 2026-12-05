@@ -265,28 +265,30 @@ export function LandingPage() {
                 </span>
               </h1>
 
-              <div className="story-hero-counterweight story-opening-fade">
-                <svg
-                  className="story-hero-orbit"
-                  viewBox="0 0 120 120"
-                  width={120}
-                  height={120}
-                  aria-hidden="true"
-                >
-                  <circle cx="60" cy="60" r="46" className="story-orbit-ring" />
-                  <circle cx="60" cy="60" r="28" className="story-orbit-ring story-orbit-inner" />
-                  <circle cx="92" cy="28" r="4" className="story-orbit-dot" />
-                </svg>
+              <div className="story-hero-counterweight">
+                <div className="story-hero-counterweight-inner story-opening-fade">
+                  <svg
+                    className="story-hero-orbit"
+                    viewBox="0 0 120 120"
+                    width={120}
+                    height={120}
+                    aria-hidden="true"
+                  >
+                    <circle cx="60" cy="60" r="46" className="story-orbit-ring" />
+                    <circle cx="60" cy="60" r="28" className="story-orbit-ring story-orbit-inner" />
+                    <circle cx="92" cy="28" r="4" className="story-orbit-dot" />
+                  </svg>
 
-                <p className="story-hero-premise">
-                  От первых вопросов в 8–11 классе — к реальной практике в лабораториях и честному
-                  поступлению в Колледж ГУАП.
-                </p>
+                  <p className="story-hero-premise">
+                    От первых вопросов в 8–11 классе — к реальной практике в лабораториях и честному
+                    поступлению в Колледж ГУАП.
+                  </p>
 
-                <a href="#problem" className="story-opening-cue">
-                  <span>Листать историю</span>
-                  <ChevronDown size={18} strokeWidth={1.85} aria-hidden="true" />
-                </a>
+                  <a href="#problem" className="story-opening-cue">
+                    <span>Листать историю</span>
+                    <ChevronDown size={18} strokeWidth={1.85} aria-hidden="true" />
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -482,7 +484,6 @@ export function LandingPage() {
                 const state =
                   idx < activeIndex ? 'done' : idx === activeIndex ? 'active' : 'upcoming';
                 const Icon = CHECKPOINT_ICONS[idx] ?? Compass;
-                const isCulmination = checkpoint.kind === 'culmination';
 
                 return (
                   <li
@@ -514,23 +515,7 @@ export function LandingPage() {
                       <p className="story-checkpoint-narrative">{checkpoint.narrative}</p>
                       <p className="story-checkpoint-emphasis">{checkpoint.emphasis}</p>
 
-                      {isCulmination && checkpoint.image ? (
-                        <figure className="story-culmination-portal">
-                          <img
-                            src={checkpoint.image}
-                            alt={checkpoint.imageAlt ?? ''}
-                            width={1376}
-                            height={768}
-                            decoding="async"
-                            loading="eager"
-                          />
-                          <figcaption className="story-culmination-caption">
-                            Двери Колледжа ГУАП открыты для тех, кто проверил интерес делом
-                          </figcaption>
-                        </figure>
-                      ) : (
-                        <CheckpointVisual checkpoint={checkpoint} />
-                      )}
+                      <CheckpointVisual checkpoint={checkpoint} />
                     </div>
                   </li>
                 );
