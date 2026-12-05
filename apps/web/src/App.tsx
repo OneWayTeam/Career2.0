@@ -1,7 +1,8 @@
 import { BookOpen, ClipboardList, GraduationCap, House } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { env } from '@/config/env';
-import { useTheme } from '@/theme/ThemeProvider';
+import { Link } from 'react-router-dom';
+import { ThemeSelect } from '@/router/ThemeSelect';
 import { AppLayout, HeroBanner } from '@/ui';
 import './home.css';
 
@@ -36,7 +37,6 @@ function getHash() {
 }
 
 export function App() {
-  const { mode, setMode } = useTheme();
   const hash = useSyncExternalStore(subscribeToHash, getHash);
 
   return (
@@ -56,21 +56,7 @@ export function App() {
           current: hash === `#${image}` ? ('location' as const) : undefined,
         })),
       ]}
-      actions={
-        <select
-          className="ui-theme-select"
-          aria-label="Цветовая тема"
-          value={mode}
-          onChange={(event) => {
-            const value = event.currentTarget.value;
-            if (value === 'system' || value === 'light' || value === 'dark') setMode(value);
-          }}
-        >
-          <option value="system">Системная</option>
-          <option value="light">Светлая</option>
-          <option value="dark">Тёмная</option>
-        </select>
-      }
+      actions={<ThemeSelect />}
     >
       <div className="web-home">
         <section id="overview" tabIndex={-1}>
@@ -79,7 +65,11 @@ export function App() {
             heading="h1"
             title="Карьерный навигатор ГУАП"
             description="Поступление в колледж, знакомство с профессиями и выбор учебного направления"
-          />
+          >
+            <Link to="/login" className="web-home-login">
+              Войти в кабинет
+            </Link>
+          </HeroBanner>
         </section>
         <div className="web-home-sections">
           {sections.map(({ image, title, description }) => (
