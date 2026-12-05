@@ -1,6 +1,6 @@
 # Внешние интеграции (`hh.ru`, Email SMTP, Telegram, Push) — Career Navigator 2.0
 
-> **Реализация:** [`apps/api/src/integrations/`](../../apps/api/src/integrations/), [`apps/api/src/modules/labor-market/`](../../apps/api/src/modules/labor-market/), [`apps/api/src/modules/career/`](../../apps/api/src/modules/career/), [`apps/api/src/modules/notifications/`](../../apps/api/src/modules/notifications/)  
+> **Реализация:** [`apps/api/src/integrations/`](../../apps/api/src/integrations/), [`apps/api/src/modules/labor-market/`](../../apps/api/src/modules/labor-market/), [`apps/api/src/modules/notifications/`](../../apps/api/src/modules/notifications/)  
 > **Связанные документы:** [QUEUES_AND_WORKERS.md](./QUEUES_AND_WORKERS.md), [AUTH_AND_RBAC.md](./AUTH_AND_RBAC.md), [ADR-B05](./ADR/ADR-B05-queues-storage-integrations.md).
 
 ---
@@ -8,7 +8,7 @@
 ## 1. Принципы отказоустойчивости внешних интеграций
 
 Все внешние сетевые вызовы в Career Navigator 2.0 изолированы за адаптерами в `apps/api/src/integrations/*` и подчиняются трём правилам:
-1. **Нулевая жёсткая зависимость пользовательских экранов от аптайма внешних сервисов:** чтение вакансий работает по локальному кэшу PostgreSQL (`vacancy_cache`), аналитика рынка труда имеет автоматический fallback на `market_analytics_snapshots`, а каналы уведомлений деградируют без падения основного бизнес-действия.
+1. **Нулевая жёсткая зависимость пользовательских экранов от аптайма внешних сервисов:** аналитика рынка труда работает по региональным срезам `market_analytics_snapshots` с кэшированием в Redis, а каналы уведомлений деградируют без падения основного бизнес-действия.
 2. **Строгие сетевые таймауты и ограниченные ретраи:** каждый `fetch` / TCP-сокет защищён `AbortController` или `socket.setTimeout`.
 3. **Защита заголовков и маскирование ПДн в логах:** адреса получателей маскируются, заголовки писем очищаются от CRLF-инъекций.
 
@@ -23,10 +23,9 @@
 - **Обязательный идентификатор приложения (`User-Agent` / `HH-User-Agent`):** каждый запрос передаёт заголовок из `HH_API_USER_AGENT` (по умолчанию `CareerNavigatorGUAP/2.0 (career-nav@example.org)`), что соответствует требованиям публичного API HeadHunter.
 - **Клиентский Rate-Limit Spacing:** метод `respectRateLimitSpacing()` выдерживает минимальный интервал **`200 мс`** (не более 5 запросов/сек) между последовательными обращениями к `api.hh.ru`.
 - **Таймауты и обработка `429 / 5xx`:** таймаут запроса `5000 мс` (`AbortController`), до `2` повторных попыток с учётом заголовка `Retry-After` (ограниченного сверху `2000 мс`) либо экспоненциальной задержки `350 мс * 2^attempt`.
-- **Нормализация данных (`normalizeVacancy` + `normalizeRubSalary`):**
+- **Нормализация данных (`normalizeMarketSample` + `normalizeRubSalary`):**
   - сопоставление регионов (`Санкт-Петербург`/`СПб` → `area=2`, `Москва` → `area=1`, `Россия` → `area=113`);
-  - пересчёт зарплат `RUR`/`RUB` с поправкой `0.87` при `salary.gross === true` (приведение к сумме «на руки»);
-  - классификация формата (`remote -> REMOTE`, `flexible -> HYBRID`, иначе `OFFICE`) и типа занятости (`probation`/`noExperience -> INTERNSHIP`, `part -> PART_TIME`, иначе `FULL_TIME`);
+  - пересчёт зарплат `RUR`/`RUB` с поправкой `0.87` при `salary.gross === true` (приведение к сумме «на руки») для расчёта агрегированных медиан Junior/Middle;
   - извлечение ключевых навыков из `key_skills` либо словаря инженерных токенов (`TypeScript`, `Python`, `C++`, `SQL`, `Linux`, `Docker`, `STM32 / Embedded`, `SOC / SIEM` и др.).
 
 ### 2.2 Кэширование в PostgreSQL и автоматический Fallback
@@ -35,21 +34,18 @@
 flowchart LR
     Cron["BullMQ Queue: labor-market-sync<br/>или POST /api/v1/market/sync"] --> HhAdapter["HhAdapter.fetchMarketDataWithFallback()"]
     HhAdapter -->|"GET https://api.hh.ru/vacancies"| HH["hh.ru Public API"]
-    HH -->|"200 OK"| Upsert[("PostgreSQL:<br/>vacancy_cache +<br/>market_analytics_snapshots")]
+    HH -->|"200 OK"| Upsert[("PostgreSQL:<br/>market_analytics_snapshots")]
     HH -.->|"Timeout / 429 / 5xx / Offline"| Fallback["loadPostgresSnapshotFallback()"]
     Fallback --> Upsert
 ```
 
-При любой недоступности `api.hh.ru` метод `fetchMarketDataWithFallback()` перехватывает ошибку, логирует предупреждение и вызывает `loadPostgresSnapshotFallback()`, возвращая последний сохранённый региональный срез из `market_analytics_snapshots` и `vacancy_cache` с явными признаками `source: 'POSTGRES_SNAPSHOT_FALLBACK'` и `isFallback: true`.
+При любой недоступности `api.hh.ru` метод `fetchMarketDataWithFallback()` перехватывает ошибку, логирует предупреждение и вызывает `loadPostgresSnapshotFallback()`, возвращая последний сохранённый региональный срез из `market_analytics_snapshots` и справочника `specialties` с явными признаками `source: 'POSTGRES_SNAPSHOT_FALLBACK'` и `isFallback: true`.
 
-### 2.3 Разделение предпоступленческой аналитики и закрытой витрины вакансий (`ENROLLED` Gate)
-
-Это ключевое доменное и продуктовое правило платформы (подтверждено в `security.e2e-spec.ts` и `flows.e2e-spec.ts`):
+### 2.3 Открытый предпоступленческий обзор рынка труда
 
 | Контур | Маршруты API | Кто имеет доступ | Что возвращается |
 | --- | --- | --- | --- |
-| **Предпоступленческая аналитика рынка труда** | `GET /api/v1/market/career-outlook` | **Публично / все школьники и абитуриенты** (`NOT_APPLIED`, `PENDING`, гости) | Медианные зарплаты Junior/Middle, индекс востребованности и топ навыков по специальности ГУАП для осознанного выбора профессии (без ссылок на конкретные вакансии). |
-| **Витрина стажировок и вакансий партнёров / `hh.ru`** | `GET /api/v1/career/vacancies`, `GET /api/v1/career/vacancies/:id`, `POST/DELETE /api/v1/career/vacancies/:id/save` | **Только студенты с подтверждённым статусом `ENROLLED`** (`EnrolledStudentGuard`) или `PLATFORM_ADMIN` | Полные карточки стажировок и вакансий, работодатели и ссылки для отклика. Для `NOT_APPLIED` / `PENDING` / `REJECTED` сервер возвращает строгий **`403 FORBIDDEN`**. |
+| **Предпоступленческая аналитика рынка труда** | `GET /api/v1/market/career-outlook` | **Публично / все школьники и абитуриенты** (`NOT_APPLIED`, `PENDING`, `ENROLLED`, гости) | Медианные зарплаты Junior/Middle, индекс востребованности, тренды спроса и топ навыков по специальности СПО Колледжа ГУАП (каталог вакансий работодателей отсутствует в платформе). |
 
 ---
 

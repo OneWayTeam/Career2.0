@@ -139,8 +139,7 @@ flowchart LR
 | `getSpecialtyDetail(id)` | `GET /api/v1/specialties/:id` | Детали специальности |
 | `calculateAdmission(dto)` | `GET /api/v1/specialties/:code/admission-chance` | Расчёт шансов по среднему баллу аттестата `3.00–5.00` (`HIGH` / `BORDERLINE` / `BELOW`) |
 | `submitEnrollmentRequest(dto)` / `getEnrollmentStatus()` | `POST /api/v1/admission/enrollment`, `GET /api/v1/admission/status` | Заявка и статус подтверждения поступления |
-| `getCareerMarketOverview()` | `GET /api/v1/market/career-outlook` | Аналитика рынка профессий СПО |
-| `listVacancies(filters)` / `toggleSaveVacancy(id)` | `GET /api/v1/career/vacancies`, `POST .../save` | Стажировки и избранное (с серверной проверкой гейта; скрыты из основного маршрута ученика) |
+| `getCareerMarketOverview()` | `GET /api/v1/market/career-outlook` | Аналитика рынка профессий и зарплат СПО (`CareerMarketOverview`) |
 
 ### 3.5 `AiNavigatorRepository` (ИИ-навигатор «Нави»)
 | Метод репозитория | HTTP Endpoint | Назначение |

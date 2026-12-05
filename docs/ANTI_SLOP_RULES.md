@@ -9,10 +9,10 @@
 
 Every screen and component must reinforce a single, recognizable product identity rather than a generic template.
 
-- **Product:** Career ecosystem for GUAP (ГУАП) students, employers, and university career specialists — connecting resumes, vacancies, internships, events, and career trajectories in one mobile-first platform.
+- **Product:** Career & admission navigation ecosystem for GUAP (ГУАП) applicants, parents, educational organizations, and platform operators — connecting adaptive diagnostics, online professional trials, СПО specialty matching, college GPA admission calculation, and AI guidance («Нави») in one cross-platform product.
 - **Character:** Structured, clear, grounded, modern-academic (never "flashy AI startup" or sterile boilerplate).
 - **World:** Aerospace & engineering university clarity — crisp surfaces, deliberate hierarchy, tabular precision, and GUAP brand accents extracted directly from the Figma design system (`ohznKR2wwoJZMHWuNwy5tW`).
-- **Moments:** One or two focal points per screen that earn visual richness — e.g., match-score indicator, application status timeline, resume completeness meter, or employer profile header. Surrounding chrome stays quiet.
+- **Moments:** One or two focal points per screen that earn visual richness — e.g., diagnostic match-score radar, СПО GPA chance gauge, roadmap progress path, or trial review rubric. Surrounding chrome stays quiet.
 - **Signature:** Consistent GUAP brand tokens and structured academic/career metadata (institute, graduation year, competency tags, clear status badges) used purposefully and nowhere as filler.
 
 > **Template Check:** If you replaced «ГУАП» with a random company name and swapped the copy, would the screen look like any generic AI-generated app? If yes, push domain specificity harder in layout, hierarchy, copy, and data density.
@@ -48,7 +48,7 @@ Every screen and component must reinforce a single, recognizable product identit
 ### 2.4 Typography
 - **Brand type scale:** Use the typography scale defined in Figma tokens. Stick to weights `400` and `500` (`600` for rare emphasis). Avoid `800`/`900` ultra-bold headings.
 - **Hierarchy via size and color:** Do not rely on heavy bolding or ALL CAPS everywhere.
-- **Sentence case:** Avoid `UPPERCASE` labels with wide letter-spacing (`NAVIGATION`, `VACANCIES`). Use natural Russian/English sentence case.
+- **Sentence case:** Avoid `UPPERCASE` labels with wide letter-spacing (`NAVIGATION`, `SPECIALTIES`). Use natural Russian/English sentence case.
 - **Tabular numbers:** All numeric metrics, salaries, dates, counts, and percentages must use tabular figures (`fontVariant: ['tabular-nums']`) and consistent formatting across the screen.
 - **Readability:** No negative letter-spacing on small text (`<= 14px`). No italics for emphasis.
 
@@ -77,7 +77,7 @@ Every screen and component must reinforce a single, recognizable product identit
 - **Zero `any`:** `strict: true` in `tsconfig.json`. Never use `any`, implicit `any`, or unsafe `as unknown as T` casts to silence compiler errors.
 - **Zero unverified suppressions:** `@ts-ignore` is forbidden. `@ts-expect-error` requires an inline explanation and issue reference.
 - **Boundary validation:** Validate external API responses, deep-link params, and form payloads with schema validation (e.g., Zod) rather than blind type assertions.
-- **Explicit domain models:** Keep shared entities (`Vacancy`, `Resume`, `Application`, `Event`, `UserRole`, etc.) in typed domain modules, never scattered ad-hoc inline object shapes.
+- **Explicit domain models:** Keep shared entities (`Specialty`, `TrialCourse`, `DiagnosticAttempt`, `AdmissionCalculation`, `EnrollmentRequest`, `UserRole`, etc.) in typed domain modules, never scattered ad-hoc inline object shapes.
 
 ### 3.2 Component & Styling Discipline
 - **Design tokens only:** Components read spacing, colors, radii, and typography from the theme system. No inline magic numbers or hardcoded colors.
@@ -109,7 +109,7 @@ Before any commit or PR is considered complete:
   3. **Empty:** Clear explanation + primary action to resolve the empty state.
   4. **Error:** Plain-language error message + working Retry action.
   5. **Offline / Stale (where applicable):** Non-intrusive banner or cached view indicator.
-- **Role-scoped UX:** Student, Employer, and University/Admin flows must strictly expose only actions relevant to the active role.
+- **Role-scoped UX:** Student, Parent, Organization (5 sub-roles), and Platform Admin flows must strictly expose only actions relevant to the active role.
 - **Figma fidelity:** Implement exact hierarchy, spacing, tokens, and states from `docs/FIGMA_SCREEN_INVENTORY.md` once extracted via Figma MCP — never improvise divergent layouts when an approved Figma node exists.
 
 ---

@@ -19,17 +19,17 @@ flowchart TB
     Gateway --> Redis[("Redis 7<br/>RateLimit + Cache + BullMQ")]
     Gateway --> S3[("S3 / MinIO<br/>Certificates, Uploads, Docs")]
 
-    Redis --> Workers["BullMQ Workers (in-process / separate worker entrypoint)<br/>ai-grading, notifications, vacancy-sync, analytics"]
+    Redis --> Workers["BullMQ Workers (in-process / separate worker entrypoint)<br/>ai-grading, notifications, labor-market-sync, analytics"]
     Workers --> PG
     Workers --> AI["Multi-Provider AI Layer<br/>OpenAI / Anthropic / GigaChat / Mock"]
-    Workers --> HH["hh.ru Public API<br/>Vacancies & Market Sync"]
+    Workers --> HH["hh.ru Public API<br/>Market Salary & Demand Sync"]
     Workers --> Push["Expo Push / FCM / SMTP"]
 ```
 
 **Принципы мультиканальности:**
 - **Единый контракт `/api/v1`:** никаких отдельных «мобильных» или «веб» эндпоинтов с дублирующей бизнес-логикой. Различия клиентов ограничиваются способом доставки токенов (Mobile: `Authorization: Bearer` + body refresh; Web: поддержка `HttpOnly; Secure; SameSite=Lax` cookie или Bearer) и пагинацией/фильтрами.
 - **Общий `@career-nav/*` слой:** схемы валидации Zod (`@career-nav/shared-validation`), доменные правила расчёта поступления/скоринга (`@career-nav/domain`) и контракты DTO (`@career-nav/api-contracts`) используются на бэкенде и клиентах без расхождения бизнес-логики.
-- **Сервер — единственный источник истины по правам и гейтам:** клиентский RBAC используется только для UX-навигации; все проверки ролей, подролей, владения ресурсом (IDOR), мультитенантности (`organizationId`) и гейта поступления (`ENROLLED`) выполняются на сервере.
+- **Сервер — единственный источник истины по правам и тенантной изоляции:** клиентский RBAC используется только для UX-навигации; все проверки ролей, подролей, владения ресурсом (IDOR) и мультитенантности (`organizationId`) выполняются на сервере.
 
 ---
 
@@ -46,7 +46,7 @@ flowchart TB
 | **Education / Trials / Courses:** Каталог профпроб и курсов (`S23–S31`), запись, уроки (теория, видео, чек-лист), автотесты | `GET /api/v1/trials`, `GET /api/v1/trials/:id`, `POST /api/v1/trials/:id/enroll`, `POST /api/v1/trials/:id/lessons/:lessonId/complete`, `GET /api/v1/assignments/:id`, `POST /api/v1/assignments/:id/auto-submit` | `EducationModule` | `courses`, `course_specialties`, `lessons`, `course_enrollments`, `lesson_completions`, `assignments`, `rubrics`, `rubric_criteria`, `assignment_submissions`, `certificates` | Planned (B4) |
 | **Assignments, AI Grading & Appeals:** Отправка практических работ (`S32–S40`), ИИ-оценка по рубрике, апелляции, чат с проверяющим | `POST /api/v1/assignments/:id/submissions`, `GET /api/v1/submissions/:id`, `POST /api/v1/submissions/:id/appeal`, `GET /api/v1/submissions/:id/messages`, `POST /api/v1/submissions/:id/messages` | `EducationModule`, `AiModule` | `assignment_submissions`, `submission_rubric_scores`, `submission_messages`, `ai_grading_jobs`, `file_assets` | Planned (B4/B5) |
 | **Career, Specialties & Admission:** Каталог специальностей Колледжа ГУАП (СПО), калькулятор 9/11 кл. (средний балл аттестата 3.00–5.00, бюджет/платно), заявка и статус зачисления | `GET /api/v1/specialties`, `GET /api/v1/specialties/:code`, `GET /api/v1/specialties/:code/admission-chance`, `POST /api/v1/admission/enrollment`, `GET /api/v1/admission/status` | `SpecialtiesModule`, `AdmissionModule` | `specialties`, `specialty_passing_scores`, `enrollment_requests`, `student_profiles` | Implemented |
-| **Labor Market & Vacancies (ENROLLED Gate):** Аналитика рынка труда, витрина стажировок/вакансий hh.ru (строгий `403` без `ENROLLED`), избранное | `GET /api/v1/career/market`, `GET /api/v1/career/vacancies`, `GET /api/v1/career/vacancies/:id`, `POST /api/v1/career/vacancies/:id/save` | `CareerModule`, `LaborMarketModule` | `vacancy_cache`, `saved_vacancies`, `market_analytics_snapshots`, `student_profiles` | Planned (B4/B5) |
+| **Labor Market Analytics:** Открытая аналитика рынка труда, медианные зарплаты, индекс востребованности и топ навыков | `GET /api/v1/market/career-outlook`, `POST /api/v1/market/sync` | `LaborMarketModule` | `market_analytics_snapshots`, `specialties` | Implemented |
 | **AI Assistant «Нави»:** Диалоги, отправка сообщений, структурированные планы, память контекста, safety/usage лимиты | `GET /api/v1/ai/threads`, `GET /api/v1/ai/threads/:id/messages`, `POST /api/v1/ai/threads/messages`, `DELETE /api/v1/ai/threads/:id` | `AiModule` | `ai_conversations`, `ai_messages`, `ai_user_memory`, `ai_prompt_templates`, `ai_tool_calls`, `ai_usage_logs`, `ai_safety_events` | Planned (B5) |
 | **Parent Contour:** Список детей, привязка по коду (`P01`, `P08`), отчёт и профпробы ребёнка (`P02–P03`), согласия 152-ФЗ (`P04–P06`) | `GET /api/v1/parent/children`, `POST /api/v1/parent/children/link`, `GET /api/v1/parent/children/:childId/report`, `GET /api/v1/parent/children/:childId/trials`, `GET /api/v1/parent/consents`, `POST /api/v1/parent/consents/:id/sign`, `POST /api/v1/parent/consents/:id/withdraw` | `ParentModule`, `LegalModule` | `parent_profiles`, `parent_child_links`, `parent_access_codes`, `consents`, `legal_documents`, `audit_logs` | Planned (B3) |
 | **Organization — ORG_ADMIN:** Дашборд организации, реквизиты, сотрудники, назначение подролей, инвайт-ссылки (`O01–O07`) | `GET /api/v1/org/dashboard`, `PATCH /api/v1/org/settings`, `GET /api/v1/org/staff`, `PATCH /api/v1/org/staff/:memberId/roles`, `POST /api/v1/org/invites`, `POST /api/v1/org/invites/:token/accept` | `OrganizationModule` | `organizations`, `org_members`, `org_invites`, `org_verifications`, `audit_logs` | Planned (B4) |
@@ -67,7 +67,7 @@ flowchart TB
 | # | Область | Текущее состояние (Mobile Mock / Shared Types) | Требование Backend v2.2 Spec | Архитектурное решение |
 | --- | --- | --- | --- | --- |
 | **D-01** | **Роль организации** | `UserRole` включает `'ORGANIZATION'` и `'GUEST'` (`packages/shared-types/src/auth.ts`). | В БД строго 4 роли: `STUDENT`, `PARENT`, `ORG_MEMBER`, `PLATFORM_ADMIN`. Роль `EMPLOYER` запрещена; `GUEST` не хранится в БД. | В PostgreSQL/Prisma канонический enum `UserRole = STUDENT \| PARENT \| ORG_MEMBER \| PLATFORM_ADMIN`. В Wave B2/B6 обновляем `@career-nav/shared-types` (добавляем `ORG_MEMBER` как канонический, `GUEST` остаётся клиентским состоянием без сессии) и обеспечиваем синхронное обновление `apps/mobile` в Wave B6. |
-| **D-02** | **Гейт вакансий (`ENROLLED` vs `CONFIRMED`)** | `StudentProfile.enrollmentStatus` имеет значения `NOT_APPLIED \| PENDING \| CONFIRMED \| REJECTED`; `canAccessVacancies()` проверяет `'CONFIRMED'`. | Серверный `EnrolledStudentGuard` возвращает `403 FORBIDDEN` на `/api/v1/career/vacancies*`, если статус студента не подтверждён сервером как `ENROLLED`. | В `student_profiles.enrollment_status` используем `NOT_APPLIED \| PENDING \| ENROLLED \| REJECTED`. Подтверждение заявки в `enrollment_requests` (`status = CONFIRMED`) атомарно переводит `student_profiles.enrollment_status` в `ENROLLED`. В Wave B6 выравниваем `canAccessVacancies()` в `@career-nav/domain` на `'ENROLLED'`. |
+| **D-02** | **Статус зачисления (`ENROLLED` vs `CONFIRMED`)** | В старых моках `StudentProfile.enrollmentStatus` использовал `CONFIRMED`; каталог вакансий работодателей удалён из платформы. | В `student_profiles.enrollment_status` используем `NOT_APPLIED \| PENDING \| ENROLLED \| REJECTED`. | Подтверждение заявки в `enrollment_requests` (`status = CONFIRMED`) атомарно переводит `student_profiles.enrollment_status` в `ENROLLED`. |
 | **D-03** | **Единый конверт ответа API** | `ApiSuccessResponse<T>` содержит `{ data, meta: { requestId, timestamp } }`; `ApiErrorEnvelope` — `{ error: { ... } }` (без `success` и `correlationId`). | Унифицированный конверт `{ success: true, data, meta, correlationId }` и `{ success: false, error, correlationId }`. | `TransformResponseInterceptor` и `GlobalExceptionFilter` в NestJS всегда возвращают `success`, `correlationId` (дублируется в заголовке `X-Correlation-Id`), `meta` (`requestId`, `timestamp`). Контракт `@career-nav/api-contracts` расширяется обратно-совместимо в Wave B2. |
 | **D-04** | **Проходные баллы 9/11 кл. + бюджет/платно** | `Specialty` хранит одно поле `cutoffScoreLastYear: number`. | Поддержка 9 и 11 класса (средний балл аттестата СПО `3.00–5.00`), разделение `BUDGET` / `PAID` и истории по годам. | Нормализованная таблица `specialty_passing_scores` (`year`, `baseGrade: GRADE_9 \| GRADE_11`, `fundingType: BUDGET \| PAID`, `studyForm`, `passingScore`, `placesCount`). В DTO `Specialty` сохраняем вычисляемое поле `cutoffScoreLastYear` для совместимости и добавляем массив `passingScores`. |
 | **D-05** | **Режимы проверки заданий** | `AssignmentCheckMode = 'AUTO_TEST' \| 'AI_RUBRIC' \| 'MANUAL_REVIEW'`; мок проверяет `AI_RUBRIC` синхронно. | Режимы `AUTO`, `AI_RUBRIC`, `MANUAL`; `AI_RUBRIC` выполняется асинхронно через очередь BullMQ с идемпотентностью и возможностью апелляции. | В PostgreSQL enum `AssignmentEvaluationMode = AUTO \| AI_RUBRIC \| MANUAL`. При отправке `AI_RUBRIC` сервер создаёт `assignment_submissions (status = AI_PENDING)` и ставит задачу в очередь `ai-grading` (BullMQ), возвращая `202 Accepted` с текущим объектом submission. |
@@ -79,7 +79,7 @@ flowchart TB
 | **D-11** | **Мультитенантность организаций и очередь проверок** | В моке `listReviewQueue` возвращает работы всех организаций без фильтра `organizationId`; `createInviteLink` не сохраняет инвайт в БД. | Жёсткая изоляция арендатора (`organizationId`) во всех запросах организации; персистентные инвайты и заметки куратора. | `OrgMembershipGuard` извлекает `organizationId` из подтверждённого `org_members`, все запросы курсов/проверок/групп/заявок фильтруются по `organization_id`. Добавлены таблицы `org_invites`, `group_memberships`, `curator_notes`. |
 | **D-12** | **Операторский 2FA (`PLATFORM_ADMIN`)** | В моке захардкожен `DEMO_TOTP_CODE = '123456'`. | Настоящий RFC 6238 TOTP с зашифрованным секретом, 30-мин сессия, аудит каждого действия. | Таблица `user_mfa_secrets` (AES-256-GCM зашифрованный секрет + хэши backup-кодов), проверка TOTP с окном ±1 шаг (30с) и защитой от повтора использованного кода (Redis). |
 | **D-13** | **Загрузка файлов и вложений** | Клиент передаёт произвольные URL (`attachmentUrls`, `documentUrl`) без загрузки на сервер. | Безопасная загрузка в S3/MinIO через presigned URLs, проверка MIME/размера, контроль доступа. | `StorageModule` + таблица `file_assets`: клиент запрашивает presigned PUT URL -> загружает в S3/MinIO -> вызывает `POST /storage/confirm` -> привязывает `fileAssetId` к сущности. |
-| **D-14** | **Рынок труда и hh.ru** | В моке статический массив вакансий и рыночной аналитики. | Периодическая синхронизация с hh.ru API, кэширование в PostgreSQL (`vacancy_cache`), fallback при недоступности внешнего API. | `LaborMarketModule` + BullMQ cron job `vacancy-sync` обновляют `vacancy_cache` и `market_analytics_snapshots`; API всегда читает из БД/Redis с нулевой зависимостью latency от hh.ru. |
+| **D-14** | **Рынок труда и hh.ru** | В моке статическая рыночная аналитика по направлениям. | Периодическая синхронизация агрегатов зарплат и навыков с hh.ru API, кэширование в `market_analytics_snapshots`, fallback при недоступности внешнего API. | `LaborMarketModule` + BullMQ cron job `labor-market-sync` обновляют `market_analytics_snapshots`; API всегда читает из БД/Redis с нулевой зависимостью latency от hh.ru. |
 
 ---
 
@@ -98,14 +98,14 @@ apps/api/
 │   │   ├── config/                # Zod-валидируемый ConfigService (env schema)
 │   │   ├── decorators/            # @CurrentUser, @Roles, @OrgSubRoles, @Public, @Idempotent
 │   │   ├── filters/               # GlobalExceptionFilter (единый ApiErrorEnvelope + Prisma error mapping)
-│   │   ├── guards/                # JwtAuthGuard, RolesGuard, OrgMembershipGuard, ParentChildGuard, EnrolledStudentGuard
+│   │   ├── guards/                # JwtAuthGuard, RolesGuard, OrgMembershipGuard, ParentChildGuard
 │   │   ├── interceptors/          # CorrelationIdInterceptor, TransformResponseInterceptor, IdempotencyInterceptor, AuditInterceptor
 │   │   ├── logger/                # Pino structured logger с redaction PII/токенов/паролей
 │   │   ├── pipes/                 # ZodValidationPipe + class-validator ValidationPipe
 │   │   └── prisma/                # PrismaModule, PrismaService (soft-delete helper, $transaction helper)
 │   ├── infrastructure/
 │   │   ├── redis/                 # RedisModule (rate limit store, cache, locks, TOTP replay guard)
-│   │   ├── queues/                # BullMQModule (ai-grading, notifications, vacancy-sync, analytics)
+│   │   ├── queues/                # BullMQModule (ai-grading, notifications, labor-market-sync, analytics)
 │   │   ├── storage/               # StorageModule (S3/MinIO client, presigned URLs, file_assets)
 │   │   └── hh/                    # HhClientModule (hh.ru HTTP client с retry/circuit breaker)
 │   └── modules/
@@ -118,7 +118,8 @@ apps/api/
 │       ├── roadmap/               # RoadmapController/Service (траектория, автопродвижение)
 │       ├── gamification/          # GamificationService (XP ledger, уровни, стрики, ачивки)
 │       ├── education/             # Trials/Courses/Lessons/Assignments/Submissions/Rubrics/Certificates
-│       ├── career/                # Specialties, PassingScores, AdmissionCalculator, Enrollment, Vacancies, Market
+│       ├── admission/             # Specialties, PassingScores, AdmissionCalculator, Enrollment
+│       ├── labor-market/          # Aggregated Career Outlook & hh.ru Snapshots
 │       ├── ai/                    # Multi-provider LLM gateway, Navi Chat, Memory, PromptTemplates, Grading Worker, Safety
 │       ├── parent/                # ParentController/Service (дети, отчёты, согласия)
 │       ├── organization/          # 5 подролей: Staff, Invites, Courses, Reviews, Groups, CuratorNotes, Admissions
@@ -160,7 +161,7 @@ apps/api/
   "success": false,
   "error": {
     "code": "FORBIDDEN",
-    "message": "Каталог вакансий доступен после подтверждения статуса зачисления",
+    "message": "Недостаточно прав для доступа к запрашиваемому ресурсу",
     "fieldErrors": [],
     "retryable": false
   },
@@ -187,6 +188,6 @@ apps/api/
 | **Wave B1 (Текущая)** | Архитектура, аудит, PostgreSQL ER-схема, Auth/RBAC, 5 ADR | — | `docs/backend/*`, утверждённый список таблиц и контрактов |
 | **Wave B2** | Каркас `apps/api`, `docker-compose.yml` (PG 16, Redis 7, MinIO), полная Prisma-схема + миграции + сидер ГУАП (100+ вопросов), `AuthModule`, `StorageModule`, `HealthModule`, расширение `@career-nav/api-contracts` | B1 | Поднимающийся стек, проходящие миграции/seed, JWT rotation + reuse detection + TOTP 2FA + RBAC/ABAC гварды, unit/e2e тесты Auth |
 | **Wave B3** | `StudentModule`, `LegalModule`, `DiagnosticsModule`, `RoadmapModule`, `GamificationModule`, `ParentModule`, `NotificationsModule` (базовый in-app + preferences + devices) | B2 | Полный цикл студента и родителя, 100+ вопросов диагностики с серверным скорингом, идемпотентный XP, 152-ФЗ согласия |
-| **Wave B4** | `EducationModule` (Courses, Trials, Lessons, Assignments, Rubrics, AutoTest, Submissions, Appeals, Certificates), `CareerModule` + `AdmissionModule` (9/11 PassingScores, Calculator, EnrollmentRequest, `EnrolledStudentGuard` 403), `OrganizationModule` (все 5 подролей) | B2, B3 | Полный учебный и приёмный цикл, мультитенантная изоляция организаций, 403 на вакансиях без `ENROLLED` |
-| **Wave B5** | `AiModule` (multi-provider LLM gateway, Navi Chat, Memory, PromptTemplates, BullMQ `ai-grading` worker, Safety/Usage), `LaborMarketModule` (hh.ru sync worker + `vacancy_cache`), `AdminModule` (верификация, банк вопросов, юр. доки, AI-монитор, аудит, feature flags), Push/Email workers | B2, B3, B4 | Полный ИИ-контур с fallback/mock провайдером, фоновые очереди BullMQ, операторская панель |
+| **Wave B4** | `LearningModule` (Courses, Trials, Lessons, Assignments, Rubrics, AutoTest, Submissions, Appeals, Certificates), `SpecialtiesModule` + `AdmissionModule` (9/11 PassingScores, Calculator, EnrollmentRequest), `OrganizationsModule` (все 5 подролей) | B2, B3 | Полный учебный и приёмный цикл, мультитенантная изоляция организаций |
+| **Wave B5** | `AiModule` (multi-provider LLM gateway, Navi Chat, Memory, PromptTemplates, BullMQ `ai-grading` worker, Safety/Usage), `LaborMarketModule` (hh.ru market sync worker + `market_analytics_snapshots`), `AdminModule` (верификация, банк вопросов, юр. доки, AI-монитор, аудит, feature flags), Push/Email workers | B2, B3, B4 | Полный ИИ-контур с fallback/mock провайдером, фоновые очереди BullMQ, операторская панель |
 | **Wave B6** | Интеграция `apps/mobile` (`HttpRepositoryContainer` для `EXPO_PUBLIC_DATA_SOURCE=api`), выравнивание `ORG_MEMBER` / `ENROLLED` в `@career-nav/*`, E2E smoke-тесты Mobile↔API, Swagger/OpenAPI экспорт, финализация QA | B2–B5 | Переключение `mock -> api` без правки UI-экранов, 100% green `typecheck`, `lint`, `test` по всему монорепозиторию |

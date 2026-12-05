@@ -65,7 +65,7 @@ export interface StudentProfile {
   baseGrade?: 9 | 11;
   interests: string[];
   onboardingCompleted: boolean;
-  enrollmentStatus: EnrollmentStatus; // гейт доступа к витрине стажировок
+  enrollmentStatus: EnrollmentStatus;
   enrolledOrganizationId?: string;
   enrolledSpecialtyId?: string;
   xp: number;
@@ -401,19 +401,16 @@ export interface AdmissionCalculation {
   calculatedAt: IsoDateString;
 }
 
-export interface Vacancy {
-  id: string;
-  title: string;
-  employerName: string;
-  city: string;
-  format: 'OFFICE' | 'HYBRID' | 'REMOTE';
-  employmentType: 'INTERNSHIP' | 'PART_TIME' | 'FULL_TIME';
-  salaryFromRub?: number;
-  salaryToRub?: number;
-  specialtyCodes: string[];
-  requiredSkills: string[];
-  isSaved: boolean;
-  publishedAt: IsoDateString;
+export interface CareerMarketOverview {
+  updatedAt: IsoDateString;
+  topDemandTracks: Array<{
+    trackName: string;
+    openVacanciesCount: number;
+    juniorSalaryRub: number;
+    middleSalaryRub: number;
+    seniorSalaryRub: number;
+    yoyGrowthPercent: number;
+  }>;
 }
 
 export interface AiChatThread {

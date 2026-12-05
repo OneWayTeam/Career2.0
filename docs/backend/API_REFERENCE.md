@@ -38,7 +38,7 @@
   "success": false,
   "error": {
     "code": "FORBIDDEN",
-    "message": "Каталог вакансий и стажировок доступен после подтверждения статуса зачисления в вуз или колледж"
+    "message": "Insufficient organization sub-role permissions"
   },
   "correlationId": "2d9f8c1a-7e5b-4a3c-9f12-08a7e5c31b90"
 }
@@ -54,7 +54,7 @@
 
 ---
 
-## 2. Сводный реестр всех 151 HTTP-операции
+## 2. Сводный реестр всех 147 HTTP-операций (124 уникальных маршрута)
 
 | # | Метод | Полный маршрут | Operation ID | Доступ / Роли | Краткое назначение |
 | --- | --- | --- | --- | --- | --- |
@@ -100,8 +100,8 @@
 | 40 | `GET` | `/api/v1/specialties/{code}` | `SpecialtiesController_getSpecialty` | Публичный (`@Public()`) | Получение карточки конкретной специальности по коду ФГОС (например, `09. |
 | 41 | `GET` | `/api/v1/org/{orgId}/specialties` | `SpecialtiesController_listOrgSpecialties` | `ORG_MEMBER` организации `:orgId` с подролью `ORG_ADMIN` или `ADMISSIONS_CAREER` (при `verificationStatus = APPROVED`), либо `PLATFORM_ADMIN`. | Получение списка специальностей конкретной образовательной организации для управления проходными баллами. |
 | 42 | `PATCH` | `/api/v1/org/{orgId}/specialties/{id}/passing-scores` | `SpecialtiesController_updateOrgPassingScores` | `ORG_MEMBER` (`ORG_ADMIN` или `ADMISSIONS_CAREER`) верифицированной организации `:orgId`, либо `PLATFORM_ADMIN`. | Обновление проходных баллов, числа мест и стоимости обучения по специальности организации (раздельно для 9/11 классов и бюджета/платного). |
-| 43 | `GET` | `/api/v1/specialties/{code}/admission-chance` | `AdmissionController_getAdmissionChance` | Публичный (`@Public()`, при наличии JWT дополнительно сохраняет срез интереса в память студента). | Расчёт шансов поступления на специальность СПО (9 класс, средний балл аттестата `0. |
-| 44 | `POST` | `/api/v1/org/{orgId}/admissions/confirm` | `AdmissionController_confirmEnrollment` | `ORG_MEMBER` (`ADMISSIONS_CAREER` или `ORG_ADMIN`) верифицированной организации `:orgId`, либо `PLATFORM_ADMIN`. | Подтверждение зачисления абитуриента сотрудником приёмной комиссии (`ADMISSIONS_CAREER` / `ORG_ADMIN`), атомарно переводящее профиль студента в статус `ENROLLED` и открывающее доступ к витрине вакансий. |
+| 43 | `GET` | `/api/v1/specialties/{code}/admission-chance` | `AdmissionController_getAdmissionChance` | Публичный (`@Public()`, при наличии JWT дополнительно сохраняет срез интереса в память студента). | Расчёт шансов поступления на специальность СПО (9/11 класс, средний балл аттестата `3.00–5.00`, бюджет/платно). |
+| 44 | `POST` | `/api/v1/org/{orgId}/admissions/confirm` | `AdmissionController_confirmEnrollment` | `ORG_MEMBER` (`ADMISSIONS_CAREER` или `ORG_ADMIN`) верифицированной организации `:orgId`, либо `PLATFORM_ADMIN`. | Подтверждение или отклонение зачисления абитуриента сотрудником приёмной комиссии (`ADMISSIONS_CAREER` / `ORG_ADMIN`), атомарно переводящее профиль студента в статус `ENROLLED` (или `REJECTED`). |
 | 45 | `GET` | `/api/v1/trials` | `LearningStudentController_listTrials` | Публичный (`@Public()`) | Публичный каталог опубликованных профпроб и курсов с фильтрацией по уровню образования, специальности и поиску. |
 | 46 | `GET` | `/api/v1/trials/{id}` | `LearningStudentController_getTrial` | Публичный (`@Public()`) | Детальная карточка опубликованной профпробы со структурой уроков и привязанных специальностей. |
 | 47 | `POST` | `/api/v1/trials/{id}/enroll` | `LearningStudentController_enrollInTrial` | Роль `STUDENT`. | Идемпотентная запись студента на прохождение опубликованной профпробы или курса. |
@@ -153,12 +153,8 @@
 | 93 | `GET` | `/api/v1/org/{orgId}/groups/{id}/students` | `OrganizationsController_listGroupStudents` | `ORG_MEMBER` (`CURATOR`, `ORG_ADMIN`) организации `:orgId`, либо `PLATFORM_ADMIN`. | Получение списка студентов учебной группы и их агрегированных показателей прогресса. |
 | 94 | `GET` | `/api/v1/org/{orgId}/students/{studentId}/progress` | `OrganizationsController_getStudentProgress` | `ORG_MEMBER` (`CURATOR`, `ORG_ADMIN`) организации `:orgId`, либо `PLATFORM_ADMIN`. | Детальная карточка образовательного прогресса студента для куратора организации (диагностика, записи на курсы организации, сдачи работ и заметки куратора). |
 | 95 | `POST` | `/api/v1/org/{orgId}/students/{studentId}/notes` | `OrganizationsController_addStudentNote` | `ORG_MEMBER` (`CURATOR`, `ORG_ADMIN`) организации `:orgId`, либо `PLATFORM_ADMIN`. | Добавление педагогической заметки куратора по студенту учебной группы. |
-| 96 | `GET` | `/api/v1/career/vacancies` | `CareerController_listVacancies` | **Строго** `STUDENT` со статусом `student_profiles.enrollment_status === 'ENROLLED'` (проверяется в БД на каждый запрос) или `PLATFORM_ADMIN`. Для `NOT_APPLIED` / `PENDING` / `REJECTED` возвращается **`403 FORBIDDEN`**. | Получение списка стажировок и стартовых вакансий из кэша `hh. |
-| 97 | `GET` | `/api/v1/career/vacancies/{id}` | `CareerController_getVacancyById` | Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`. | Получение детальной карточки стажировки или вакансии. |
-| 98 | `POST` | `/api/v1/career/vacancies/{id}/save` | `CareerController_saveVacancy` | Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`. | Идемпотентное добавление вакансии в избранное зачисленного студента. |
-| 99 | `DELETE` | `/api/v1/career/vacancies/{id}/save` | `CareerController_unsaveVacancy` | Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`. | Удаление вакансии из избранного зачисленного студента. |
-| 100 | `GET` | `/api/v1/market/career-outlook` | `LaborMarketController_getCareerOutlook` | Публичный (`@Public()`) — доступен до получения статуса `ENROLLED`. | Предпоступленческая аналитика рынка труда (зарплаты Junior/Middle, индекс спроса, востребованные навыки по специальности и региону) — открыта ВСЕМ школьникам и абитуриентам до поступления. |
-| 101 | `POST` | `/api/v1/market/sync` | `LaborMarketController_triggerSync` | Только `PLATFORM_ADMIN`. | Ручной запуск оператором платформы синхронизации вакансий и аналитики с официальным публичным API `hh. |
+| 100 | `GET` | `/api/v1/market/career-outlook` | `LaborMarketController_getCareerOutlook` | Публичный (`@Public()`). | Предпоступленческая аналитика рынка труда (зарплаты Junior/Middle, индекс спроса, востребованные навыки по специальности и региону) — открыта ВСЕМ школьникам и абитуриентам. |
+| 101 | `POST` | `/api/v1/market/sync` | `LaborMarketController_triggerSync` | Только `PLATFORM_ADMIN`. | Ручной запуск оператором платформы синхронизации агрегированной аналитики рынка с официальным публичным API `hh.ru`. |
 | 102 | `GET` | `/api/v1/ai/conversations` | `AiController_listConversations` | Роли `STUDENT`, `PLATFORM_ADMIN`. | Получение списка активных диалогов студента с ИИ-навигатором «Нави». |
 | 103 | `POST` | `/api/v1/ai/conversations` | `AiController_createConversation` | Роли `STUDENT`, `PLATFORM_ADMIN`. | Создание нового диалога с ИИ-навигатором «Нави». |
 | 104 | `GET` | `/api/v1/ai/conversations/{id}` | `AiController_getConversation` | `STUDENT` (только владелец диалога) или `PLATFORM_ADMIN`. | Получение истории сообщений и вызванных инструментов (`toolCalls`) конкретного диалога. |
@@ -212,7 +208,7 @@
 
 ---
 
-## 3. Детальная спецификация всех 151 эндпоинтов
+## 3. Детальная спецификация всех 147 эндпоинтов
 
 ### 1. Health & Readiness (`HealthController`)
 
@@ -1515,16 +1511,14 @@
 {
   "success": true,
   "data": {
-    "specialty": {
-      "code": "09.03.04",
-      "title": "Программная инженерия"
-    },
-    "baseGrade": "GRADE_11",
+    "specialtyCode": "09.02.07",
+    "specialtyTitle": "Информационные системы и программирование",
+    "baseGrade": "GRADE_9",
     "fundingType": "BUDGET",
-    "totalScore": 255,
-    "passingScore": 242,
-    "delta": 13,
-    "chanceLevel": "HIGH"
+    "studentScore": 4.75,
+    "cutoffScore": 4.55,
+    "delta": 0.2,
+    "band": "HIGH"
   },
   "correlationId": "c0ffee00-1111-4000-8000-000000000136"
 }
@@ -1535,10 +1529,10 @@
 #### 44. `POST /api/v1/org/{orgId}/admissions/confirm`
 
 - **Контроллер / метод:** `AdmissionController_confirmEnrollment`
-- **Назначение:** Подтверждение зачисления абитуриента сотрудником приёмной комиссии (`ADMISSIONS_CAREER` / `ORG_ADMIN`), атомарно переводящее профиль студента в статус `ENROLLED` и открывающее доступ к витрине вакансий.
+- **Назначение:** Подтверждение или отклонение зачисления абитуриента сотрудником приёмной комиссии (`ADMISSIONS_CAREER` / `ORG_ADMIN`), атомарно переводящее профиль студента в статус `ENROLLED` (или `REJECTED`).
 - **Доступ (роли и подроли):** `ORG_MEMBER` (`ADMISSIONS_CAREER` или `ORG_ADMIN`) верифицированной организации `:orgId`, либо `PLATFORM_ADMIN`.
 - **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `OrgMembershipGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `orgId` (UUID). **Body (`confirmEnrollmentSchema`, `.strict()`):** `enrollmentRequestId?` (UUID), `studentId` (UUID), `specialtyId` (UUID), `baseGrade?`, `fundingType` (default `'BUDGET'`), `examScore?` (0–310), `documentFileId?` (UUID), `comment?` (≤1000).
+- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `orgId` (UUID). **Body (`confirmEnrollmentSchema`, `.strict()`):** `enrollmentRequestId?` (UUID), `studentId?` (UUID), `specialtyId?` (UUID), `decision?` (`'CONFIRMED' | 'REJECTED'`), `baseGrade?` (`'GRADE_9' | 'GRADE_11'`), `fundingType` (default `'BUDGET'`), `gpa?` (2–5), `examScore?` (2–5), `documentFileId?` (UUID | null), `comment?` (≤1000).
 - **Коды ошибок:** `400 VALIDATION_ERROR / BAD_REQUEST`, `401 UNAUTHORIZED`, `403 FORBIDDEN` (нет подроли `ADMISSIONS_CAREER`/`ORG_ADMIN` или чужая организация), `404 NOT_FOUND`
 - **Таблицы PostgreSQL:** `enrollment_requests`, `student_profiles`, `specialties`, `notifications`, `xp_transactions`, `student_achievements`, `audit_logs`
 - **Бизнес-логика и проверки безопасности:** В транзакции переводит `enrollment_requests.status = 'CONFIRMED'` и `student_profiles.enrollment_status = 'ENROLLED'`, начисляет достижение `GUAP_ENROLLED`, отправляет уведомление студенту и пишет запись в `audit_logs`.
@@ -3002,138 +2996,18 @@
 
 ---
 
-### 15. Витрина стажировок и вакансий — строгий серверный гейт `ENROLLED` (`CareerController`)
-
-#### 96. `GET /api/v1/career/vacancies`
-
-- **Контроллер / метод:** `CareerController_listVacancies`
-- **Назначение:** Получение списка стажировок и стартовых вакансий из кэша `hh.ru` и партнёров ГУАП.
-- **Доступ (роли и подроли):** **Строго** `STUDENT` со статусом `student_profiles.enrollment_status === 'ENROLLED'` (проверяется в БД на каждый запрос) или `PLATFORM_ADMIN`. Для `NOT_APPLIED` / `PENDING` / `REJECTED` возвращается **`403 FORBIDDEN`**.
-- **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `EnrolledStudentGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Query (`listVacanciesQuerySchema`):** `page` (default 1), `limit` (1–100, default 20), `city?`, `format?` (`'OFFICE'|'HYBRID'|'REMOTE'`), `employmentType?` (`'INTERNSHIP'|'PART_TIME'|'FULL_TIME'`), `specialtyCode?`, `search?`.
-- **Коды ошибок:** `401 UNAUTHORIZED`, `403 FORBIDDEN` (при любом статусе студента кроме `ENROLLED` или роли `PARENT`/`ORG_MEMBER`)
-- **Таблицы PostgreSQL:** `student_profiles`, `vacancy_cache`, `saved_vacancies`
-- **Бизнес-логика и проверки безопасности:** `EnrolledStudentGuard` сверяет актуальный статус в PostgreSQL (не доверяя устаревшему клиенту), после чего `CareerService` читает `vacancy_cache` с признаком `isSaved` для студента.
-
-**Успешный ответ (`200 OK`):**
-
-```json
-{
-  "success": true,
-  "data": {
-    "items": [
-      {
-        "id": "uuid",
-        "title": "Стажёр-разработчик TypeScript / NestJS",
-        "employerName": "АэроСофт",
-        "isSaved": false
-      }
-    ],
-    "pagination": {
-      "total": 1,
-      "page": 1,
-      "limit": 20,
-      "totalPages": 1
-    }
-  },
-  "correlationId": "c0ffee00-1111-4000-8000-000000000136"
-}
-```
-
----
-
-#### 97. `GET /api/v1/career/vacancies/{id}`
-
-- **Контроллер / метод:** `CareerController_getVacancyById`
-- **Назначение:** Получение детальной карточки стажировки или вакансии.
-- **Доступ (роли и подроли):** Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`.
-- **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `EnrolledStudentGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `id` (UUID записи `vacancy_cache`).
-- **Коды ошибок:** `401 UNAUTHORIZED`, `403 FORBIDDEN` (без `ENROLLED`), `404 NOT_FOUND`
-- **Таблицы PostgreSQL:** `student_profiles`, `vacancy_cache`, `saved_vacancies`
-- **Бизнес-логика и проверки безопасности:** Защищён `EnrolledStudentGuard`; возвращает полные метаданные вакансии и внешнюю ссылку отклика.
-
-**Успешный ответ (`200 OK`):**
-
-```json
-{
-  "success": true,
-  "data": {
-    "id": "uuid",
-    "title": "Стажёр-разработчик TypeScript / NestJS",
-    "salaryFromRub": 75000,
-    "salaryToRub": 105000
-  },
-  "correlationId": "c0ffee00-1111-4000-8000-000000000136"
-}
-```
-
----
-
-#### 98. `POST /api/v1/career/vacancies/{id}/save`
-
-- **Контроллер / метод:** `CareerController_saveVacancy`
-- **Назначение:** Идемпотентное добавление вакансии в избранное зачисленного студента.
-- **Доступ (роли и подроли):** Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`.
-- **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `EnrolledStudentGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `id` (UUID вакансии).
-- **Коды ошибок:** `401 UNAUTHORIZED`, `403 FORBIDDEN` (без `ENROLLED`), `404 NOT_FOUND`
-- **Таблицы PostgreSQL:** `student_profiles`, `vacancy_cache`, `saved_vacancies`
-- **Бизнес-логика и проверки безопасности:** Выполняет `upsert` в `saved_vacancies` по уникальной паре `(student_id, vacancy_id)`.
-
-**Успешный ответ (`201 Created`):**
-
-```json
-{
-  "success": true,
-  "data": {
-    "vacancyId": "uuid",
-    "saved": true
-  },
-  "correlationId": "c0ffee00-1111-4000-8000-000000000136"
-}
-```
-
----
-
-#### 99. `DELETE /api/v1/career/vacancies/{id}/save`
-
-- **Контроллер / метод:** `CareerController_unsaveVacancy`
-- **Назначение:** Удаление вакансии из избранного зачисленного студента.
-- **Доступ (роли и подроли):** Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`.
-- **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `EnrolledStudentGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `id` (UUID вакансии).
-- **Коды ошибок:** `401 UNAUTHORIZED`, `403 FORBIDDEN` (без `ENROLLED`), `404 NOT_FOUND`
-- **Таблицы PostgreSQL:** `student_profiles`, `saved_vacancies`
-- **Бизнес-логика и проверки безопасности:** Удаляет связку `(student_id, vacancy_id)` идемпотентно без ошибки при повторном вызове.
-
-**Успешный ответ (`200 OK`):**
-
-```json
-{
-  "success": true,
-  "data": {
-    "vacancyId": "uuid",
-    "saved": false
-  },
-  "correlationId": "c0ffee00-1111-4000-8000-000000000136"
-}
-```
-
----
-
 ### 16. Аналитика рынка труда `hh.ru` (`LaborMarketController`)
 
 #### 100. `GET /api/v1/market/career-outlook`
 
 - **Контроллер / метод:** `LaborMarketController_getCareerOutlook`
-- **Назначение:** Предпоступленческая аналитика рынка труда (зарплаты Junior/Middle, индекс спроса, востребованные навыки по специальности и региону) — открыта ВСЕМ школьникам и абитуриентам до поступления.
-- **Доступ (роли и подроли):** Публичный (`@Public()`) — доступен до получения статуса `ENROLLED`.
+- **Назначение:** Предпоступленческая аналитика рынка труда (зарплаты Junior/Middle, индекс спроса, востребованные навыки по специальности и региону) — открыта ВСЕМ школьникам и абитуриентам.
+- **Доступ (роли и подроли):** Публичный (`@Public()`).
 - **Цепочка Guards:** `ThrottlerGuard`
 - **Параметры запроса (Path / Query / Headers / Body):** **Query (`careerOutlookQuerySchema`):** `specialtyCode?` (string, ≤24), `region` (string, default `'Санкт-Петербург'`).
 - **Коды ошибок:** `400 VALIDATION_ERROR`
-- **Таблицы PostgreSQL:** `market_analytics_snapshots`, `specialties`, `vacancy_cache`
-- **Бизнес-логика и проверки безопасности:** Использует Redis-кэш + `HhAdapter.fetchMarketDataWithFallback()`, автоматически переключаясь на последний валидный срез `market_analytics_snapshots` в PostgreSQL при недоступности `api.hh.ru` (не возвращая конкретный список закрытых вакансий для отклика).
+- **Таблицы PostgreSQL:** `market_analytics_snapshots`, `specialties`
+- **Бизнес-логика и проверки безопасности:** Использует Redis-кэш + `HhAdapter.fetchMarketDataWithFallback()`, автоматически переключаясь на последний валидный срез `market_analytics_snapshots` в PostgreSQL при недоступности `api.hh.ru` (платформа не содержит каталога вакансий работодателей).
 
 **Успешный ответ (`200 OK`):**
 
@@ -3156,13 +3030,13 @@
 #### 101. `POST /api/v1/market/sync`
 
 - **Контроллер / метод:** `LaborMarketController_triggerSync`
-- **Назначение:** Ручной запуск оператором платформы синхронизации вакансий и аналитики с официальным публичным API `hh.ru`.
+- **Назначение:** Ручной запуск оператором платформы синхронизации агрегированной аналитики рынка с официальным публичным API `hh.ru`.
 - **Доступ (роли и подроли):** Только `PLATFORM_ADMIN`.
 - **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard` (`@Roles('PLATFORM_ADMIN')`)
 - **Параметры запроса (Path / Query / Headers / Body):** **Body (`triggerMarketSyncSchema`):** `region` (default `'Санкт-Петербург'`), `specialtyCode?`, `searchText?`.
 - **Коды ошибок:** `401 UNAUTHORIZED`, `403 FORBIDDEN`
-- **Таблицы PostgreSQL:** `vacancy_cache`, `market_analytics_snapshots`, `audit_logs`
-- **Бизнес-логика и проверки безопасности:** Запрашивает `api.hh.ru/vacancies` с корректным заголовком `HH-User-Agent`, нормализует зарплаты RUR/RUB и навыки, обновляет `vacancy_cache` и срез `market_analytics_snapshots`.
+- **Таблицы PostgreSQL:** `market_analytics_snapshots`, `audit_logs`
+- **Бизнес-логика и проверки безопасности:** Запрашивает `api.hh.ru/vacancies` с корректным заголовком `HH-User-Agent`, нормализует зарплаты RUR/RUB и навыки в памяти и обновляет агрегатный срез `market_analytics_snapshots`.
 
 **Успешный ответ (`201 Created`):**
 
@@ -3171,7 +3045,7 @@
   "success": true,
   "data": {
     "region": "Санкт-Петербург",
-    "syncedVacancies": 20,
+    "sampledOffersCount": 20,
     "source": "HH_RU_LIVE"
   },
   "correlationId": "c0ffee00-1111-4000-8000-000000000136"

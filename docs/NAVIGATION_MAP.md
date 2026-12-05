@@ -22,8 +22,7 @@ flowchart TD
 ### Route Guards
 1. **Auth Guard:** при `401 Unauthorized` `apiClient` выполняет single-flight `/auth/refresh`; при неуспехе — очистка `secureStorage`, уведомление `sessionExpiredHandler` и возврат в `AuthNavigator`.
 2. **Operator 2FA & TTL Guard:** для `PLATFORM_ADMIN` вход через `LoginScreen` требует 2FA TOTP (`operatorLogin`), сессия хранит `idleTimeoutMinutes: 30`.
-3. **Enrollment Gate:** внутри `Student` витрина вакансий открывается только при `enrollmentStatus === 'CONFIRMED'` (при этом из основного хаба карьеры и `CareerRoadmapScreen` вакансии удалены и доступны лишь через целевой переход из `CareerAnalyticsScreen`).
-4. **Org Sub-Role Guard:** внутри `OrgNavigator` и экранов `organization/*` проверяются разрешения из `@career-nav/domain`; вкладка `OrgAnalyticsTab` скрывается при отсутствии `org:read_admissions`, а прямые экраны проверяют `can(...)` и показывают `OrgAccessDenied`.
+3. **Org Sub-Role Guard:** внутри `OrgNavigator` и экранов `organization/*` проверяются разрешения из `@career-nav/domain`; вкладка `OrgAnalyticsTab` скрывается при отсутствии `org:read_admissions`, а прямые экраны проверяют `can(...)` и показывают `OrgAccessDenied`.
 
 ---
 
@@ -51,9 +50,9 @@ flowchart TD
 | :---: | --- | --- | --- | --- |
 | 1 | `RoadmapTab` | **Главная** | `Home` | `StudentDashboard` (`StudentDashboardScreen`), `Roadmap` (`CareerRoadmapScreen` — Duolingo S-curve), `Achievements`, `Notifications` |
 | 2 | `TrialsTab` | **Обучение** | `BookOpen` | `Trials` (`TrialsListScreen`), `TrialDetail`, `CoursesCatalog`, `CourseDetail`, `Lesson`, `Assignment`, а также переключение через `HubSwitcher` в Диагностику (`Diagnostics`, `DiagnosticRunner`, `DiagnosticResults`, `SkillsProfile`) |
-| 3 | `CatalogTab` | **Карьера** | `Briefcase` | `Specialties` (`SpecialtiesListScreen`), `SpecialtyDetail`, `SpecialtyMatching`, `AdmissionCalculator` (калькулятор аттестата СПО `3.00–5.00`), `AdmissionAnalytics`, `CareerAnalytics`, `Vacancies`, `VacancyDetail` |
+| 3 | `CatalogTab` | **Карьера** | `Briefcase` | `Specialties` (`SpecialtiesListScreen`), `SpecialtyDetail`, `SpecialtyMatching`, `AdmissionCalculator` (калькулятор аттестата СПО `3.00–5.00`), `AdmissionAnalytics`, `CareerAnalytics` |
 | 4 | `AssistantTab` | **Нави** | `Compass` | `AiAssistant` (`AiAssistantScreen` + `naviLocalRouter.ts` с локальным роутингом и эскалацией к LLM на 3-м повторе) |
-| 5 | `MoreTab` | **Сервисы** | `LayoutGrid` | `More` (`MoreScreen` — быстрый каталог сервисов без вакансий), `Profile` (включая код привязки родителя и Demo Role Switcher), `Settings`, `Achievements`, `Notifications` + кросс-переходы в обучение и карьеру |
+| 5 | `MoreTab` | **Сервисы** | `LayoutGrid` | `More` (`MoreScreen` — быстрый каталог сервисов), `Profile` (включая код привязки родителя и Demo Role Switcher), `Settings`, `Achievements`, `Notifications` + кросс-переходы в обучение и карьеру |
 
 ---
 

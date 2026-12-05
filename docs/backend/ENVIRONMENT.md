@@ -105,7 +105,7 @@
 | --- | --- | --- | --- |
 | `HH_API_BASE_URL` | `https://api.hh.ru` | Нет | Базовый URL официального публичного API HeadHunter |
 | `HH_API_USER_AGENT` | `CareerNavigatorGUAP/2.0 (career-nav@example.org)` | **Да** | Обязательный заголовок `User-Agent` / `HH-User-Agent` |
-| `HH_SYNC_ENABLED` | `true` | Нет | Флаг фоновой синхронизации вакансий |
+| `HH_SYNC_ENABLED` | `true` | Нет | Флаг фоновой синхронизации аналитики рынка труда |
 | `HH_SYNC_CRON` | `0 */6 * * *` | Нет | Расписание периодического обновления срезов (каждые 6 часов) |
 | `TELEGRAM_BOT_TOKEN` | *(пусто)* | Опционально | Токен Telegram-бота уведомлений (`noop-fallback`, если пуст) |
 | `SMTP_HOST` | `localhost` | Опционально | Хост SMTP-сервера (`console-fallback`, если не настроен) |

@@ -80,7 +80,7 @@ flowchart LR
     Req["HTTP Request"] --> Throttler["1. ThrottlerGuard<br/>(Redis Rate Limit)"]
     Throttler --> Jwt["2. JwtAuthGuard<br/>(Verify JWT, Session active,<br/>Admin 30m idle + MFA)"]
     Jwt --> Roles["3. RolesGuard<br/>(@Roles check)"]
-    Roles --> Abac["4. Domain ABAC Guard<br/>(OrgMembershipGuard /<br/>ParentChildGuard /<br/>EnrolledStudentGuard)"]
+    Roles --> Abac["4. Domain ABAC Guard<br/>(OrgMembershipGuard /<br/>ParentChildGuard)"]
     Abac --> Service["5. Service IDOR Check<br/>(ownerUserId / orgId / scope)"]
 ```
 
@@ -99,14 +99,10 @@ flowchart LR
    - Применяется на всех маршрутах `/api/v1/parent/children/:childId/*` и `/api/v1/parent/consents/:id/*`.
    - Проверяет наличие записи `parent_child_links (parent_id = currentUser.id, student_id = childId, status = 'ACTIVE')`.
    - Проверяет гранулярный `visibilityScope` (`can_view_diagnostics`, `can_view_trials`, `can_view_roadmap`) перед отдачей данных. При отсутствии связи возвращает `403 FORBIDDEN`.
-5. **`EnrolledStudentGuard` (Серверный гейт вакансий):**
-   - Применяется на **всех** маршрутах `/api/v1/career/vacancies*` (`GET /vacancies`, `GET /vacancies/:id`, `POST /vacancies/:id/save`).
-   - Читает актуальный `student_profiles.enrollment_status` из PostgreSQL (не из JWT, чтобы исключить устаревшие токены после отзыва/подтверждения).
-   - Если `enrollment_status !== 'ENROLLED'`, немедленно возвращает **`403 FORBIDDEN`** с кодом `FORBIDDEN` и сообщением: *«Каталог вакансий и стажировок доступен после подтверждения статуса зачисления в вуз или колледж»*.
 
 ### 3.2 Защита от IDOR (Object-Level Authorization)
 Каждый сервис при работе с ресурсом по `:id` обязан включать предикат владения прямо в SQL/Prisma `where`:
-- **Student:** `where: { id, studentId: user.userId }` (попытки диагностики, сдачи работ, сообщения по работам, треды ИИ, уведомления, сохранённые вакансии, файлы).
+- **Student:** `where: { id, studentId: user.userId }` (попытки диагностики, сдачи работ, сообщения по работам, треды ИИ, уведомления, файлы).
 - **Org Member:** `where: { id, organizationId: orgContext.organizationId }` (курсы, очередь проверок, группы, заявки на зачисление, инвайты, заметки куратора).
 - **Teacher Reviewer чат (`submission_messages`):** доступ разрешён только студенту-автору `submission.studentId === user.userId` ИЛИ сотруднику `TEACHER_REVIEWER` той же `submission.organizationId`.
 - **Storage download (`GET /storage/:fileId/download-url`):** проверяется `ownerUserId === user.userId`, либо совпадение `organizationId` (для ревьюера/приёмной комиссии), либо роль `PLATFORM_ADMIN`.

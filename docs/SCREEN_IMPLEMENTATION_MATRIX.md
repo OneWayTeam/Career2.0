@@ -19,11 +19,11 @@
 | --- | ---: | --- | --- | --- |
 | **0. UI Kit & Системные оверлеи** | 21 (`12 — States & Overlays`) | 27 компонентов `components/ui/*` + `app/ErrorBoundary.tsx` | `ui-kit.test.tsx` (16), `App.test.tsx` (5) | **`Tested`** |
 | **1. Auth & Onboarding** | 8 (`04 — Public`) + 8 (`S01–S08`) | 8 экранов в `features/auth/*` + `AuthNavigator.tsx` | `auth-student.test.tsx`, `App.test.tsx`, `integration-flows.test.tsx` | **`Tested`** |
-| **2. Student (Маршрут, Диагностика, Профпробы, Карьера, ИИ «Нави», Профиль)** | 63 (`06 — Student`) + 4 (`01 — Visual reset`) | 26 экранов (`*Screen.tsx`) в `features/student/*`, `diagnostics/*`, `education/*`, `career/*`, `assistant/*` + `StudentNavigator.tsx` | `auth-student.test.tsx`, `edu-diagnostics.test.tsx`, `career-ai.test.tsx`, `integration-flows.test.tsx` | **`Tested`** |
+| **2. Student (Маршрут, Диагностика, Профпробы, Карьера, ИИ «Нави», Профиль)** | 63 (`06 — Student`) + 4 (`01 — Visual reset`) | 24 экрана (`*Screen.tsx`) в `features/student/*`, `diagnostics/*`, `education/*`, `career/*`, `assistant/*` + `StudentNavigator.tsx` | `auth-student.test.tsx`, `edu-diagnostics.test.tsx`, `career-ai.test.tsx`, `integration-flows.test.tsx` | **`Tested`** |
 | **3. Parent (Родитель)** | 9 (`07 — Parent`: 8 экранов + 1 шторка) | 5 экранов (`*Screen.tsx`) в `features/parent/*` + общие `Notifications`/`Settings`/`Profile` + `ParentNavigator.tsx` | `parent.test.tsx`, `integration-flows.test.tsx` | **`Tested`** |
 | **4. Organization (5 подролей RBAC)** | 37 (`09 — Org Mobile`: 30 экранов + 7 шторок) | 8 экранов (`*Screen.tsx`) в `features/organization/*` + `OrgNavigator.tsx` | `org-admin.test.tsx`, `integration-flows.test.tsx` | **`Tested`** |
 | **5. Platform Admin (Оператор)** | 15 (`11 — Platform Admin Mobile`) | 5 экранов (`*Screen.tsx`) в `features/admin/*` + 2FA в `LoginScreen.tsx` + `AdminNavigator.tsx` | `org-admin.test.tsx`, `repositories.test.ts`, `integration-flows.test.tsx` | **`Tested`** |
-| **Итого в `apps/mobile`** | **165 мобильных и оверлейных узлов** | **52 файла экранов (`*Screen.tsx`) в 9 фича-папках + 27 UI-примитивов + 6 навигаторов** | **10 наборов (`Jest + RNTL`, 100% PASS)** | **`Tested`** |
+| **Итого в `apps/mobile`** | **165 мобильных и оверлейных узлов** | **50 файлов экранов (`*Screen.tsx`) в 9 фича-папках + 27 UI-примитивов + 6 навигаторов** | **10 наборов (`Jest + RNTL`, 100% PASS)** | **`Tested`** |
 
 ---
 
@@ -85,8 +85,6 @@
 | Калькулятор поступления Колледжа ГУАП (СПО, аттестат `3.00–5.00`, после 9/11 кл., бюджет/контракт: `High`, `Borderline`, `Below`) | `53:18992`, `53:19117`, `53:19242` | Student | `apps/mobile/src/features/career/AdmissionCalculatorScreen.tsx` | Да | Да | Да | `Tested` |
 | Аналитика приёма и статус заявки на поступление (`SE\|enrollmentRequest`, `Pending`, `Confirmed`) | `53:20121`, `53:23670`, `53:23810` | Student | `apps/mobile/src/features/career/AdmissionAnalyticsScreen.tsx` | Да | Да | Да | `Tested` |
 | Карьерная аналитика и обзор рынка профессий (`SE\|careerMarket`) | `53:19487` | Student | `apps/mobile/src/features/career/CareerAnalyticsScreen.tsx` | Да | Да | Да | `Tested` |
-| Витрина стажировок и вакансий (убрана из основного хаба и roadmap; доступна через `CareerAnalytics` при подтверждении зачисления) | `53:19648`, `53:19781`, `53:19962` | Student | `apps/mobile/src/features/career/VacanciesListScreen.tsx` | Да | Да | Да | `Tested` |
-| Детальная карточка вакансии / стажировки и отклик | `53:19781` | Student | `apps/mobile/src/features/career/VacancyDetailScreen.tsx` | Да | Да | Да | `Tested` |
 | Диалог с ИИ-навигатором «Нави» + локальный роутер `naviLocalRouter` (эскалация к LLM на 3-м повторе) | `53:23948`, `53:24101`, `53:24245`, `53:24404` | Student | `apps/mobile/src/features/assistant/AiAssistantScreen.tsx` | Да | Да | Да | `Tested` |
 
 ### 2.5 Профиль, код родителя, настройки темы/безопасности и уведомления

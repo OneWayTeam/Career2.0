@@ -61,12 +61,12 @@ apps/mobile/
     │   └── types.ts               # Все ParamList типы
     ├── theme/                     # ThemeProvider (Light/Dark/System, reduceMotion), useTheme()
     ├── components/ui/             # Ядро DS (Button, Card, StatePanel, Skeleton, HubSwitcher, ModalDialog, BottomSheet, Toast, ...)
-    ├── features/                  # 9 продуктовых директорий / 52 файла экранов (*Screen.tsx)
+    ├── features/                  # 9 продуктовых директорий / 50 файлов экранов (*Screen.tsx)
     │   ├── auth/                  # 8 экранов: Splash, Onboarding, Welcome, Login (вкл. 2FA TOTP), RegisterRole, RegisterForm, ForgotPassword, ProfileSetup
     │   ├── student/               # 7 экранов: StudentDashboard, CareerRoadmap (Duolingo S-curve + трофей), More, Profile (+Demo Role Switcher & код родителя), Settings, Achievements, Notifications
     │   ├── diagnostics/           # 4 экрана: DiagnosticsHub, DiagnosticRunner (адаптивный 5-фазный движок), DiagnosticResults, SkillsProfile
     │   ├── education/             # 6 экранов: TrialsList, TrialDetail, CoursesCatalog, CourseDetail, Lesson, Assignment
-    │   ├── career/                # 8 экранов: SpecialtiesList, SpecialtyDetail, SpecialtyMatching, AdmissionCalculator (СПО GPA 3.00–5.00), AdmissionAnalytics, CareerAnalytics, VacanciesList, VacancyDetail
+    │   ├── career/                # 6 экранов: SpecialtiesList, SpecialtyDetail, SpecialtyMatching, AdmissionCalculator (СПО GPA 3.00–5.00), AdmissionAnalytics, CareerAnalytics
     │   ├── assistant/             # 1 экран: AiAssistantScreen + naviLocalRouter.ts (локальные сценарии с эскалацией к LLM на 3-м повторе)
     │   ├── parent/                # 5 экранов: ParentDashboard, ParentProgress, ParentReports, ParentConsents, ParentMore
     │   ├── organization/          # 8 экранов (5 подролей): OrgDashboard (inline свитчер подролей), OrgStaff, OrgCourses (rich-конструктор уроков с фото/вложениями), OrgReviews, OrgReviewDetail, OrgGroupsStudents, OrgAdmissions (квоты СПО), OrgAnalytics
@@ -119,6 +119,6 @@ apps/mobile/
   - Единый фасад (`debug`, `info`, `warn`, `error`) с автоматическим редактированием чувствительных полей (`password`, `token`, `inn`, `birthDate`, `accessCode`).
   - В dev — структурированный вывод в консоль; в production — адаптер для Sentry / Crashlytics (подключается в Phase 4).
 - **Производительность (по `ANTI_SLOP_RULES.md`):**
-  - Все динамические списки (каталоги специальностей, профпроб, вакансий, очередь проверок, журнал аудита) используют `@shopify/flash-list` с `estimatedItemSize` и стабильными `keyExtractor`.
+  - Все динамические списки (каталоги специальностей, профпроб, очередь проверок, журнал аудита) используют `@shopify/flash-list` с `estimatedItemSize` и стабильными `keyExtractor`.
   - Анимации строго на `react-native-reanimated` (`transform` / `opacity`), с учётом `AccessibilityInfo.isReduceMotionEnabled()`.
   - Тема Light/Dark и шрифты загружаются до скрытия `expo-splash-screen`, исключая мигание верстки.
