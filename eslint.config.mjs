@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/.expo/**',
       '**/android/**',
       '**/ios/**',
+      '**/playwright-report/**',
+      '**/test-results/**',
       'apps/mobile/babel.config.js',
       'apps/mobile/metro.config.js',
       'apps/mobile/jest.config.js',
@@ -45,6 +47,22 @@ export default tseslint.config(
           varsIgnorePattern: '^_',
         },
       ],
+    },
+  },
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      },
+    },
+  },
+  {
+    files: ['apps/web/scripts/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
     },
   },
   {

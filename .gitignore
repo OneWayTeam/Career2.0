@@ -18,6 +18,8 @@ dist/
 build/
 out/
 coverage/
+playwright-report/
+test-results/
 .turbo/
 .next/
 .cache/
