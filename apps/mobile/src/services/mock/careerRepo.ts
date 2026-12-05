@@ -3,13 +3,9 @@ import {
   type CareerRepository,
   type PaginatedResult,
   type SpecialtiesFilterParams,
-  type VacanciesFilterParams,
+  type SubmitEnrollmentRequestInput,
 } from '@career-nav/api-contracts';
-import {
-  calculateAdmissionChance,
-  calculateSpecialtyMatches,
-  canAccessVacancies,
-} from '@career-nav/domain';
+import { calculateAdmissionChance, calculateSpecialtyMatches } from '@career-nav/domain';
 import type {
   AdmissionCalculation,
   CareerMarketOverview,
@@ -17,7 +13,6 @@ import type {
   SkillProfile,
   Specialty,
   SpecialtyMatch,
-  Vacancy,
 } from '@career-nav/shared-types';
 import {
   admissionCalculatorSchema,
@@ -97,7 +92,7 @@ export const mockCareerRepository: CareerRepository = {
     if (!parsed.success) {
       throw new ApiError({
         code: 'VALIDATION_ERROR',
-        message: parsed.error.issues[0]?.message ?? 'Проверьте введённые баллы ЕГЭ',
+        message: parsed.error.issues[0]?.message ?? 'Проверьте средний балл аттестата (3.00–5.00)',
         statusCode: 400,
       });
     }
@@ -114,8 +109,11 @@ export const mockCareerRepository: CareerRepository = {
 
     const studentId = getActiveStudentId();
     const result = calculateAdmissionChance(
-      parsed.data.egeScores,
-      parsed.data.extraPoints,
+      {
+        certificateGpa: parsed.data.certificateGpa,
+        baseGrade: parsed.data.baseGrade,
+        honorsCertificate: parsed.data.honorsCertificate,
+      },
       specialty,
     );
 
@@ -123,12 +121,7 @@ export const mockCareerRepository: CareerRepository = {
     return result;
   },
 
-  async submitEnrollmentRequest(input: {
-    organizationId: string;
-    specialtyId: string;
-    examScore: number;
-    documentUrl?: string;
-  }): Promise<EnrollmentRequest> {
+  async submitEnrollmentRequest(input: SubmitEnrollmentRequestInput): Promise<EnrollmentRequest> {
     const db = getMockDb();
     const studentId = getActiveStudentId();
     const studentUser = db.users.find((u) => u.id === studentId);
@@ -143,14 +136,16 @@ export const mockCareerRepository: CareerRepository = {
       });
     }
 
-    if (input.examScore < 0 || input.examScore > 310) {
+    const effectiveGpa = input.certificateGpa ?? input.examScore;
+    if (!Number.isFinite(effectiveGpa) || effectiveGpa < 3 || effectiveGpa > 5) {
       throw new ApiError({
         code: 'VALIDATION_ERROR',
-        message: 'Суммарный балл должен быть в диапазоне от 0 до 310',
+        message: 'Средний балл аттестата должен быть в диапазоне от 3.00 до 5.00',
         statusCode: 400,
       });
     }
 
+    const roundedGpa = Math.round(effectiveGpa * 100) / 100;
     const nowIso = new Date().toISOString();
     const req: EnrollmentRequest = {
       id: nextMockId('enr'),
@@ -160,7 +155,7 @@ export const mockCareerRepository: CareerRepository = {
       specialtyId: specialty.id,
       specialtyCode: specialty.code,
       specialtyTitle: specialty.title,
-      examScore: Math.round(input.examScore),
+      examScore: roundedGpa,
       status: 'PENDING',
       documentUrl: input.documentUrl,
       submittedAt: nowIso,
@@ -188,75 +183,6 @@ export const mockCareerRepository: CareerRepository = {
     return {
       updatedAt: db.careerMarketOverview.updatedAt,
       topDemandTracks: db.careerMarketOverview.topDemandTracks.map((t) => ({ ...t })),
-    };
-  },
-
-  async listVacancies(params: VacanciesFilterParams): Promise<PaginatedResult<Vacancy>> {
-    const db = getMockDb();
-    const studentId = getActiveStudentId();
-    const profile = db.studentProfiles[studentId];
-
-    if (!profile || !canAccessVacancies(profile.enrollmentStatus)) {
-      throw new ApiError({
-        code: 'FORBIDDEN',
-        message:
-          'Каталог вакансий и стажировок доступен после подтверждения статуса поступления в вуз или колледж',
-        statusCode: 403,
-      });
-    }
-
-    const savedSet = new Set(db.savedVacancyIdsByStudent[studentId] ?? []);
-
-    const vacancies = db.vacancies
-      .map((vac) => ({
-        ...vac,
-        specialtyCodes: [...vac.specialtyCodes],
-        requiredSkills: [...vac.requiredSkills],
-        isSaved: savedSet.has(vac.id),
-      }))
-      .filter((vac) => (params.city ? vac.city.toLowerCase() === params.city.toLowerCase() : true))
-      .filter((vac) => (params.format ? vac.format === params.format : true))
-      .filter((vac) =>
-        params.employmentType ? vac.employmentType === params.employmentType : true,
-      )
-      .filter((vac) => (params.onlySaved ? vac.isSaved : true));
-
-    return paginateItems(
-      vacancies,
-      params,
-      (item, q) =>
-        item.title.toLowerCase().includes(q) ||
-        item.employerName.toLowerCase().includes(q) ||
-        item.requiredSkills.some((s) => s.toLowerCase().includes(q)),
-    );
-  },
-
-  async toggleSaveVacancy(vacancyId: string): Promise<Vacancy> {
-    const db = getMockDb();
-    const studentId = getActiveStudentId();
-    const vacancy = db.vacancies.find((v) => v.id === vacancyId);
-
-    if (!vacancy) {
-      throw new ApiError({
-        code: 'NOT_FOUND',
-        message: 'Вакансия не найдена',
-        statusCode: 404,
-      });
-    }
-
-    const currentSaved = db.savedVacancyIdsByStudent[studentId] ?? [];
-    const exists = currentSaved.includes(vacancyId);
-    const nextSaved = exists
-      ? currentSaved.filter((id) => id !== vacancyId)
-      : [...currentSaved, vacancyId];
-
-    db.savedVacancyIdsByStudent[studentId] = nextSaved;
-
-    return {
-      ...vacancy,
-      specialtyCodes: [...vacancy.specialtyCodes],
-      requiredSkills: [...vacancy.requiredSkills],
-      isSaved: !exists,
     };
   },
 };

@@ -40,24 +40,6 @@ export interface AdmissionCalculation {
   calculatedAt: IsoDateString;
 }
 
-export type VacancyFormat = 'OFFICE' | 'HYBRID' | 'REMOTE';
-export type VacancyEmploymentType = 'INTERNSHIP' | 'PART_TIME' | 'FULL_TIME';
-
-export interface Vacancy {
-  id: string;
-  title: string;
-  employerName: string;
-  city: string;
-  format: VacancyFormat;
-  employmentType: VacancyEmploymentType;
-  salaryFromRub?: number;
-  salaryToRub?: number;
-  specialtyCodes: string[];
-  requiredSkills: string[];
-  isSaved: boolean;
-  publishedAt: IsoDateString;
-}
-
 export interface CareerMarketOverview {
   updatedAt: IsoDateString;
   topDemandTracks: Array<{

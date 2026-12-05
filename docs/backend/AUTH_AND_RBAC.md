@@ -10,9 +10,9 @@
 ### 1.1 Токены и сроки жизни (TTL)
 | Артефакт | Формат | TTL | Хранение на сервере | Хранение на клиенте |
 | --- | --- | --- | --- | --- |
-| **Access Token** | JWT (HS256 / RS256, `sub`, `role`, `sid`, `orgId`, `subRoles`, `mfa`, `iat`, `exp`) | **15 минут** | Stateless (проверка подписи + опциональный blacklist отозванного `sid` в Redis) | Mobile: `Expo SecureStore`; Web: memory / `HttpOnly` cookie |
-| **Refresh Token** | Криптостойкая строка 48 байт (`crypto.randomBytes(48).toString('base64url')`) | **30 дней** (для `PLATFORM_ADMIN` — **30 минут** idle timeout) | **Только SHA-256 хэш** в `sessions.refresh_token_hash` (открытый токен в БД никогда не хранится) | Mobile: `Expo SecureStore`; Web: `HttpOnly; Secure; SameSite=Lax` cookie |
-| **Operator 2FA** | RFC 6238 TOTP (6 цифр, шаг 30с, окно ±1) | 30 секунд | `user_mfa_secrets` (секрет зашифрован AES-256-GCM); использованный код блокируется в Redis на 90с (anti-replay) | Authenticator app |
+| **Access Token** | JWT (HS256 / RS256, `sub`, `email`, `role`, `sid`, `iat`, `exp`) | **15 минут** | Stateless (проверка подписи) | Mobile: `Expo SecureStore`; Web: `HttpOnly; SameSite=Lax` cookie (`cn_access_token`) + опциональный `Authorization: Bearer` |
+| **Refresh Token** | Криптостойкая строка 48 байт (`crypto.randomBytes(48).toString('base64url')`) | **30 дней** (для `PLATFORM_ADMIN` — **30 минут** `ADMIN_SESSION_TTL_MINUTES`, продлевается через `POST /api/v1/auth/operator/extend-session`) | **Только SHA-256 хэш** в `sessions.refresh_token_hash` (открытый токен в БД никогда не хранится) | Mobile: `Expo SecureStore`; Web: `HttpOnly; SameSite=Lax` cookie (`cn_refresh_token`, `Secure` в production) |
+| **Operator 2FA** | RFC 6238 TOTP (6 цифр, шаг 30с, окно ±1; детерминированный dev-код `123456` при `NODE_ENV !== 'production'`) | 30 секунд | `user_mfa_secrets` (секрет зашифрован AES-256-GCM) | Authenticator app |
 
 ### 1.2 Ротация Refresh-токенов и обнаружение компрометации (Reuse Detection)
 Каждый успешный `POST /api/v1/auth/refresh` выполняется внутри PostgreSQL-транзакции:
@@ -34,8 +34,8 @@
   - Успешный вход сбрасывает `failed_login_attempts = 0` и `locked_until = NULL`.
   - Ответ при неверном email или пароле всегда одинаковый (`401 UNAUTHORIZED: Неверный адрес электронной почты или пароль`) — без раскрытия существования email (anti-enumeration).
 - **Rate Limiting (`@nestjs/throttler` + Redis):**
-  - `POST /api/v1/auth/login`, `POST /api/v1/auth/operator/login`: `10 req / 1 min` по IP + `5 req / 1 min` по email.
-  - `POST /api/v1/auth/register/*`: `5 req / 15 min` по IP.
+  - `POST /api/v1/auth/login`, `POST /api/v1/auth/operator/login`, `POST /api/v1/auth/operator/extend-session`: глобальный лимит + строгий контроль перебора.
+  - `POST /api/v1/auth/register`: лимитируется `ThrottlerGuard`.
   - `POST /api/v1/parent/children/link` (подбор кода доступа): `5 req / 15 min` по userId + IP.
   - `POST /api/v1/ai/threads/messages`: `20 req / 1 min` + дневная квота из `system_settings`.
   - Глобальный лимит API: `120 req / 1 min` на пользователя/IP.
@@ -80,15 +80,15 @@ flowchart LR
     Req["HTTP Request"] --> Throttler["1. ThrottlerGuard<br/>(Redis Rate Limit)"]
     Throttler --> Jwt["2. JwtAuthGuard<br/>(Verify JWT, Session active,<br/>Admin 30m idle + MFA)"]
     Jwt --> Roles["3. RolesGuard<br/>(@Roles check)"]
-    Roles --> Abac["4. Domain ABAC Guard<br/>(OrgMembershipGuard /<br/>ParentChildGuard /<br/>EnrolledStudentGuard)"]
+    Roles --> Abac["4. Domain ABAC Guard<br/>(OrgMembershipGuard /<br/>ParentChildGuard)"]
     Abac --> Service["5. Service IDOR Check<br/>(ownerUserId / orgId / scope)"]
 ```
 
 ### 3.1 Спецификация каждого Guard
 1. **`JwtAuthGuard` (глобальный, отключается только через `@Public()`):**
-   - Извлекает Bearer-токен (или cookie для Web), проверяет подпись и `exp`.
-   - Для `PLATFORM_ADMIN` дополнительно проверяет `payload.mfa === true` и отсутствие истечения 30-минутного idle-окна (`sessions.last_active_at` в Redis/БД).
-   - Помещает типизированный `AuthUser` (`userId`, `role`, `sessionId`, `organizationId`, `orgSubRoles`, `mfaVerified`) в `request.user`.
+   - Извлекает `Authorization: Bearer <token>` либо (при отсутствии заголовка) `HttpOnly` cookie `cn_access_token` из `Cookie`, проверяет подпись и `exp`.
+   - Для `ORG_MEMBER` загружает активные членства из `org_members`.
+   - Помещает типизированный `AuthUser` (`id`, `email`, `role`, `sessionId`, `memberships`) в `request.user`.
 2. **`RolesGuard` (`@Roles(...)`):**
    - Проверяет `request.user.role` против разрешённых ролей маршрута. При несовпадении возвращает `403 FORBIDDEN`.
 3. **`OrgMembershipGuard` (`@OrgSubRoles(...)`):**
@@ -99,14 +99,10 @@ flowchart LR
    - Применяется на всех маршрутах `/api/v1/parent/children/:childId/*` и `/api/v1/parent/consents/:id/*`.
    - Проверяет наличие записи `parent_child_links (parent_id = currentUser.id, student_id = childId, status = 'ACTIVE')`.
    - Проверяет гранулярный `visibilityScope` (`can_view_diagnostics`, `can_view_trials`, `can_view_roadmap`) перед отдачей данных. При отсутствии связи возвращает `403 FORBIDDEN`.
-5. **`EnrolledStudentGuard` (Серверный гейт вакансий):**
-   - Применяется на **всех** маршрутах `/api/v1/career/vacancies*` (`GET /vacancies`, `GET /vacancies/:id`, `POST /vacancies/:id/save`).
-   - Читает актуальный `student_profiles.enrollment_status` из PostgreSQL (не из JWT, чтобы исключить устаревшие токены после отзыва/подтверждения).
-   - Если `enrollment_status !== 'ENROLLED'`, немедленно возвращает **`403 FORBIDDEN`** с кодом `FORBIDDEN` и сообщением: *«Каталог вакансий и стажировок доступен после подтверждения статуса зачисления в вуз или колледж»*.
 
 ### 3.2 Защита от IDOR (Object-Level Authorization)
 Каждый сервис при работе с ресурсом по `:id` обязан включать предикат владения прямо в SQL/Prisma `where`:
-- **Student:** `where: { id, studentId: user.userId }` (попытки диагностики, сдачи работ, сообщения по работам, треды ИИ, уведомления, сохранённые вакансии, файлы).
+- **Student:** `where: { id, studentId: user.userId }` (попытки диагностики, сдачи работ, сообщения по работам, треды ИИ, уведомления, файлы).
 - **Org Member:** `where: { id, organizationId: orgContext.organizationId }` (курсы, очередь проверок, группы, заявки на зачисление, инвайты, заметки куратора).
 - **Teacher Reviewer чат (`submission_messages`):** доступ разрешён только студенту-автору `submission.studentId === user.userId` ИЛИ сотруднику `TEACHER_REVIEWER` той же `submission.organizationId`.
 - **Storage download (`GET /storage/:fileId/download-url`):** проверяется `ownerUserId === user.userId`, либо совпадение `organizationId` (для ревьюера/приёмной комиссии), либо роль `PLATFORM_ADMIN`.

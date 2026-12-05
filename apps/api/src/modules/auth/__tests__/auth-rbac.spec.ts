@@ -3,16 +3,24 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import {
   AuthenticatedUser,
-  EnrolledStudentGuard,
+  decryptMfaSecret,
+  encryptMfaSecret,
+  generateBase32Secret,
+  generateTotpCode,
+  getCookieValue,
   hashPassword,
+  JwtAuthGuard,
   ORG_SUB_ROLES_KEY,
   OrgMembershipGuard,
   ParentChildGuard,
+  parseCookies,
   sha256Hash,
   verifyPassword,
+  verifyTotpCode,
 } from '../../../common';
 import { PrismaService } from '../../../database/prisma.service';
 import { AuditService } from '../../audit/audit.service';
+import { getEnvConfig } from '../../../config/env.config';
 import { AuthService } from '../auth.service';
 import type { RegisterDto } from '../auth.dto';
 
@@ -343,45 +351,125 @@ describe('Auth & RBAC Security Suite', () => {
     });
   });
 
-  describe('EnrolledStudentGuard — ENROLLED vacancy gate', () => {
-    let guard: EnrolledStudentGuard;
-    let mockPrisma: { studentProfile: { findUnique: jest.Mock } };
+  describe('Cookie parsing, JwtAuthGuard cookie fallback & RFC 6238 TOTP MFA', () => {
+    it('parses cookies and extracts cn_access_token fallback in JwtAuthGuard', async () => {
+      const cookies = parseCookies('foo=bar; cn_access_token=jwt.token.value; theme=dark');
+      expect(cookies.cn_access_token).toBe('jwt.token.value');
+      expect(getCookieValue('cn_access_token=abc%3D123; other=1', 'cn_access_token')).toBe(
+        'abc=123',
+      );
 
-    beforeEach(() => {
-      mockPrisma = { studentProfile: { findUnique: jest.fn() } };
-      guard = new EnrolledStudentGuard(mockPrisma as unknown as PrismaService);
-    });
-
-    it('returns 403 Forbidden when student enrollmentStatus is not ENROLLED', async () => {
-      mockPrisma.studentProfile.findUnique.mockResolvedValue({
-        enrollmentStatus: 'PENDING',
+      const env = getEnvConfig();
+      const jwtService = new JwtService({
+        secret: env.JWT_ACCESS_SECRET,
+      });
+      const token = await jwtService.signAsync({
+        sub: 'user-cookie-1',
+        email: 'web@guap-demo.ru',
+        role: 'STUDENT',
+        sid: 'sess-cookie-1',
       });
 
-      const student: AuthenticatedUser = {
-        id: 'student-1',
-        email: 'student@guap-demo.ru',
-        role: 'STUDENT',
-        sessionId: 'sess-s1',
+      const reflector = new Reflector();
+      jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
+      const mockPrisma = { orgMember: { findMany: jest.fn().mockResolvedValue([]) } };
+      const guard = new JwtAuthGuard(reflector, jwtService, mockPrisma as unknown as PrismaService);
+
+      const request: { headers: Record<string, string>; user?: AuthenticatedUser } = {
+        headers: {
+          cookie: `cn_access_token=${token}; Path=/`,
+        },
       };
-      const ctx = createMockExecutionContext(student);
-
-      await expect(guard.canActivate(ctx)).rejects.toThrow(ForbiddenException);
-    });
-
-    it('allows access when student enrollmentStatus is ENROLLED', async () => {
-      mockPrisma.studentProfile.findUnique.mockResolvedValue({
-        enrollmentStatus: 'ENROLLED',
-      });
-
-      const student: AuthenticatedUser = {
-        id: 'student-1',
-        email: 'student@guap-demo.ru',
-        role: 'STUDENT',
-        sessionId: 'sess-s1',
-      };
-      const ctx = createMockExecutionContext(student);
+      const ctx = {
+        switchToHttp: () => ({
+          getRequest: () => request,
+        }),
+        getHandler: () =>
+          (() => undefined) as unknown as ReturnType<ExecutionContext['getHandler']>,
+        getClass: () => class MockCtrl {} as unknown as ReturnType<ExecutionContext['getClass']>,
+      } as unknown as ExecutionContext;
 
       await expect(guard.canActivate(ctx)).resolves.toBe(true);
+      expect(request.user?.id).toBe('user-cookie-1');
+      expect(request.user?.role).toBe('STUDENT');
+    });
+
+    it('encrypts/decrypts MFA secrets (AES-256-GCM) and verifies RFC 6238 TOTP codes', () => {
+      const secret = generateBase32Secret();
+      const encrypted = encryptMfaSecret(secret);
+      const decrypted = decryptMfaSecret(encrypted);
+      expect(decrypted).toBe(secret);
+
+      const nowMs = 1_765_000_000_000;
+      const code = generateTotpCode(secret, nowMs);
+      expect(code).toMatch(/^\d{6}$/);
+      expect(verifyTotpCode(secret, code, { timestampMs: nowMs })).toBe(true);
+      expect(verifyTotpCode(secret, '000000', { timestampMs: nowMs, window: 0 })).toBe(
+        code === '000000',
+      );
+    });
+
+    it('requires TOTP for PLATFORM_ADMIN login and verifies operatorLogin', async () => {
+      const passwordHash = await hashPassword('AdminPass123!');
+      const secret = 'JBSWY3DPEHPK3PXP';
+      const encryptedMfa = encryptMfaSecret(secret);
+      const validTotp = generateTotpCode(secret);
+
+      const mockPrisma = {
+        user: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'admin-1',
+            email: 'admin@guap-demo.ru',
+            fullName: 'Администратор',
+            role: 'PLATFORM_ADMIN',
+            status: 'ACTIVE',
+            passwordHash,
+            failedLoginAttempts: 0,
+            lockedUntil: null,
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        userMfaSecret: {
+          findUnique: jest.fn().mockResolvedValue({
+            secretEncrypted: encryptedMfa.secretEncrypted,
+            iv: encryptedMfa.iv,
+            authTag: encryptedMfa.authTag,
+            isEnabled: true,
+          }),
+        },
+        session: {
+          create: jest.fn().mockResolvedValue({ id: 'admin-sess-1' }),
+        },
+        $transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
+          cb({
+            user: { update: jest.fn().mockResolvedValue({}) },
+            session: { create: jest.fn().mockResolvedValue({ id: 'admin-sess-1' }) },
+          }),
+        ),
+      };
+      const mockAudit = { log: jest.fn().mockResolvedValue(undefined) };
+      const env = getEnvConfig();
+      const jwtService = new JwtService({
+        secret: env.JWT_ACCESS_SECRET,
+      });
+      const authService = new AuthService(
+        mockPrisma as unknown as PrismaService,
+        jwtService,
+        mockAudit as unknown as AuditService,
+      );
+
+      await expect(
+        authService.login({ email: 'admin@guap-demo.ru', password: 'AdminPass123!' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      const opRes = await authService.operatorLogin({
+        email: 'admin@guap-demo.ru',
+        password: 'AdminPass123!',
+        totpCode: validTotp,
+      });
+      expect(opRes.mfaVerified).toBe(true);
+      expect(opRes.idleTimeoutMinutes).toBe(30);
+      expect(opRes.accessToken).toBeTruthy();
     });
   });
 });

@@ -25,6 +25,8 @@ import {
   listSpecialtiesQuerySchema,
   UpdatePassingScoresDto,
   updatePassingScoresSchema,
+  UpdateSpecialtyQuotaDto,
+  updateSpecialtyQuotaSchema,
 } from './specialties.dto';
 import { SpecialtiesService } from './specialties.service';
 
@@ -74,6 +76,32 @@ export class SpecialtiesController {
     const ipAddress = req.ip ?? req.socket?.remoteAddress ?? null;
     const actorRole = user.role === 'PLATFORM_ADMIN' ? 'PLATFORM_ADMIN' : 'ORG_MEMBER';
     return this.specialtiesService.updateOrgSpecialtyPassingScores(
+      orgId,
+      specialtyId,
+      user.id,
+      actorRole,
+      dto,
+      {
+        ipAddress,
+        correlationId: req.correlationId ?? null,
+      },
+    );
+  }
+
+  @Patch('org/:orgId/specialties/:specialtyId/quota')
+  @UseGuards(RolesGuard, OrgMembershipGuard)
+  @Roles('ORG_MEMBER', 'PLATFORM_ADMIN')
+  @OrgSubRoles('ORG_ADMIN', 'ADMISSIONS_CAREER')
+  async updateOrgSpecialtyQuota(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('specialtyId', ParseUUIDPipe) specialtyId: string,
+    @Body(new ZodValidationPipe(updateSpecialtyQuotaSchema)) dto: UpdateSpecialtyQuotaDto,
+    @Req() req: RequestWithUser,
+  ) {
+    const ipAddress = req.ip ?? req.socket?.remoteAddress ?? null;
+    const actorRole = user.role === 'PLATFORM_ADMIN' ? 'PLATFORM_ADMIN' : 'ORG_MEMBER';
+    return this.specialtiesService.updateOrgSpecialtyQuota(
       orgId,
       specialtyId,
       user.id,

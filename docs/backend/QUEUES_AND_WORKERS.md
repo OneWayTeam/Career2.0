@@ -8,7 +8,7 @@
 
 ## 1. Архитектура асинхронной обработки
 
-Тяжёлые, сетевые и потенциально длительные операции (вызовы LLM при проверке рубрик, синхронизация вакансий `hh.ru`, внешняя рассылка Email/Telegram/Push, генерация PDF-сертификатов, проверка сигнатур загруженных в S3 объектов и пересчёт рекомендаций) вынесены из синхронного HTTP-цикла в **6 типизированных очередей BullMQ** с выделенными Dead Letter Queues (`*-dlq`).
+Тяжёлые, сетевые и потенциально длительные операции (вызовы LLM при проверке рубрик, синхронизация рыночной аналитики `hh.ru`, внешняя рассылка Email/Telegram/Push, генерация PDF-сертификатов, проверка сигнатур загруженных в S3 объектов и пересчёт рекомендаций) вынесены из синхронного HTTP-цикла в **6 типизированных очередей BullMQ** с выделенными Dead Letter Queues (`*-dlq`).
 
 ```mermaid
 flowchart LR
@@ -48,7 +48,7 @@ flowchart LR
 
 ### 3.3 `labor-market-sync` (`LaborMarketSyncJobPayload`)
 - **Payload:** `{ region, specialtyCode?, dateBucket?, triggeredByUserId?, correlationId? }`.
-- **Логика `LaborMarketProcessor`:** запускает `LaborMarketService.syncSpecialtyMarketData()`, опрашивает публичный API `hh.ru` через `HhAdapter` и обновляет `vacancy_cache` + `market_analytics_snapshots`.
+- **Логика `LaborMarketProcessor`:** запускает `LaborMarketService.syncSpecialtyMarketData()`, опрашивает публичный API `hh.ru` через `HhAdapter` и обновляет `market_analytics_snapshots`.
 
 ### 3.4 `recommendations` (`RecommendationsJobPayload`)
 - **Payload:** `{ studentId, triggerSource: 'DIAGNOSTIC_COMPLETED' | 'PROFILE_UPDATED' | 'TRIAL_COMPLETED' | 'MANUAL', sourceEntityId?, correlationId? }`.

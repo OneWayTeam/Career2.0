@@ -9,7 +9,7 @@ export interface SafeNavigationHandle {
 }
 
 export type CareerHubKey =
-  'Specialties' | 'AdmissionCalculator' | 'Vacancies' | 'SpecialtyMatching' | 'Analytics';
+  'Specialties' | 'AdmissionCalculator' | 'SpecialtyMatching' | 'Analytics';
 
 export const CAREER_HUB_ITEMS: readonly HubSwitcherItem<CareerHubKey>[] = [
   { key: 'Specialties', label: 'Специальности' },
@@ -49,19 +49,10 @@ const CATALOG_ROUTES = new Set([
   'AdmissionCalculator',
   'AdmissionAnalytics',
   'CareerAnalytics',
-  'Vacancies',
-  'VacancyDetail',
   'EnrollmentFlow',
 ]);
 
-const MORE_ROUTES = new Set([
-  'MoreMenu',
-  'SavedVacancies',
-  'Achievements',
-  'Notifications',
-  'Profile',
-  'Settings',
-]);
+const MORE_ROUTES = new Set(['MoreMenu', 'Achievements', 'Notifications', 'Profile', 'Settings']);
 
 const TRIALS_ROUTES = new Set([
   'Trials',

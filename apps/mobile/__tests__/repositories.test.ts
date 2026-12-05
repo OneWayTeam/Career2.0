@@ -71,7 +71,7 @@ describe('Career Navigator 2.0 — Stateful Mock Repositories & Mobile Infra', (
     expect(sanitizeDeepLinkParam('bad/../../script')).toBe('');
   });
 
-  it('seeds all required GUAP entities (12 specialties [6 SPO + 6 VO], 20 adaptive questions, 4 trials, 5 courses, 6 vacancies, 6 achievements, 8 notifications, 6 roadmap stages)', async () => {
+  it('seeds all required GUAP entities (12 specialties [6 SPO + 6 VO], 20 adaptive questions, 4 trials, 5 courses, 6 achievements, 8 notifications, 6 roadmap stages)', async () => {
     const specialties = await repositories.career.listSpecialties({ page: 1, pageSize: 20 });
     expect(specialties.totalItems).toBe(12);
     expect(specialties.items.map((m) => m.specialty.code).sort()).toEqual([
@@ -112,9 +112,6 @@ describe('Career Navigator 2.0 — Stateful Mock Repositories & Mobile Infra', (
 
     const orgCourses = await repositories.organization.listCourses({ page: 1, pageSize: 20 });
     expect(orgCourses.totalItems).toBe(5);
-
-    const vacancies = await repositories.career.listVacancies({ page: 1, pageSize: 20 });
-    expect(vacancies.totalItems).toBe(6);
 
     const achievements = await repositories.student.getAchievements();
     expect(achievements).toHaveLength(6);
@@ -379,13 +376,23 @@ describe('Career Navigator 2.0 — Stateful Mock Repositories & Mobile Infra', (
     });
 
     const aiResponse = await repositories.aiAssistant.sendMessage({
-      prompt: 'Какие направления ГУАП подойдут под мои баллы ЕГЭ и информатику?',
+      prompt: 'Какие специальности Колледжа ГУАП подойдут под мой средний балл аттестата?',
     });
 
     expect(aiResponse.userMessage.sender).toBe('USER');
     expect(aiResponse.assistantMessage.sender).toBe('ASSISTANT');
-    expect(aiResponse.assistantMessage.content).toContain('09.03.04');
+    expect(aiResponse.assistantMessage.content).toContain('09.02.07');
     expect(aiResponse.assistantMessage.structuredPlan).toHaveLength(3);
+
+    const calc = await repositories.career.calculateAdmission({
+      specialtyId: 'spec_09_02_07',
+      certificateGpa: 4.72,
+      baseGrade: 9,
+      honorsCertificate: true,
+    });
+    expect(calc.specialtyId).toBe('spec_09_02_07');
+    expect(calc.studentScore).toBe(4.72);
+    expect(calc.band).toBe('HIGH');
 
     const threadMessages = await repositories.aiAssistant.getThreadMessages(aiResponse.thread.id);
     expect(threadMessages).toHaveLength(2);
@@ -424,11 +431,11 @@ describe('Career Navigator 2.0 — Stateful Mock Repositories & Mobile Infra', (
     await useAuthStore.getState().switchDemoRole('STUDENT');
     await useAuthStore.getState().updateUserProfile({
       fullName: 'Артём Андреевич Соколов',
-      gpaOrExamScore: 264,
+      gpaOrExamScore: 4.82,
     });
     expect(useAuthStore.getState().user?.fullName).toBe('Артём Андреевич Соколов');
     const updatedProfile = await repositories.student.getProfile();
-    expect(updatedProfile.gpaOrExamScore).toBe(264);
+    expect(updatedProfile.gpaOrExamScore).toBe(4.82);
 
     const updatedRoadmap = await completeStudentRoadmapStep('step_3');
     expect(updatedRoadmap.steps.find((s) => s.id === 'step_3')?.status).toBe('COMPLETED');

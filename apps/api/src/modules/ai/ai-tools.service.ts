@@ -36,7 +36,6 @@ const ALLOWED_APP_ROUTES: ReadonlyMap<string, string> = new Map([
   ['/admission/enrollment', 'Заявка на поступление'],
   ['/roadmap', 'Карьерная траектория'],
   ['/career/market', 'Аналитика рынка труда'],
-  ['/career/vacancies', 'Стажировки и вакансии'],
   ['/profile', 'Профиль студента'],
   ['/achievements', 'Достижения и сертификаты'],
   ['/ai', 'Чат с Нави'],
@@ -106,7 +105,7 @@ export const AI_TOOL_DEFINITIONS: LlmToolDefinition[] = [
         baseGrade: { type: 'string', enum: ['GRADE_9', 'GRADE_11'] },
         score: {
           type: 'number',
-          description: 'Средний балл аттестата (0-5) или сумма ЕГЭ (0-310)',
+          description: 'Средний балл аттестата (3.00–5.00)',
         },
         specialtyId: { type: 'string' },
       },
@@ -447,13 +446,7 @@ export class AiToolsService {
       const cutoff = Number(ps.passingScore);
       const diff = Number((studentScore - cutoff).toFixed(2));
       const chance =
-        studentScore <= 0
-          ? 'UNKNOWN'
-          : diff >= 0
-            ? 'HIGH'
-            : diff >= (baseGrade === 'GRADE_9' ? -0.3 : -15)
-              ? 'MEDIUM'
-              : 'LOW';
+        studentScore <= 0 ? 'UNKNOWN' : diff >= 0 ? 'HIGH' : diff >= -0.3 ? 'MEDIUM' : 'LOW';
       return {
         specialtyId: ps.specialty.id,
         code: ps.specialty.code,
@@ -489,7 +482,7 @@ export class AiToolsService {
     const specialtyCode =
       typeof args.specialtyCode === 'string' ? args.specialtyCode.trim() : undefined;
 
-    const [snapshot, specialties, vacancyStats] = await Promise.all([
+    const [snapshot, specialties] = await Promise.all([
       this.prisma.marketAnalyticsSnapshot.findFirst({
         orderBy: { snapshotDate: 'desc' },
       }),
@@ -508,11 +501,6 @@ export class AiToolsService {
           averageJuniorSalaryRub: true,
         },
       }),
-      this.prisma.vacancyCache.aggregate({
-        where: { isActive: true },
-        _count: { id: true },
-        _avg: { salaryFromRub: true, salaryToRub: true },
-      }),
     ]);
 
     const data = {
@@ -520,15 +508,6 @@ export class AiToolsService {
       snapshotDate: snapshot?.snapshotDate.toISOString().slice(0, 10) ?? null,
       topDemandTracks: snapshot?.topDemandTracks ?? [],
       specialtiesSalaryRub: specialties,
-      marketVacancyStats: {
-        activeVacanciesCount: vacancyStats._count.id,
-        avgSalaryFromRub: vacancyStats._avg.salaryFromRub
-          ? Math.round(vacancyStats._avg.salaryFromRub)
-          : null,
-        avgSalaryToRub: vacancyStats._avg.salaryToRub
-          ? Math.round(vacancyStats._avg.salaryToRub)
-          : null,
-      },
     };
 
     return {

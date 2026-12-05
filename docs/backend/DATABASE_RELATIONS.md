@@ -1,23 +1,23 @@
 # Матрица связей и полная ER-диаграмма БД — Career Navigator 2.0
 
 > **Источник истины:** программно верифицировано по [`apps/api/prisma/schema.prisma`](../../apps/api/prisma/schema.prisma) и [`migration.sql`](../../apps/api/prisma/migrations/20261204000000_init/migration.sql)  
-> **Покрытие:** все **65 моделей PostgreSQL** и все **90 внешних ключей (`FOREIGN KEY`)** 1:1 со схемой БД  
+> **Покрытие:** все **63 модели PostgreSQL** и все **88 внешних ключей (`FOREIGN KEY`)** 1:1 со схемой БД  
 > **Связанные документы:** [DATABASE_DESIGN.md](./DATABASE_DESIGN.md), [DATABASE_TABLES.md](./DATABASE_TABLES.md), [ADR-B02](./ADR/ADR-B02-postgresql-prisma-schema.md).
 
 ---
 
 ## 1. Политика ссылочной целостности (`ON DELETE` / `ON UPDATE`)
 
-В схеме определено **90 внешних ключей**:
+В схеме определено **88 внешних ключей**:
 
-- **`ON DELETE CASCADE` (53 связей):** применяется для строго подчинённых элементов агрегата (сессии, одноразовые токены, профили ролей, варианты/ответы диагностики, шаги дорожной карты, сообщения ИИ, баллы по критериям, сохранённые вакансии, push-токены).
+- **`ON DELETE CASCADE` (51 связь):** применяется для строго подчинённых элементов агрегата (сессии, одноразовые токены, профили ролей, варианты/ответы диагностики, шаги дорожной карты, сообщения ИИ, баллы по критериям, push-токены).
 - **`ON DELETE RESTRICT` (27 связей):** защищает от удаления бизнес-значимые записи и юридический/образовательный след (организации с курсами и заявками, пользователи с подписанными согласиями и файлами, специальности с заявками, курсы с зачислениями и сертификатами).
 - **`ON DELETE SET NULL` (10 связей):** используется для необязательных ссылок (выбранный активный ребёнок у родителя, проверяющий заявки/работы сотрудник, целевая специальность в дорожной карте, актёр в аудит-логе при удалении записи).
 - **`ON UPDATE CASCADE`:** включён для всех внешних ключей на уровне PostgreSQL.
 
 ---
 
-## 2. Полная матрица внешних ключей (90 FK)
+## 2. Полная матрица внешних ключей (88 FK)
 
 | # | Дочерняя таблица | Колонка FK | Родительская таблица | Ключ родителя | Кардинальность | Nullable | `ON DELETE` | `ON UPDATE` | Поле Prisma |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -93,9 +93,7 @@
 | 70 | `ai_tool_calls` | `message_id` | `ai_messages` | `id` | `N:1` | `NOT NULL` | `CASCADE` | `CASCADE` | `message` |
 | 71 | `ai_grading_jobs` | `submission_id` | `assignment_submissions` | `id` | `1:1` | `NOT NULL` | `CASCADE` | `CASCADE` | `submission` |
 | 72 | `ai_usage_logs` | `user_id` | `users` | `id` | `N:1` | `NULL` | `SET NULL` | `CASCADE` | `user` |
-| 73 | `saved_vacancies` | `student_id` | `student_profiles` | `user_id` | `N:1` | `NOT NULL` | `CASCADE` | `CASCADE` | `student` |
-| 74 | `saved_vacancies` | `vacancy_id` | `vacancy_cache` | `id` | `N:1` | `NOT NULL` | `CASCADE` | `CASCADE` | `vacancy` |
-| 75 | `notifications` | `user_id` | `users` | `id` | `N:1` | `NOT NULL` | `CASCADE` | `CASCADE` | `user` |
+| 73 | `notifications` | `user_id` | `users` | `id` | `N:1` | `NOT NULL` | `CASCADE` | `CASCADE` | `user` |
 | 76 | `notification_preferences` | `user_id` | `users` | `id` | `1:1` | `NOT NULL` | `CASCADE` | `CASCADE` | `user` |
 | 77 | `device_tokens` | `user_id` | `users` | `id` | `N:1` | `NOT NULL` | `CASCADE` | `CASCADE` | `user` |
 | 78 | `org_verifications` | `organization_id` | `organizations` | `id` | `N:1` | `NOT NULL` | `CASCADE` | `CASCADE` | `organization` |
@@ -128,9 +126,9 @@
 
 ---
 
-## 4. Полная программно верифицированная ER-диаграмма (все 65 таблиц)
+## 4. Полная программно верифицированная ER-диаграмма (все 63 таблицы)
 
-Диаграмма ниже сгенерирована напрямую из `apps/api/prisma/schema.prisma` и включает **все 65 таблиц PostgreSQL** и **все 90 связей FK**:
+Диаграмма ниже сгенерирована напрямую из `apps/api/prisma/schema.prisma` и включает **все 63 таблицы PostgreSQL** и **все 88 связей FK**:
 
 ```mermaid
 erDiagram
@@ -393,16 +391,6 @@ erDiagram
         uuid user_id
         uuid conversation_id
     }
-    vacancy_cache {
-        uuid id PK
-        varchar_24 source
-        varchar_80 external_id
-    }
-    saved_vacancies {
-        uuid id PK
-        uuid student_id FK
-        uuid vacancy_id FK
-    }
     market_analytics_snapshots {
         uuid id PK
         varchar_120 region
@@ -554,8 +542,6 @@ erDiagram
     ai_messages ||--o{ ai_tool_calls : "message_id (CASCADE)"
     assignment_submissions ||--o| ai_grading_jobs : "submission_id (CASCADE)"
     users |o--o{ ai_usage_logs : "user_id (SET NULL)"
-    student_profiles ||--o{ saved_vacancies : "student_id (CASCADE)"
-    vacancy_cache ||--o{ saved_vacancies : "vacancy_id (CASCADE)"
     users ||--o{ notifications : "user_id (CASCADE)"
     users ||--o| notification_preferences : "user_id (CASCADE)"
     users ||--o{ device_tokens : "user_id (CASCADE)"

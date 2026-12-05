@@ -10,6 +10,10 @@ import {
 import {
   CreateParentInviteDto,
   createParentInviteSchema,
+  JoinStudentGroupDto,
+  joinStudentGroupSchema,
+  SignStudentConsentDto,
+  signStudentConsentSchema,
   UpdateStudentProfileDto,
   updateStudentProfileSchema,
 } from './student.dto';
@@ -49,5 +53,41 @@ export class StudentController {
       ipAddress,
       req.correlationId ?? null,
     );
+  }
+
+  @Post('groups/join')
+  async joinGroup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(joinStudentGroupSchema)) dto: JoinStudentGroupDto,
+    @Req() req: RequestWithUser,
+  ) {
+    const ipAddress = req.ip ?? req.socket?.remoteAddress ?? null;
+    return this.studentService.joinGroupByInviteCode(
+      user.id,
+      dto,
+      ipAddress,
+      req.correlationId ?? null,
+    );
+  }
+
+  @Get('consents')
+  async listConsents(@CurrentUser() user: AuthenticatedUser) {
+    return this.studentService.listConsents(user.id);
+  }
+
+  @Post('consents')
+  async signConsent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(signStudentConsentSchema)) dto: SignStudentConsentDto,
+    @Req() req: RequestWithUser,
+  ) {
+    const ipAddress = req.ip ?? req.socket?.remoteAddress ?? null;
+    const rawUserAgent = req.headers['user-agent'];
+    const userAgent = Array.isArray(rawUserAgent) ? rawUserAgent[0] : rawUserAgent;
+    return this.studentService.signConsent(user.id, dto, {
+      ipAddress,
+      userAgent: userAgent ?? null,
+      correlationId: req.correlationId ?? null,
+    });
   }
 }

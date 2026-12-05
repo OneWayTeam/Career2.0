@@ -165,7 +165,9 @@ export function OrgAdmissionsScreen(): React.ReactElement {
     setSavingQuota(true);
     setQuotaError(null);
     try {
-      const updated = await updateSpecialtyAdmissionQuota({
+      const updated = await (
+        repositories.organization.updateSpecialtyQuota ?? updateSpecialtyAdmissionQuota
+      )({
         specialtyId: editingItem.specialty.id,
         cutoffBudgetGpa: parsedBudgetGpa,
         cutoffPaidGpa: parsedPaidGpa,

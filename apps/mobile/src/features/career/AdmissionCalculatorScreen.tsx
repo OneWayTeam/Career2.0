@@ -358,8 +358,9 @@ export function AdmissionCalculatorScreen({
       await repositories.career
         .calculateAdmission({
           specialtyId: selectedSpecialty.id,
-          egeScores: [{ subject: 'Средний балл аттестата', score: Math.round(gpaParsed.numeric) }],
-          extraPoints: hasHonorsCertificate ? 5 : 0,
+          certificateGpa: gpaParsed.numeric,
+          baseGrade,
+          honorsCertificate: hasHonorsCertificate,
         })
         .catch(() => undefined);
 
@@ -388,6 +389,7 @@ export function AdmissionCalculatorScreen({
       setIsSaving(false);
     }
   }, [
+    baseGrade,
     gpaParsed.error,
     gpaParsed.numeric,
     hasHonorsCertificate,

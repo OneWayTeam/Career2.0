@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { VacancyEmployment, VacancyFormat } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 
 export interface HhVacancySalaryRaw {
@@ -31,20 +30,10 @@ export interface HhSearchResponseRaw {
   page?: number;
 }
 
-export interface NormalizedMarketVacancy {
-  source: 'HH_RU' | 'PARTNER';
-  externalId: string;
-  title: string;
-  employerName: string;
-  city: string;
-  format: VacancyFormat;
-  employmentType: VacancyEmployment;
+export interface NormalizedMarketSample {
   salaryFromRub: number | null;
   salaryToRub: number | null;
-  specialtyCodes: string[];
   requiredSkills: string[];
-  externalUrl: string | null;
-  publishedAt: Date;
 }
 
 export interface MarketTrackSummary {
@@ -63,12 +52,12 @@ export interface HhMarketFetchResult {
   fallbackReason?: string;
   snapshotDate: Date;
   totalFound: number;
+  sampledOffersCount: number;
   juniorSalaryRub: number;
   middleSalaryRub: number;
   demandIndex: number;
   topSkills: Array<{ skill: string; count: number }>;
   tracks: MarketTrackSummary[];
-  vacancies: NormalizedMarketVacancy[];
 }
 
 export interface HhSearchQuery {
@@ -124,15 +113,13 @@ export class HhAdapter {
     const specialtyCode = query.specialtyCode ?? null;
 
     try {
-      const response = await this.requestHhVacancies(query, region);
+      const response = await this.requestHhMarketItems(query, region);
       const items = Array.isArray(response.items) ? response.items : [];
-      const normalizedVacancies = items.map((item) =>
-        this.normalizeVacancy(item, region, specialtyCode),
-      );
+      const normalizedSamples = items.map((item) => this.normalizeMarketSample(item));
       const aggregated = this.aggregateSalariesAndSkills(
         items,
-        normalizedVacancies,
-        response.found ?? normalizedVacancies.length,
+        normalizedSamples,
+        response.found ?? normalizedSamples.length,
         specialtyCode,
       );
 
@@ -142,13 +129,13 @@ export class HhAdapter {
         source: 'HH_RU_LIVE',
         isFallback: false,
         snapshotDate: new Date(),
-        totalFound: response.found ?? normalizedVacancies.length,
+        totalFound: response.found ?? normalizedSamples.length,
+        sampledOffersCount: normalizedSamples.length,
         juniorSalaryRub: aggregated.juniorSalaryRub,
         middleSalaryRub: aggregated.middleSalaryRub,
         demandIndex: aggregated.demandIndex,
         topSkills: aggregated.topSkills,
         tracks: aggregated.tracks,
-        vacancies: normalizedVacancies,
       };
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'hh.ru request failed';
@@ -159,7 +146,7 @@ export class HhAdapter {
     }
   }
 
-  private async requestHhVacancies(
+  private async requestHhMarketItems(
     query: HhSearchQuery,
     region: string,
   ): Promise<HhSearchResponseRaw> {
@@ -233,60 +220,28 @@ export class HhAdapter {
     specialtyCode: string | null,
     reason: string,
   ): Promise<HhMarketFetchResult> {
-    const latestSnapshot = await this.prisma.marketAnalyticsSnapshot.findFirst({
-      where: { region },
-      orderBy: { snapshotDate: 'desc' },
-    });
-
-    const cachedVacanciesRaw = await this.prisma.vacancyCache.findMany({
-      where: {
-        isActive: true,
-        city: region,
-      },
-      orderBy: { publishedAt: 'desc' },
-      take: 25,
-    });
-
-    const filteredVacancies = cachedVacanciesRaw
-      .map((v): NormalizedMarketVacancy => {
-        const codes = Array.isArray(v.specialtyCodes)
-          ? v.specialtyCodes.filter((c): c is string => typeof c === 'string')
-          : [];
-        const skills = Array.isArray(v.requiredSkills)
-          ? v.requiredSkills.filter((s): s is string => typeof s === 'string')
-          : [];
-        return {
-          source: v.source === 'PARTNER' ? 'PARTNER' : 'HH_RU',
-          externalId: v.externalId,
-          title: v.title,
-          employerName: v.employerName,
-          city: v.city,
-          format: v.format,
-          employmentType: v.employmentType,
-          salaryFromRub: v.salaryFromRub,
-          salaryToRub: v.salaryToRub,
-          specialtyCodes: codes,
-          requiredSkills: skills,
-          externalUrl: v.externalUrl,
-          publishedAt: v.publishedAt,
-        };
-      })
-      .filter((v) => !specialtyCode || v.specialtyCodes.includes(specialtyCode));
+    const [latestSnapshot, specialty] = await Promise.all([
+      this.prisma.marketAnalyticsSnapshot.findFirst({
+        where: { region },
+        orderBy: { snapshotDate: 'desc' },
+      }),
+      specialtyCode
+        ? this.prisma.specialty.findFirst({
+            where: { code: specialtyCode, isActive: true, deletedAt: null },
+            select: { keySkills: true },
+          })
+        : Promise.resolve(null),
+    ]);
 
     const tracks = this.parseSnapshotTracks(latestSnapshot?.topDemandTracks);
     const primaryTrack = tracks[0];
 
-    const skillCounter = new Map<string, number>();
-    for (const v of filteredVacancies) {
-      for (const skill of v.requiredSkills) {
-        skillCounter.set(skill, (skillCounter.get(skill) ?? 0) + 1);
-      }
-    }
-
-    const topSkills = [...skillCounter.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8)
-      .map(([skill, count]) => ({ skill, count }));
+    const topSkills = Array.isArray(specialty?.keySkills)
+      ? specialty.keySkills
+          .filter((s): s is string => typeof s === 'string')
+          .slice(0, 8)
+          .map((skill, idx) => ({ skill, count: Math.max(1, 8 - idx) }))
+      : [];
 
     return {
       region,
@@ -295,51 +250,24 @@ export class HhAdapter {
       isFallback: true,
       fallbackReason: reason,
       snapshotDate: latestSnapshot?.snapshotDate ?? new Date('2026-12-01T00:00:00.000Z'),
-      totalFound: filteredVacancies.length,
+      totalFound: tracks.length,
+      sampledOffersCount: 0,
       juniorSalaryRub: primaryTrack?.juniorSalaryRub ?? 115_000,
       middleSalaryRub: primaryTrack?.middleSalaryRub ?? 210_000,
       demandIndex: primaryTrack?.demandIndex ?? 85,
       topSkills,
       tracks,
-      vacancies: filteredVacancies,
     };
   }
 
-  private normalizeVacancy(
-    raw: HhVacancyItemRaw,
-    fallbackCity: string,
-    specialtyCode: string | null,
-  ): NormalizedMarketVacancy {
-    const scheduleId = raw.schedule?.id ?? 'fullDay';
-    const format: VacancyFormat =
-      scheduleId === 'remote' ? 'REMOTE' : scheduleId === 'flexible' ? 'HYBRID' : 'OFFICE';
-
-    const employmentId = raw.employment?.id ?? '';
-    const experienceId = raw.experience?.id ?? '';
-    const employmentType: VacancyEmployment =
-      employmentId === 'probation' || experienceId === 'noExperience'
-        ? 'INTERNSHIP'
-        : employmentId === 'part'
-          ? 'PART_TIME'
-          : 'FULL_TIME';
-
+  private normalizeMarketSample(raw: HhVacancyItemRaw): NormalizedMarketSample {
     const { fromRub, toRub } = this.normalizeRubSalary(raw.salary);
-    const extractedSkills = this.extractVacancySkills(raw);
+    const extractedSkills = this.extractMarketSkills(raw);
 
     return {
-      source: 'HH_RU',
-      externalId: String(raw.id),
-      title: raw.name?.trim() || 'Инженер-стажёр',
-      employerName: raw.employer?.name?.trim() || 'Технологическая компания',
-      city: raw.area?.name?.trim() || fallbackCity,
-      format,
-      employmentType,
       salaryFromRub: fromRub,
       salaryToRub: toRub,
-      specialtyCodes: specialtyCode ? [specialtyCode] : ['09.03.04', '09.03.01'],
       requiredSkills: extractedSkills,
-      externalUrl: raw.alternate_url ?? null,
-      publishedAt: raw.published_at ? new Date(raw.published_at) : new Date(),
     };
   }
 
@@ -365,7 +293,7 @@ export class HhAdapter {
     return { fromRub, toRub };
   }
 
-  private extractVacancySkills(raw: HhVacancyItemRaw): string[] {
+  private extractMarketSkills(raw: HhVacancyItemRaw): string[] {
     const explicit = (raw.key_skills ?? [])
       .map((s) => s.name?.trim())
       .filter((s): s is string => Boolean(s));
@@ -385,7 +313,7 @@ export class HhAdapter {
 
   private aggregateSalariesAndSkills(
     rawItems: HhVacancyItemRaw[],
-    normalized: NormalizedMarketVacancy[],
+    normalized: NormalizedMarketSample[],
     totalFound: number,
     specialtyCode: string | null,
   ): {

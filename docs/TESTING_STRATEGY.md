@@ -36,11 +36,11 @@
 - **Схемы валидации (`Zod`):**
   - email, пароль, ИНН организации (контрольная сумма 10/12 цифр), дата рождения и расчёт возраста `< 18` лет (требование родительского согласия в `S04`);
   - формат, срок действия (TTL) и одноразовость кода привязки родителя (`SE|parentLinkCode` ↔ `P08_AddChild`);
-  - валидация баллов ЕГЭ / среднего балла аттестата (`0.00–5.00` / `0–100`) и весов рубрик (`ScoreRubricRow`).
+  - валидация среднего балла аттестата (`2.00–5.00` в профиле и `3.00–5.00` в калькуляторе СПО, после 9/11 класса, признак аттестата с отличием) и весов рубрик (`ScoreRubricRow`).
 - **Доменные калькуляторы и автоматы:**
-  - расчёт шансов поступления (`AdmissionCalculator`: точные границы `HIGH`, `BORDERLINE`, `BELOW` с учётом индивидуальных достижений);
-  - расчёт профиля компетенций по ответам 5 типов вопросов диагностики (`S11–S16` → `SkillProfile` и ранжирование специальностей ГУАП);
-  - RBAC-гарды (`canAccessRoute`, `canPerformAction` для `STUDENT`, `PARENT`, всех 5 подролей `ORGANIZATION` и `PLATFORM_ADMIN`);
+  - расчёт шансов поступления в Колледж СПО ГУАП (`calculateCollegeGpa`, `calculateCollegeAdmissionChance`, `calculateAdmissionChance`: точные границы `HIGH`, `BORDERLINE`, `BELOW` для бюджета и контракта);
+  - расчёт профиля компетенций по ответам адаптивной диагностики (`evaluateAdaptiveStep`, `scoreDiagnosticAttempt` и ранжирование специальностей СПО ГУАП);
+  - RBAC-гарды (`canAccessRoute`, `getVisibleWebNav`, `hasPermission` для `STUDENT`, `PARENT`, всех 5 подролей `ORGANIZATION` и `PLATFORM_ADMIN`);
   - переходы статусов проверки заданий (`AssignmentSubmission`) и заявок на поступление (`EnrollmentApplication`).
 
 ---
@@ -76,10 +76,10 @@
 1. **Auth & Student Onboarding (`Sprint 1`):** регистрация школьника → прохождение шагов `S01–S08` → попадание на «Личную траекторию» (`46:68`).
 2. **Diagnostic & Trajectory Update (`Sprint 2`):** старт диагностики (`S09–S10`) → ответ на вопросы разных типов (`S11–S16`) → пауза (`S14`) и возобновление (`S17`) → завершение (`S19–S20`) → отображение `S21`/`S22` и разблокировка следующего шага маршрута.
 3. **Learning & Assessment Cycle (`Sprint 3`):** запись на профпробу (`S24`) → прохождение урока и чек-листа (`S27–S29`) → сдача автотеста (`S30–S31`), ИИ-задания с апелляцией (`S32–S35`) и ручного задания (`S36–S40`) → получение сертификата (`S41`).
-4. **Admission Gate & Vacancies (`Sprint 4`):** расчёт шансов в калькуляторе → проверка блокировки вакансий (`SE|vacancyLocked`) → подача заявки `SE|enrollmentRequest` → подтверждение сотрудником `ADMISSIONS_CAREER` (`O27`) → открытие каталога вакансий (`SE|vacancyCatalog`).
-5. **Student ↔ Parent Consent Link (`Sprint 5`):** генерация кода у несовершеннолетнего студента (`SE|parentLinkCode`) → привязка ребёнка у родителя (`P08`) → подписание и отзыв согласия (`P05` / `P06`).
-6. **Organization 5-Sub-Role Isolation (`Sprint 6`):** вход под каждой из 5 подролей (`ORG_ADMIN`, `METHODIST`, `TEACHER_REVIEWER`, `CURATOR`, `ADMISSIONS_CAREER`) и проверка того, что доступны строго разрешённые вкладки и действия, а прямые deep links в чужую подроль перехватываются `NoAccess` гардом.
-7. **Platform Admin 2FA & Audit (`Sprint 7`):** вход оператора с кодом 2FA (`OperatorLogin`) → верификация организации (`ApproveOrganization`) → появление неизменяемой записи в `AuditLog` (`53:9702`) + истечение сессии через 30 минут простоя (`jest.advanceTimersByTime`).
+4. **Admission & Enrollment Flow (`Sprint 4`):** расчёт шансов в калькуляторе аттестата СПО (`3.00–5.00`) → подача заявки на поступление → подтверждение сотрудником `ADMISSIONS_CAREER` (`O27`) → обновление статуса поступления (`CONFIRMED`).
+5. **Student ↔ Parent Consent Link (`Sprint 5`):** генерация кода у несовершеннолетнего студента (`6–8` символов) → привязка ребёнка у родителя (`P08`) → подписание и отзыв родительского согласия (`P05` / `P06`).
+6. **Organization 5-Sub-Role Isolation (`Sprint 6`):** вход под каждой из 5 подролей (`ORG_ADMIN`, `METHODIST`, `TEACHER_REVIEWER`, `CURATOR`, `ADMISSIONS_CAREER`) и проверка того, что доступны строго разрешённые вкладки/маршруты и действия, а прямые переходы в чужую подроль перехватываются `NoAccess` гардом.
+7. **Platform Admin 2FA & Audit (`Sprint 7`):** вход оператора с кодом 2FA (`/operator/login` или TOTP на входе) → верификация организации (`ApproveOrganization`) → появление неизменяемой записи в `AuditLog` (`53:9702`) + истечение сессии через 30 минут простоя (`jest.advanceTimersByTime`).
 
 ---
 

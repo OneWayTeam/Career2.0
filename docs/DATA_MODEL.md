@@ -47,7 +47,7 @@ export interface Session {
 
 ---
 
-## 2. Профили, привязка родителя и юридические согласия (152-ФЗ)
+## 2. Профили, привязка родителя и юридические согласия
 
 ```ts
 export type EducationStage = 'SCHOOL' | 'SPO' | 'VO';
@@ -56,15 +56,16 @@ export type EnrollmentStatus = 'NOT_APPLIED' | 'PENDING' | 'CONFIRMED' | 'REJECT
 export interface StudentProfile {
   userId: string;
   birthDate: IsoDateString;
-  isMinor: boolean; // < 18 лет -> требуется согласие родителя по 152-ФЗ
+  isMinor: boolean; // < 18 лет -> требуется согласие родителя на обработку ПДн
   educationStage: EducationStage;
-  gradeOrCourse: string; // например: '10 класс', '2 курс СПО'
+  gradeOrCourse: string; // например: '9 класс', '10 класс', '2 курс СПО'
   city: string;
   region: string;
-  gpaOrExamScore: number; // средний балл аттестата (до 5.0) или сумма ЕГЭ (до 310)
+  gpaOrExamScore: number; // средний балл аттестата (2.00..5.00)
+  baseGrade?: 9 | 11;
   interests: string[];
   onboardingCompleted: boolean;
-  enrollmentStatus: EnrollmentStatus; // гейт доступа к вакансиям
+  enrollmentStatus: EnrollmentStatus;
   enrolledOrganizationId?: string;
   enrolledSpecialtyId?: string;
   xp: number;
@@ -80,7 +81,7 @@ export interface ParentProfile {
 export type ChildLinkStatus = 'ACTIVE' | 'REVOKED' | 'EXPIRED';
 
 export interface AccessCode {
-  code: string; // формат: NAVI-XXXX-XXXX
+  code: string; // формат: 6–8 латинских заглавных букв и цифр (^[A-Z0-9]{6,8}$, напр. GUAP26)
   studentId: string;
   expiresAt: IsoDateString;
   usedAt?: IsoDateString;
@@ -281,6 +282,13 @@ export interface ProfessionalTrial extends Course {
 
 export type LessonType = 'THEORY' | 'VIDEO' | 'CHECKLIST' | 'ASSIGNMENT';
 
+export interface LessonAttachment {
+  id: string;
+  name: string;
+  url: string;
+  kind: 'IMAGE' | 'FILE' | 'LINK';
+}
+
 export interface Lesson {
   id: string;
   courseId: string;
@@ -288,9 +296,12 @@ export interface Lesson {
   title: string;
   type: LessonType;
   durationMinutes: number;
+  description?: string;
   theoryMarkdown?: string;
   videoUrl?: string;
   videoTranscript?: string;
+  imageUrls?: string[];
+  attachments?: LessonAttachment[];
   checklistItems?: Array<{ id: string; text: string; checked: boolean }>;
   assignmentId?: string;
   isCompleted: boolean;
@@ -349,20 +360,23 @@ export interface AssignmentSubmission {
 
 ---
 
-## 5. Специальности, калькулятор поступления, вакансии и ИИ «Нави»
+## 5. Специальности СПО, калькулятор аттестата, аналитика и ИИ «Нави»
 
 ```ts
 export interface Specialty {
   id: string;
-  code: string; // ФГОС код, например: '09.02.07', '09.03.01', '10.05.03'
+  code: string; // ФГОС код, например: '09.02.07', '10.02.05', '09.02.06'
   title: string;
   level: 'SPO' | 'VO_BACHELOR' | 'VO_SPECIALIST';
   organizationId: string;
   organizationName: string;
-  instituteName: string; // например: 'Институт информационных технологий и программирования ГУАП'
+  instituteName: string; // например: 'Факультет СПО — Колледж ГУАП'
   durationYears: number;
   budgetPlaces: number;
-  cutoffScoreLastYear: number;
+  cutoffScoreLastYear: number; // средний балл аттестата на бюджет (3.00..5.00)
+  cutoffPaidGpa?: number; // ориентир на контракт (3.00..5.00)
+  admissionScale?: 'COLLEGE_GPA' | 'EGE';
+  baseGrades?: Array<9 | 11>;
   requiredExams: string[];
   keySkills: string[];
   averageJuniorSalaryRub: number;
@@ -387,19 +401,16 @@ export interface AdmissionCalculation {
   calculatedAt: IsoDateString;
 }
 
-export interface Vacancy {
-  id: string;
-  title: string;
-  employerName: string;
-  city: string;
-  format: 'OFFICE' | 'HYBRID' | 'REMOTE';
-  employmentType: 'INTERNSHIP' | 'PART_TIME' | 'FULL_TIME';
-  salaryFromRub?: number;
-  salaryToRub?: number;
-  specialtyCodes: string[];
-  requiredSkills: string[];
-  isSaved: boolean;
-  publishedAt: IsoDateString;
+export interface CareerMarketOverview {
+  updatedAt: IsoDateString;
+  topDemandTracks: Array<{
+    trackName: string;
+    openVacanciesCount: number;
+    juniorSalaryRub: number;
+    middleSalaryRub: number;
+    seniorSalaryRub: number;
+    yoyGrowthPercent: number;
+  }>;
 }
 
 export interface AiChatThread {

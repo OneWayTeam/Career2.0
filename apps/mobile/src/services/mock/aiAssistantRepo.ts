@@ -19,28 +19,41 @@ function buildContextualNaviResponse(
   const latestDiag = [...db.diagnosticResults].reverse().find((r) => r.studentId === studentId);
   const lower = prompt.toLowerCase();
 
-  const scoreHint = profile?.gpaOrExamScore ? `${profile.gpaOrExamScore} б.` : 'текущих баллов';
+  const rawScore = profile?.gpaOrExamScore;
+  const normalizedGpa =
+    rawScore && rawScore > 0
+      ? rawScore <= 5
+        ? rawScore
+        : Math.min(5, Math.max(3.4, 3.4 + ((rawScore - 170) / 110) * 1.4))
+      : 4.65;
+  const scoreHint = `${normalizedGpa.toFixed(2)} по аттестату`;
   const dominantHint = latestDiag?.skillProfile.dominantTracks[0] ?? 'Алгоритмы и программирование';
 
-  if (lower.includes('егэ') || lower.includes('балл') || lower.includes('поступ')) {
+  if (
+    lower.includes('аттестат') ||
+    lower.includes('спо') ||
+    lower.includes('колледж') ||
+    lower.includes('балл') ||
+    lower.includes('поступ')
+  ) {
     return {
-      content: `С учётом вашего ориентира (${scoreHint}) и ведущей компетенции «${dominantHint}» оптимальная стратегия для ГУАП — подавать документы сразу на 3 направления: амбициозное **09.03.04 «Программная инженерия»** (268 б.), базовое **09.03.01 «Информатика и вычислительная техника»** (252 б.) и прикладное инженерное **27.03.04 «Управление в технических системах»** (234 б.). Не забудьте про до +10 баллов за индивидуальные достижения!`,
+      content: `С учётом вашего среднего балла (${scoreHint}) и ведущей компетенции «${dominantHint}» оптимальная стратегия для Колледжа ГУАП (СПО, 3.00–5.00) — выбрать 3 приоритетные специальности: **09.02.07 «Информационные системы и программирование»** (бюджет 4.68 / контракт 3.85), **10.02.05 «Обеспечение информационной безопасности АС»** (4.62 / 3.80) и **15.02.10 «Мехатроника и робототехника»** (4.48 / 3.70). При равенстве среднего балла учитывается аттестат с отличием (+0.05).`,
       plan: [
         {
           order: 1,
-          title: 'Рассчитать точный запас баллов с учётом ИД в калькуляторе ГУАП',
+          title: 'Рассчитать шансы на бюджет и контракт по среднему баллу аттестата',
           timeframe: 'Сегодня (10 мин)',
           actionRoute: 'AdmissionCalculator',
         },
         {
           order: 2,
-          title: 'Сравнить учебные планы 09.03.04 и 09.03.01 в каталоге специальностей',
+          title: 'Сравнить специальности Колледжа ГУАП (09.02.07, 10.02.05, 15.02.10)',
           timeframe: 'На этой неделе',
           actionRoute: 'Specialties',
         },
         {
           order: 3,
-          title: 'Получить сертификат профильной профпробы для портфолио абитуриента',
+          title: 'Получить сертификат профильной профпробы Колледжа ГУАП для портфолио',
           timeframe: 'В течение 2 недель',
           actionRoute: 'Trials',
         },
@@ -49,13 +62,13 @@ function buildContextualNaviResponse(
   }
 
   if (
-    lower.includes('стажир') ||
-    lower.includes('ваканс') ||
+    lower.includes('зарплат') ||
+    lower.includes('рынок') ||
     lower.includes('работ') ||
     lower.includes('геоскан')
   ) {
     return {
-      content: `Индустриальные партнёры ГУАП (АО «Геоскан», НПП «Радар ммс», Группа ЦРТ, Яндекс) активно открывают стажировки с гибким графиком от 20 часов в неделю. Для отклика на витрине вакансий важно иметь подтверждённый статус абитуриента/студента и хотя бы 1–2 завершённые практические пробы.`,
+      content: `Индустриальные партнёры ГУАП (АО «Геоскан», НПП «Радар ммс», Группа ЦРТ, Яндекс) развивают инженерные и ИТ-направления в Санкт-Петербурге. В карьерной аналитике собраны актуальные вилки зарплат Junior/Middle/Senior и спрос на ключевые компетенции.`,
       plan: [
         {
           order: 1,
@@ -65,15 +78,15 @@ function buildContextualNaviResponse(
         },
         {
           order: 2,
-          title: 'Проверить статус подтверждения поступления',
+          title: 'Изучить зарплатные ориентиры и востребованность навыков в СПб',
           timeframe: 'За 5 минут',
-          actionRoute: 'AdmissionAnalytics',
+          actionRoute: 'CareerAnalytics',
         },
         {
           order: 3,
-          title: 'Сохранить подходящие стажировки в избранное и изучить стек требований',
+          title: 'Проверить статус заявки и шансы поступления в Колледж ГУАП',
           timeframe: 'В любое время',
-          actionRoute: 'Vacancies',
+          actionRoute: 'AdmissionAnalytics',
         },
       ],
     };

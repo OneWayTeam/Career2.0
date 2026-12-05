@@ -2,7 +2,7 @@
 
 > **СУБД:** PostgreSQL 16 (с расширением `pgcrypto` для `gen_random_uuid()` / UUIDv7 на уровне приложения и `pg_trgm` для поиска)  
 > **ORM:** Prisma ORM (`apps/api/prisma/schema.prisma`)  
-> **Всего таблиц:** **65** (11 доменных групп `A–K`), без пустых или неиспользуемых таблиц.
+> **Всего таблиц:** **63** (11 доменных групп `A–K`), без пустых или неиспользуемых таблиц.
 
 ---
 
@@ -10,11 +10,11 @@
 
 1. **Первичные ключи:** везде `id uuid PRIMARY KEY DEFAULT gen_random_uuid()` (поддерживается генерация UUIDv7 на уровне сервиса для хронологической сортируемости B-Tree индексов).
 2. **Временные метки:** везде `timestamptz NOT NULL DEFAULT now()` (`created_at`, `updated_at`). Даты без времени (`birth_date`) — `date`.
-3. **Денежные и дробные величины:** зарплаты/оценки/веса — `numeric(10,2)` (для баллов ЕГЭ/ОГЭ/аттестата — `numeric(6,2)`, для стоимости AI-вызовов — `numeric(12,6)`). Никаких `float` для баллов или денег.
+3. **Денежные и дробные величины:** зарплаты/оценки/веса — `numeric(10,2)` (для среднего балла аттестата `3.00–5.00` — `numeric(6,2)`, для стоимости AI-вызовов — `numeric(12,6)`). Никаких `float` для баллов или денег.
 4. **Мягкое удаление (Soft Delete):** применяется `deleted_at timestamptz NULL` для бизнес-сущностей, на которые ссылаются аудит, история обучения и юридические согласия (`users`, `organizations`, `courses`, `lessons`, `assignments`, `specialties`, `student_groups`, `ai_conversations`, `file_assets`). Частичные уникальные индексы (`WHERE deleted_at IS NULL`) позволяют пересоздавать сущности после мягкого удаления.
 5. **Правила удаления (Referential Integrity):**
    - `ON DELETE RESTRICT` — по умолчанию для всех критичных связей (организация с курсами/заявками, пользователь с согласиями/аудитом, специальность с заявками).
-   - `ON DELETE CASCADE` — только для строго подчинённых дочерних записей-частей агрегата (`sessions`, `verification_tokens`, `diagnostic_options`, `diagnostic_answers`, `rubric_criteria`, `submission_rubric_scores`, `roadmap_steps`, `ai_messages`, `saved_vacancies`, `device_tokens`).
+   - `ON DELETE CASCADE` — только для строго подчинённых дочерних записей-частей агрегата (`sessions`, `verification_tokens`, `diagnostic_options`, `diagnostic_answers`, `rubric_criteria`, `submission_rubric_scores`, `roadmap_steps`, `ai_messages`, `device_tokens`).
    - `ON DELETE SET NULL` — для опциональных ссылок на проверяющего/куратора/файл при деактивации.
 6. **Мультитенантность:** все сущности контура организации (`org_members`, `org_invites`, `courses`, `specialties`, `student_groups`, `enrollment_requests`, `curator_notes`) содержат индексированный `organization_id uuid NOT NULL REFERENCES organizations(id)`.
 
@@ -79,9 +79,6 @@ erDiagram
     ai_conversations ||--o{ ai_messages : contains
     student_profiles ||--o{ ai_user_memory : remembers
     assignment_submissions ||--o{ ai_grading_jobs : graded_async
-
-    vacancy_cache ||--o{ saved_vacancies : bookmarked
-    student_profiles ||--o{ saved_vacancies : saves
 ```
 
 ---
@@ -171,12 +168,10 @@ erDiagram
 | `ai_usage_logs` | Учёт токенов, задержек, стоимости и квот для `AdminAiMonitorScreen`. | `id uuid PK`, `user_id uuid`, `purpose ai_prompt_purpose_enum NOT NULL`, `provider varchar(32) NOT NULL`, `model varchar(80) NOT NULL`, `prompt_tokens int NOT NULL DEFAULT 0`, `completion_tokens int NOT NULL DEFAULT 0`, `total_tokens int NOT NULL DEFAULT 0`, `estimated_cost_usd numeric(12,6) NOT NULL DEFAULT 0`, `latency_ms int NOT NULL`, `status varchar(24) NOT NULL` (`SUCCESS\|ERROR\|RATE_LIMITED\|BLOCKED`), `correlation_id varchar(64)`, `created_at timestamptz NOT NULL` | `INDEX(user_id, created_at DESC)`; `INDEX(created_at DESC, provider)`; FK `user_id -> users(id) ON DELETE SET NULL`. |
 | `ai_safety_events` | Лог срабатываний контент-фильтров, PII-утечек и prompt injection. | `id uuid PK`, `user_id uuid`, `conversation_id uuid`, `category varchar(64) NOT NULL` (`PROMPT_INJECTION\|PII_DETECTED\|UNSAFE_CONTENT\|OFF_TOPIC`), `severity audit_severity_enum NOT NULL`, `action_taken varchar(32) NOT NULL` (`BLOCKED\|REDACTED\|WARNED`), `details_redacted jsonb NOT NULL`, `created_at timestamptz NOT NULL` | `INDEX(severity, created_at DESC)`; `INDEX(user_id, created_at DESC)`. |
 
-### Группа H. Labor Market hh.ru & VacancyCache (3 таблицы)
+### Группа H. Labor Market Analytics Snapshots (1 таблица)
 
 | Таблица | Назначение и обоснование | Ключевые колонки и типы PostgreSQL | Уникальности, индексы, FK и delete-правила |
 | --- | --- | --- | --- |
-| `vacancy_cache` | Кэш вакансий и стажировок из hh.ru API и партнёров ГУАП (доступен только через `EnrolledStudentGuard`). | `id uuid PK`, `source varchar(24) NOT NULL` (`HH_RU\|PARTNER`), `external_id varchar(80) NOT NULL`, `title varchar(255) NOT NULL`, `employer_name varchar(255) NOT NULL`, `city varchar(120) NOT NULL`, `format vacancy_format_enum NOT NULL` (`OFFICE\|HYBRID\|REMOTE`), `employment_type vacancy_employment_enum NOT NULL` (`INTERNSHIP\|PART_TIME\|FULL_TIME`), `salary_from_rub int`, `salary_to_rub int`, `specialty_codes jsonb NOT NULL`, `required_skills jsonb NOT NULL`, `external_url text`, `is_active boolean NOT NULL DEFAULT true`, `published_at timestamptz NOT NULL`, `synced_at timestamptz NOT NULL` | `UNIQUE(source, external_id)`; `INDEX(is_active, city, employment_type, published_at DESC)`. |
-| `saved_vacancies` | Избранные вакансии зачисленного студента. | `student_id uuid NOT NULL`, `vacancy_id uuid NOT NULL`, `saved_at timestamptz NOT NULL DEFAULT now()` | `PRIMARY KEY(student_id, vacancy_id)`; FK `student_id -> student_profiles(user_id) ON DELETE CASCADE`; FK `vacancy_id -> vacancy_cache(id) ON DELETE CASCADE`. |
 | `market_analytics_snapshots` | Периодические агрегаты рынка профессий (спрос, зарплаты Junior/Middle/Senior, YoY рост) для `CareerAnalyticsScreen`. | `id uuid PK`, `region varchar(120) NOT NULL DEFAULT 'Санкт-Петербург'`, `snapshot_date date NOT NULL`, `top_demand_tracks jsonb NOT NULL`, `source varchar(32) NOT NULL`, `created_at timestamptz NOT NULL` | `UNIQUE(region, snapshot_date)`; `INDEX(snapshot_date DESC)`. |
 
 ### Группа I. Notifications & Channels (3 таблицы)

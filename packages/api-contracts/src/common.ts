@@ -1,11 +1,18 @@
 export interface ApiMeta {
-  requestId: string;
-  timestamp: string;
+  requestId?: string;
+  timestamp?: string;
+  page?: number;
+  limit?: number;
+  total?: number;
+  totalPages?: number;
+  [key: string]: unknown;
 }
 
 export interface ApiSuccessResponse<T> {
+  success?: true;
   data: T;
-  meta: ApiMeta;
+  meta?: ApiMeta;
+  correlationId?: string;
 }
 
 export interface PaginationParams {
@@ -45,13 +52,16 @@ export interface ApiFieldError {
 }
 
 export interface ApiErrorEnvelope {
+  success?: false;
   error: {
     code: ApiErrorCode;
     message: string;
+    details?: unknown;
     fieldErrors?: ApiFieldError[];
-    requestId: string;
-    retryable: boolean;
+    requestId?: string;
+    retryable?: boolean;
   };
+  correlationId?: string;
 }
 
 export class ApiError extends Error {

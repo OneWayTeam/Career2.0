@@ -1,7 +1,7 @@
 # Mobile Architecture — Career Navigator 2.0 (React Native + Expo)
 
 > **Целевая платформа:** iOS & Android (Expo Managed Workflow + Development Builds)  
-> **Среда разработки:** Node `v22.22.3`, `pnpm` via Corepack, JDK 21 (`JAVA_HOME`), Android SDK 36  
+> **Среда разработки:** Node `v22.23.5`, `npm` workspaces, JDK 21 (`JAVA_HOME`), Android SDK 36  
 > **Связанные ADR:** [ADR-002-navigation.md](./DECISIONS/ADR-002-navigation.md), [ADR-003-state-management.md](./DECISIONS/ADR-003-state-management.md), [ADR-004-design-system-and-theming.md](./DECISIONS/ADR-004-design-system-and-theming.md), [ADR-005-mock-repository-and-api-layer.md](./DECISIONS/ADR-005-mock-repository-and-api-layer.md)
 
 ---
@@ -13,15 +13,15 @@
 | **Runtime & Framework** | **Expo SDK 53** (React Native 0.79, React 19, New Architecture) | Полная совместимость с Node 22 LTS, современный Metro с поддержкой `pnpm` workspaces, стабильный Android SDK 35/36 |
 | **Language** | **TypeScript 5.x (`strict: true`)** | `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` (где применимо), 0 `any`, 0 `@ts-ignore` |
 | **Navigation** | **React Navigation v7** (`@react-navigation/native`, `native-stack`, `bottom-tabs`) | Типизированные `ParamList`, детерминированное переключение деревьев по RBAC-роли, глубокие ссылки, восстановление состояния, простое тестирование в RNTL (подробнее в разделе 2 и `ADR-002`) |
-| **Server State** | **TanStack Query v5** (`@tanstack/react-query`) | Кэширование, фоновое обновление, пагинация, offline-first persistence, мутации с откатом |
-| **Client State** | **Zustand v5** | Лёгкий store для сессии, активной роли/подроли, темы Light/Dark/System, черновика диагностики и UI-оверлеев |
+| **Server State** | **TanStack Query v5** (`@tanstack/react-query`) + **`useAsyncResource`** | `QueryClientProvider` в корне (`staleTime: 60s`, `gcTime: 10m`, `retry: 2`) и лёгкий хук `useAsyncResource` на экранах поверх `repositories` |
+| **Client State** | **Zustand v5** + **Theme Context** | 3 стора (`useAuthStore`, `useAppStore`, `useCareerStore`) + `ThemeProvider` (`@career-nav/theme-mode`, `light \| dark \| system`, `reduceMotion`) |
 | **Forms & Validation** | **React Hook Form + Zod** (`@career-nav/shared-validation`) | Минимальные ререндеры на мобильных формах, общие схемы с Web и API |
 | **Animations & Gestures** | **React Native Reanimated v3** + **Gesture Handler v2** | 60fps UI-thread анимации (`transform` и `opacity` only), нативные жесты для BottomSheet и навигации |
 | **Graphics & Icons** | **React Native SVG** + единый набор line-иконок (`lucide-react-native` / SVG из Figma `Navigator / Icon`) | Чёткие векторные иконки 24px (stroke 1.5–1.75), круговой и линейный `Progress`, графики навыков |
 | **Media & Lists** | **`expo-image`**, **`@shopify/flash-list`**, **`expo-video`** | Высокопроизводительные списки, кэширование изображений с плейсхолдерами, видео-уроки (`S28`) |
 | **Storage** | **`expo-secure-store`** + **`@react-native-async-storage/async-storage`** | Токены и 2FA-флаг — в Keychain/Keystore; кэш TanStack Query, настройки темы и черновики — в AsyncStorage |
 | **Typography** | **`@expo-google-fonts/manrope`** + **`@expo-google-fonts/inter`** | Точное соответствие `Navigator v02` (`400`, `500`, `600`, `700`), `tabular-nums` для всех метрик |
-| **i18n** | **`i18next` + `react-i18next`** (`ru` primary, структура готова к расширению) | Строгая русская локализация (плюрализация для RU: `1 курс / 2 курса / 5 курсов`), отсутствие захардкоженных строк в движке |
+| **i18n** | **Типизированный словарь `src/localization/ru.ts`** | Строгая русская локализация (`ROLE_LABELS`, `ORG_SUB_ROLE_LABELS`, `tabs.*`, хелпер склонений `pluralizeRu`) |
 | **Notifications** | **`expo-notifications`** | Локальные и удалённые push-уведомления (FCM/APNs) с маршрутизацией по deep link |
 | **Testing** | **Jest + React Native Testing Library (RNTL)** + **Maestro** (E2E) | Быстрые unit/integration-тесты экранов и потоков + декларативные E2E-сценарии на эмуляторе |
 
@@ -45,44 +45,39 @@
 apps/mobile/
 ├── app.config.ts                  # Конфигурация Expo (scheme: careernav, plugins, fonts, splash)
 ├── babel.config.js                # Reanimated plugin + module-resolver
-├── metro.config.js                # Поддержка pnpm monorepo (watchFolders + nodeModulesPaths)
+├── metro.config.js                # Поддержка npm workspaces (watchFolders + nodeModulesPaths)
 ├── tsconfig.json                  # Наследует ../../tsconfig.base.json (strict: true)
 └── src/
-    ├── app/                       # Точка входа (App.tsx, Providers: Query, Theme, SafeArea, Gesture, Nav)
+    ├── app/                       # ErrorBoundary.tsx (Root ErrorBoundary с StatePanel Error)
     ├── navigation/                # Типизированные навигаторы и linking config
-    │   ├── RootNavigator.tsx      # Auth / Onboarding / Student / Parent / Org / Admin switch
-    │   ├── AuthNavigator.tsx
-    │   ├── StudentNavigator.tsx
-    │   ├── ParentNavigator.tsx
-    │   ├── OrganizationNavigator.tsx
-    │   ├── AdminNavigator.tsx
-    │   ├── linking.ts             # careernav:// deep links + Zod validation
+    │   ├── RootNavigator.tsx      # Auth / Student / Parent / Organization / Admin switch
+    │   ├── AuthNavigator.tsx      # 8 экранов (Splash, Onboarding, Welcome, Login (+2FA), RegisterRole/Form, ForgotPassword, ProfileSetup)
+    │   ├── StudentNavigator.tsx   # 5 вкладок с LiquidGlassTabBar (Главная, Обучение, Карьера, Нави, Сервисы)
+    │   ├── ParentNavigator.tsx    # 4 вкладки (ParentHomeTab, ParentProgressTab, ParentConsentsTab, ParentMoreTab)
+    │   ├── OrgNavigator.tsx       # Унифицированные 3–4 вкладки (Dashboard, Workspace по подроли, Analytics при наличии права, More)
+    │   ├── AdminNavigator.tsx     # 5 вкладок (Overview, Orgs, Content, Ai, Audit)
+    │   ├── LiquidGlassTabBar.tsx  # Floating frosted bottom tab bar с жестом перетаскивания
+    │   ├── linking.ts             # careernav:// & https://navigator.guap.ru + sanitizeDeepLinkParam (Zod)
     │   └── types.ts               # Все ParamList типы
-    ├── theme/                     # ThemeProvider (Light/Dark/System), useTheme(), createStyles()
-    ├── components/
-    │   ├── ui/                    # Ядро DS (Button, Field, Selection, Status, Metric, StatePanel, Toast, Modal, BottomSheet)
-    │   └── patterns/              # Расширение DS (CourseCard, ChatMessage, ScoreRubricRow, FilterBottomSheet, Progress)
-    ├── features/                  # Вертикальные продуктовые модули
-    │   ├── auth/                  # Login, Register, GuestStart, ResetPassword, OperatorLogin (2FA)
-    │   ├── onboarding/            # S01–S08 multi-step wizard
-    │   ├── trajectory/            # Личная траектория, Roadmap S42–S44, Ещё overlay
-    │   ├── diagnostic/            # S09–S22, S26: интро, раннер 5 типов вопросов, результаты
-    │   ├── trials/                # S23–S41: каталог, уроки, автотесты, ИИ/ручная проверка, сертификаты
-    │   ├── catalog/               # Специальности, сравнение, калькулятор поступления, поступление
-    │   ├── navi-ai/               # ИИ-навигатор «Нави» чат + история
-    │   ├── career/                # Рынок профессий, вакансии (с гейтом), сохранённые
-    │   ├── profile/               # Профиль студента, код родителя, безопасность, согласия, уведомления
-    │   ├── parent/                # P01–P08: дашборд, отчёт ребёнка, пробы, согласия, добавление по коду
-    │   ├── organization/          # O01–O30 (разбито по 5 подролям: admin, methodist, reviewer, curator, admissions)
-    │   └── admin/                 # 15 экранов консоли оператора платформы
-    ├── data/
-    │   ├── repositories/          # RepositoryProvider (DI) + Mock / HTTP реализации
-    │   ├── mocks/                 # Реалистичные seed-данные ГУАП (in-memory stateful store)
-    │   └── http/                  # HTTP-клиент (fetch/ky + interceptors + refresh token queue)
-    ├── store/                     # Zustand stores (authStore, themeStore, diagnosticDraftStore, uiStore)
-    ├── i18n/                      # Конфигурация i18next и словари ru.json
-    ├── services/                  # secureStorage, pushNotifications, logger, networkMonitor
-    └── utils/                     # Общие мобильные хелперы (haptics, filePicker, safeArea)
+    ├── theme/                     # ThemeProvider (Light/Dark/System, reduceMotion), useTheme()
+    ├── components/ui/             # Ядро DS (Button, Card, StatePanel, Skeleton, HubSwitcher, ModalDialog, BottomSheet, Toast, ...)
+    ├── features/                  # 9 продуктовых директорий / 50 файлов экранов (*Screen.tsx)
+    │   ├── auth/                  # 8 экранов: Splash, Onboarding, Welcome, Login (вкл. 2FA TOTP), RegisterRole, RegisterForm, ForgotPassword, ProfileSetup
+    │   ├── student/               # 7 экранов: StudentDashboard, CareerRoadmap (Duolingo S-curve + трофей), More, Profile (+Demo Role Switcher & код родителя), Settings, Achievements, Notifications
+    │   ├── diagnostics/           # 4 экрана: DiagnosticsHub, DiagnosticRunner (адаптивный 5-фазный движок), DiagnosticResults, SkillsProfile
+    │   ├── education/             # 6 экранов: TrialsList, TrialDetail, CoursesCatalog, CourseDetail, Lesson, Assignment
+    │   ├── career/                # 6 экранов: SpecialtiesList, SpecialtyDetail, SpecialtyMatching, AdmissionCalculator (СПО GPA 3.00–5.00), AdmissionAnalytics, CareerAnalytics
+    │   ├── assistant/             # 1 экран: AiAssistantScreen + naviLocalRouter.ts (локальные сценарии с эскалацией к LLM на 3-м повторе)
+    │   ├── parent/                # 5 экранов: ParentDashboard, ParentProgress, ParentReports, ParentConsents, ParentMore
+    │   ├── organization/          # 8 экранов (5 подролей): OrgDashboard (inline свитчер подролей), OrgStaff, OrgCourses (rich-конструктор уроков с фото/вложениями), OrgReviews, OrgReviewDetail, OrgGroupsStudents, OrgAdmissions (квоты СПО), OrgAnalytics
+    │   └── admin/                 # 5 экранов: AdminOverview, AdminOrgsUsers, AdminContentDiagnostics, AdminAiMonitor, AdminAuditLog
+    ├── services/
+    │   ├── api.ts                 # Dynamic Proxy `repositories`, resolveDataSourceMode, setForceMockMode, logger (PII redaction), normalizeError, createAppQueryClient
+    │   ├── http/                  # apiClient.ts (8s timeout, X-Correlation-Id, Idempotency-Key, single-flight /auth/refresh), httpRepositories.ts, offlineQueue.ts
+    │   └── mock/                  # seedData.ts, authRepo, studentRepo, diagnosticsRepo, educationRepo, careerRepo, parentRepo, organizationRepo, adminRepo, notificationsRepo, aiAssistantRepo
+    ├── store/                     # Zustand stores: authStore.ts (useAuthStore), appStore.ts (useAppStore) (+ features/career/careerStore.ts useCareerStore)
+    ├── storage/                   # secureStorage.ts (career_nav_session_v1), preferencesStorage.ts (onboarding, selectedChildId, navigationState, diagnostic-draft)
+    └── localization/              # index.ts, ru.ts (ROLE_LABELS, ORG_SUB_ROLE_LABELS, ru, pluralizeRu)
 ```
 
 ---
@@ -90,19 +85,20 @@ apps/mobile/
 ## 4. Архитектура данных, оффлайн-кэширования и хранилища
 
 ### 4.1 Разделение хранилищ
-- **`expo-secure-store` (зашифровано ОС):** `accessToken`, `refreshToken`, `operatorSessionExpiresAt`, `biometricEnabled`.
-- **`@react-native-async-storage/async-storage`:**
-  - `themePreference` (`light | dark | system`)
-  - `tanStackQueryCache` (персистентный кэш через `@tanstack/query-async-storage-persister` для чтения траектории, уроков и профиля в офлайне)
-  - `diagnosticDraft:<attemptId>` (локальное сохранение ответов диагностики для сценариев `S14` Пауза / `S17` Возобновление / `S18` Выход)
-  - `navigationState` (только в dev или с проверкой `userId` и `role` при старте).
+- **`expo-secure-store` (`src/storage/secureStorage.ts`, ключ `career_nav_session_v1`, с memory-fallback на web):** `Session` (`accessToken`, `refreshToken`, `expiresAt`, `user`, `mfaVerified`, `idleTimeoutMinutes`).
+- **`@react-native-async-storage/async-storage` (`src/storage/preferencesStorage.ts` + `ThemeProvider.tsx`):**
+  - `@career-nav/theme-mode` (`light | dark | system`)
+  - `@career-nav/onboarding-completed`
+  - `@career-nav/selected-child-id`
+  - `@career-nav/navigation-state` (восстанавливается в `RootNavigator` с проверкой активного контекста)
+  - `@career-nav/diagnostic-draft:<attemptId>` (локальное сохранение ответов адаптивной диагностики)
+  - `@career-nav/offline-mutation-queue-v1` (`src/services/http/offlineQueue.ts` — FIFO-очередь мутаций с сохранением `Idempotency-Key`)
 
 ### 4.2 Офлайн-режим и сетевой статус
-- `@react-native-community/netinfo` интегрирован с `onlineManager` из TanStack Query.
-- При потере сети:
-  - Кэшированные экраны (траектория, расписание уроков, сохранённые вакансии) остаются доступными с неинтрузивным индикатором устаревших данных.
-  - Экраны, требующие обязательного онлайна (отправка теста, ИИ-навигатор «Нави», подписание согласия), отображают `StatePanel (Offline)` (`53-17160` LearningOffline) с кнопкой повтора.
-  - Прогресс диагностики сохраняется локально и синхронизируется при восстановлении соединения.
+- Переключение источника данных (`src/services/api.ts`): `resolveDataSourceMode` учитывает `EXPO_PUBLIC_USE_MOCKS`, `EXPO_PUBLIC_DATA_SOURCE`, `NODE_ENV` и `EXPO_PUBLIC_API_URL`. Объект `repositories` реализован как динамический `Proxy`, поддерживающий `setForceMockMode(true)` при работе в Demo Mode / Demo Role Switcher.
+- При потере сети или демо-офлайне (`useAppStore.isOfflineDemo`):
+  - Экраны отображают `StatePanel` (`loading | empty | error | offline | locked | success | warning` и обёртки `LoadingState`, `EmptyState`, `ErrorState`, `OfflineState`, `Skeleton`) или неинтрузивный `OfflineBanner` с кнопкой повтора.
+  - Прогресс диагностики сохраняется локально в `preferencesStorage`, а `offlineQueue.ts` инкапсулирует повторную отправку мутаций с `Idempotency-Key`.
 
 ---
 
@@ -123,6 +119,6 @@ apps/mobile/
   - Единый фасад (`debug`, `info`, `warn`, `error`) с автоматическим редактированием чувствительных полей (`password`, `token`, `inn`, `birthDate`, `accessCode`).
   - В dev — структурированный вывод в консоль; в production — адаптер для Sentry / Crashlytics (подключается в Phase 4).
 - **Производительность (по `ANTI_SLOP_RULES.md`):**
-  - Все динамические списки (каталоги специальностей, профпроб, вакансий, очередь проверок, журнал аудита) используют `@shopify/flash-list` с `estimatedItemSize` и стабильными `keyExtractor`.
+  - Все динамические списки (каталоги специальностей, профпроб, очередь проверок, журнал аудита) используют `@shopify/flash-list` с `estimatedItemSize` и стабильными `keyExtractor`.
   - Анимации строго на `react-native-reanimated` (`transform` / `opacity`), с учётом `AccessibilityInfo.isReduceMotionEnabled()`.
   - Тема Light/Dark и шрифты загружаются до скрытия `expo-splash-screen`, исключая мигание верстки.

@@ -448,7 +448,7 @@ export const mockOrganizationRepository: OrganizationRepository = {
       body:
         comment ??
         (decision === 'CONFIRMED'
-          ? `Открыт доступ к стажировкам по направлению ${req.specialtyCode}.`
+          ? `Заявка подтверждена приёмной комиссией Колледжа ГУАП по направлению ${req.specialtyCode}.`
           : 'Проверьте прикреплённые документы и подайте заявку повторно.'),
       status: 'UNREAD',
       createdAt: nowIso,
@@ -489,6 +489,24 @@ export const mockOrganizationRepository: OrganizationRepository = {
       requiredExams: [...specialty.requiredExams],
       keySkills: [...specialty.keySkills],
     };
+  },
+
+  async getCourseEditorBundle(courseId: string): Promise<CourseEditorBundle | null> {
+    return getCourseEditorBundle(courseId);
+  },
+
+  async saveCourseConstructor(input: CourseConstructorInput): Promise<Course> {
+    return saveCourseConstructor(input);
+  },
+
+  async getOrgAdmissions(params: PaginationParams): Promise<PaginatedResult<EnrollmentRequest>> {
+    return mockOrganizationRepository.listEnrollmentRequests(params);
+  },
+
+  async updateSpecialtyQuota(
+    input: SpecialtyAdmissionQuotaInput,
+  ): Promise<SpecialtyQuotaUpdateResult> {
+    return updateSpecialtyAdmissionQuota(input);
   },
 };
 

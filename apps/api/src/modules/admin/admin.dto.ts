@@ -106,3 +106,41 @@ export const listAuditLogsQuerySchema = z.object({
 });
 
 export type ListAuditLogsQueryDto = z.infer<typeof listAuditLogsQuerySchema>;
+
+export const listAdminOrganizationsQuerySchema = z.object({
+  status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED']).optional(),
+  search: z.string().trim().min(1).max(120).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export type ListAdminOrganizationsQueryDto = z.infer<typeof listAdminOrganizationsQuerySchema>;
+
+export const listAdminConsentsQuerySchema = z.object({
+  status: z.enum(['PENDING', 'SIGNED', 'WITHDRAWN']).optional(),
+  documentType: z
+    .enum(['PRIVACY_POLICY', 'TERMS_OF_USE', 'MINOR_DATA_CONSENT', 'AI_PROCESSING_NOTICE'])
+    .optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export type ListAdminConsentsQueryDto = z.infer<typeof listAdminConsentsQuerySchema>;
+
+export const listAdminAiRequestsQuerySchema = z.object({
+  provider: z.string().trim().max(40).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export type ListAdminAiRequestsQueryDto = z.infer<typeof listAdminAiRequestsQuerySchema>;
+
+export const updateFeatureFlagSchema = z
+  .object({
+    isEnabled: z.boolean().optional(),
+    description: z.string().trim().min(1).max(1000).optional(),
+    rolloutJson: z.record(z.string(), z.unknown()).nullable().optional(),
+  })
+  .strict();
+
+export type UpdateFeatureFlagDto = z.infer<typeof updateFeatureFlagSchema>;

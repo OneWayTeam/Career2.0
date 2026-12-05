@@ -1,9 +1,8 @@
-import { BadRequestException, ExecutionContext, ForbiddenException } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CacheModule } from '../../../cache/cache.module';
 import { CacheService } from '../../../cache/cache.service';
-import { AuthenticatedUser, EnrolledStudentGuard, RolesGuard } from '../../../common';
+import { AuthenticatedUser } from '../../../common';
 import { PrismaModule } from '../../../database/prisma.module';
 import { PrismaService } from '../../../database/prisma.service';
 import { EmailAdapter } from '../../../integrations/email/email.adapter';
@@ -29,35 +28,10 @@ import { FileProcessingProcessor } from '../../../workers/file-processing.proces
 import { WorkersModule } from '../../../workers/workers.module';
 import { AuditModule } from '../../audit/audit.module';
 import { AuditService } from '../../audit/audit.service';
-import { LaborMarketModule } from '../../labor-market/labor-market.module';
-import { LaborMarketService } from '../../labor-market/labor-market.service';
+import { LaborMarketModule } from '../labor-market.module';
+import { LaborMarketService } from '../labor-market.service';
 import { NotificationsModule } from '../../notifications/notifications.module';
 import { NotificationsService } from '../../notifications/notifications.service';
-import { CareerController } from '../career.controller';
-import { CareerModule } from '../career.module';
-import { CareerService } from '../career.service';
-
-function createHttpExecutionContext(
-  user: AuthenticatedUser | undefined,
-  controllerClass: unknown = CareerController,
-  handler: (...args: never[]) => unknown = CareerController.prototype.listVacancies,
-): ExecutionContext {
-  const request = {
-    user,
-    headers: {},
-    params: {},
-  };
-
-  return {
-    switchToHttp: () => ({
-      getRequest: () => request,
-      getResponse: () => ({}),
-      getNext: () => ({}),
-    }),
-    getClass: () => controllerClass as ReturnType<ExecutionContext['getClass']>,
-    getHandler: () => handler as ReturnType<ExecutionContext['getHandler']>,
-  } as unknown as ExecutionContext;
-}
 
 describe('External Integrations, Queues, Storage & Labor Market Security Suite', () => {
   const originalFetch = global.fetch;
@@ -67,51 +41,14 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
     jest.restoreAllMocks();
   });
 
-  describe('1. Career Vacancies ENROLLED Gate vs Pre-Enrollment Career Outlook', () => {
-    let careerService: CareerService;
-    let careerController: CareerController;
-    let enrolledGuard: EnrolledStudentGuard;
-    let rolesGuard: RolesGuard;
+  describe('1. Open Labor Market Career Outlook (Pre-Enrollment Accessible)', () => {
     let mockPrisma: {
-      studentProfile: { findUnique: jest.Mock };
-      vacancyCache: { findMany: jest.Mock; count: jest.Mock; findFirst: jest.Mock };
-      savedVacancy: { findMany: jest.Mock; findUnique: jest.Mock; upsert: jest.Mock };
       marketAnalyticsSnapshot: { findFirst: jest.Mock };
       specialty: { findFirst: jest.Mock };
     };
 
     beforeEach(() => {
       mockPrisma = {
-        studentProfile: { findUnique: jest.fn() },
-        vacancyCache: {
-          findMany: jest.fn().mockResolvedValue([
-            {
-              id: '11111111-1111-4111-8111-111111111111',
-              source: 'PARTNER',
-              externalId: 'guap-partner-001',
-              title: 'Стажёр-разработчик TypeScript / NestJS',
-              employerName: 'Технологический партнёр ГУАП «АэроСофт»',
-              city: 'Санкт-Петербург',
-              format: 'HYBRID',
-              employmentType: 'INTERNSHIP',
-              salaryFromRub: 75_000,
-              salaryToRub: 105_000,
-              specialtyCodes: ['09.03.04'],
-              requiredSkills: ['PROG', 'ALGO'],
-              externalUrl: 'https://example.org/vacancy/1',
-              isActive: true,
-              publishedAt: new Date('2026-12-01T09:00:00.000Z'),
-              syncedAt: new Date('2026-12-04T09:00:00.000Z'),
-            },
-          ]),
-          count: jest.fn().mockResolvedValue(1),
-          findFirst: jest.fn(),
-        },
-        savedVacancy: {
-          findMany: jest.fn().mockResolvedValue([]),
-          findUnique: jest.fn().mockResolvedValue(null),
-          upsert: jest.fn(),
-        },
         marketAnalyticsSnapshot: {
           findFirst: jest.fn().mockResolvedValue({
             id: 'snap-spb-1',
@@ -131,88 +68,16 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
         },
         specialty: {
           findFirst: jest.fn().mockResolvedValue({
-            code: '09.03.04',
-            title: 'Программная инженерия',
+            code: '09.02.07',
+            title: 'Информационные системы и программирование',
             keySkills: ['PROG', 'ALGO', 'TEAMWORK'],
             averageJuniorSalaryRub: 140_000,
           }),
         },
       };
-
-      careerService = new CareerService(mockPrisma as unknown as PrismaService);
-      careerController = new CareerController(careerService);
-      enrolledGuard = new EnrolledStudentGuard(mockPrisma as unknown as PrismaService);
-      rolesGuard = new RolesGuard(new Reflector());
     });
 
-    it('rejects non-ENROLLED students (NOT_APPLIED / PENDING / REJECTED) on GET /career/vacancies with 403 Forbidden', async () => {
-      const student: AuthenticatedUser = {
-        id: 'student-applicant-1',
-        email: 'applicant@guap-demo.ru',
-        role: 'STUDENT',
-        sessionId: 'sess-applicant',
-      };
-
-      for (const nonEnrolledStatus of ['NOT_APPLIED', 'PENDING', 'REJECTED'] as const) {
-        mockPrisma.studentProfile.findUnique.mockResolvedValueOnce({
-          enrollmentStatus: nonEnrolledStatus,
-        });
-        const guardCtx = createHttpExecutionContext(student);
-        await expect(enrolledGuard.canActivate(guardCtx)).rejects.toThrow(ForbiddenException);
-
-        mockPrisma.studentProfile.findUnique.mockResolvedValueOnce({
-          enrollmentStatus: nonEnrolledStatus,
-        });
-        await expect(
-          careerController.listVacancies(student, { page: 1, limit: 20 }),
-        ).rejects.toThrow(ForbiddenException);
-      }
-
-      expect(mockPrisma.vacancyCache.findMany).not.toHaveBeenCalled();
-    });
-
-    it('rejects PARENT role on GET /career/vacancies with 403 Forbidden', async () => {
-      const parentUser: AuthenticatedUser = {
-        id: 'parent-1',
-        email: 'parent@guap-demo.ru',
-        role: 'PARENT',
-        sessionId: 'sess-parent',
-      };
-
-      const ctx = createHttpExecutionContext(parentUser);
-      expect(() => rolesGuard.canActivate(ctx)).toThrow(ForbiddenException);
-      await expect(
-        careerController.listVacancies(parentUser, { page: 1, limit: 20 }),
-      ).rejects.toThrow(ForbiddenException);
-    });
-
-    it('allows ENROLLED student on GET /career/vacancies and returns active vacancies', async () => {
-      const enrolledStudent: AuthenticatedUser = {
-        id: 'student-enrolled-1',
-        email: 'enrolled@guap-demo.ru',
-        role: 'STUDENT',
-        sessionId: 'sess-enrolled',
-      };
-
-      mockPrisma.studentProfile.findUnique.mockResolvedValue({
-        enrollmentStatus: 'ENROLLED',
-      });
-
-      const ctx = createHttpExecutionContext(enrolledStudent);
-      expect(rolesGuard.canActivate(ctx)).toBe(true);
-      await expect(enrolledGuard.canActivate(ctx)).resolves.toBe(true);
-
-      const response = await careerController.listVacancies(enrolledStudent, {
-        page: 1,
-        limit: 20,
-      });
-
-      expect(response.items).toHaveLength(1);
-      expect(response.items[0]?.title).toContain('TypeScript / NestJS');
-      expect(response.pagination.total).toBe(1);
-    });
-
-    it('serves GET /market/career-outlook to ALL students even before enrollment', async () => {
+    it('serves GET /market/career-outlook to ALL students without enrollment gate', async () => {
       const cache = new CacheService();
       const hhAdapter = new HhAdapter(mockPrisma as unknown as PrismaService);
       const mockAudit = { log: jest.fn().mockResolvedValue(undefined) };
@@ -225,11 +90,11 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
 
       const outlook = await laborMarketService.getCareerOutlook({
         region: 'Санкт-Петербург',
-        specialtyCode: '09.03.04',
+        specialtyCode: '09.02.07',
       });
 
       expect(outlook.region).toBe('Санкт-Петербург');
-      expect(outlook.specialtyCode).toBe('09.03.04');
+      expect(outlook.specialtyCode).toBe('09.02.07');
       expect(outlook.averageJuniorSalaryRub).toBe(140_000);
       expect(outlook.demandIndex).toBe(94);
       expect(outlook.topSkills.length).toBeGreaterThan(0);
@@ -241,7 +106,6 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
   describe('2. HhAdapter Live Aggregation & Automatic PostgreSQL Snapshot Fallback', () => {
     let mockPrisma: {
       marketAnalyticsSnapshot: { findFirst: jest.Mock; upsert: jest.Mock };
-      vacancyCache: { findMany: jest.Mock; upsert: jest.Mock };
       specialty: { findFirst: jest.Mock };
     };
     let hhAdapter: HhAdapter;
@@ -266,31 +130,10 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
           }),
           upsert: jest.fn().mockResolvedValue({}),
         },
-        vacancyCache: {
-          findMany: jest.fn().mockResolvedValue([
-            {
-              id: 'cached-vac-1',
-              source: 'HH_RU',
-              externalId: 'hh-demo-900003',
-              title: 'Инженер-стажёр встраиваемых систем (C/C++, STM32)',
-              employerName: 'КБ Навигационных систем',
-              city: 'Санкт-Петербург',
-              format: 'OFFICE',
-              employmentType: 'INTERNSHIP',
-              salaryFromRub: 85_000,
-              salaryToRub: 120_000,
-              specialtyCodes: ['24.03.02', '10.05.03'],
-              requiredSkills: ['EMBEDDED', 'CYBERSEC'],
-              externalUrl: 'https://hh.ru/vacancy/900003',
-              isActive: true,
-              publishedAt: new Date('2026-12-01T09:00:00.000Z'),
-            },
-          ]),
-          upsert: jest.fn().mockResolvedValue({}),
-        },
         specialty: {
           findFirst: jest.fn().mockResolvedValue({
-            title: 'Информационная безопасность автоматизированных систем',
+            title: 'Обеспечение информационной безопасности автоматизированных систем',
+            keySkills: ['CYBERSEC', 'EMBEDDED'],
           }),
         },
       };
@@ -326,17 +169,16 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
       const result = await hhAdapter.fetchMarketDataWithFallback({
         searchText: 'TypeScript Junior',
         region: 'Санкт-Петербург',
-        specialtyCode: '09.03.04',
+        specialtyCode: '09.02.07',
         maxRetries: 0,
       });
 
       expect(result.isFallback).toBe(false);
       expect(result.source).toBe('HH_RU_LIVE');
-      expect(result.vacancies).toHaveLength(1);
-      expect(result.vacancies[0]?.format).toBe('REMOTE');
-      expect(result.vacancies[0]?.employmentType).toBe('INTERNSHIP');
-      // 100_000 * 0.87 net normalization = 87_000
-      expect(result.vacancies[0]?.salaryFromRub).toBe(87_000);
+      expect(result.sampledOffersCount).toBe(1);
+      // 100_000 * 0.87 net normalization = 87_000; 140_000 * 0.87 = 121_800; midpoint = 104_400
+      expect(result.juniorSalaryRub).toBe(104_400);
+      expect(result.topSkills.map((s) => s.skill)).toContain('TypeScript');
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const calledInit = fetchMock.mock.calls[0]?.[1] as { headers?: Record<string, string> };
       expect(calledInit.headers?.['User-Agent']).toContain('CareerNavigatorGUAP/2.0');
@@ -350,7 +192,7 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
       const fallbackResult = await hhAdapter.fetchMarketDataWithFallback({
         searchText: 'Информационная безопасность',
         region: 'Санкт-Петербург',
-        specialtyCode: '10.05.03',
+        specialtyCode: '10.02.05',
         maxRetries: 1,
         retryDelayMs: 5,
       });
@@ -360,8 +202,7 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
       expect(fallbackResult.fallbackReason).toContain('ETIMEDOUT');
       expect(fallbackResult.juniorSalaryRub).toBe(125_000);
       expect(fallbackResult.demandIndex).toBe(91);
-      expect(fallbackResult.vacancies).toHaveLength(1);
-      expect(fallbackResult.vacancies[0]?.externalId).toBe('hh-demo-900003');
+      expect(fallbackResult.topSkills.map((s) => s.skill)).toEqual(['CYBERSEC', 'EMBEDDED']);
       expect(mockPrisma.marketAnalyticsSnapshot.findFirst).toHaveBeenCalledWith({
         where: { region: 'Санкт-Петербург' },
         orderBy: { snapshotDate: 'desc' },
@@ -769,7 +610,7 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
   });
 
   describe('6. NestJS DI Graph & Background Workers (Certificates & File Signature Quarantine)', () => {
-    it('compiles all Integrations, Queues, Storage, Career, Market, Notifications & Workers modules cleanly', async () => {
+    it('compiles all Integrations, Queues, Storage, Market, Notifications & Workers modules cleanly', async () => {
       const moduleRef = await Test.createTestingModule({
         imports: [
           PrismaModule,
@@ -778,7 +619,6 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
           QueueModule,
           StorageModule,
           LaborMarketModule,
-          CareerModule,
           NotificationsModule,
           WorkersModule,
         ],
@@ -795,7 +635,6 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
       expect(moduleRef.get(QueueService)).toBeDefined();
       expect(moduleRef.get(StorageService)).toBeDefined();
       expect(moduleRef.get(LaborMarketService)).toBeDefined();
-      expect(moduleRef.get(CareerService)).toBeDefined();
       expect(moduleRef.get(NotificationsService)).toBeDefined();
       expect(moduleRef.get(CertificatesProcessor)).toBeDefined();
       expect(moduleRef.get(FileProcessingProcessor)).toBeDefined();

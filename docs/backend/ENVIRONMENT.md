@@ -27,7 +27,7 @@
 | `API_PREFIX` | `api/v1` | Нет | Глобальный префикс всех маршрутов REST API |
 | `LOG_LEVEL` | `debug` | Нет (`info`) | Уровень логирования (`debug \| info \| warn \| error`) |
 | `SWAGGER_ENABLED` | `true` | Да (`false`) | Включение интерактивной документации `/api/docs` |
-| `CORS_ORIGINS` | `http://localhost:3000,http://localhost:8081,http://localhost:19006` | **Да** | Список разрешённых CORS-источников через запятую |
+| `CORS_ORIGINS` | `http://localhost:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:8081,http://localhost:19006` | **Да** | Список разрешённых CORS-источников через запятую |
 
 ### 2.2 PostgreSQL 16 и Prisma ORM
 
@@ -105,7 +105,7 @@
 | --- | --- | --- | --- |
 | `HH_API_BASE_URL` | `https://api.hh.ru` | Нет | Базовый URL официального публичного API HeadHunter |
 | `HH_API_USER_AGENT` | `CareerNavigatorGUAP/2.0 (career-nav@example.org)` | **Да** | Обязательный заголовок `User-Agent` / `HH-User-Agent` |
-| `HH_SYNC_ENABLED` | `true` | Нет | Флаг фоновой синхронизации вакансий |
+| `HH_SYNC_ENABLED` | `true` | Нет | Флаг фоновой синхронизации аналитики рынка труда |
 | `HH_SYNC_CRON` | `0 */6 * * *` | Нет | Расписание периодического обновления срезов (каждые 6 часов) |
 | `TELEGRAM_BOT_TOKEN` | *(пусто)* | Опционально | Токен Telegram-бота уведомлений (`noop-fallback`, если пуст) |
 | `SMTP_HOST` | `localhost` | Опционально | Хост SMTP-сервера (`console-fallback`, если не настроен) |

@@ -704,6 +704,129 @@ export class OrganizationsService {
     });
   }
 
+  async acceptInvite(userId: string, token: string, correlationId?: string | null) {
+    const trimmed = token.trim();
+    if (!trimmed) {
+      throw new BadRequestException('Invite token is required');
+    }
+
+    const tokenHash = sha256Hash(trimmed);
+    const now = new Date();
+
+    const invite = await this.prisma.orgInvite.findUnique({
+      where: { tokenHash },
+      include: {
+        organization: {
+          select: {
+            id: true,
+            shortName: true,
+            fullName: true,
+            verificationStatus: true,
+            deletedAt: true,
+          },
+        },
+      },
+    });
+
+    if (
+      !invite ||
+      invite.revokedAt !== null ||
+      invite.acceptedAt !== null ||
+      invite.expiresAt <= now
+    ) {
+      throw new BadRequestException('Invalid, used, or expired organization invite');
+    }
+
+    if (
+      !invite.organization ||
+      invite.organization.deletedAt !== null ||
+      invite.organization.verificationStatus === 'REJECTED'
+    ) {
+      throw new ForbiddenException('Organization is not eligible for invites');
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.orgInvite.update({
+        where: { id: invite.id },
+        data: {
+          acceptedAt: now,
+          acceptedByUserId: userId,
+        },
+      });
+
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { id: true, role: true },
+      });
+
+      const existingMembership = await tx.orgMember.findUnique({
+        where: {
+          userId_organizationId: {
+            userId,
+            organizationId: invite.organizationId,
+          },
+        },
+      });
+
+      const mergedSubRoles = Array.from(
+        new Set([...(existingMembership?.subRoles ?? []), ...invite.subRoles]),
+      );
+
+      const membership = await tx.orgMember.upsert({
+        where: {
+          userId_organizationId: {
+            userId,
+            organizationId: invite.organizationId,
+          },
+        },
+        update: {
+          subRoles: mergedSubRoles,
+          activeSubRole: existingMembership?.activeSubRole ?? invite.subRoles[0] ?? 'ORG_ADMIN',
+          status: 'ACTIVE',
+        },
+        create: {
+          userId,
+          organizationId: invite.organizationId,
+          subRoles: mergedSubRoles,
+          activeSubRole: invite.subRoles[0] ?? 'ORG_ADMIN',
+          status: 'ACTIVE',
+        },
+      });
+
+      if (user.role !== 'PLATFORM_ADMIN' && user.role !== 'ORG_MEMBER') {
+        await tx.user.update({
+          where: { id: userId },
+          data: { role: 'ORG_MEMBER' },
+        });
+      }
+
+      return membership;
+    });
+
+    await this.auditService.log({
+      actorUserId: userId,
+      actorRole: 'ORG_MEMBER',
+      organizationId: invite.organizationId,
+      action: 'ORG_INVITE_ACCEPTED',
+      entityType: 'OrgInvite',
+      entityId: invite.id,
+      correlationId: correlationId ?? null,
+      metadata: {
+        membershipId: result.id,
+        subRoles: result.subRoles,
+      },
+    });
+
+    return {
+      accepted: true,
+      organizationId: invite.organizationId,
+      organization: invite.organization,
+      membershipId: result.id,
+      subRoles: result.subRoles,
+      activeSubRole: result.activeSubRole,
+    };
+  }
+
   private async generateUniqueGroupInviteCode(): Promise<string> {
     for (let attempt = 0; attempt < 8; attempt += 1) {
       const candidate = generateGroupInviteCode(8);

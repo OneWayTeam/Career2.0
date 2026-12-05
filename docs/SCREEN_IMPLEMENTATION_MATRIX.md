@@ -19,11 +19,11 @@
 | --- | ---: | --- | --- | --- |
 | **0. UI Kit & Системные оверлеи** | 21 (`12 — States & Overlays`) | 27 компонентов `components/ui/*` + `app/ErrorBoundary.tsx` | `ui-kit.test.tsx` (16), `App.test.tsx` (5) | **`Tested`** |
 | **1. Auth & Onboarding** | 8 (`04 — Public`) + 8 (`S01–S08`) | 8 экранов в `features/auth/*` + `AuthNavigator.tsx` | `auth-student.test.tsx`, `App.test.tsx`, `integration-flows.test.tsx` | **`Tested`** |
-| **2. Student (Маршрут, Диагностика, Профпробы, Карьера, ИИ «Нави», Профиль)** | 63 (`06 — Student`) + 4 (`01 — Visual reset`) | 26 экранов в `features/student/*`, `diagnostics/*`, `education/*`, `career/*`, `assistant/*` + `StudentNavigator.tsx` | `auth-student.test.tsx`, `edu-diagnostics.test.tsx`, `career-ai.test.tsx`, `integration-flows.test.tsx` | **`Tested`** |
-| **3. Parent (Родитель)** | 9 (`07 — Parent`: 8 экранов + 1 шторка) | 5 экранов в `features/parent/*` + общие `Notifications`/`Settings`/`Profile` + `ParentNavigator.tsx` | `parent.test.tsx` (7), `integration-flows.test.tsx` | **`Tested`** |
-| **4. Organization (5 подролей RBAC)** | 37 (`09 — Org Mobile`: 30 экранов + 7 шторок) | 7 RBAC-экранов в `features/organization/*` + `OrgNavigator.tsx` | `org-admin.test.tsx` (8), `integration-flows.test.tsx` | **`Tested`** |
-| **5. Platform Admin (Оператор)** | 15 (`11 — Platform Admin Mobile`) | 5 экранов в `features/admin/*` + 2FA в `LoginScreen.tsx` + `AdminNavigator.tsx` | `org-admin.test.tsx`, `repositories.test.ts`, `integration-flows.test.tsx` | **`Tested`** |
-| **Итого в `apps/mobile`** | **165 мобильных и оверлейных узлов** | **51 экранный компонент + 27 UI-примитивов + 6 навигаторов** | **10 наборов / 82 теста (`100% PASS`)** | **`Tested`** |
+| **2. Student (Маршрут, Диагностика, Профпробы, Карьера, ИИ «Нави», Профиль)** | 63 (`06 — Student`) + 4 (`01 — Visual reset`) | 24 экрана (`*Screen.tsx`) в `features/student/*`, `diagnostics/*`, `education/*`, `career/*`, `assistant/*` + `StudentNavigator.tsx` | `auth-student.test.tsx`, `edu-diagnostics.test.tsx`, `career-ai.test.tsx`, `integration-flows.test.tsx` | **`Tested`** |
+| **3. Parent (Родитель)** | 9 (`07 — Parent`: 8 экранов + 1 шторка) | 5 экранов (`*Screen.tsx`) в `features/parent/*` + общие `Notifications`/`Settings`/`Profile` + `ParentNavigator.tsx` | `parent.test.tsx`, `integration-flows.test.tsx` | **`Tested`** |
+| **4. Organization (5 подролей RBAC)** | 37 (`09 — Org Mobile`: 30 экранов + 7 шторок) | 8 экранов (`*Screen.tsx`) в `features/organization/*` + `OrgNavigator.tsx` | `org-admin.test.tsx`, `integration-flows.test.tsx` | **`Tested`** |
+| **5. Platform Admin (Оператор)** | 15 (`11 — Platform Admin Mobile`) | 5 экранов (`*Screen.tsx`) в `features/admin/*` + 2FA в `LoginScreen.tsx` + `AdminNavigator.tsx` | `org-admin.test.tsx`, `repositories.test.ts`, `integration-flows.test.tsx` | **`Tested`** |
+| **Итого в `apps/mobile`** | **165 мобильных и оверлейных узлов** | **50 файлов экранов (`*Screen.tsx`) в 9 фича-папках + 27 UI-примитивов + 6 навигаторов** | **10 наборов (`Jest + RNTL`, 100% PASS)** | **`Tested`** |
 
 ---
 
@@ -40,7 +40,7 @@
 | Универсальная панель состояний и глобальный перехват ошибок (`StatePanel` + 8 моб. состояний) | `53:12799`, `53:27951`, `53:16819`, `53:16936`, `53:17048`, `53:17160`, `53:17274`, `53:17385`, `53:17506`, `53:17635` | Shared | `apps/mobile/src/components/ui/StatePanel.tsx`, `apps/mobile/src/app/ErrorBoundary.tsx` | Да | Да | Да | `Tested` |
 | Системные оверлеи и элементы управления (`ModalDialog`, `BottomSheet`, `Toast`, `Select`, `SearchInput`, `FilterChips`, `SegmentedTabs`) | `53:13188`, `53:13208`, `53:13220`, `53:13248`, `53:13279`, `53:13280`, `53:13303`, `53:13420`, `53:13520` | Shared | `apps/mobile/src/components/ui/*` | Да | Да | Да | `Tested` |
 
-> **Примечание по страницам `04 — Public Website` (`53:7131`, `53:7196`, `53:10505`, `53:10605`):** данные 4 фрейма относятся к публичному веб-сайту (см. Раздел 6). В нативном приложении валидация некорректных deep links реализована через `sanitizeDeepLinkParam` в `apps/mobile/src/navigation/linking.ts`, а просмотр и подписание согласий 152-ФЗ (УПС/ОПД) встроены в `RegisterFormScreen.tsx`, `ParentConsentsScreen.tsx` и `AdminContentDiagnosticsScreen.tsx`.
+> **Примечание по страницам `04 — Public Website` (`53:7131`, `53:7196`, `53:10505`, `53:10605`):** данные 4 фрейма относятся к публичному веб-сайту (см. Раздел 6). В нативном приложении валидация некорректных deep links реализована через `sanitizeDeepLinkParam` в `apps/mobile/src/navigation/linking.ts`, а просмотр и подписание согласий на обработку данных встроены в `RegisterFormScreen.tsx`, `ParentConsentsScreen.tsx` и `AdminContentDiagnosticsScreen.tsx`.
 
 ---
 
@@ -51,7 +51,7 @@
 | Экран / Флоу | Figma Node | Роль | Файл реализации | Light | Dark | Tests | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Личная траектория — главный дашборд вкладки «Маршрут» (iOS & Android) | `46:68`, `49:883` | Student | `apps/mobile/src/features/student/StudentDashboardScreen.tsx` | Да | Да | Да | `Tested` |
-| Карьерный маршрут и детализация этапов (`S42\|roadmap`, `S43\|nodeDetail`) | `53:50353`, `53:50557` | Student | `apps/mobile/src/features/student/CareerRoadmapScreen.tsx` | Да | Да | Да | `Tested` |
+| Карьерный маршрут в стиле Duolingo с S-кривой, HUD серии/XP, поповерами и финальным трофеем (`S42\|roadmap`, `S43\|nodeDetail`) | `53:50353`, `53:50557` | Student | `apps/mobile/src/features/student/CareerRoadmapScreen.tsx` | Да | Да | Да | `Tested` |
 | Достижения, награды этапов и портфолио сертификатов (`S44\|reward`, `S41\|certificate`, `SE\|profileCertificates`) | `53:50674`, `53:50254`, `53:25220` | Student | `apps/mobile/src/features/student/AchievementsScreen.tsx` | Да | Да | Да | `Tested` |
 | Меню «Ещё» (переходы в Карьеру, Профиль, Достижения, Уведомления, Настройки) | `49:986`, `49:1039` | Student | `apps/mobile/src/features/student/MoreScreen.tsx` | Да | Да | Да | `Tested` |
 
@@ -60,7 +60,7 @@
 | Экран / Флоу | Figma Node | Роль | Файл реализации | Light | Dark | Tests | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Центр диагностики: вводный обзор, инструкции, методология и возобновление (`S9`, `S10`, `S17`, `S26`) | `53:38679`, `53:38734`, `53:39339`, `53:46542` | Student | `apps/mobile/src/features/diagnostics/DiagnosticsHubScreen.tsx` | Да | Да | Да | `Tested` |
-| Движок прохождения вопросов диагностики, пауза, выход и расчёт (`S11–S16`, `S18–S20`) | `53:38807`, `53:38900`, `53:39007`, `53:39097`, `53:39175`, `53:39267`, `53:39398`, `53:39457`, `53:39510` | Student | `apps/mobile/src/features/diagnostics/DiagnosticRunnerScreen.tsx` | Да | Да | Да | `Tested` |
+| Адаптивный 5-фазный движок диагностики (`CORE/CLARIFYING/DEEP/SOFT_SKILL/READY`, 7–16 вопросов из 20, шкала уверенности) | `53:38807..53:39510` | Student | `apps/mobile/src/features/diagnostics/DiagnosticRunnerScreen.tsx` | Да | Да | Да | `Tested` |
 | Обзор результатов диагностики и рекомендованных направлений (`S21\|resultsOverview`) | `53:45789` | Student | `apps/mobile/src/features/diagnostics/DiagnosticResultsScreen.tsx` | Да | Да | Да | `Tested` |
 | Детальный профиль предметных и гибких навыков (`S22\|resultsSkills`) | `53:45927` | Student | `apps/mobile/src/features/diagnostics/SkillsProfileScreen.tsx` | Да | Да | Да | `Tested` |
 
@@ -82,12 +82,10 @@
 | Каталог специальностей СПО/ВО ГУАП с поиском и фильтрами (`SE\|specialtyCatalog`) | `53:18548` | Student | `apps/mobile/src/features/career/SpecialtiesListScreen.tsx` | Да | Да | Да | `Tested` |
 | Детальная карточка специальности и избранное (`SE\|specialtyDetail`) | `53:18694` | Student | `apps/mobile/src/features/career/SpecialtyDetailScreen.tsx` | Да | Да | Да | `Tested` |
 | Подбор и сравнение направлений по профилю (`SE\|specialtyCompare`) | `53:18827` | Student | `apps/mobile/src/features/career/SpecialtyMatchingScreen.tsx` | Да | Да | Да | `Tested` |
-| Калькулятор поступления: расчёт зон `High`, `Borderline`, `Below` (`SE\|calculator*`) | `53:18992`, `53:19117`, `53:19242` | Student | `apps/mobile/src/features/career/AdmissionCalculatorScreen.tsx` | Да | Да | Да | `Tested` |
+| Калькулятор поступления Колледжа ГУАП (СПО, аттестат `3.00–5.00`, после 9/11 кл., бюджет/контракт: `High`, `Borderline`, `Below`) | `53:18992`, `53:19117`, `53:19242` | Student | `apps/mobile/src/features/career/AdmissionCalculatorScreen.tsx` | Да | Да | Да | `Tested` |
 | Аналитика приёма и статус заявки на поступление (`SE\|enrollmentRequest`, `Pending`, `Confirmed`) | `53:20121`, `53:23670`, `53:23810` | Student | `apps/mobile/src/features/career/AdmissionAnalyticsScreen.tsx` | Да | Да | Да | `Tested` |
 | Карьерная аналитика и обзор рынка профессий (`SE\|careerMarket`) | `53:19487` | Student | `apps/mobile/src/features/career/CareerAnalyticsScreen.tsx` | Да | Да | Да | `Tested` |
-| Витрина стажировок и вакансий с гейтом поступления и избранным (`SE\|vacancyLocked`, `vacancyCatalog`, `savedVacancies`) | `53:19648`, `53:19781`, `53:19962` | Student | `apps/mobile/src/features/career/VacanciesListScreen.tsx` | Да | Да | Да | `Tested` |
-| Детальная карточка вакансии / стажировки и отклик | `53:19781` | Student | `apps/mobile/src/features/career/VacancyDetailScreen.tsx` | Да | Да | Да | `Tested` |
-| Диалог с ИИ-навигатором «Нави», генерация плана и управление историей (`SE\|aiChat`, `aiGenerating`, `aiAnswer`, `aiHistory`) | `53:23948`, `53:24101`, `53:24245`, `53:24404` | Student | `apps/mobile/src/features/assistant/AiAssistantScreen.tsx` | Да | Да | Да | `Tested` |
+| Диалог с ИИ-навигатором «Нави» + локальный роутер `naviLocalRouter` (эскалация к LLM на 3-м повторе) | `53:23948`, `53:24101`, `53:24245`, `53:24404` | Student | `apps/mobile/src/features/assistant/AiAssistantScreen.tsx` | Да | Да | Да | `Tested` |
 
 ### 2.5 Профиль, код родителя, настройки темы/безопасности и уведомления
 
@@ -106,7 +104,7 @@
 | Дашборд родителя, переключение детей и привязка ребёнка по коду через `BottomSheet` (`P01_Dashboard`, `P08_AddChild`) | `53:4528`, `53:6122` | Parent | `apps/mobile/src/features/parent/ParentDashboardScreen.tsx` | Да | Да | Да | `Tested` |
 | Прогресс ребёнка: маршрут, диагностика и профпробы с фильтрацией (`P03_Trials` + шторка `53:37114`) | `53:5008`, `53:37114` | Parent | `apps/mobile/src/features/parent/ParentProgressScreen.tsx` | Да | Да | Да | `Tested` |
 | Аналитический отчёт и рекомендации для родителя (`P02_ChildReport`) | `53:4773` | Parent | `apps/mobile/src/features/parent/ParentReportsScreen.tsx` | Да | Да | Да | `Tested` |
-| Реестр согласий 152-ФЗ: подписание и отзыв с подтверждением (`P04_Consents`, `P05_SignConsent`, `P06_WithdrawConsent`) | `53:5259`, `53:5471`, `53:5665` | Parent | `apps/mobile/src/features/parent/ParentConsentsScreen.tsx` | Да | Да | Да | `Tested` |
+| Реестр родительских согласий: подписание и отзыв с подтверждением (`P04_Consents`, `P05_SignConsent`, `P06_WithdrawConsent`) | `53:5259`, `53:5471`, `53:5665` | Parent | `apps/mobile/src/features/parent/ParentConsentsScreen.tsx` | Да | Да | Да | `Tested` |
 | Меню «Ещё» родителя + уведомления, профиль и настройки (`P07_Notifications`) | `53:5897` | Parent | `apps/mobile/src/features/parent/ParentMoreScreen.tsx` + `NotificationsScreen.tsx` | Да | Да | Да | `Tested` |
 
 ---
@@ -117,11 +115,12 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Дашборд организации, статус верификации, реквизиты и быстрый переключатель 5 подролей (`O02`, `O03`, `O07`) | `53:30573`, `53:30700`, `53:31469` | Все 5 подролей (`ORG_ADMIN` и др.) | `apps/mobile/src/features/organization/OrgDashboardScreen.tsx` | Да | Да | Да | `Tested` |
 | Управление сотрудниками, редактор подролей и инвайт-ссылки со шторкой фильтров (`O04` + sheet, `O05`, `O06`) | `53:30952`, `53:31186`, `53:31258`, `53:31361` | `ORG_ADMIN` (RBAC-защита от иных подролей) | `apps/mobile/src/features/organization/OrgStaffScreen.tsx` | Да | Да | Да | `Tested` |
-| Каталог и конструктор курсов/профпроб, публикация и привязка специальностей (`O08` + sheet, `O09–O15` + sheet) | `53:31592`, `53:31824`, `53:31896`, `53:32089`, `53:32216`, `53:32352`, `53:32619`, `53:32764`, `53:32886`, `53:33108` | `METHODIST`, `ORG_ADMIN` | `apps/mobile/src/features/organization/OrgCoursesScreen.tsx` | Да | Да | Да | `Tested` |
+| Каталог и rich-конструктор курсов/профпроб (уроки с фото, пресетами ГУАП, вложениями и Markdown-сниппетами), задания и публикация (`O08–O15`) | `53:31592..53:33108` | `METHODIST`, `ORG_ADMIN` | `apps/mobile/src/features/organization/OrgCoursesScreen.tsx` | Да | Да | Да | `Tested` |
 | Очередь работ студентов на ручную проверку с фильтрами (`O16` + sheet) | `53:33175`, `53:33428` | `TEACHER_REVIEWER`, `ORG_ADMIN` | `apps/mobile/src/features/organization/OrgReviewsScreen.tsx` | Да | Да | Да | `Tested` |
 | Проверка работы по рубрике, принятие, возврат на доработку и комментарии (`O17`, `O18`, `O19`, `O20`) | `53:33504`, `53:33776`, `53:33874`, `53:33976` | `TEACHER_REVIEWER`, `ORG_ADMIN` | `apps/mobile/src/features/organization/OrgReviewDetailScreen.tsx` | Да | Да | Да | `Tested` |
 | Учебные группы куратора, прогресс студентов и инвайт-коды групп (`O21`, `O22` + sheet, `O23`, `O24`) | `53:34078`, `53:34339`, `53:34574`, `53:34646`, `53:34767` | `CURATOR`, `ORG_ADMIN` | `apps/mobile/src/features/organization/OrgGroupsStudentsScreen.tsx` | Да | Да | Да | `Tested` |
-| Приёмная кампания, реестр заявок, решения о зачислении и справочник проходных баллов (`O25`, `O26` + sheet, `O27`, `O28`, `O29` + sheet, `O30`) | `53:35025`, `53:35273`, `53:35511`, `53:35587`, `53:35718`, `53:35809`, `53:36050`, `53:36122` | `ADMISSIONS_CAREER`, `ORG_ADMIN` | `apps/mobile/src/features/organization/OrgAdmissionsScreen.tsx` | Да | Да | Да | `Tested` |
+| Приёмная кампания, реестр заявок, квоты СПО (бюджет/платно) и справочник проходных баллов аттестата (`O25–O30`) | `53:35025..53:36122` | `ADMISSIONS_CAREER`, `ORG_ADMIN` | `apps/mobile/src/features/organization/OrgAdmissionsScreen.tsx` | Да | Да | Да | `Tested` |
+| Аналитика организации и приёмной кампании Колледжа ГУАП | — | `ORG_ADMIN`, `ADMISSIONS_CAREER` | `apps/mobile/src/features/organization/OrgAnalyticsScreen.tsx` | Да | Да | Да | `Tested` |
 
 ---
 
@@ -146,5 +145,5 @@
 | --- | --- | --- |
 | **Web / PWA (`Group A`)** | `53:28496` (`SE\|pwaInstallGuide`) | Инструкция установки PWA из браузера — `Mapped to Web` (`apps/web`) |
 | **Desktop State Screens (`Group E`, 8 узлов)** | `53:16762`, `53:16882`, `53:16996`, `53:17106`, `53:17220`, `53:17334`, `53:17442`, `53:17576` | Десктопные пары состояний — `Mapped to Web` (мобильные пары покрыты `StatePanel.tsx`) |
-| **Public Website Pages (`04 — Public`, 4 моб. фрейма)** | `53:7131`, `53:7196`, `53:10505`, `53:10605` | Страницы публичного портала; в Mobile deep link санитизация работает в `linking.ts`, а согласия 152-ФЗ встроены в экраны ролей |
+| **Public Website Pages (`04 — Public`, 4 моб. фрейма)** | `53:7131`, `53:7196`, `53:10505`, `53:10605` | Страницы публичного портала; в Mobile deep link санитизация работает в `linking.ts`, а согласия на обработку данных встроены в экраны ролей |
 | **Design System & State Coverage (`Group B` + `Group E`, 20 узлов)** | `46:73`, `53:43410` + 18 досок `State coverage / *` (`53:39540..53:43195`) | `DS Reference` (`Analyzed`) — реализованы в `@career-nav/design-tokens` и `apps/mobile/src/components/ui/*` |

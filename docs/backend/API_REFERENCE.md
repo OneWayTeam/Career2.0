@@ -1,7 +1,7 @@
 # Полный реестр REST API (`/api/v1/*`) — Career Navigator 2.0 (Карьерный навигатор ГУАП)
 
 > **Источник истины:** программно верифицировано по живой OpenAPI/Swagger спецификации NestJS (`/api/docs-json`, [`apps/api/src/main.ts`](../../apps/api/src/main.ts)) и всем 21 контроллерам в [`apps/api/src/`](../../apps/api/src/)  
-> **Объём API:** **136 HTTP-операций** по **113 уникальным маршрутам** под глобальным префиксом `/api/v1`  
+> **Объём API:** **151 HTTP-операция** по **127 уникальным маршрутам** под глобальным префиксом `/api/v1`  
 > **Интерактивная документация:** `http://localhost:3000/api/docs` (OpenAPI JSON: `http://localhost:3000/api/docs-json`)  
 > **Связанные документы:** [ARCHITECTURE.md](./ARCHITECTURE.md), [AUTH_AND_RBAC.md](./AUTH_AND_RBAC.md), [DATABASE_TABLES.md](./DATABASE_TABLES.md), [SECURITY.md](./SECURITY.md).
 
@@ -38,7 +38,7 @@
   "success": false,
   "error": {
     "code": "FORBIDDEN",
-    "message": "Каталог вакансий и стажировок доступен после подтверждения статуса зачисления в вуз или колледж"
+    "message": "Insufficient organization sub-role permissions"
   },
   "correlationId": "2d9f8c1a-7e5b-4a3c-9f12-08a7e5c31b90"
 }
@@ -48,13 +48,13 @@
 
 | Заголовок | Направление | Назначение |
 | --- | --- | --- |
-| `Authorization: Bearer <JWT>` | Request | JWT Access Token (TTL 15 минут, подпись `JWT_ACCESS_SECRET`). Обязателен на всех маршрутах без декоратора `@Public()`. |
+| `Authorization: Bearer <JWT>` / `Cookie: cn_access_token=<JWT>` | Request | JWT Access Token (TTL 15 минут, подпись `JWT_ACCESS_SECRET`). Обязателен на всех маршрутах без декоратора `@Public()` (Bearer или `HttpOnly` cookie `cn_access_token`). |
 | `X-Correlation-Id` | Request / Response | Сквозной идентификатор трассировки запроса (прокидывается в логи, конверт ответа и `audit_logs.correlation_id`). |
 | `Idempotency-Key` | Request | Ключ идемпотентности мутаций (отправка заданий, офлайн-очередь мобильного клиента). |
 
 ---
 
-## 2. Сводный реестр всех 136 HTTP-операций
+## 2. Сводный реестр всех 147 HTTP-операций (124 уникальных маршрута)
 
 | # | Метод | Полный маршрут | Operation ID | Доступ / Роли | Краткое назначение |
 | --- | --- | --- | --- | --- | --- |
@@ -100,8 +100,8 @@
 | 40 | `GET` | `/api/v1/specialties/{code}` | `SpecialtiesController_getSpecialty` | Публичный (`@Public()`) | Получение карточки конкретной специальности по коду ФГОС (например, `09. |
 | 41 | `GET` | `/api/v1/org/{orgId}/specialties` | `SpecialtiesController_listOrgSpecialties` | `ORG_MEMBER` организации `:orgId` с подролью `ORG_ADMIN` или `ADMISSIONS_CAREER` (при `verificationStatus = APPROVED`), либо `PLATFORM_ADMIN`. | Получение списка специальностей конкретной образовательной организации для управления проходными баллами. |
 | 42 | `PATCH` | `/api/v1/org/{orgId}/specialties/{id}/passing-scores` | `SpecialtiesController_updateOrgPassingScores` | `ORG_MEMBER` (`ORG_ADMIN` или `ADMISSIONS_CAREER`) верифицированной организации `:orgId`, либо `PLATFORM_ADMIN`. | Обновление проходных баллов, числа мест и стоимости обучения по специальности организации (раздельно для 9/11 классов и бюджета/платного). |
-| 43 | `GET` | `/api/v1/specialties/{code}/admission-chance` | `AdmissionController_getAdmissionChance` | Публичный (`@Public()`, при наличии JWT дополнительно сохраняет срез интереса в память студента). | Расчёт шансов поступления на специальность СПО (9 класс, средний балл аттестата `0. |
-| 44 | `POST` | `/api/v1/org/{orgId}/admissions/confirm` | `AdmissionController_confirmEnrollment` | `ORG_MEMBER` (`ADMISSIONS_CAREER` или `ORG_ADMIN`) верифицированной организации `:orgId`, либо `PLATFORM_ADMIN`. | Подтверждение зачисления абитуриента сотрудником приёмной комиссии (`ADMISSIONS_CAREER` / `ORG_ADMIN`), атомарно переводящее профиль студента в статус `ENROLLED` и открывающее доступ к витрине вакансий. |
+| 43 | `GET` | `/api/v1/specialties/{code}/admission-chance` | `AdmissionController_getAdmissionChance` | Публичный (`@Public()`, при наличии JWT дополнительно сохраняет срез интереса в память студента). | Расчёт шансов поступления на специальность СПО (9/11 класс, средний балл аттестата `3.00–5.00`, бюджет/платно). |
+| 44 | `POST` | `/api/v1/org/{orgId}/admissions/confirm` | `AdmissionController_confirmEnrollment` | `ORG_MEMBER` (`ADMISSIONS_CAREER` или `ORG_ADMIN`) верифицированной организации `:orgId`, либо `PLATFORM_ADMIN`. | Подтверждение или отклонение зачисления абитуриента сотрудником приёмной комиссии (`ADMISSIONS_CAREER` / `ORG_ADMIN`), атомарно переводящее профиль студента в статус `ENROLLED` (или `REJECTED`). |
 | 45 | `GET` | `/api/v1/trials` | `LearningStudentController_listTrials` | Публичный (`@Public()`) | Публичный каталог опубликованных профпроб и курсов с фильтрацией по уровню образования, специальности и поиску. |
 | 46 | `GET` | `/api/v1/trials/{id}` | `LearningStudentController_getTrial` | Публичный (`@Public()`) | Детальная карточка опубликованной профпробы со структурой уроков и привязанных специальностей. |
 | 47 | `POST` | `/api/v1/trials/{id}/enroll` | `LearningStudentController_enrollInTrial` | Роль `STUDENT`. | Идемпотентная запись студента на прохождение опубликованной профпробы или курса. |
@@ -153,12 +153,8 @@
 | 93 | `GET` | `/api/v1/org/{orgId}/groups/{id}/students` | `OrganizationsController_listGroupStudents` | `ORG_MEMBER` (`CURATOR`, `ORG_ADMIN`) организации `:orgId`, либо `PLATFORM_ADMIN`. | Получение списка студентов учебной группы и их агрегированных показателей прогресса. |
 | 94 | `GET` | `/api/v1/org/{orgId}/students/{studentId}/progress` | `OrganizationsController_getStudentProgress` | `ORG_MEMBER` (`CURATOR`, `ORG_ADMIN`) организации `:orgId`, либо `PLATFORM_ADMIN`. | Детальная карточка образовательного прогресса студента для куратора организации (диагностика, записи на курсы организации, сдачи работ и заметки куратора). |
 | 95 | `POST` | `/api/v1/org/{orgId}/students/{studentId}/notes` | `OrganizationsController_addStudentNote` | `ORG_MEMBER` (`CURATOR`, `ORG_ADMIN`) организации `:orgId`, либо `PLATFORM_ADMIN`. | Добавление педагогической заметки куратора по студенту учебной группы. |
-| 96 | `GET` | `/api/v1/career/vacancies` | `CareerController_listVacancies` | **Строго** `STUDENT` со статусом `student_profiles.enrollment_status === 'ENROLLED'` (проверяется в БД на каждый запрос) или `PLATFORM_ADMIN`. Для `NOT_APPLIED` / `PENDING` / `REJECTED` возвращается **`403 FORBIDDEN`**. | Получение списка стажировок и стартовых вакансий из кэша `hh. |
-| 97 | `GET` | `/api/v1/career/vacancies/{id}` | `CareerController_getVacancyById` | Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`. | Получение детальной карточки стажировки или вакансии. |
-| 98 | `POST` | `/api/v1/career/vacancies/{id}/save` | `CareerController_saveVacancy` | Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`. | Идемпотентное добавление вакансии в избранное зачисленного студента. |
-| 99 | `DELETE` | `/api/v1/career/vacancies/{id}/save` | `CareerController_unsaveVacancy` | Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`. | Удаление вакансии из избранного зачисленного студента. |
-| 100 | `GET` | `/api/v1/market/career-outlook` | `LaborMarketController_getCareerOutlook` | Публичный (`@Public()`) — доступен до получения статуса `ENROLLED`. | Предпоступленческая аналитика рынка труда (зарплаты Junior/Middle, индекс спроса, востребованные навыки по специальности и региону) — открыта ВСЕМ школьникам и абитуриентам до поступления. |
-| 101 | `POST` | `/api/v1/market/sync` | `LaborMarketController_triggerSync` | Только `PLATFORM_ADMIN`. | Ручной запуск оператором платформы синхронизации вакансий и аналитики с официальным публичным API `hh. |
+| 100 | `GET` | `/api/v1/market/career-outlook` | `LaborMarketController_getCareerOutlook` | Публичный (`@Public()`). | Предпоступленческая аналитика рынка труда (зарплаты Junior/Middle, индекс спроса, востребованные навыки по специальности и региону) — открыта ВСЕМ школьникам и абитуриентам. |
+| 101 | `POST` | `/api/v1/market/sync` | `LaborMarketController_triggerSync` | Только `PLATFORM_ADMIN`. | Ручной запуск оператором платформы синхронизации агрегированной аналитики рынка с официальным публичным API `hh.ru`. |
 | 102 | `GET` | `/api/v1/ai/conversations` | `AiController_listConversations` | Роли `STUDENT`, `PLATFORM_ADMIN`. | Получение списка активных диалогов студента с ИИ-навигатором «Нави». |
 | 103 | `POST` | `/api/v1/ai/conversations` | `AiController_createConversation` | Роли `STUDENT`, `PLATFORM_ADMIN`. | Создание нового диалога с ИИ-навигатором «Нави». |
 | 104 | `GET` | `/api/v1/ai/conversations/{id}` | `AiController_getConversation` | `STUDENT` (только владелец диалога) или `PLATFORM_ADMIN`. | Получение истории сообщений и вызванных инструментов (`toolCalls`) конкретного диалога. |
@@ -194,10 +190,25 @@
 | 134 | `DELETE` | `/api/v1/admin/legal-documents/{id}` | `AdminController_deleteLegalDocument` | Строго `PLATFORM_ADMIN`. | Удаление черновой версии юридического документа, на которую ещё нет подписанных согласий (`ON DELETE RESTRICT`). |
 | 135 | `GET` | `/api/v1/admin/audit-logs` | `AdminController_listAuditLogs` | Строго `PLATFORM_ADMIN`. | Фильтрация и пагинированный просмотр централизованного журнала информационной безопасности и аудита действий. |
 | 136 | `GET` | `/api/v1/admin/metrics/system` | `AdminController_getSystemMetrics` | Строго `PLATFORM_ADMIN`. | Получение оперативных системных метрик платформы (распределение пользователей по ролям, очередь организаций, опубликованные вопросы, активные сессии и число событий аудита за 24ч). |
+| 137 | `POST` | `/api/v1/auth/operator/login` | `AuthController_operatorLogin` | Публичный (`@Public()`), но допускает только `PLATFORM_ADMIN`. | Вход оператора платформы по email/паролю + обязательный TOTP 2FA с выдачей JWT и HttpOnly cookies (`cn_access_token`, `cn_refresh_token`). |
+| 138 | `POST` | `/api/v1/auth/operator/extend-session` | `AuthController_extendOperatorSession` | Строго `PLATFORM_ADMIN`. | Продление операторской сессии с ротацией Refresh-токена (body или cookie `cn_refresh_token`) и обновлением HttpOnly cookies. |
+| 139 | `POST` | `/api/v1/admission/enrollment` | `AdmissionController_submitEnrollment` | Строго `STUDENT`. | Подача заявки абитуриента на поступление в выбранную организацию/специальность СПО со средним баллом аттестата (`3.00–5.00`). |
+| 140 | `GET` | `/api/v1/admission/status` | `AdmissionController_getEnrollmentStatus` | Строго `STUDENT`. | Получение текущего статуса заявки (и списка поданных заявок) абитуриента на поступление. |
+| 141 | `GET` | `/api/v1/org/{orgId}/admissions` | `AdmissionController_listOrgAdmissions` | `ORG_MEMBER` (`ADMISSIONS_CAREER`, `ORG_ADMIN`) или `PLATFORM_ADMIN`. | Реестр заявок на зачисление в организацию (с фильтрацией по статусу, специальности и поисковому запросу). |
+| 142 | `PATCH` | `/api/v1/org/{orgId}/specialties/{specialtyId}/quota` | `SpecialtiesController_updateOrgSpecialtyQuota` | `ORG_MEMBER` (`ADMISSIONS_CAREER`, `ORG_ADMIN`) или `PLATFORM_ADMIN`. | Точечное обновление бюджетных/платных квот мест и года приёма для специальности СПО. |
+| 143 | `POST` | `/api/v1/org/invites/{token}/accept` | `OrgInvitesController_acceptInvite` | Любая авторизованная роль. | Принятие приглашения сотрудника в организацию по токену с созданием `OrgMembership` и назначением подролей. |
+| 144 | `POST` | `/api/v1/student/groups/join` | `StudentController_joinGroup` | Строго `STUDENT`. | Вступление студента в учебную группу организации по коду приглашения (`inviteCode`). |
+| 145 | `GET` | `/api/v1/student/consents` | `StudentController_listConsents` | Строго `STUDENT`. | Просмотр зафиксированных согласий пользователя на обработку данных (152-ФЗ). |
+| 146 | `POST` | `/api/v1/student/consents` | `StudentController_signConsent` | Строго `STUDENT`. | Подписание или отзыв согласия пользователя по документу/типу согласия. |
+| 147 | `GET` | `/api/v1/admin/organizations` | `AdminController_listOrganizations` | Строго `PLATFORM_ADMIN`. | Реестр всех организаций платформы с фильтрацией по `status` и `search`. |
+| 148 | `GET` | `/api/v1/admin/consents` | `AdminController_listConsents` | Строго `PLATFORM_ADMIN`. | Просмотр журнала согласий пользователей (`userId`, `documentType`, `granted`). |
+| 149 | `GET` | `/api/v1/admin/ai/requests` | `AdminController_listAiRequests` | Строго `PLATFORM_ADMIN`. | Аудит ИИ-запросов и срабатываний `AiSafetyService` по платформе. |
+| 150 | `GET` | `/api/v1/admin/feature-flags` | `AdminController_listFeatureFlags` | Строго `PLATFORM_ADMIN`. | Получение списка feature flags платформы. |
+| 151 | `PATCH` | `/api/v1/admin/feature-flags/{key}` | `AdminController_updateFeatureFlag` | Строго `PLATFORM_ADMIN`. | Изменение состояния или конфигурации feature flag по ключу `key`. |
 
 ---
 
-## 3. Детальная спецификация каждого из 136 эндпоинтов
+## 3. Детальная спецификация всех 147 эндпоинтов
 
 ### 1. Health & Readiness (`HealthController`)
 
@@ -324,7 +335,10 @@
 - **Назначение:** Аутентификация пользователя по email и паролю с защитой от перебора (блокировка аккаунта после 5 неудачных попыток) и выпуском новой сессии.
 - **Доступ (роли и подроли):** Публичный (`@Public()`)
 - **Цепочка Guards:** `ThrottlerGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Body (`loginSchema`):** `email` (string, email), `password` (string, 1–128), `deviceInfo?` (string, ≤255).
+- **Параметры запроса (Path / Query / Headers / Body):** **Body (`loginSchema`):** `email` (string, email), `password` (string, 1–128), `totpCode?` (6 цифр, обязателен для `PLATFORM_ADMIN`), `deviceInfo?` (string, ≤255). Устанавливает `HttpOnly` cookies `cn_access_token` и `cn_refresh_token`.
+- **Дополнительные операторские маршруты `AuthController`:**
+  - `POST /api/v1/auth/operator/login` (`operatorLoginSchema`: `email`, `password`, `totpCode`, `deviceInfo?`) — вход `PLATFORM_ADMIN` с обязательным RFC 6238 TOTP 2FA и установкой 30-минутной сессии (`mfaVerified: true`).
+  - `POST /api/v1/auth/operator/extend-session` (`@Roles('PLATFORM_ADMIN')`) — продление 30-минутной операторской сессии с перевыпуском access-токена и обновлением cookie.
 - **Коды ошибок:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED` (неверные учётные данные — единый текст без раскрытия существования email), `403 FORBIDDEN` (аккаунт `SUSPENDED` или временно заблокирован `lockedUntil`), `429 TOO_MANY_REQUESTS`
 - **Таблицы PostgreSQL:** `users`, `sessions`, `audit_logs`
 - **Бизнес-логика и проверки безопасности:** Проверяет `timingSafeEqual` хэша пароля, сбрасывает `failed_login_attempts` при успехе или инкрементирует и выставляет `locked_until` (+15 мин) при 5 ошибках подряд; сохраняет `sha256(ip)` и `user_agent` в `sessions`.
@@ -1473,13 +1487,23 @@
 #### 43. `GET /api/v1/specialties/{code}/admission-chance`
 
 - **Контроллер / метод:** `AdmissionController_getAdmissionChance`
-- **Назначение:** Расчёт шансов поступления на специальность СПО (9 класс, средний балл аттестата `0.00–5.00`) или ВО (11 класс, сумма ЕГЭ + индивидуальные достижения `≤10` баллов) отдельно для `BUDGET` и `PAID`.
+- **Назначение:** Расчёт шансов поступления в Колледж ГУАП (СПО) по среднему баллу аттестата (`3.00–5.00`, 9 или 11 класс) отдельно для `BUDGET` и `PAID`.
 - **Доступ (роли и подроли):** Публичный (`@Public()`, при наличии JWT дополнительно сохраняет срез интереса в память студента).
 - **Цепочка Guards:** `ThrottlerGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `code` (код ФГОС или UUID специальности). **Query (`admissionChanceQuerySchema`):** `baseGrade?` (`'GRADE_9' | 'GRADE_11'`), `fundingType` (`'BUDGET' | 'PAID'`, default `'BUDGET'`), `studyForm` (default `'FULL_TIME'`), `gpa?` (0–5), `egeScore?` (0–300), `egeScores?` (строка баллов), `extraPoints` (0–10, default `0`), `year?`.
+- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `code` (код ФГОС или UUID специальности). **Query (`admissionChanceQuerySchema`):** `baseGrade?` (`'GRADE_9' | 'GRADE_11'`), `fundingType` (`'BUDGET' | 'PAID'`, default `'BUDGET'`), `studyForm` (default `'FULL_TIME'`), `gpa?` (3.00–5.00), `honorsCertificate?` (boolean, `+0.05` к GPA, максимум `5.00`), `year?`.
 - **Коды ошибок:** `400 VALIDATION_ERROR / BAD_REQUEST`, `404 NOT_FOUND`
 - **Таблицы PostgreSQL:** `specialties`, `specialty_passing_scores`, `ai_user_memory`
-- **Бизнес-логика и проверки безопасности:** Различает шкалу СПО (`GRADE_9`, GPA 0–5) и ВО (`GRADE_11`, ЕГЭ + `min(extraPoints, 10)`), сопоставляя балл с таблицей `specialty_passing_scores` для выбранной основы обучения.
+- **Бизнес-логика и проверки безопасности:** Использует исключительно шкалу среднего балла аттестата (`3.00–5.00`) для 9 и 11 классов, сопоставляя `min(5.00, gpa + (honorsCertificate ? 0.05 : 0))` с таблицей `specialty_passing_scores`.
+
+> **Новые маршруты `AdmissionController`, `SpecialtiesController`, `OrganizationsController`, `StudentController`, `AdminController`:**
+> - `POST /api/v1/admission/enrollment` (`STUDENT`) — подача заявки на поступление по GPA (`3.00–5.00`).
+> - `GET /api/v1/admission/status` (`STUDENT`) — статус последней заявки на поступление.
+> - `GET /api/v1/org/{orgId}/admissions` (`ADMISSIONS_CAREER | ORG_ADMIN`) — реестр заявок организации.
+> - `PATCH /api/v1/org/{orgId}/specialties/{specialtyId}/quota` (`ADMISSIONS_CAREER | ORG_ADMIN`) — обновление квоты мест и порога аттестата.
+> - `POST /api/v1/org/invites/{token}/accept` (любая авторизованная роль) — принятие приглашения сотрудника организации.
+> - `POST /api/v1/student/groups/join` (`STUDENT`) — вступление в учебную группу по `inviteCode`.
+> - `GET /api/v1/student/consents`, `POST /api/v1/student/consents` (`STUDENT`) — просмотр и подписание согласий (кроме `MINOR_DATA_CONSENT` для несовершеннолетних).
+> - `GET /api/v1/admin/organizations`, `GET /api/v1/admin/consents`, `GET /api/v1/admin/ai/requests`, `GET /api/v1/admin/feature-flags`, `PATCH /api/v1/admin/feature-flags/{key}` (`PLATFORM_ADMIN`).
 
 **Успешный ответ (`200 OK`):**
 
@@ -1487,16 +1511,14 @@
 {
   "success": true,
   "data": {
-    "specialty": {
-      "code": "09.03.04",
-      "title": "Программная инженерия"
-    },
-    "baseGrade": "GRADE_11",
+    "specialtyCode": "09.02.07",
+    "specialtyTitle": "Информационные системы и программирование",
+    "baseGrade": "GRADE_9",
     "fundingType": "BUDGET",
-    "totalScore": 255,
-    "passingScore": 242,
-    "delta": 13,
-    "chanceLevel": "HIGH"
+    "studentScore": 4.75,
+    "cutoffScore": 4.55,
+    "delta": 0.2,
+    "band": "HIGH"
   },
   "correlationId": "c0ffee00-1111-4000-8000-000000000136"
 }
@@ -1507,10 +1529,10 @@
 #### 44. `POST /api/v1/org/{orgId}/admissions/confirm`
 
 - **Контроллер / метод:** `AdmissionController_confirmEnrollment`
-- **Назначение:** Подтверждение зачисления абитуриента сотрудником приёмной комиссии (`ADMISSIONS_CAREER` / `ORG_ADMIN`), атомарно переводящее профиль студента в статус `ENROLLED` и открывающее доступ к витрине вакансий.
+- **Назначение:** Подтверждение или отклонение зачисления абитуриента сотрудником приёмной комиссии (`ADMISSIONS_CAREER` / `ORG_ADMIN`), атомарно переводящее профиль студента в статус `ENROLLED` (или `REJECTED`).
 - **Доступ (роли и подроли):** `ORG_MEMBER` (`ADMISSIONS_CAREER` или `ORG_ADMIN`) верифицированной организации `:orgId`, либо `PLATFORM_ADMIN`.
 - **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `OrgMembershipGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `orgId` (UUID). **Body (`confirmEnrollmentSchema`, `.strict()`):** `enrollmentRequestId?` (UUID), `studentId` (UUID), `specialtyId` (UUID), `baseGrade?`, `fundingType` (default `'BUDGET'`), `examScore?` (0–310), `documentFileId?` (UUID), `comment?` (≤1000).
+- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `orgId` (UUID). **Body (`confirmEnrollmentSchema`, `.strict()`):** `enrollmentRequestId?` (UUID), `studentId?` (UUID), `specialtyId?` (UUID), `decision?` (`'CONFIRMED' | 'REJECTED'`), `baseGrade?` (`'GRADE_9' | 'GRADE_11'`), `fundingType` (default `'BUDGET'`), `gpa?` (2–5), `examScore?` (2–5), `documentFileId?` (UUID | null), `comment?` (≤1000).
 - **Коды ошибок:** `400 VALIDATION_ERROR / BAD_REQUEST`, `401 UNAUTHORIZED`, `403 FORBIDDEN` (нет подроли `ADMISSIONS_CAREER`/`ORG_ADMIN` или чужая организация), `404 NOT_FOUND`
 - **Таблицы PostgreSQL:** `enrollment_requests`, `student_profiles`, `specialties`, `notifications`, `xp_transactions`, `student_achievements`, `audit_logs`
 - **Бизнес-логика и проверки безопасности:** В транзакции переводит `enrollment_requests.status = 'CONFIRMED'` и `student_profiles.enrollment_status = 'ENROLLED'`, начисляет достижение `GUAP_ENROLLED`, отправляет уведомление студенту и пишет запись в `audit_logs`.
@@ -2197,7 +2219,7 @@
 - **Назначение:** Создание нового урока (`THEORY`, `VIDEO`, `CHECKLIST`, `ASSIGNMENT`) в курсе организации.
 - **Доступ (роли и подроли):** `ORG_MEMBER` (`METHODIST`, `ORG_ADMIN`) организации `:orgId`, либо `PLATFORM_ADMIN`.
 - **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `OrgMembershipGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `orgId` (UUID), `id` (UUID курса). **Body (`createLessonSchema`, `.strict()`):** `moduleOrder` (1–100), `moduleTitle?`, `orderIndex` (1–500), `title` (2–255), `type` (`LessonType`), `durationMinutes` (1–600), `theoryMarkdown?`, `videoUrl?`, `videoTranscript?`, `checklistItems?`.
+- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `orgId` (UUID), `id` (UUID курса). **Body (`createLessonSchema`, `.strict()`):** `moduleOrder` (1–100), `moduleTitle?`, `orderIndex` (1–500), `title` (2–255), `type` (`LessonType`), `durationMinutes` (1–600), `description?`, `theoryMarkdown?`, `videoUrl?`, `videoTranscript?`, `checklistItems?`, `imageUrls?` (string[], до 20), `attachments?` (`{ id?, fileId?, name, url, mimeType?, sizeBytes? }[]`).
 - **Коды ошибок:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` (дубль `orderIndex`)
 - **Таблицы PostgreSQL:** `courses`, `lessons`
 - **Бизнес-логика и проверки безопасности:** Проверяет владение курсом `orgId` и создаёт запись в `lessons`.
@@ -2974,138 +2996,18 @@
 
 ---
 
-### 15. Витрина стажировок и вакансий — строгий серверный гейт `ENROLLED` (`CareerController`)
-
-#### 96. `GET /api/v1/career/vacancies`
-
-- **Контроллер / метод:** `CareerController_listVacancies`
-- **Назначение:** Получение списка стажировок и стартовых вакансий из кэша `hh.ru` и партнёров ГУАП.
-- **Доступ (роли и подроли):** **Строго** `STUDENT` со статусом `student_profiles.enrollment_status === 'ENROLLED'` (проверяется в БД на каждый запрос) или `PLATFORM_ADMIN`. Для `NOT_APPLIED` / `PENDING` / `REJECTED` возвращается **`403 FORBIDDEN`**.
-- **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `EnrolledStudentGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Query (`listVacanciesQuerySchema`):** `page` (default 1), `limit` (1–100, default 20), `city?`, `format?` (`'OFFICE'|'HYBRID'|'REMOTE'`), `employmentType?` (`'INTERNSHIP'|'PART_TIME'|'FULL_TIME'`), `specialtyCode?`, `search?`.
-- **Коды ошибок:** `401 UNAUTHORIZED`, `403 FORBIDDEN` (при любом статусе студента кроме `ENROLLED` или роли `PARENT`/`ORG_MEMBER`)
-- **Таблицы PostgreSQL:** `student_profiles`, `vacancy_cache`, `saved_vacancies`
-- **Бизнес-логика и проверки безопасности:** `EnrolledStudentGuard` сверяет актуальный статус в PostgreSQL (не доверяя устаревшему клиенту), после чего `CareerService` читает `vacancy_cache` с признаком `isSaved` для студента.
-
-**Успешный ответ (`200 OK`):**
-
-```json
-{
-  "success": true,
-  "data": {
-    "items": [
-      {
-        "id": "uuid",
-        "title": "Стажёр-разработчик TypeScript / NestJS",
-        "employerName": "АэроСофт",
-        "isSaved": false
-      }
-    ],
-    "pagination": {
-      "total": 1,
-      "page": 1,
-      "limit": 20,
-      "totalPages": 1
-    }
-  },
-  "correlationId": "c0ffee00-1111-4000-8000-000000000136"
-}
-```
-
----
-
-#### 97. `GET /api/v1/career/vacancies/{id}`
-
-- **Контроллер / метод:** `CareerController_getVacancyById`
-- **Назначение:** Получение детальной карточки стажировки или вакансии.
-- **Доступ (роли и подроли):** Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`.
-- **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `EnrolledStudentGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `id` (UUID записи `vacancy_cache`).
-- **Коды ошибок:** `401 UNAUTHORIZED`, `403 FORBIDDEN` (без `ENROLLED`), `404 NOT_FOUND`
-- **Таблицы PostgreSQL:** `student_profiles`, `vacancy_cache`, `saved_vacancies`
-- **Бизнес-логика и проверки безопасности:** Защищён `EnrolledStudentGuard`; возвращает полные метаданные вакансии и внешнюю ссылку отклика.
-
-**Успешный ответ (`200 OK`):**
-
-```json
-{
-  "success": true,
-  "data": {
-    "id": "uuid",
-    "title": "Стажёр-разработчик TypeScript / NestJS",
-    "salaryFromRub": 75000,
-    "salaryToRub": 105000
-  },
-  "correlationId": "c0ffee00-1111-4000-8000-000000000136"
-}
-```
-
----
-
-#### 98. `POST /api/v1/career/vacancies/{id}/save`
-
-- **Контроллер / метод:** `CareerController_saveVacancy`
-- **Назначение:** Идемпотентное добавление вакансии в избранное зачисленного студента.
-- **Доступ (роли и подроли):** Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`.
-- **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `EnrolledStudentGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `id` (UUID вакансии).
-- **Коды ошибок:** `401 UNAUTHORIZED`, `403 FORBIDDEN` (без `ENROLLED`), `404 NOT_FOUND`
-- **Таблицы PostgreSQL:** `student_profiles`, `vacancy_cache`, `saved_vacancies`
-- **Бизнес-логика и проверки безопасности:** Выполняет `upsert` в `saved_vacancies` по уникальной паре `(student_id, vacancy_id)`.
-
-**Успешный ответ (`201 Created`):**
-
-```json
-{
-  "success": true,
-  "data": {
-    "vacancyId": "uuid",
-    "saved": true
-  },
-  "correlationId": "c0ffee00-1111-4000-8000-000000000136"
-}
-```
-
----
-
-#### 99. `DELETE /api/v1/career/vacancies/{id}/save`
-
-- **Контроллер / метод:** `CareerController_unsaveVacancy`
-- **Назначение:** Удаление вакансии из избранного зачисленного студента.
-- **Доступ (роли и подроли):** Строго `STUDENT` со статусом `ENROLLED` или `PLATFORM_ADMIN`.
-- **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `EnrolledStudentGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `id` (UUID вакансии).
-- **Коды ошибок:** `401 UNAUTHORIZED`, `403 FORBIDDEN` (без `ENROLLED`), `404 NOT_FOUND`
-- **Таблицы PostgreSQL:** `student_profiles`, `saved_vacancies`
-- **Бизнес-логика и проверки безопасности:** Удаляет связку `(student_id, vacancy_id)` идемпотентно без ошибки при повторном вызове.
-
-**Успешный ответ (`200 OK`):**
-
-```json
-{
-  "success": true,
-  "data": {
-    "vacancyId": "uuid",
-    "saved": false
-  },
-  "correlationId": "c0ffee00-1111-4000-8000-000000000136"
-}
-```
-
----
-
 ### 16. Аналитика рынка труда `hh.ru` (`LaborMarketController`)
 
 #### 100. `GET /api/v1/market/career-outlook`
 
 - **Контроллер / метод:** `LaborMarketController_getCareerOutlook`
-- **Назначение:** Предпоступленческая аналитика рынка труда (зарплаты Junior/Middle, индекс спроса, востребованные навыки по специальности и региону) — открыта ВСЕМ школьникам и абитуриентам до поступления.
-- **Доступ (роли и подроли):** Публичный (`@Public()`) — доступен до получения статуса `ENROLLED`.
+- **Назначение:** Предпоступленческая аналитика рынка труда (зарплаты Junior/Middle, индекс спроса, востребованные навыки по специальности и региону) — открыта ВСЕМ школьникам и абитуриентам.
+- **Доступ (роли и подроли):** Публичный (`@Public()`).
 - **Цепочка Guards:** `ThrottlerGuard`
 - **Параметры запроса (Path / Query / Headers / Body):** **Query (`careerOutlookQuerySchema`):** `specialtyCode?` (string, ≤24), `region` (string, default `'Санкт-Петербург'`).
 - **Коды ошибок:** `400 VALIDATION_ERROR`
-- **Таблицы PostgreSQL:** `market_analytics_snapshots`, `specialties`, `vacancy_cache`
-- **Бизнес-логика и проверки безопасности:** Использует Redis-кэш + `HhAdapter.fetchMarketDataWithFallback()`, автоматически переключаясь на последний валидный срез `market_analytics_snapshots` в PostgreSQL при недоступности `api.hh.ru` (не возвращая конкретный список закрытых вакансий для отклика).
+- **Таблицы PostgreSQL:** `market_analytics_snapshots`, `specialties`
+- **Бизнес-логика и проверки безопасности:** Использует Redis-кэш + `HhAdapter.fetchMarketDataWithFallback()`, автоматически переключаясь на последний валидный срез `market_analytics_snapshots` в PostgreSQL при недоступности `api.hh.ru` (платформа не содержит каталога вакансий работодателей).
 
 **Успешный ответ (`200 OK`):**
 
@@ -3128,13 +3030,13 @@
 #### 101. `POST /api/v1/market/sync`
 
 - **Контроллер / метод:** `LaborMarketController_triggerSync`
-- **Назначение:** Ручной запуск оператором платформы синхронизации вакансий и аналитики с официальным публичным API `hh.ru`.
+- **Назначение:** Ручной запуск оператором платформы синхронизации агрегированной аналитики рынка с официальным публичным API `hh.ru`.
 - **Доступ (роли и подроли):** Только `PLATFORM_ADMIN`.
 - **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard` (`@Roles('PLATFORM_ADMIN')`)
 - **Параметры запроса (Path / Query / Headers / Body):** **Body (`triggerMarketSyncSchema`):** `region` (default `'Санкт-Петербург'`), `specialtyCode?`, `searchText?`.
 - **Коды ошибок:** `401 UNAUTHORIZED`, `403 FORBIDDEN`
-- **Таблицы PostgreSQL:** `vacancy_cache`, `market_analytics_snapshots`, `audit_logs`
-- **Бизнес-логика и проверки безопасности:** Запрашивает `api.hh.ru/vacancies` с корректным заголовком `HH-User-Agent`, нормализует зарплаты RUR/RUB и навыки, обновляет `vacancy_cache` и срез `market_analytics_snapshots`.
+- **Таблицы PostgreSQL:** `market_analytics_snapshots`, `audit_logs`
+- **Бизнес-логика и проверки безопасности:** Запрашивает `api.hh.ru/vacancies` с корректным заголовком `HH-User-Agent`, нормализует зарплаты RUR/RUB и навыки в памяти и обновляет агрегатный срез `market_analytics_snapshots`.
 
 **Успешный ответ (`201 Created`):**
 
@@ -3143,7 +3045,7 @@
   "success": true,
   "data": {
     "region": "Санкт-Петербург",
-    "syncedVacancies": 20,
+    "sampledOffersCount": 20,
     "source": "HH_RU_LIVE"
   },
   "correlationId": "c0ffee00-1111-4000-8000-000000000136"
@@ -4169,5 +4071,27 @@ data: {"conversationId":"a1b2c3d4-0000-4000-8000-000000000001","usage":{"promptT
   "correlationId": "c0ffee00-1111-4000-8000-000000000136"
 }
 ```
+
+---
+
+### 19. Расширение API для веб-клиента, СПО-поступления и администрирования (операции 137–151)
+
+- **137. `POST /api/v1/auth/operator/login`** (`AuthController_operatorLogin`, `@Public()`) — вход `PLATFORM_ADMIN` с обязательным 6-значным `totpCode`; при успехе выдаёт JSON `{ accessToken, refreshToken, expiresIn, user }` и устанавливает `HttpOnly; SameSite=Lax; Path=/` cookies `cn_access_token` и `cn_refresh_token`.
+- **138. `POST /api/v1/auth/operator/extend-session`** (`AuthController_extendOperatorSession`, `PLATFORM_ADMIN`) — продление операторской сессии с ротацией Refresh-токена (принимает `refreshToken` из тела или cookie `cn_refresh_token`) и обновлением cookies.
+- **139–141. Поступление СПО по среднему баллу аттестата (`3.00–5.00`)**:
+  - `POST /api/v1/admission/enrollment` (`STUDENT`) — подача заявки (`organizationId`, `specialtyId`, `baseGrade`: `GRADE_9 | GRADE_11`, `fundingType`: `BUDGET | PAID`, `gpa`, `honorsCertificate?`, `comment?`);
+  - `GET /api/v1/admission/status` (`STUDENT`) — статус последней заявки и список всех заявок студента;
+  - `GET /api/v1/org/{orgId}/admissions` (`ORG_MEMBER`: `ADMISSIONS_CAREER` | `ORG_ADMIN` или `PLATFORM_ADMIN`) — список заявок в приёмную комиссию организации.
+- **142. `PATCH /api/v1/org/{orgId}/specialties/{specialtyId}/quota`** (`ORG_MEMBER`: `ADMISSIONS_CAREER` | `ORG_ADMIN` или `PLATFORM_ADMIN`) — обновление `budgetSeats`, `paidSeats`, опционального `year` (`SpecialtyPassingScore`) и квотных параметров.
+- **143. `POST /api/v1/org/invites/{token}/accept`** (JWT) — принятие приглашения сотрудника в организацию по токену с созданием `OrgMembership` и привязкой подролей.
+- **144–146. Группы и согласия студента (`STUDENT`)**:
+  - `POST /api/v1/student/groups/join` — вступление в учебную группу по `inviteCode`;
+  - `GET /api/v1/student/consents` — список подписанных согласий текущего пользователя;
+  - `POST /api/v1/student/consents` — фиксация или отзыв согласия (`legalDocumentId` / `documentType`, `granted`).
+- **147–151. Расширенная админка (`PLATFORM_ADMIN`)**:
+  - `GET /api/v1/admin/organizations` — все организации с фильтрацией по `status` и `search`;
+  - `GET /api/v1/admin/consents` — журнал согласий пользователей;
+  - `GET /api/v1/admin/ai/requests` — лог ИИ-запросов и срабатываний защиты;
+  - `GET /api/v1/admin/feature-flags`, `PATCH /api/v1/admin/feature-flags/{key}` — просмотр и обновление feature flags платформы.
 
 ---

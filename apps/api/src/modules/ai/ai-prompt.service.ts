@@ -52,7 +52,7 @@ const DEFAULT_PROMPTS: Record<
     purpose: 'NAVI_CHAT',
     systemPrompt:
       'При рекомендации специальностей и профпроб опирайся на реальные данные из инструментов explain_specialty, recommend_trials, check_admission_chances и get_salary_outlook. ' +
-      'Всегда различай траекторию после 9 класса (СПО, средний балл аттестата 0–5) и после 11 класса (ВО, баллы ЕГЭ 0–310), а также бюджет и платную основу.',
+      'Всегда учитывай поступление в Колледж ГУАП (СПО) по среднему баллу аттестата (3.00–5.00) на базе 9 и 11 класса, а также бюджет и платную основу.',
     modelConfig: { temperature: 0.35, maxTokens: 1024 },
   },
   diagnostic_explanation: {

@@ -11,11 +11,12 @@ import {
   calculateCollegeGpa,
   calculateEarnedRoadmapXp,
   calculateRoadmapProgress,
-  canAccessVacancies,
+  canAccessRoute,
   evaluateAdaptiveStep,
   generateAccessCode,
   getNextActiveRoadmapStep,
   getRolePermissions,
+  getVisibleWebNav,
   hasPermission,
   isMinorAtDate,
   isValidAccessCode,
@@ -24,25 +25,28 @@ import {
 } from '../index';
 
 const MOCK_SPECIALTY: Specialty = {
-  id: 'spec_09_03_01',
-  code: '09.03.01',
-  title: 'Информатика и вычислительная техника',
-  level: 'VO_BACHELOR',
+  id: 'spec_09_02_07',
+  code: '09.02.07',
+  title: 'Информационные системы и программирование',
+  level: 'SPO',
   organizationId: 'org_guap',
-  organizationName: 'ГУАП',
-  instituteName: 'Институт информационных технологий и программирования',
+  organizationName: 'Колледж ГУАП',
+  instituteName: 'Факультет СПО — Колледж ГУАП',
   durationYears: 4,
-  budgetPlaces: 120,
-  cutoffScoreLastYear: 245,
-  requiredExams: ['Математика', 'Информатика', 'Русский язык'],
+  budgetPlaces: 75,
+  cutoffScoreLastYear: 4.68,
+  cutoffPaidGpa: 3.85,
+  admissionScale: 'COLLEGE_GPA',
+  baseGrades: [9, 11],
+  requiredExams: ['Конкурс аттестатов'],
   keySkills: ['Алгоритмы', 'Системное мышление', 'Сетевые технологии'],
-  averageJuniorSalaryRub: 110000,
+  averageJuniorSalaryRub: 85000,
 };
 
 describe('RBAC permission matrix', () => {
   it('enforces least privilege across base roles', () => {
     expect(hasPermission('GUEST', undefined, 'catalog:read')).toBe(true);
-    expect(hasPermission('GUEST', undefined, 'vacancies:read')).toBe(false);
+    expect(hasPermission('GUEST', undefined, 'ai_navigator:use')).toBe(false);
     expect(hasPermission('STUDENT', undefined, 'ai_navigator:use')).toBe(true);
     expect(hasPermission('STUDENT', undefined, 'admin:verify_organizations')).toBe(false);
     expect(hasPermission('PARENT', undefined, 'parent:manage_consents')).toBe(true);
@@ -69,57 +73,74 @@ describe('RBAC permission matrix', () => {
     expect(getRolePermissions('ORGANIZATION', undefined)).toEqual(['catalog:read']);
   });
 
-  it('checks vacancy enrollment gate and minor age gate (152-FZ)', () => {
-    expect(canAccessVacancies('CONFIRMED')).toBe(true);
-    expect(canAccessVacancies('PENDING')).toBe(false);
-    expect(canAccessVacancies('NOT_APPLIED')).toBe(false);
-
+  it('checks minor age gate', () => {
     const refDate = new Date('2026-09-01T00:00:00Z');
     expect(isMinorAtDate('2010-05-15', refDate)).toBe(true);
     expect(isMinorAtDate('2008-09-01', refDate)).toBe(false);
     expect(isMinorAtDate('2008-09-02', refDate)).toBe(true);
   });
+
+  it('enforces Web route access and returns role-scoped sidebar navigation', () => {
+    expect(canAccessRoute('GUEST', undefined, '/')).toBe(true);
+    expect(canAccessRoute('GUEST', undefined, '/guest')).toBe(true);
+    expect(canAccessRoute('GUEST', undefined, '/trajectory')).toBe(false);
+
+    expect(canAccessRoute('STUDENT', undefined, '/trajectory')).toBe(true);
+    expect(canAccessRoute('STUDENT', undefined, '/career')).toBe(true);
+    expect(canAccessRoute('STUDENT', undefined, '/career/vacancies')).toBe(false);
+    expect(canAccessRoute('STUDENT', undefined, '/parent/overview')).toBe(false);
+
+    expect(canAccessRoute('PARENT', undefined, '/parent/overview')).toBe(true);
+    expect(canAccessRoute('PARENT', undefined, '/parent/consents')).toBe(true);
+    expect(canAccessRoute('PARENT', undefined, '/admin/overview')).toBe(false);
+
+    expect(canAccessRoute('ORGANIZATION', 'ORG_ADMIN', '/org/team')).toBe(true);
+    expect(canAccessRoute('ORGANIZATION', 'ORG_ADMIN', '/org/reviews')).toBe(false);
+    expect(canAccessRoute('ORGANIZATION', 'METHODIST', '/org/courses')).toBe(true);
+    expect(canAccessRoute('ORGANIZATION', 'METHODIST', '/org/admissions')).toBe(false);
+    expect(canAccessRoute('ORGANIZATION', 'TEACHER_REVIEWER', '/org/reviews')).toBe(true);
+    expect(canAccessRoute('ORGANIZATION', 'CURATOR', '/org/groups')).toBe(true);
+    expect(canAccessRoute('ORGANIZATION', 'ADMISSIONS_CAREER', '/org/admissions')).toBe(true);
+    expect(canAccessRoute('ORGANIZATION', undefined, '/org/dashboard')).toBe(false);
+
+    expect(canAccessRoute('PLATFORM_ADMIN', undefined, '/admin/audit')).toBe(true);
+    expect(canAccessRoute('PLATFORM_ADMIN', undefined, '/org/team')).toBe(false);
+
+    expect(getVisibleWebNav('STUDENT').map((n) => n.href)).toContain('/trajectory');
+    expect(getVisibleWebNav('PARENT').map((n) => n.href)).toContain('/parent/consents');
+    expect(getVisibleWebNav('ORGANIZATION', 'METHODIST').map((n) => n.href)).toEqual([
+      '/org/dashboard',
+      '/org/courses',
+    ]);
+    expect(getVisibleWebNav('ORGANIZATION', 'TEACHER_REVIEWER').map((n) => n.href)).toEqual([
+      '/org/dashboard',
+      '/org/reviews',
+    ]);
+    expect(getVisibleWebNav('PLATFORM_ADMIN').map((n) => n.href)).toContain('/admin/audit');
+  });
 });
 
-describe('Admission calculator', () => {
-  it('calculates HIGH, BORDERLINE, and BELOW bands accurately with extra points clamped to 10', () => {
+describe('Admission calculator (College Certificate GPA)', () => {
+  it('calculates HIGH, BORDERLINE, and BELOW bands accurately from Certificate GPA', () => {
     const high = calculateAdmissionChance(
-      [
-        { subject: 'Математика', score: 86 },
-        { subject: 'Информатика', score: 88 },
-        { subject: 'Русский язык', score: 82 },
-      ],
-      15, // clamped to 10
+      { certificateGpa: 4.85, baseGrade: 9 },
       MOCK_SPECIALTY,
       '2026-09-01T12:00:00Z',
     );
-    expect(high.studentScore).toBe(266);
-    expect(high.delta).toBe(21);
+    expect(high.studentScore).toBe(4.85);
+    expect(high.delta).toBe(0.17);
     expect(high.band).toBe('HIGH');
 
     const borderline = calculateAdmissionChance(
-      [
-        { subject: 'Математика', score: 80 },
-        { subject: 'Информатика', score: 80 },
-        { subject: 'Русский язык', score: 80 },
-      ],
-      0,
+      { certificateGpa: 4.6, baseGrade: 9 },
       MOCK_SPECIALTY,
     );
-    expect(borderline.delta).toBe(-5);
+    expect(borderline.delta).toBe(-0.08);
     expect(borderline.band).toBe('BORDERLINE');
 
-    const below = calculateAdmissionChance(
-      [
-        { subject: 'Математика', score: 65 },
-        { subject: 'Информатика', score: 68 },
-        { subject: 'Русский язык', score: 70 },
-      ],
-      2,
-      MOCK_SPECIALTY,
-    );
-    expect(below.studentScore).toBe(205);
-    expect(below.delta).toBe(-40);
+    const below = calculateAdmissionChance({ certificateGpa: 4.15, baseGrade: 11 }, MOCK_SPECIALTY);
+    expect(below.studentScore).toBe(4.15);
+    expect(below.delta).toBe(-0.53);
     expect(below.band).toBe('BELOW');
   });
 });
@@ -170,7 +191,7 @@ describe('Diagnostic scoring and specialty matching', () => {
 
     expect(result.skillProfile.dominantTracks).toContain('Алгоритмы');
     expect(result.skillProfile.dominantTracks).toContain('Системное мышление');
-    expect(result.recommendedSpecialtyIds).toEqual(['spec_09_03_01']);
+    expect(result.recommendedSpecialtyIds).toEqual(['spec_09_02_07']);
     expect(result.recommendedTrialIds).toEqual(['trial_1']);
   });
 });
@@ -314,8 +335,7 @@ describe('College GPA admission calculator (СПО / Колледж ГУАП)', 
 
   it('supports College GPA scale cleanly inside calculateAdmissionChance', () => {
     const result = calculateAdmissionChance(
-      [{ subject: 'Аттестат', score: 4.78 }],
-      0,
+      { certificateGpa: 4.78, baseGrade: 9 },
       MOCK_SPO_SPECIALTY,
       '2026-09-01T12:00:00Z',
     );

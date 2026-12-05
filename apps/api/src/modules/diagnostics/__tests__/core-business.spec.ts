@@ -205,7 +205,7 @@ describe('Core Business Backend Modules', () => {
   });
 
   // ===========================================================================
-  // 2. Server-Side Admission Chance Calculation (9th Grade GPA & 11th Grade EGE)
+  // 2. Server-Side College Admission Chance Calculation (Certificate GPA 3.00-5.00)
   // ===========================================================================
   describe('Server-side admission chance calculation', () => {
     it('evaluates 9th grade SPO GPA differently for BUDGET vs PAID passing scores', () => {
@@ -221,7 +221,7 @@ describe('Core Business Backend Modules', () => {
         placesCount: 50,
         tuitionPerYearRub: null,
         gpa: 4.25,
-        extraPoints: 0.1,
+        honorsCertificate: true,
       });
 
       const paidResult = computeServerAdmissionChance({
@@ -236,57 +236,58 @@ describe('Core Business Backend Modules', () => {
         placesCount: 70,
         tuitionPerYearRub: 182000,
         gpa: 4.25,
-        extraPoints: 0.1,
+        honorsCertificate: true,
       });
 
-      expect(budgetResult.studentScore).toBe(4.35);
-      expect(budgetResult.delta).toBe(-0.3);
+      expect(budgetResult.honorsBonusApplied).toBe(0.05);
+      expect(budgetResult.studentScore).toBe(4.3);
+      expect(budgetResult.delta).toBe(-0.35);
       expect(budgetResult.band).toBe('BELOW');
 
-      expect(paidResult.studentScore).toBe(4.35);
-      expect(paidResult.delta).toBe(0.45);
+      expect(paidResult.studentScore).toBe(4.3);
+      expect(paidResult.delta).toBe(0.4);
       expect(paidResult.band).toBe('HIGH');
       expect(paidResult.tuitionPerYearRub).toBe(182000);
     });
 
-    it('evaluates 11th grade EGE + extraPoints (capped at 10) for BUDGET vs PAID', () => {
+    it('evaluates 11th grade SPO Certificate GPA + honorsCertificate (capped at 5.00) for BUDGET vs PAID', () => {
       const budgetBorderline = computeServerAdmissionChance({
-        specialtyId: 'spec-vo-090304',
-        specialtyCode: '09.03.04',
-        specialtyTitle: 'Программная инженерия',
+        specialtyId: 'spec-spo-090207-11',
+        specialtyCode: '09.02.07',
+        specialtyTitle: 'Информационные системы и программирование',
         baseGrade: 'GRADE_11',
         fundingType: 'BUDGET',
         studyForm: 'FULL_TIME',
         year: 2026,
-        cutoffScore: 265,
-        placesCount: 105,
+        cutoffScore: 4.55,
+        placesCount: 40,
         tuitionPerYearRub: null,
-        egeScores: [85, 84, 83],
-        extraPoints: 15, // must clamp to 10 -> 252 + 10 = 262
+        gpa: 4.45,
+        honorsCertificate: true, // +0.05 -> 4.50
       });
 
       const paidHigh = computeServerAdmissionChance({
-        specialtyId: 'spec-vo-090304',
-        specialtyCode: '09.03.04',
-        specialtyTitle: 'Программная инженерия',
+        specialtyId: 'spec-spo-090207-11',
+        specialtyCode: '09.02.07',
+        specialtyTitle: 'Информационные системы и программирование',
         baseGrade: 'GRADE_11',
         fundingType: 'PAID',
         studyForm: 'FULL_TIME',
         year: 2026,
-        cutoffScore: 184,
-        placesCount: 120,
-        tuitionPerYearRub: 298000,
-        egeScores: [85, 84, 83],
-        extraPoints: 10,
+        cutoffScore: 3.85,
+        placesCount: 60,
+        tuitionPerYearRub: 182000,
+        gpa: 4.98,
+        honorsCertificate: true, // capped at 5.00
       });
 
-      expect(budgetBorderline.extraPointsApplied).toBe(10);
-      expect(budgetBorderline.studentScore).toBe(262);
-      expect(budgetBorderline.delta).toBe(-3);
+      expect(budgetBorderline.honorsBonusApplied).toBe(0.05);
+      expect(budgetBorderline.studentScore).toBe(4.5);
+      expect(budgetBorderline.delta).toBe(-0.05);
       expect(budgetBorderline.band).toBe('BORDERLINE');
 
-      expect(paidHigh.studentScore).toBe(262);
-      expect(paidHigh.delta).toBe(78);
+      expect(paidHigh.studentScore).toBe(5.0);
+      expect(paidHigh.delta).toBe(1.15);
       expect(paidHigh.band).toBe('HIGH');
     });
   });
@@ -711,14 +712,13 @@ describe('Core Business Backend Modules', () => {
           studentId,
           specialtyId,
           fundingType: 'BUDGET',
-          examScore: 268,
+          gpa: 4.72,
           comment: 'Приказ о зачислении проверен',
         },
       );
 
       expect(confirmationResult.confirmation.status).toBe('CONFIRMED');
       expect(confirmationResult.studentProfile.enrollmentStatus).toBe('ENROLLED');
-      expect(confirmationResult.vacanciesUnlocked).toBe(true);
       expect(updatedEnrollmentStatus).toBe('ENROLLED');
       expect(auditEntries).toHaveLength(1);
       expect(auditEntries[0]?.action).toBe('ADMISSION_ENROLLMENT_CONFIRMED');

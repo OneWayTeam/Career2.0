@@ -13,12 +13,9 @@ export {
   type AdmissionAnalyticsScreenProps,
 } from './AdmissionAnalyticsScreen';
 export { CareerAnalyticsScreen, type CareerAnalyticsScreenProps } from './CareerAnalyticsScreen';
-export { VacanciesListScreen, type VacanciesListScreenProps } from './VacanciesListScreen';
-export { VacancyDetailScreen, type VacancyDetailScreenProps } from './VacancyDetailScreen';
 export {
   resetCareerStore,
   useCareerStore,
   type CareerClientState,
   type SavedCalculationRecord,
-  type VacancyApplicationRecord,
 } from './careerStore';

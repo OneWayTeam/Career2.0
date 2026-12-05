@@ -8,7 +8,7 @@
 
 | Категория | Технология / Источник | Объём в кодовой базе |
 | --- | --- | --- |
-| **Системные и UI-иконки** | `lucide-react-native` | **93 уникальные иконки** в **64 файлах** `apps/mobile/src` |
+| **Системные и UI-иконки** | `lucide-react-native` | **92 уникальные иконки** в **61 файле** `apps/mobile/src` |
 | **Кастомная векторная графика и диаграммы** | `react-native-svg` | **6 файлов** (5 брендовых SVG-иллюстраций, 3 компонента визуализации, SVG-подложки баннеров и S-кривой карты) |
 | **Растровые ассеты и логотип** | `apps/mobile/assets/*` | **8 файлов** (4 иконки/логотипа приложения и 4 фото для Hero-баннеров) |
 | **Серверная часть (`apps/api`) и общие пакеты (`packages/*`)** | — | Не содержат UI-иконок (только MIME-типы загружаемых файлов и бизнес-логика) |
@@ -162,9 +162,6 @@
 | `SpecialtyMatchingScreen` | Сброс весов интересов и переход в калькулятор аттестата | `RotateCcw`, `Calculator` |
 | `AdmissionCalculatorScreen` | Степпер балла аттестата (`-`/`+`), список рекомендаций, сохранение расчёта, переход к динамике 2023–2026 | `Minus`, `Plus`, `CheckCircle2`, `BookmarkCheck`, `TrendingUp` |
 | `AdmissionAnalyticsScreen` | Кнопка уточнения расчёта в калькуляторе | `Calculator` |
-| `CareerAnalyticsScreen` | Переход к витрине стажировок ГУАП | `Briefcase` |
-| `VacanciesListScreen` | Пустое состояние, избранное, локация, статус отклика / кнопка откликнуться | `Briefcase`, `Bookmark`, `MapPin`, `CheckCircle2`, `Send` |
-| `VacancyDetailScreen` | Избранное, компания, локация, формат/график, наставничество/требования, отклик, буллиты обязанностей и условий, целевая специальность | `Bookmark`, `Building2`, `MapPin`, `Clock`, `UserCheck`, `CheckCircle2`, `Send`, `GraduationCap` |
 
 ### 3.8. ИИ-ассистент «Нави» (`features/assistant/AiAssistantScreen.tsx`)
 
@@ -218,7 +215,7 @@
 
 ## 4. Полный алфавитный индекс иконок `lucide-react-native`
 
-Ниже приведены все **93 уникальные иконки** из `lucide-react-native`, импортированные в проекте.
+Ниже приведены все **92 уникальные иконки** из `lucide-react-native`, импортированные в проекте.
 
 | # | Иконка | Основные сценарии | Файлы использования |
 | --- | --- | --- | --- |
@@ -232,22 +229,22 @@
 | 8 | `BadgeCheck` | Бейджи карьерного маршрута (`ROADMAP_BADGE`) | `AchievementsScreen.tsx` |
 | 9 | `BarChart3` | Вкладка аналитики организации и пункт «Карьерная аналитика» | `MoreScreen.tsx`, `OrgNavigator.tsx` |
 | 10 | `Bell` | Кнопка, плитка и раздел уведомлений (ученик и родитель) | `MoreScreen.tsx`, `ParentDashboardScreen.tsx`, `ParentMoreScreen.tsx`, `StudentDashboardScreen.tsx` |
-| 11 | `Bookmark` | Избранные специальности и вакансии/стажировки | `SpecialtiesListScreen.tsx`, `SpecialtyDetailScreen.tsx`, `VacanciesListScreen.tsx`, `VacancyDetailScreen.tsx` |
+| 11 | `Bookmark` | Избранные специальности | `SpecialtiesListScreen.tsx`, `SpecialtyDetailScreen.tsx` |
 | 12 | `BookmarkCheck` | Сохранение расчёта баллов поступления | `AdmissionCalculatorScreen.tsx` |
 | 13 | `BookOpen` | Обучение, уроки теории, каталоги курсов и профпроб, условия приёма | `CareerRoadmapScreen.tsx`, `CourseDetailScreen.tsx`, `CoursesCatalogScreen.tsx`, `NotificationsScreen.tsx`, `OrgAnalyticsScreen.tsx`, `OrgCoursesScreen.tsx`, `OrgDashboardScreen.tsx`, `OrgGroupsStudentsScreen.tsx`, `OrgNavigator.tsx`, `SkillsProfileScreen.tsx`, `SpecialtyDetailScreen.tsx`, `StudentNavigator.tsx`, `TrialsListScreen.tsx` |
-| 14 | `Briefcase` | Вкладка «Карьера», стажировки, вакансии, карьерные перспективы | `CareerAnalyticsScreen.tsx`, `SpecialtyDetailScreen.tsx`, `StudentNavigator.tsx`, `VacanciesListScreen.tsx` |
-| 15 | `Building2` | Организации, институты/факультеты ГУАП, компании в вакансиях | `AdminNavigator.tsx`, `AdminOrgsUsersScreen.tsx`, `AdminOverviewScreen.tsx`, `RegisterRoleScreen.tsx`, `SpecialtyDetailScreen.tsx`, `VacancyDetailScreen.tsx`, `WelcomeScreen.tsx` |
+| 14 | `Briefcase` | Вкладка «Карьера», карьерные перспективы специальностей | `SpecialtyDetailScreen.tsx`, `StudentNavigator.tsx` |
+| 15 | `Building2` | Организации, институты и отделения СПО ГУАП | `AdminNavigator.tsx`, `AdminOrgsUsersScreen.tsx`, `AdminOverviewScreen.tsx`, `RegisterRoleScreen.tsx`, `SpecialtyDetailScreen.tsx`, `WelcomeScreen.tsx` |
 | 16 | `Calculator` | Калькулятор среднего балла аттестата и шансов поступления | `AdmissionAnalyticsScreen.tsx`, `AiAssistantScreen.tsx`, `CareerRoadmapScreen.tsx`, `MoreScreen.tsx`, `OnboardingScreen.tsx`, `SpecialtiesListScreen.tsx`, `SpecialtyDetailScreen.tsx`, `SpecialtyMatchingScreen.tsx`, `StudentDashboardScreen.tsx` |
 | 17 | `CalendarClock` | Расписание и временные рамки профпробы | `TrialDetailScreen.tsx` |
 | 18 | `Check` | Выбранный пункт, чекбокс, подтверждение/одобрение заявки/организации, ключевые выводы | `AdminOrgsUsersScreen.tsx`, `CareerRoadmapScreen.tsx`, `Checkbox.tsx`, `LessonScreen.tsx`, `OrgAdmissionsScreen.tsx`, `Select.tsx`, `WelcomeScreen.tsx` |
-| 19 | `CheckCircle2` | Статус «Выполнено»/«Успех» в уведомлениях, уроках, работах, тестах и откликах | `AdminAiMonitorScreen.tsx`, `AdmissionCalculatorScreen.tsx`, `AssignmentScreen.tsx`, `CourseDetailScreen.tsx`, `DiagnosticRunnerScreen.tsx`, `LessonScreen.tsx`, `OrgReviewDetailScreen.tsx`, `ParentProgressScreen.tsx`, `ParentReportsScreen.tsx`, `StatePanel.tsx`, `Toast.tsx`, `TrialDetailScreen.tsx`, `TrialsListScreen.tsx`, `VacanciesListScreen.tsx`, `VacancyDetailScreen.tsx` |
+| 19 | `CheckCircle2` | Статус «Выполнено»/«Успех» в уведомлениях, уроках, работах и тестах | `AdminAiMonitorScreen.tsx`, `AdmissionCalculatorScreen.tsx`, `AssignmentScreen.tsx`, `CourseDetailScreen.tsx`, `DiagnosticRunnerScreen.tsx`, `LessonScreen.tsx`, `OrgReviewDetailScreen.tsx`, `ParentProgressScreen.tsx`, `ParentReportsScreen.tsx`, `StatePanel.tsx`, `Toast.tsx`, `TrialDetailScreen.tsx`, `TrialsListScreen.tsx` |
 | 20 | `ChevronDown` | Раскрытие выпадающего списка `Select` | `Select.tsx` |
 | 21 | `ChevronLeft` | Кнопка «Назад» в `AppHeader` и шаг назад в тесте | `AppHeader.tsx`, `DiagnosticRunnerScreen.tsx` |
 | 22 | `ChevronRight` | Стрелка перехода в `ListItem` и шаг вперёд в тесте | `DiagnosticRunnerScreen.tsx`, `ListItem.tsx` |
 | 23 | `ChevronUp` | Сворачивание раскрытого редактора урока | `OrgCoursesScreen.tsx` |
 | 24 | `ClipboardCheck` | Проверка практических работ и очередь ревью организации | `OrgDashboardScreen.tsx`, `OrgNavigator.tsx`, `OrgReviewsScreen.tsx` |
 | 25 | `ClipboardList` | Количество вопросов в диагностическом тесте | `DiagnosticsHubScreen.tsx` |
-| 26 | `Clock` | Длительность, таймер сессии оператора, статус этапа `ACTIVE`, график | `AdminOverviewScreen.tsx`, `CourseDetailScreen.tsx`, `CoursesCatalogScreen.tsx`, `DiagnosticsHubScreen.tsx`, `LessonScreen.tsx`, `OrgCoursesScreen.tsx`, `ParentProgressScreen.tsx`, `TrialsListScreen.tsx`, `VacancyDetailScreen.tsx` |
+| 26 | `Clock` | Длительность, таймер сессии оператора, статус этапа `ACTIVE`, график | `AdminOverviewScreen.tsx`, `CourseDetailScreen.tsx`, `CoursesCatalogScreen.tsx`, `DiagnosticsHubScreen.tsx`, `LessonScreen.tsx`, `OrgCoursesScreen.tsx`, `ParentProgressScreen.tsx`, `TrialsListScreen.tsx` |
 | 27 | `Compass` | Диагностика, навигация/Нави, вкладка ИИ, сброс фильтров | `AdminNavigator.tsx`, `CareerRoadmapScreen.tsx`, `DiagnosticResultsScreen.tsx`, `DiagnosticRunnerScreen.tsx`, `MoreScreen.tsx`, `ProfileSetupScreen.tsx`, `SpecialtiesListScreen.tsx`, `StudentDashboardScreen.tsx`, `StudentNavigator.tsx` |
 | 28 | `Copy` | Копирование кода привязки родителя | `ProfileScreen.tsx` |
 | 29 | `Cpu` | Профпробы, технологические и практические кейсы кафедр | `AiAssistantScreen.tsx`, `CareerRoadmapScreen.tsx`, `MoreScreen.tsx`, `StudentDashboardScreen.tsx` |
@@ -258,7 +255,7 @@
 | 34 | `FileCheck2` | Контент/правовые документы, сертификаты, задания урока | `AdminContentDiagnosticsScreen.tsx`, `AdminNavigator.tsx`, `AdminOverviewScreen.tsx`, `AchievementsScreen.tsx`, `CourseDetailScreen.tsx`, `LessonScreen.tsx` |
 | 35 | `FileText` | Документы, вложения, сводные отчёты, тексты согласий, краткий просмотр работы | `LessonScreen.tsx`, `OrgCoursesScreen.tsx`, `OrgReviewsScreen.tsx`, `ParentConsentsScreen.tsx`, `ParentDashboardScreen.tsx`, `ParentMoreScreen.tsx`, `ParentProgressScreen.tsx` |
 | 36 | `Flame` | Серия дней активности (streak) на карьерной карте | `CareerRoadmapScreen.tsx` |
-| 37 | `GraduationCap` | Образование, специальности ГУАП, поступление, роль ученика | `CareerRoadmapScreen.tsx`, `DiagnosticResultsScreen.tsx`, `MoreScreen.tsx`, `NotificationsScreen.tsx`, `OrgDashboardScreen.tsx`, `OrgNavigator.tsx`, `RegisterRoleScreen.tsx`, `SpecialtyDetailScreen.tsx`, `StudentDashboardScreen.tsx`, `VacancyDetailScreen.tsx`, `WelcomeScreen.tsx` |
+| 37 | `GraduationCap` | Образование, специальности ГУАП, поступление, роль ученика | `CareerRoadmapScreen.tsx`, `DiagnosticResultsScreen.tsx`, `MoreScreen.tsx`, `NotificationsScreen.tsx`, `OrgDashboardScreen.tsx`, `OrgNavigator.tsx`, `RegisterRoleScreen.tsx`, `SpecialtyDetailScreen.tsx`, `StudentDashboardScreen.tsx`, `WelcomeScreen.tsx` |
 | 38 | `Home` | Главная вкладка ученика и родителя | `ParentNavigator.tsx`, `StudentNavigator.tsx` |
 | 39 | `Image` | Вложения-изображения в уроке и редакторе (импортируется как `ImageIcon`) | `LessonScreen.tsx`, `OrgCoursesScreen.tsx` |
 | 40 | `Inbox` | Пустое состояние в `StatePanel` (`empty`) | `StatePanel.tsx` |
@@ -273,48 +270,47 @@
 | 49 | `LogOut` | Выход из аккаунта | `MoreScreen.tsx`, `ParentMoreScreen.tsx`, `SettingsScreen.tsx` |
 | 50 | `MailCheck` | Подтверждение отправки письма восстановления пароля | `ForgotPasswordScreen.tsx` |
 | 51 | `Map` | Карьерный маршрут ГУАП | `MoreScreen.tsx`, `StudentDashboardScreen.tsx` |
-| 52 | `MapPin` | Город / адрес / локация в вакансиях и стажировках | `VacanciesListScreen.tsx`, `VacancyDetailScreen.tsx` |
-| 53 | `MessageSquare` | Пустой чат Нави и комментарий преподавателя к работе | `AiAssistantScreen.tsx`, `OrgReviewsScreen.tsx` |
-| 54 | `Minus` | Уменьшение балла в степпере калькулятора аттестата | `AdmissionCalculatorScreen.tsx` |
-| 55 | `Monitor` | Выбор системной темы оформления (`system`) | `SettingsScreen.tsx` |
-| 56 | `MonitorPlay` | Онлайн-формат проведения профпробы | `TrialDetailScreen.tsx` |
-| 57 | `Moon` | Тёмная тема оформления (`dark` и быстрый тумблер в шапке) | `SettingsScreen.tsx`, `StudentDashboardScreen.tsx` |
-| 58 | `Paperclip` | Прикрепление и список файлов/материалов урока и студенческих работ | `OrgCoursesScreen.tsx`, `OrgReviewDetailScreen.tsx` |
-| 59 | `Pencil` | Редактирование профиля и профпроб/уроков | `OrgCoursesScreen.tsx`, `ProfileScreen.tsx` |
-| 60 | `PlayCircle` | Воспроизведение видеоматериала в уроке | `LessonScreen.tsx` |
-| 61 | `Plus` | Добавление уроков, заданий, материалов, выпуск документа, увеличение балла | `AdminContentDiagnosticsScreen.tsx`, `AdmissionCalculatorScreen.tsx`, `OrgCoursesScreen.tsx` |
-| 62 | `RefreshCw` | Продление сессии, повторная отправка письма, пересдача теста, перегенерация кода | `AdminOverviewScreen.tsx`, `DiagnosticResultsScreen.tsx`, `ForgotPasswordScreen.tsx`, `OrgGroupsStudentsScreen.tsx`, `ProfileScreen.tsx` |
-| 63 | `Repeat` | Переключение демо-роли и подролей | `ParentMoreScreen.tsx`, `ProfileScreen.tsx` |
-| 64 | `RotateCcw` | Сброс весов подбора и возврат работы на доработку | `OrgReviewDetailScreen.tsx`, `SpecialtyMatchingScreen.tsx` |
-| 65 | `Route` | Слайд онбординга о карьерной траектории | `OnboardingScreen.tsx` |
-| 66 | `ScrollText` | Журнал аудита платформы | `AdminAuditLogScreen.tsx`, `AdminNavigator.tsx`, `AdminOverviewScreen.tsx` |
-| 67 | `Search` | Иконка поиска в `SearchInput` | `SearchInput.tsx` |
-| 68 | `Send` | Отправка сообщения Нави, решения задания и отклика на вакансию | `AiAssistantScreen.tsx`, `AssignmentScreen.tsx`, `VacanciesListScreen.tsx`, `VacancyDetailScreen.tsx` |
-| 69 | `Settings` | Настройки аккаунта, темы и вкладка настроек организации | `AdminOverviewScreen.tsx`, `MoreScreen.tsx`, `OrgDashboardScreen.tsx`, `OrgNavigator.tsx`, `ParentMoreScreen.tsx` |
-| 70 | `Share2` | Экспорт / отправка сводного отчёта родителя | `ParentReportsScreen.tsx` |
-| 71 | `Shield` | Вкладка обзора оператора и блок ролевой политики персонала | `AdminNavigator.tsx`, `OrgStaffScreen.tsx` |
-| 72 | `ShieldAlert` | Предупреждение о проблемном статусе организации | `AdminOrgsUsersScreen.tsx` |
-| 73 | `ShieldCheck` | 2FA оператора, согласия родителей, роль администратора на старте | `AdminOverviewScreen.tsx`, `ParentConsentsScreen.tsx`, `ParentDashboardScreen.tsx`, `ParentMoreScreen.tsx`, `ParentNavigator.tsx`, `ParentReportsScreen.tsx`, `WelcomeScreen.tsx` |
-| 74 | `Sliders` | Сводка вопросов диагностики в админ-панели | `AdminContentDiagnosticsScreen.tsx` |
-| 75 | `SlidersHorizontal` | Подбор специальностей по интересам и редактирование квот набора | `AiAssistantScreen.tsx`, `MoreScreen.tsx`, `OrgAdmissionsScreen.tsx`, `StudentDashboardScreen.tsx` |
-| 76 | `Star` | Метка активного шага на карьерной карте | `CareerRoadmapScreen.tsx` |
-| 77 | `Sun` | Светлая тема оформления (`light` и быстрый тумблер в шапке) | `SettingsScreen.tsx`, `StudentDashboardScreen.tsx` |
-| 78 | `Target` | Слайд онбординга о целевых профпробах и сертификатах | `OnboardingScreen.tsx` |
-| 79 | `Trash2` | Очистка чата Нави, удаление уроков, заданий и критериев рубрики | `AiAssistantScreen.tsx`, `OrgCoursesScreen.tsx` |
-| 80 | `TrendingUp` | Прогресс ребёнка, аналитика приёма, динамика баллов аттестата | `AdmissionCalculatorScreen.tsx`, `MoreScreen.tsx`, `OrgAnalyticsScreen.tsx`, `ParentDashboardScreen.tsx`, `ParentNavigator.tsx`, `SpecialtiesListScreen.tsx`, `SpecialtyDetailScreen.tsx` |
-| 81 | `Trophy` | Общий прогресс и финальный пьедестал маршрута | `CareerRoadmapScreen.tsx` |
-| 82 | `Upload` | Загрузка фотографии урока из галереи устройства | `OrgCoursesScreen.tsx` |
-| 83 | `User` | Заглушка аватара пользователя | `Avatar.tsx` |
-| 84 | `UserCheck` | Сохранение заметки куратора и требования к кандидату | `OrgGroupsStudentsScreen.tsx`, `VacancyDetailScreen.tsx` |
-| 85 | `UserCircle` | Пункт «Профиль и код» в меню сервисов ученика | `MoreScreen.tsx` |
-| 86 | `UserCog` | Управление сотрудниками и подролями организации | `OrgDashboardScreen.tsx`, `OrgNavigator.tsx`, `OrgStaffScreen.tsx` |
-| 87 | `UserPlus` | Привязка ребёнка по коду доступа | `ParentConsentsScreen.tsx`, `ParentDashboardScreen.tsx`, `support.tsx` |
-| 88 | `UserRound` | Переход к профилю навыков из хаба диагностики | `DiagnosticsHubScreen.tsx` |
-| 89 | `Users` | Школьные группы, профили детей, уведомления о согласиях, роль родителя, участники профпроб | `NotificationsScreen.tsx`, `OrgDashboardScreen.tsx`, `OrgGroupsStudentsScreen.tsx`, `OrgNavigator.tsx`, `ParentMoreScreen.tsx`, `RegisterRoleScreen.tsx`, `TrialsListScreen.tsx`, `WelcomeScreen.tsx` |
-| 90 | `Video` | Уроки типа `VIDEO` и видеоматериалы в конструкторе | `CourseDetailScreen.tsx`, `OrgCoursesScreen.tsx` |
-| 91 | `WifiOff` | Офлайн-состояние в `StatePanel` и баннере родителя | `StatePanel.tsx`, `support.tsx` |
-| 92 | `X` | Закрытие шторки/тоста, очистка поиска, удаление вложения/фото, отклонение заявки/организации | `AdminOrgsUsersScreen.tsx`, `BottomSheet.tsx`, `OrgAdmissionsScreen.tsx`, `OrgCoursesScreen.tsx`, `SearchInput.tsx`, `Toast.tsx` |
-| 93 | `Zap` | Очки опыта (XP) на карьерной карте | `CareerRoadmapScreen.tsx` |
+| 52 | `MessageSquare` | Пустой чат Нави и комментарий преподавателя к работе | `AiAssistantScreen.tsx`, `OrgReviewsScreen.tsx` |
+| 53 | `Minus` | Уменьшение балла в степпере калькулятора аттестата | `AdmissionCalculatorScreen.tsx` |
+| 54 | `Monitor` | Выбор системной темы оформления (`system`) | `SettingsScreen.tsx` |
+| 55 | `MonitorPlay` | Онлайн-формат проведения профпробы | `TrialDetailScreen.tsx` |
+| 56 | `Moon` | Тёмная тема оформления (`dark` и быстрый тумблер в шапке) | `SettingsScreen.tsx`, `StudentDashboardScreen.tsx` |
+| 57 | `Paperclip` | Прикрепление и список файлов/материалов урока и студенческих работ | `OrgCoursesScreen.tsx`, `OrgReviewDetailScreen.tsx` |
+| 58 | `Pencil` | Редактирование профиля и профпроб/уроков | `OrgCoursesScreen.tsx`, `ProfileScreen.tsx` |
+| 59 | `PlayCircle` | Воспроизведение видеоматериала в уроке | `LessonScreen.tsx` |
+| 60 | `Plus` | Добавление уроков, заданий, материалов, выпуск документа, увеличение балла | `AdminContentDiagnosticsScreen.tsx`, `AdmissionCalculatorScreen.tsx`, `OrgCoursesScreen.tsx` |
+| 61 | `RefreshCw` | Продление сессии, повторная отправка письма, пересдача теста, перегенерация кода | `AdminOverviewScreen.tsx`, `DiagnosticResultsScreen.tsx`, `ForgotPasswordScreen.tsx`, `OrgGroupsStudentsScreen.tsx`, `ProfileScreen.tsx` |
+| 62 | `Repeat` | Переключение демо-роли и подролей | `ParentMoreScreen.tsx`, `ProfileScreen.tsx` |
+| 63 | `RotateCcw` | Сброс весов подбора и возврат работы на доработку | `OrgReviewDetailScreen.tsx`, `SpecialtyMatchingScreen.tsx` |
+| 64 | `Route` | Слайд онбординга о карьерной траектории | `OnboardingScreen.tsx` |
+| 65 | `ScrollText` | Журнал аудита платформы | `AdminAuditLogScreen.tsx`, `AdminNavigator.tsx`, `AdminOverviewScreen.tsx` |
+| 66 | `Search` | Иконка поиска в `SearchInput` | `SearchInput.tsx` |
+| 67 | `Send` | Отправка сообщения Нави и решения задания | `AiAssistantScreen.tsx`, `AssignmentScreen.tsx` |
+| 68 | `Settings` | Настройки аккаунта, темы и вкладка настроек организации | `AdminOverviewScreen.tsx`, `MoreScreen.tsx`, `OrgDashboardScreen.tsx`, `OrgNavigator.tsx`, `ParentMoreScreen.tsx` |
+| 69 | `Share2` | Экспорт / отправка сводного отчёта родителя | `ParentReportsScreen.tsx` |
+| 70 | `Shield` | Вкладка обзора оператора и блок ролевой политики персонала | `AdminNavigator.tsx`, `OrgStaffScreen.tsx` |
+| 71 | `ShieldAlert` | Предупреждение о проблемном статусе организации | `AdminOrgsUsersScreen.tsx` |
+| 72 | `ShieldCheck` | 2FA оператора, согласия родителей, роль администратора на старте | `AdminOverviewScreen.tsx`, `ParentConsentsScreen.tsx`, `ParentDashboardScreen.tsx`, `ParentMoreScreen.tsx`, `ParentNavigator.tsx`, `ParentReportsScreen.tsx`, `WelcomeScreen.tsx` |
+| 73 | `Sliders` | Сводка вопросов диагностики в админ-панели | `AdminContentDiagnosticsScreen.tsx` |
+| 74 | `SlidersHorizontal` | Подбор специальностей по интересам и редактирование квот набора | `AiAssistantScreen.tsx`, `MoreScreen.tsx`, `OrgAdmissionsScreen.tsx`, `StudentDashboardScreen.tsx` |
+| 75 | `Star` | Метка активного шага на карьерной карте | `CareerRoadmapScreen.tsx` |
+| 76 | `Sun` | Светлая тема оформления (`light` и быстрый тумблер в шапке) | `SettingsScreen.tsx`, `StudentDashboardScreen.tsx` |
+| 77 | `Target` | Слайд онбординга о целевых профпробах и сертификатах | `OnboardingScreen.tsx` |
+| 78 | `Trash2` | Очистка чата Нави, удаление уроков, заданий и критериев рубрики | `AiAssistantScreen.tsx`, `OrgCoursesScreen.tsx` |
+| 79 | `TrendingUp` | Прогресс ребёнка, аналитика приёма, динамика баллов аттестата | `AdmissionCalculatorScreen.tsx`, `MoreScreen.tsx`, `OrgAnalyticsScreen.tsx`, `ParentDashboardScreen.tsx`, `ParentNavigator.tsx`, `SpecialtiesListScreen.tsx`, `SpecialtyDetailScreen.tsx` |
+| 80 | `Trophy` | Общий прогресс и финальный пьедестал маршрута | `CareerRoadmapScreen.tsx` |
+| 81 | `Upload` | Загрузка фотографии урока из галереи устройства | `OrgCoursesScreen.tsx` |
+| 82 | `User` | Заглушка аватара пользователя | `Avatar.tsx` |
+| 83 | `UserCheck` | Сохранение заметки куратора | `OrgGroupsStudentsScreen.tsx` |
+| 84 | `UserCircle` | Пункт «Профиль и код» в меню сервисов ученика | `MoreScreen.tsx` |
+| 85 | `UserCog` | Управление сотрудниками и подролями организации | `OrgDashboardScreen.tsx`, `OrgNavigator.tsx`, `OrgStaffScreen.tsx` |
+| 86 | `UserPlus` | Привязка ребёнка по коду доступа | `ParentConsentsScreen.tsx`, `ParentDashboardScreen.tsx`, `support.tsx` |
+| 87 | `UserRound` | Переход к профилю навыков из хаба диагностики | `DiagnosticsHubScreen.tsx` |
+| 88 | `Users` | Школьные группы, профили детей, уведомления о согласиях, роль родителя, участники профпроб | `NotificationsScreen.tsx`, `OrgDashboardScreen.tsx`, `OrgGroupsStudentsScreen.tsx`, `OrgNavigator.tsx`, `ParentMoreScreen.tsx`, `RegisterRoleScreen.tsx`, `TrialsListScreen.tsx`, `WelcomeScreen.tsx` |
+| 89 | `Video` | Уроки типа `VIDEO` и видеоматериалы в конструкторе | `CourseDetailScreen.tsx`, `OrgCoursesScreen.tsx` |
+| 90 | `WifiOff` | Офлайн-состояние в `StatePanel` и баннере родителя | `StatePanel.tsx`, `support.tsx` |
+| 91 | `X` | Закрытие шторки/тоста, очистка поиска, удаление вложения/фото, отклонение заявки/организации | `AdminOrgsUsersScreen.tsx`, `BottomSheet.tsx`, `OrgAdmissionsScreen.tsx`, `OrgCoursesScreen.tsx`, `SearchInput.tsx`, `Toast.tsx` |
+| 92 | `Zap` | Очки опыта (XP) на карьерной карте | `CareerRoadmapScreen.tsx` |
 
 ---
 
@@ -325,4 +321,4 @@
    - `Sliders` (в `AdminContentDiagnosticsScreen`) и `SlidersHorizontal` (в подборе специальностей и редактировании квот) — похожие пиктограммы для фильтрации и настроек параметров.
    - `FileText` применяется как для **отчётов** родителя, так и для **текстовых вложений/документов** и **краткого просмотра работы**.
 2. **Неиспользуемые SVG-иллюстрации:** в `BrandArtwork.tsx` определены и реэкспортируются 5 кастомных SVG-компонентов (`WelcomeHeroArt`, `TrajectoryArt`, `DiagnosticsArt`, `TrialsArt`, `NaviAvatarArt`), но в текущих экранах вместо них применяются растровые фото `HERO_IMAGES` и `BrandLogo`.
-3. **Задел веб-приложения (`apps/web`):** на момент аудита каталог `apps/web` в репозитории отсутствует (реализация запланирована следующей фазой согласно [README.md](../README.md)).
+3. **Маппинг для веб-приложения (`apps/web`):** все **92 уникальные иконки** из `lucide-react-native` имеют прямое 1-в-1 соответствие по имени экспорта в пакете `lucide-react` (включая алиас `Image as ImageIcon` во избежание конфликта с DOM/RN `Image`). Для веб-версии сохраняются те же `strokeWidth` (`1.5`–`1.75`, `2` для навигации «Назад») и семантические цвета из `@career-nav/design-tokens` (`--cn-*`). Растровые ассеты `apps/mobile/assets/logo.png` и `apps/mobile/assets/images/hero-*.jpg` переиспользуются в `apps/web/public/images/` для `BrandLogo` и `HeroBanner`.

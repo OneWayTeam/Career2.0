@@ -81,7 +81,7 @@ function buildInitialStudentRoadmap(studentId: string): CareerRoadmap {
         roadmapId,
         order: 2,
         title: 'Выбор направлений подготовки',
-        description: 'Сравните специальности ГУАП по проходным баллам и предметам ЕГЭ.',
+        description: 'Сравните специальности Колледжа ГУАП по проходному баллу аттестата.',
         category: 'SPECIALTY',
         status: 'LOCKED',
         targetRoute: 'Specialties',
@@ -114,7 +114,7 @@ function buildInitialStudentRoadmap(studentId: string): CareerRoadmap {
         roadmapId,
         order: 5,
         title: 'Калькулятор поступления и заявка абитуриента',
-        description: 'Оцените шансы поступления с учётом индивидуальных достижений.',
+        description: 'Оцените шансы на бюджет и контракт по среднему баллу аттестата.',
         category: 'ADMISSION',
         status: 'LOCKED',
         targetRoute: 'AdmissionCalculator',
@@ -124,11 +124,12 @@ function buildInitialStudentRoadmap(studentId: string): CareerRoadmap {
         id: `${roadmapId}_s6`,
         roadmapId,
         order: 6,
-        title: 'Витрина стажировок партнёров ГУАП',
-        description: 'Откликнитесь на стажировку после подтверждения статуса поступления.',
-        category: 'CAREER',
+        title: 'Подача документов в Колледж ГУАП',
+        description:
+          'Соберите аттестат и документы и подайте заявление в приёмную комиссию Колледжа СПО ГУАП.',
+        category: 'ADMISSION',
         status: 'LOCKED',
-        targetRoute: 'Vacancies',
+        targetRoute: 'AdmissionCalculator',
         xpReward: 200,
       },
     ],
@@ -278,7 +279,6 @@ export const mockAuthRepository: AuthRepository = {
     db.studentProfiles[userId] = newProfile;
     db.roadmapsByStudentId[userId] = buildInitialStudentRoadmap(userId);
     db.trialProgressByStudent[userId] = {};
-    db.savedVacancyIdsByStudent[userId] = [];
     db.notificationPrefsByUserId[userId] = {
       learning: true,
       admission: true,

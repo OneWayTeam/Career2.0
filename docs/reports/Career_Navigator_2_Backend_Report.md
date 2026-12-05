@@ -12,11 +12,11 @@
 
 Платформа **Career Navigator 2.0 (Карьерный навигатор ГУАП)** построена по клиент-серверной архитектуре в рамках единого монорепозитория (`npm workspaces`), объединяющего мобильный клиент (`apps/mobile`, Expo SDK 52 / React Native 0.76), серверное приложение (`apps/api`, NestJS 11) и пять платформенно-независимых пакетов (`@career-nav/design-tokens`, `@career-nav/shared-types`, `@career-nav/shared-validation`, `@career-nav/api-contracts`, `@career-nav/domain`).
 
-Серверная часть реализована в паттерне **модульного монолита** (19 специализированных модулей NestJS), что обеспечивает строгую изоляцию доменной логики, единую транзакционную границу PostgreSQL и низкие накладные расходы при сопровождении. Основные архитектурные подсистемы:
+Серверная часть реализована в паттерне **модульного монолита** (18 специализированных бизнес-модулей NestJS), что обеспечивает строгую изоляцию доменной логики, единую транзакционную границу PostgreSQL и низкие накладные расходы при сопровождении. Основные архитектурные подсистемы:
 
-- **Хранение данных (PostgreSQL 16 + Prisma ORM 6.6.0):** нормализованная реляционная база данных из **65 таблиц** и **40 перечислений (ENUM)**, сгруппированных в 11 предметных доменов (A–K). Все изменения схемы фиксируются декларативно в `apps/api/prisma/schema.prisma` и воспроизводятся через Prisma Migrations.
-- **Кэширование и фоновые очереди (Redis 7 + ioredis + BullMQ):** Redis используется как брокер для очередей BullMQ и слой кэширования. Отдельный контейнер `worker` обрабатывает ресурсоёмкие задачи: ИИ-проверку практических работ по рубрике, синхронизацию вакансий `hh.ru` и рассылку уведомлений.
-- **Аутентификация и контроль доступа (JWT + Refresh Rotation + RBAC/ABAC):** пароли хэшируются алгоритмом `scrypt`; доступ защищён короткоживущими Access-токенами (`15m`) и Refresh-токенами (`30d`) с ротацией и обнаружением повторного использования (`TOKEN_REUSE_DETECTED`), автоматически отзывающим всё семейство сессий. Для роли `PLATFORM_ADMIN` реализована 2FA (TOTP с шифрованием секретов AES-256-GCM). Разграничение прав обеспечивают глобальные `JwtAuthGuard` и `RolesGuard`, а также доменные `OrgMembershipGuard` (изоляция тенантов и 5 подролей организации), `ParentChildGuard` (проверка активной связи родитель–ребёнок) и `EnrollmentGateGuard` (доступ к вакансиям строго при статусе `ENROLLED`).
+- **Хранение данных (PostgreSQL 16 + Prisma ORM 6.6.0):** нормализованная реляционная база данных из **63 таблиц** и **38 перечислений (ENUM)**, сгруппированных в 11 предметных доменов (A–K). Все изменения схемы фиксируются декларативно в `apps/api/prisma/schema.prisma` и воспроизводятся через Prisma Migrations.
+- **Кэширование и фоновые очереди (Redis 7 + ioredis + BullMQ):** Redis используется как брокер для очередей BullMQ и слой кэширования. Отдельный контейнер `worker` обрабатывает ресурсоёмкие задачи: ИИ-проверку практических работ по рубрике, синхронизацию рыночной аналитики `hh.ru` и рассылку уведомлений.
+- **Аутентификация и контроль доступа (JWT + Refresh Rotation + RBAC/ABAC):** пароли хэшируются алгоритмом `scrypt`; доступ защищён короткоживущими Access-токенами (`15m`) и Refresh-токенами (`30d`) с ротацией и обнаружением повторного использования (`TOKEN_REUSE_DETECTED`), автоматически отзывающим всё семейство сессий. Для роли `PLATFORM_ADMIN` реализована 2FA (TOTP с шифрованием секретов AES-256-GCM). Разграничение прав обеспечивают глобальные `JwtAuthGuard` и `RolesGuard`, а также доменные `OrgMembershipGuard` (изоляция тенантов и 5 подролей организации) и `ParentChildGuard` (проверка активной связи родитель–ребёнок).
 - **Объектное хранилище файлов (MinIO / S3):** все пользовательские файлы (вложения к заданиям, PDF-сертификаты, юридические документы) хранятся в трёх приватных бакетах (`career-nav-uploads`, `career-nav-certificates`, `career-nav-legal`) с анонимным доступом `none`. Загрузка и скачивание выполняются через краткоживущие presigned URLs (`@aws-sdk/s3-request-presigner`) после проверки прав владельца по таблице `file_assets`.
 - **Модуль искусственного интеллекта («Нави» и рубричное оценивание):** поддерживает подключаемых LLM-провайдеров (`OpenAiAdapter`, `GeminiAdapter`, `GigaChatAdapter`, `FallbackMockAdapter`), контекстный сборщик с редакцией ПДн (`StudentContextBuilder`), 8 типизированных инструментов с allowlist маршрутов и службу безопасности (`AiSafetyService`).
 
@@ -30,7 +30,7 @@
 | @nestjs/swagger 11.1.0 | Автоматическая генерация спецификации OpenAPI 3.0 и UI документации (/api/docs, /api/docs-json) |
 | @nestjs/jwt 11.0.0 + @nestjs/passport 11.0.5 | JWT-аутентификация (Access 15m + Refresh 30d с ротацией) и стратегии проверки токенов |
 | @nestjs/throttler 6.4.0 + helmet 8.1.0 | Ограничение частоты запросов (120 req/min) и защитные HTTP-заголовки |
-| PostgreSQL 16 (postgres:16-alpine) | Основная реляционная СУБД: 65 таблиц, 40 ENUM, внешние ключи, транзакции и уникальные ограничения |
+| PostgreSQL 16 (postgres:16-alpine) | Основная реляционная СУБД: 63 таблицы, 38 ENUM, внешние ключи, транзакции и уникальные ограничения |
 | Prisma ORM 6.6.0 (@prisma/client, prisma) | Типобезопасный доступ к PostgreSQL, декларативная схема (schema.prisma) и воспроизводимые миграции |
 | Redis 7 (redis:7-alpine) + ioredis 5.6.0 | Кэширование, хранение состояний и брокер сообщений для фоновых очередей |
 | BullMQ 5.45.0 (@nestjs/bullmq 11.0.2) | Асинхронные очереди задач: ИИ-оценивание работ, синхронизация hh.ru, отправка уведомлений |
@@ -73,9 +73,9 @@
 
 ## 4. Сущности и связи базы данных
 
-Схема базы данных (`apps/api/prisma/schema.prisma`) содержит **65 таблиц**, **40 перечислений (ENUM)** и **90 внешних ключей**, распределённых по 11 предметным группам (A–K). Все первичные ключи имеют тип UUID, для критических бизнес-инвариантов определены уникальные индексы (`email`, `refreshTokenHash`, `code`, `certificateNumber`, `(assignmentId, studentId, idempotencyKey)` и др.).
+Схема базы данных (`apps/api/prisma/schema.prisma`) содержит **63 таблицы**, **38 перечислений (ENUM)** и **88 внешних ключей**, распределённых по 11 предметным группам (A–K). Все первичные ключи имеют тип UUID, для критических бизнес-инвариантов определены уникальные индексы (`email`, `refreshTokenHash`, `code`, `certificateNumber`, `(assignmentId, studentId, idempotencyKey)` и др.).
 
-### Полный перечень таблиц PostgreSQL (65 сущностей)
+### Полный перечень таблиц PostgreSQL (63 сущности)
 
 | № | Домен | Таблица PostgreSQL | Назначение | Ключевые поля (PK / UQ / FK) |
 | --- | --- | --- | --- | --- |
@@ -83,13 +83,13 @@
 | 2 | A | `sessions` | Активные и отозванные сессии Refresh-токенов (SHA-256 хэш, семейство токенов, защита от reuse, IP/User-Agent). | PK: id; UQ: refreshTokenHash; FK: userId->User |
 | 3 | A | `verification_tokens` | Одноразовые токены подтверждения email и сброса пароля с ограниченным сроком жизни. | PK: id; UQ: tokenHash; FK: userId->User |
 | 4 | A | `user_mfa_secrets` | Зашифрованные (AES-256-GCM) секреты TOTP 2FA и резервные коды (обязательны для PLATFORM_ADMIN). | PK: id; UQ: userId; FK: userId->User |
-| 5 | A | `student_profiles` | Профиль школьника/абитуриента/студента: ступень обучения, баллы ЕГЭ/аттестата, статус зачисления (ENROLLED), XP и уровень. | PK: userId; FK: userId->User, enrolledOrganizationId->Organization, enrolledSpecialtyId->Specialty |
+| 5 | A | `student_profiles` | Профиль школьника/абитуриента/студента СПО: ступень обучения, средний балл аттестата (`3.00–5.00`), статус зачисления (ENROLLED), XP и уровень. | PK: userId; FK: userId->User, enrolledOrganizationId->Organization, enrolledSpecialtyId->Specialty |
 | 6 | A | `parent_profiles` | Профиль родителя/законного представителя и ссылка на текущего активного выбранного ребёнка. | PK: userId; FK: userId->User, activeChildId->StudentProfile |
 | 7 | B | `legal_documents` | Версионируемые юридические документы платформы (Политика ПДн, Пользовательское соглашение, Согласие 152-ФЗ). | PK: id; FK: publishedByAdminId->User |
 | 8 | B | `consents` | Журнал подписанных и отозванных согласий на обработку ПДн (в т.ч. согласие родителя за несовершеннолетнего). | PK: id; FK: documentId->LegalDocument, subjectUserId->User, signerUserId->User |
 | 9 | B | `parent_access_codes` | Временные коды привязки родителя к профилю ученика (срок действия, статус использования). | PK: id; UQ: code; FK: studentId->StudentProfile |
 | 10 | B | `parent_child_links` | Активные связи «родитель — ребёнок» с гранулярными флагами доступа к диагностике, профпробам и траектории. | PK: id; FK: parentId->ParentProfile, studentId->StudentProfile |
-| 11 | C | `skills` | Справочник твёрдых и гибких компетенций (Hard/Soft Skills), используемых в диагностике, курсах и вакансиях. | PK: id; UQ: code |
+| 11 | C | `skills` | Справочник твёрдых и гибких компетенций (Hard/Soft Skills), используемых в диагностике, курсах и направлениях подготовки. | PK: id; UQ: code |
 | 12 | C | `diagnostics` | Каталог профориентационных диагностических методик и их версий (в т.ч. основная методика ГУАП на 104 вопроса). | PK: id |
 | 13 | C | `diagnostic_questions` | Банк вопросов диагностики (текст, шкала, тип вопроса, порядок отображения, привязка к базовому навыку). | PK: id; FK: diagnosticId->Diagnostic, primarySkillId->Skill |
 | 14 | C | `diagnostic_options` | Варианты ответов на вопросы диагностики с кодами и порядком отображения. | PK: id; FK: questionId->DiagnosticQuestion |
@@ -103,7 +103,7 @@
 | 22 | D | `enrollment_requests` | Заявки на поступление и подтверждение зачисления (статусы PENDING/ENROLLED/REJECTED, баллы, приказ). | PK: id; FK: studentId->StudentProfile, organizationId->Organization, specialtyId->Specialty... |
 | 23 | E | `courses` | Каталог курсов и образовательных профпроб организаций (статус черновика/публикации, теги навыков, флаг профпробы). | PK: id; FK: organizationId->Organization, createdByUserId->User |
 | 24 | E | `course_specialties` | Связь «многие-ко-многим» между курсами/профпробами и специальностями ГУАП. | PK: id; FK: courseId->Course, specialtyId->Specialty |
-| 25 | E | `lessons` | Модули и уроки курсов (теория Markdown, видео, транскрипт, чек-лист, тип ASSIGNMENT/THEORY/VIDEO). | PK: id; FK: courseId->Course |
+| 25 | E | `lessons` | Модули и уроки курсов (теория Markdown, `description`, `imageUrls[]`, `attachmentsJson`, видео, транскрипт, чек-лист, тип ASSIGNMENT/THEORY/VIDEO). | PK: id; FK: courseId->Course |
 | 26 | E | `course_enrollments` | Записи студентов на курсы и профпробы с отслеживанием процента прогресса и статуса завершения. | PK: id; FK: studentId->StudentProfile, courseId->Course |
 | 27 | E | `lesson_completions` | Отметки о завершении конкретных уроков студентом для расчёта прогресса и начисления XP. | PK: id; FK: enrollmentId->CourseEnrollment, lessonId->Lesson, studentId->StudentProfile |
 | 28 | E | `assignments` | Практические задания и автотесты внутри уроков (режимы AUTO, AI_ASSISTED, MANUAL, проходной и максимальный балл). | PK: id; UQ: lessonId; FK: courseId->Course, lessonId->Lesson |
@@ -127,9 +127,7 @@
 | 46 | G | `ai_grading_jobs` | Задачи асинхронной ИИ-проверки практических заданий по рубрике (статус, провайдер, валидированный JSON). | PK: id; UQ: submissionId; FK: submissionId->AssignmentSubmission |
 | 47 | G | `ai_usage_logs` | Учёт потребления токенов, числа запросов, провайдера LLM и задержки для квотирования бюджета. | PK: id; FK: userId->User |
 | 48 | G | `ai_safety_events` | Журнал срабатываний фильтров безопасности (prompt-injection, jailbreak, защита несовершеннолетних). | PK: id |
-| 49 | H | `vacancy_cache` | Кэш актуальных вакансий и стажировок (источник hh.ru и партнёры ГУАП: зарплата, город, формат, навыки). | PK: id |
-| 50 | H | `saved_vacancies` | Избранные (сохранённые) вакансии зачисленных студентов. | PK: id; FK: studentId->StudentProfile, vacancyId->VacancyCache |
-| 51 | H | `market_analytics_snapshots` | Агрегированные срезы рынка труда по регионам и направлениям (доступны до поступления). | PK: id |
+| 49 | H | `market_analytics_snapshots` | Агрегированные срезы рынка труда по регионам и направлениям (востребованность и зарплаты). | PK: id |
 | 52 | I | `notifications` | Персональные внутриплатформенные уведомления пользователей с признаком прочтения. | PK: id; FK: userId->User |
 | 53 | I | `notification_preferences` | Настройки каналов доставки уведомлений (in-app, push, email, Telegram). | PK: userId; FK: userId->User |
 | 54 | I | `device_tokens` | Токены мобильных устройств (Expo/FCM/APNs) для отправки push-уведомлений. | PK: id; FK: userId->User |
@@ -223,7 +221,7 @@ apps/api/
 ├── Dockerfile                     # Многоступенчатая сборка образов api и worker
 ├── package.json                   # Зависимости @career-nav/api и скрипты db:*
 ├── prisma/
-│   ├── schema.prisma              # 65 таблиц PostgreSQL 16, 40 ENUM (группы A–K)
+│   ├── schema.prisma              # 63 таблицы PostgreSQL 16, 38 ENUM (группы A–K)
 │   ├── seed.ts                    # Идемпотентное наполнение демо-данных ГУАП
 │   ├── seed-data.ts               # Генератор банка из 104 вопросов, навыков и специальностей
 │   └── migrations/                # Начальная SQL-миграция PostgreSQL
@@ -257,24 +255,28 @@ apps/api/
 │       ├── learning/              # Профпробы, курсы, уроки, задания, рубрики, проверки, сертификаты
 │       ├── organizations/         # Организации, 5 подролей RBAC, учебные группы, заметки куратора
 │       ├── labor-market/          # Агрегированный обзор рынка труда и синхронизация hh.ru
-│       ├── career/                # Вакансии и стажировки (защищены EnrollmentGateGuard)
 │       ├── notifications/         # Внутриплатформенные уведомления и подписки
 │       └── ai/                    # ИИ-навигатор «Нави», память, 8 tools, grading и safety
 └── test/
     ├── helpers/in-memory-prisma.ts # Детерминированный in-memory Prisma-харнесс для HTTP E2E
     ├── security.e2e-spec.ts        # 10 тестов: 9 кейсов безопасности Section 13 + global guards
-    └── flows.e2e-spec.ts           # 5 сквозных HTTP E2E-сценариев
+    └── flows.e2e-spec.ts           # 6 сквозных HTTP E2E-сценариев
 ```
 
-### Полный реестр REST API (135 HTTP-операций по 113 уникальным маршрутам `/api/v1/*`)
+### Полный реестр REST API (147 HTTP-операций по 124 уникальным маршрутам `/api/v1/*`)
 
 | Метод | Endpoint | Назначение | Доступ |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/health` | Базовая проверка работоспособности API | Публичный (`@Public`) |
 | `GET` | `/api/v1/health/live` | Liveness-проба процесса (uptime, статус alive) | Публичный (`@Public`) |
 | `GET` | `/api/v1/health/ready` | Readiness-проба с проверкой подключения к PostgreSQL (SELECT 1) | Публичный (`@Public`) |
+| `GET` | `/api/v1/admin/organizations` | Список всех организаций платформы (с фильтром статуса верификации и поиском) | JWT; PLATFORM_ADMIN |
 | `GET` | `/api/v1/admin/organizations/pending` | Список организаций, ожидающих верификации | JWT; PLATFORM_ADMIN |
 | `PATCH` | `/api/v1/admin/organizations/:id/verify` | Одобрение или отклонение верификации организации | JWT; PLATFORM_ADMIN |
+| `GET` | `/api/v1/admin/consents` | Журнал согласий пользователей на обработку данных (фильтры `userId`, `documentType`, `granted`) | JWT; PLATFORM_ADMIN |
+| `GET` | `/api/v1/admin/ai/requests` | Аудит/лог ИИ-запросов (статус безопасности, провайдер, пользователь) | JWT; PLATFORM_ADMIN |
+| `GET` | `/api/v1/admin/feature-flags` | Список feature flags платформы | JWT; PLATFORM_ADMIN |
+| `PATCH` | `/api/v1/admin/feature-flags/:key` | Переключение/обновление значения feature flag | JWT; PLATFORM_ADMIN |
 | `GET` | `/api/v1/admin/diagnostic-questions` | Просмотр банка диагностических вопросов | JWT; PLATFORM_ADMIN |
 | `POST` | `/api/v1/admin/diagnostic-questions` | Создание нового вопроса диагностики | JWT; PLATFORM_ADMIN |
 | `PATCH` | `/api/v1/admin/diagnostic-questions/:id` | Редактирование вопроса диагностики | JWT; PLATFORM_ADMIN |
@@ -286,8 +288,11 @@ apps/api/
 | `DELETE` | `/api/v1/admin/legal-documents/:id` | Удаление/архивация юридического документа | JWT; PLATFORM_ADMIN |
 | `GET` | `/api/v1/admin/audit-logs` | Просмотр и фильтрация журнала аудита безопасности | JWT; PLATFORM_ADMIN |
 | `GET` | `/api/v1/admin/metrics/system` | Системные метрики платформы (пользователи, курсы, ИИ, заявки) | JWT; PLATFORM_ADMIN |
-| `GET` | `/api/v1/specialties/:code/admission-chance` | Расчёт шансов поступления по баллам 9/11 класса | Публичный (`@Public`) |
-| `POST` | `/api/v1/org/:orgId/admissions/confirm` | Подтверждение зачисления абитуриента (перевод в ENROLLED) | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ADMISSIONS_CAREER, ORG_ADMIN |
+| `GET` | `/api/v1/specialties/:code/admission-chance` | Расчёт шансов поступления в колледж СПО по среднему баллу аттестата (`3.00–5.00`, 9/11 класс) | Публичный (`@Public`) |
+| `POST` | `/api/v1/admission/enrollment` | Подача заявки абитуриента на поступление в выбранную организацию/специальность СПО | JWT; STUDENT |
+| `GET` | `/api/v1/admission/status` | Статус текущей заявки (или списка заявок) абитуриента на поступление | JWT; STUDENT |
+| `GET` | `/api/v1/org/:orgId/admissions` | Реестр заявок на зачисление в организацию для приёмной комиссии | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ADMISSIONS_CAREER, ORG_ADMIN |
+| `POST` | `/api/v1/org/:orgId/admissions/confirm` | Подтверждение или отклонение зачисления абитуриента (перевод в ENROLLED / REJECTED) | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ADMISSIONS_CAREER, ORG_ADMIN |
 | `GET` | `/api/v1/ai/conversations` | Список диалогов студента с ИИ-навигатором «Нави» | JWT; STUDENT, PLATFORM_ADMIN |
 | `POST` | `/api/v1/ai/conversations` | Создание нового диалога с ИИ-навигатором | JWT; STUDENT, PLATFORM_ADMIN |
 | `GET` | `/api/v1/ai/conversations/:id` | Получение истории сообщений конкретного ИИ-диалога | JWT; STUDENT, PLATFORM_ADMIN |
@@ -299,18 +304,16 @@ apps/api/
 | `GET` | `/api/v1/ai/memory` | Просмотр фактов долговременной памяти ИИ о студенте | JWT; STUDENT, PLATFORM_ADMIN |
 | `DELETE` | `/api/v1/ai/memory/:factId` | Удаление выбранного факта из памяти ИИ | JWT; STUDENT, PLATFORM_ADMIN |
 | `POST` | `/api/v1/org/:orgId/assignments/:id/test-ai-grading` | Тестовый запуск ИИ-оценивания задания по рубрике для методиста | JWT; Роли: Любой авторизованный (JWT); Подроли: METHODIST, ORG_ADMIN |
-| `POST` | `/api/v1/auth/register` | Регистрация нового пользователя (STUDENT/PARENT/ORG_MEMBER) | Публичный (`@Public`) |
-| `POST` | `/api/v1/auth/login` | Аутентификация по email/паролю (+ TOTP 2FA для админа) и выдача JWT | Публичный (`@Public`) |
-| `POST` | `/api/v1/auth/refresh` | Ротация Refresh-токена с обнаружением повторного использования (reuse detection) | Публичный (`@Public`) |
+| `POST` | `/api/v1/auth/register` | Регистрация нового пользователя (STUDENT/PARENT/ORG_MEMBER) + установка HttpOnly cookies (`cn_access_token`, `cn_refresh_token`) | Публичный (`@Public`) |
+| `POST` | `/api/v1/auth/login` | Аутентификация по email/паролю (+ TOTP 2FA для админа) и выдача JWT + HttpOnly cookies | Публичный (`@Public`) |
+| `POST` | `/api/v1/auth/operator/login` | Вход оператора `PLATFORM_ADMIN` с обязательной проверкой TOTP 2FA и выдачей JWT + HttpOnly cookies | Публичный (`@Public`) |
+| `POST` | `/api/v1/auth/operator/extend-session` | Продление операторской сессии с ротацией Refresh-токена и обновлением HttpOnly cookies | JWT; PLATFORM_ADMIN |
+| `POST` | `/api/v1/auth/refresh` | Ротация Refresh-токена (body или cookie `cn_refresh_token`) с обнаружением повторного использования (reuse detection) | Публичный (`@Public`) |
 | `POST` | `/api/v1/auth/logout` | Завершение текущей сессии (отзыв Refresh-токена) | JWT; Любой авторизованный (JWT) |
 | `POST` | `/api/v1/auth/logout-all` | Отзыв всех активных сессий пользователя на всех устройствах | JWT; Любой авторизованный (JWT) |
 | `POST` | `/api/v1/auth/forgot-password` | Запрос токена восстановления пароля | Публичный (`@Public`) |
 | `POST` | `/api/v1/auth/reset-password` | Сброс пароля по одноразовому токену | Публичный (`@Public`) |
 | `POST` | `/api/v1/auth/verify-email` | Подтверждение адреса электронной почты по токену | Публичный (`@Public`) |
-| `GET` | `/api/v1/career/vacancies` | Каталог вакансий и стажировок (строгий гейт ENROLLED) | JWT; STUDENT, PLATFORM_ADMIN + EnrollmentGate (ENROLLED) |
-| `GET` | `/api/v1/career/vacancies/:id` | Карточка конкретной вакансии (строгий гейт ENROLLED) | JWT; STUDENT, PLATFORM_ADMIN + EnrollmentGate (ENROLLED) |
-| `POST` | `/api/v1/career/vacancies/:id/save` | Добавление вакансии в избранное | JWT; STUDENT, PLATFORM_ADMIN + EnrollmentGate (ENROLLED) |
-| `DELETE` | `/api/v1/career/vacancies/:id/save` | Удаление вакансии из избранного | JWT; STUDENT, PLATFORM_ADMIN + EnrollmentGate (ENROLLED) |
 | `GET` | `/api/v1/diagnostics` | Список доступных профориентационных диагностик | Публичный (`@Public`) |
 | `GET` | `/api/v1/diagnostics/questions` | Получение вопросов и вариантов ответов диагностики | Публичный (`@Public`) |
 | `POST` | `/api/v1/diagnostics/attempts` | Создание новой попытки прохождения диагностики | JWT; STUDENT |
@@ -321,7 +324,7 @@ apps/api/
 | `GET` | `/api/v1/diagnostics/results/:id` | Получение конкретного результата диагностики по ID | JWT; STUDENT, PLATFORM_ADMIN |
 | `GET` | `/api/v1/gamification/me` | Профиль геймификации: XP, уровень, стрик, достижения | JWT; STUDENT |
 | `GET` | `/api/v1/market/career-outlook` | Агрегированная аналитика рынка труда и зарплат (доступна до поступления) | Публичный (`@Public`) |
-| `POST` | `/api/v1/market/sync` | Ручной запуск фоновой синхронизации вакансий hh.ru (BullMQ) | JWT; PLATFORM_ADMIN |
+| `POST` | `/api/v1/market/sync` | Ручной запуск фоновой синхронизации аналитики рынка hh.ru (BullMQ) | JWT; PLATFORM_ADMIN |
 | `GET` | `/api/v1/org/:orgId/courses` | Список курсов и профпроб организации | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: METHODIST, ORG_ADMIN |
 | `GET` | `/api/v1/org/:orgId/courses/:id` | Детальная карточка курса организации | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: METHODIST, ORG_ADMIN |
 | `POST` | `/api/v1/org/:orgId/courses` | Создание нового курса или профпробы | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: METHODIST, ORG_ADMIN |
@@ -395,9 +398,14 @@ apps/api/
 | `GET` | `/api/v1/specialties` | Каталог специальностей ГУАП с фильтрацией | Публичный (`@Public`) |
 | `GET` | `/api/v1/specialties/:code` | Детальная карточка специальности и проходных баллов по коду ФГОС | Публичный (`@Public`) |
 | `GET` | `/api/v1/org/:orgId/specialties` | Список специальностей организации для приёмной комиссии | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ORG_ADMIN, ADMISSIONS_CAREER |
-| `PATCH` | `/api/v1/org/:orgId/specialties/:id/passing-scores` | Обновление проходных баллов и квот мест специальности | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ORG_ADMIN, ADMISSIONS_CAREER |
+| `PATCH` | `/api/v1/org/:orgId/specialties/:id/passing-scores` | Обновление проходных баллов аттестата и квот мест специальности | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ORG_ADMIN, ADMISSIONS_CAREER |
+| `PATCH` | `/api/v1/org/:orgId/specialties/:specialtyId/quota` | Обновление квоты бюджетных/платных мест специальности | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ORG_ADMIN, ADMISSIONS_CAREER |
+| `POST` | `/api/v1/org/invites/:token/accept` | Принятие приглашения в организацию по токену (автопривязка OrgMembership и подроли) | JWT |
 | `GET` | `/api/v1/student/profile` | Получение расширенного профиля студента | JWT; STUDENT |
-| `PATCH` | `/api/v1/student/profile` | Обновление профиля студента (город, класс, баллы, интересы) | JWT; STUDENT |
+| `PATCH` | `/api/v1/student/profile` | Обновление профиля студента (город, класс, средний балл аттестата, интересы) | JWT; STUDENT |
+| `POST` | `/api/v1/student/groups/join` | Вступление студента в учебную группу по коду приглашения | JWT; STUDENT |
+| `GET` | `/api/v1/student/consents` | Получение перечня зафиксированных согласий пользователя на обработку данных | JWT; STUDENT |
+| `POST` | `/api/v1/student/consents` | Фиксация или отзыв согласия пользователя | JWT; STUDENT |
 | `POST` | `/api/v1/student/parent-invite` | Генерация временного кода привязки для родителя | JWT; STUDENT |
 | `GET` | `/api/v1/me` | Профиль текущего аутентифицированного пользователя | JWT; Любой авторизованный (JWT) |
 | `PATCH` | `/api/v1/me` | Обновление базовых полей учётной записи пользователя | JWT; Любой авторизованный (JWT) |
@@ -408,7 +416,7 @@ apps/api/
 
 ## 6. Алгоритм обработки запросов
 
-Каждый HTTP-запрос проходит единый конвейер NestJS: `Helmet` -> `CORS` -> `ThrottlerGuard` (120 req/min) -> `CorrelationIdInterceptor` (заголовок `X-Correlation-Id`) -> `JwtAuthGuard` (если маршрут не помечен `@Public`) -> `RolesGuard` -> специализированные guards (`OrgMembershipGuard`, `ParentChildGuard`, `EnrollmentGateGuard`) -> `ValidationPipe` -> контроллер и сервис -> `PrismaService` -> `TransformResponseInterceptor` / `GlobalExceptionFilter`.
+Каждый HTTP-запрос проходит единый конвейер NestJS: `Helmet` -> `CORS` -> `ThrottlerGuard` (120 req/min) -> `CorrelationIdInterceptor` (заголовок `X-Correlation-Id`) -> `JwtAuthGuard` (если маршрут не помечен `@Public`) -> `RolesGuard` -> специализированные guards (`OrgMembershipGuard`, `ParentChildGuard`) -> `ValidationPipe` -> контроллер и сервис -> `PrismaService` -> `TransformResponseInterceptor` / `GlobalExceptionFilter`.
 
 ### 6.1. Регистрация и аутентификация
 
@@ -438,9 +446,9 @@ apps/api/
 
 Сотрудник приёмной комиссии с подролью `ADMISSIONS_CAREER` (или `ORG_ADMIN`) вызывает `POST /api/v1/org/:orgId/admissions/confirm`. Сервис проверяет принадлежность сотрудника к организации (`OrgMembershipGuard`), обновляет `enrollment_requests` и переводит `student_profiles.enrollment_status` в `ENROLLED` с фиксацией `enrolledOrganizationId`, `enrolledSpecialtyId` и записью события в `audit_logs`.
 
-### 6.8. Карьерная аналитика и гейтинг вакансий
+### 6.8. Аналитика рынка труда
 
-До зачисления студенту открыт агрегированный обзор рынка труда и зарплат (`GET /api/v1/market/career-outlook` -> `200 OK`), однако любые запросы к каталогу конкретных вакансий и стажировок (`GET /api/v1/career/vacancies`) блокируются `EnrollmentGateGuard` с кодом `403 FORBIDDEN`. Сразу после подтверждения зачисления (`ENROLLED`) доступ к вакансиям и их сохранению автоматически разблокируется (`200 OK`).
+Всем студентам и абитуриентам открыт агрегированный обзор рынка труда, востребованных навыков и стартовых зарплат (`GET /api/v1/market/career-outlook` -> `200 OK`) с фоновым обновлением из публичного API `hh.ru` и fallback на `market_analytics_snapshots` (каталог вакансий работодателей в платформе отсутствует).
 
 ## 7. Модуль искусственного интеллекта
 
@@ -458,9 +466,9 @@ apps/api/
 | --- | --- |
 | `navigate_to` | Формирование безопасной навигационной карточки на разрешённый экран приложения (проверка по строгому allowlist маршрутов). |
 | `recommend_trials` | Подбор опубликованных образовательных профпроб и курсов ГУАП с учётом профиля студента и фильтра по навыку. |
-| `explain_specialty` | Выдача структурированного описания специальности ГУАП, списка экзаменов ЕГЭ/ОГЭ и актуальных проходных баллов. |
-| `check_admission_chances` | Расчёт шансов поступления в ГУАП по базе 9 или 11 класса (бюджет/контракт) на основе таблицы specialty_passing_scores. |
-| `get_salary_outlook` | Агрегированный обзор медианных зарплат и спроса по направлению из market_analytics_snapshots (без утечки закрытых вакансий). |
+| `explain_specialty` | Выдача структурированного описания специальности СПО ГУАП, базы поступления (9/11 класс) и актуальных проходных баллов аттестата (`3.00–5.00`). |
+| `check_admission_chances` | Расчёт шансов поступления в колледж СПО ГУАП по среднему баллу аттестата на базе 9 или 11 класса (бюджет/контракт) на основе таблицы specialty_passing_scores. |
+| `get_salary_outlook` | Агрегированный обзор медианных зарплат, востребованных навыков и спроса по направлению из `market_analytics_snapshots` и `specialties`. |
 | `build_skill_plan` | Построение пошагового плана развития компетенций под целевую специальность на основе разрыва навыков. |
 | `get_diagnostic_summary` | Извлечение сводки последних результатов профориентационной диагностики студента и доминирующих треков. |
 | `get_learning_progress` | Сводка текущего учебного прогресса студента: XP, уровень, стрик, завершённые профпробы, сертификаты и этапы дорожной карты. |
@@ -476,9 +484,9 @@ apps/api/
 | Проверка типов TypeScript (`npm run typecheck`) | PASS (7/7 воркспейсов, 0 ошибок) | Строгая компиляция `tsc --noEmit` в apps/api, apps/mobile и 5 пакетах packages/* |
 | Статический анализ ESLint (`npm run lint`) | PASS (0 ошибок) | Единая конфигурация ESLint v9 (eslint.config.mjs) по всему монорепозиторию |
 | Проверка форматирования (`npm run format:check`) | PASS (0 расхождений) | Prettier 3.4.2 для TS/TSX/JSON/MD файлов |
-| Модульные и интеграционные тесты (`npm run test`) | PASS (16/16 наборов, 142/142 тестов) | Jest 29.7: @career-nav/domain, @career-nav/mobile (компоненты и потоки) и @career-nav/api (unit-тесты сервисов) |
-| Security & E2E тесты API (`security.e2e-spec.ts`, `flows.e2e-spec.ts`) | PASS (2/2 набора, 15/15 тестов) | Supertest против полного NestJS AppModule + in-memory Prisma: все 9 кейсов безопасности (IDOR, ParentChildGuard, OrgMembershipGuard, RolesGuard, OrgSubRoles, EnrollmentGate, FileAsset IDOR, Idempotency-Key) + 5 сквозных флоу |
-| Валидация и генерация Prisma (`prisma validate`, `prisma generate`) | PASS (0 ошибок) | Корректность 65 моделей, 40 ENUM и 90 внешних ключей в apps/api/prisma/schema.prisma |
+| Модульные и интеграционные тесты (`npm --workspace @career-nav/api run test`) | PASS (5/5 наборов, 52/52 тестов) | Jest 29.7: `@career-nav/api` (auth/RBAC, cookie + TOTP 2FA, GPA-only admission, core-business, schema, AI, labor-market/integrations) |
+| Security & E2E тесты API (`security.e2e-spec.ts`, `flows.e2e-spec.ts`) | PASS (2/2 набора, 16/16 тестов) | Supertest против полного NestJS AppModule + in-memory Prisma: 9 кейсов безопасности (IDOR, ParentChildGuard, OrgMembershipGuard, RolesGuard, OrgSubRoles, проверка `404` удалённых маршрутов вакансий + подроли приёмной комиссии, FileAsset IDOR, Idempotency-Key) + 6 сквозных флоу (включая CORS `:3001`, Cookie auth, admission enrollment, operator TOTP) |
+| Валидация и генерация Prisma (`prisma validate`, `prisma generate`) | PASS (0 ошибок) | Корректность 63 моделей, 38 ENUM и 88 внешних ключей в apps/api/prisma/schema.prisma |
 | Валидация Docker Compose (`docker compose config`) | PASS (0 ошибок) | Синтаксическая и структурная проверка 6 сервисов (postgres, redis, minio, minio-init, api, worker) |
 | Запуск миграций и seed в живом контейнере PostgreSQL 16 | ОТЛОЖЕНО (Docker Desktop offline) | Локальный демон Docker Desktop не был запущен в тестовой среде; миграция и seed проверяются сразу после запуска Docker Desktop |
 
@@ -490,7 +498,7 @@ apps/api/
 4. **Защита административных маршрутов (`RolesGuard`):** методист организации получает `403 FORBIDDEN` на `GET /api/v1/admin/organizations/pending`.
 5. **Разделение подролей (`OrgSubRoles` — куратор):** `CURATOR` получает `403 FORBIDDEN` при попытке оценить работу студента (`POST /api/v1/org/:orgId/submissions/:id/evaluate`).
 6. **Разделение подролей (`OrgSubRoles` — проверяющий):** `TEACHER_REVIEWER` получает `403 FORBIDDEN` при попытке изменить роли сотрудников (`PATCH /api/v1/org/:orgId/members/:memberId/roles`).
-7. **Гейтинг вакансий (`EnrollmentGateGuard`):** студенты со статусами `NOT_APPLIED` и `PENDING` получают `403 FORBIDDEN` на `GET /api/v1/career/vacancies`, тогда как студент `ENROLLED` получает `200 OK`.
+7. **Открытая аналитика рынка и изоляция приёмной комиссии:** удалённые маршруты вакансий (`/api/v1/career/vacancies`) возвращают `404`, открытая аналитика `/api/v1/market/career-outlook` отдаёт `200 OK`, а `GET /api/v1/org/:orgId/admissions` блокирует `METHODIST` (`403`) и разрешён для `ORG_ADMIN` (`200 OK`).
 8. **Защита приватных файлов (FileAsset IDOR):** подстановка чужого `fileId` в `GET /api/v1/storage/files/:id/download-url` блокируется с `403 FORBIDDEN`.
 9. **Идемпотентность и антидублирование XP:** повторная отправка задания с тем же `Idempotency-Key` и повторное завершение узла дорожной карты не создают дубликаты записей и не начисляют XP повторно.
 
@@ -498,7 +506,7 @@ apps/api/
 
 ## 9. Заключение
 
-В ходе проекта спроектирована, реализована и протестирована серверная платформа **Career Navigator 2.0 (Карьерный навигатор ГУАП)**, интегрированная с мобильным приложением `apps/mobile` в едином монорепозитории. Созданы полная реляционная база данных PostgreSQL 16 (**65 таблиц**, **40 ENUM**), модульный REST API на NestJS 11 (**135 HTTP-операций** по **113 маршрутам** с автоматической документацией OpenAPI 3.0), инфраструктура кэширования и фоновых очередей (Redis 7 + BullMQ), приватное S3-хранилище MinIO и безопасный ИИ-модуль «Нави» с 8 инструментами и рубричным оцениванием. Строгий контроль доступа (RBAC/ABAC, 5 подролей организаций, защита от IDOR, гейтинг вакансий и ротация Refresh-токенов) подтверждён автоматическими тестами безопасности.
+В ходе проекта спроектирована, реализована и протестирована серверная платформа **Career Navigator 2.0 (Карьерный навигатор ГУАП)**, интегрированная с мобильным и веб-клиентами (`apps/mobile`, `apps/web`) в едином монорепозитории. Созданы полная реляционная база данных PostgreSQL 16 (**63 таблицы**, **38 ENUM**), модульный REST API на NestJS 11 (**147 HTTP-операций** по **124 маршрутам** с автоматической документацией OpenAPI 3.0), инфраструктура кэширования и фоновых очередей (Redis 7 + BullMQ), приватное S3-хранилище MinIO и безопасный ИИ-модуль «Нави» с 8 инструментами и рубричным оцениванием. Строгий контроль доступа (RBAC/ABAC, 5 подролей организаций, защита от IDOR и ротация Refresh-токенов) подтверждён автоматическими тестами безопасности.
 
 ## 10. Ограничения и дальнейшее развитие
 

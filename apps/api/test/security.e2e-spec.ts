@@ -28,7 +28,6 @@ const IDS = {
   assignmentManualA: 'f5555555-5555-4555-8555-555555555555',
   submissionB: 'f6666666-6666-4666-8666-666666666666',
   fileB: 'f7777777-7777-4777-8777-777777777777',
-  vacancy1: 'f8888888-8888-4888-8888-888888888888',
   specialtyGuap: 'f9999999-9999-4999-8999-999999999999',
 } as const;
 
@@ -434,26 +433,6 @@ describe('Backend Security & RBAC/IDOR E2E Suite (Section 13)', () => {
       },
     });
 
-    // Seed VacancyCache for CareerController gating check
-    prisma.vacancies.set(IDS.vacancy1, {
-      id: IDS.vacancy1,
-      source: 'HH_RU',
-      externalId: 'hh-guap-intern-1',
-      title: 'Стажёр-разработчик C++/Python (Аэрокосмические системы)',
-      employerName: 'Индустриальный партнёр ГУАП',
-      city: 'Санкт-Петербург',
-      format: 'HYBRID',
-      employmentType: 'INTERNSHIP',
-      salaryFromRub: 75000,
-      salaryToRub: 110000,
-      specialtyCodes: ['09.03.04'],
-      requiredSkills: ['Python', 'C++', 'Git'],
-      externalUrl: 'https://spb.hh.ru/vacancy/1000001',
-      isActive: true,
-      publishedAt: new Date(),
-      syncedAt: new Date(),
-    });
-
     tokens = {
       studentA: await signAccessToken({
         id: IDS.studentA,
@@ -689,31 +668,28 @@ describe('Backend Security & RBAC/IDOR E2E Suite (Section 13)', () => {
     });
   });
 
-  it('(7) Non-ENROLLED student gets HTTP 403 on GET /api/v1/career/vacancies, while ENROLLED student gets HTTP 200', async () => {
+  it('(7) Removed employer vacancy routes return 404 while open labor market outlook returns 200 and org admissions enforces sub-roles', async () => {
     const server = ctx.app.getHttpServer();
 
-    // NOT_APPLIED Student A -> 403
-    const notAppliedRes = await request(server)
-      .get('/api/v1/career/vacancies')
-      .set('Authorization', `Bearer ${tokens.studentA}`);
-    expect(notAppliedRes.status).toBe(403);
-    expect(notAppliedRes.body.success).toBe(false);
-    expect(notAppliedRes.body.error.code).toBe('FORBIDDEN');
-
-    // PENDING Student B -> 403
-    const pendingRes = await request(server)
-      .get('/api/v1/career/vacancies')
-      .set('Authorization', `Bearer ${tokens.studentB}`);
-    expect(pendingRes.status).toBe(403);
-
-    // ENROLLED Student -> 200 with real vacancies list
-    const enrolledRes = await request(server)
+    const removedVacanciesRes = await request(server)
       .get('/api/v1/career/vacancies')
       .set('Authorization', `Bearer ${tokens.studentEnrolled}`);
-    expect(enrolledRes.status).toBe(200);
-    expect(enrolledRes.body.success).toBe(true);
-    expect(enrolledRes.body.data.items).toHaveLength(1);
-    expect(enrolledRes.body.data.items[0].id).toBe(IDS.vacancy1);
+    expect(removedVacanciesRes.status).toBe(404);
+
+    const outlookRes = await request(server).get('/api/v1/market/career-outlook');
+    expect(outlookRes.status).toBe(200);
+    expect(outlookRes.body.success).toBe(true);
+
+    const admissionsForbiddenRes = await request(server)
+      .get(`/api/v1/org/${IDS.orgA}/admissions`)
+      .set('Authorization', `Bearer ${tokens.methodistA}`);
+    expect(admissionsForbiddenRes.status).toBe(403);
+
+    const admissionsAllowedRes = await request(server)
+      .get(`/api/v1/org/${IDS.orgA}/admissions`)
+      .set('Authorization', `Bearer ${tokens.orgAdminA}`);
+    expect(admissionsAllowedRes.status).toBe(200);
+    expect(admissionsAllowedRes.body.success).toBe(true);
   });
 
   it('(8) Substituted file ID returns HTTP 403 on GET /api/v1/storage/files/:id/download-url (IDOR blocked)', async () => {

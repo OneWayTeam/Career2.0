@@ -2,12 +2,12 @@
 
 > **Источник истины:** [`apps/api/prisma/schema.prisma`](../../apps/api/prisma/schema.prisma) и миграция [`apps/api/prisma/migrations/20261204000000_init/migration.sql`](../../apps/api/prisma/migrations/20261204000000_init/migration.sql)  
 > **СУБД:** PostgreSQL 16 (`pgcrypto`, `pg_trgm`) + Prisma ORM `^6.6.0`  
-> **Объём схемы:** **65 таблиц** в 11 доменных группах (`A–K`) и **40 перечислений (`ENUM`)**  
+> **Объём схемы:** **63 таблицы** в 11 доменных группах (`A–K`) и **38 перечислений (`ENUM`)**  
 > **Связанные документы:** [DATABASE_DESIGN.md](./DATABASE_DESIGN.md), [DATABASE_RELATIONS.md](./DATABASE_RELATIONS.md), [ADR-B02](./ADR/ADR-B02-postgresql-prisma-schema.md).
 
 ---
 
-## 1. Сводный индекс всех 65 таблиц PostgreSQL
+## 1. Сводный индекс всех 63 таблиц PostgreSQL
 
 | # | Таблица PostgreSQL | Модель Prisma | Доменная группа | PK | Кол-во полей | Кол-во FK | Мягкое удаление (`deleted_at`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@
 | 22 | [`enrollment_requests`](#22-enrollment-requests) | `EnrollmentRequest` | D: Specialties, 9/11 Passing Scores & Admission Confirmation | `id` | 13 | 4 | Нет |
 | 23 | [`courses`](#23-courses) | `Course` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 15 | 2 | Да |
 | 24 | [`course_specialties`](#24-course-specialties) | `CourseSpecialty` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 3 | 2 | Нет |
-| 25 | [`lessons`](#25-lessons) | `Lesson` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 15 | 1 | Да |
+| 25 | [`lessons`](#25-lessons) | `Lesson` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 18 | 1 | Да |
 | 26 | [`course_enrollments`](#26-course-enrollments) | `CourseEnrollment` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 8 | 2 | Нет |
 | 27 | [`lesson_completions`](#27-lesson-completions) | `LessonCompletion` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 6 | 3 | Нет |
 | 28 | [`assignments`](#28-assignments) | `Assignment` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 13 | 2 | Да |
@@ -59,9 +59,7 @@
 | 46 | [`ai_grading_jobs`](#46-ai-grading-jobs) | `AiGradingJob` | G: AI Conversations, Memory, Prompts, Tools, Grading, Usage & Safety | `id` | 13 | 1 | Нет |
 | 47 | [`ai_usage_logs`](#47-ai-usage-logs) | `AiUsageLog` | G: AI Conversations, Memory, Prompts, Tools, Grading, Usage & Safety | `id` | 13 | 1 | Нет |
 | 48 | [`ai_safety_events`](#48-ai-safety-events) | `AiSafetyEvent` | G: AI Conversations, Memory, Prompts, Tools, Grading, Usage & Safety | `id` | 8 | 0 | Нет |
-| 49 | [`vacancy_cache`](#49-vacancy-cache) | `VacancyCache` | H: Labor Market hh.ru & VacancyCache | `id` | 16 | 0 | Нет |
-| 50 | [`saved_vacancies`](#50-saved-vacancies) | `SavedVacancy` | H: Labor Market hh.ru & VacancyCache | `id` | 4 | 2 | Нет |
-| 51 | [`market_analytics_snapshots`](#51-market-analytics-snapshots) | `MarketAnalyticsSnapshot` | H: Labor Market hh.ru & VacancyCache | `id` | 6 | 0 | Нет |
+| 49 | [`market_analytics_snapshots`](#51-market-analytics-snapshots) | `MarketAnalyticsSnapshot` | H: Labor Market Analytics Snapshots | `id` | 6 | 0 | Нет |
 | 52 | [`notifications`](#52-notifications) | `Notification` | I: Notifications & Channels | `id` | 10 | 1 | Нет |
 | 53 | [`notification_preferences`](#53-notification-preferences) | `NotificationPreference` | I: Notifications & Channels | `user_id` | 8 | 1 | Нет |
 | 54 | [`device_tokens`](#54-device-tokens) | `DeviceToken` | I: Notifications & Channels | `id` | 6 | 1 | Нет |
@@ -79,7 +77,7 @@
 
 ---
 
-## 2. Перечисления PostgreSQL (`ENUM`, 40 типов)
+## 2. Перечисления PostgreSQL (`ENUM`, 38 типов)
 
 | # | Тип PostgreSQL (`@@map`) | Enum Prisma | Допустимые значения |
 | --- | --- | --- | --- |
@@ -113,20 +111,18 @@
 | 28 | `ai_message_status_enum` | `AiMessageStatus` | `SENT`, `GENERATING`, `ERROR` |
 | 29 | `ai_prompt_purpose_enum` | `AiPromptPurpose` | `NAVI_CHAT`, `ASSIGNMENT_GRADING`, `MEMORY_SUMMARY` |
 | 30 | `ai_job_status_enum` | `AiJobStatus` | `QUEUED`, `PROCESSING`, `COMPLETED`, `FAILED` |
-| 31 | `vacancy_format_enum` | `VacancyFormat` | `OFFICE`, `HYBRID`, `REMOTE` |
-| 32 | `vacancy_employment_enum` | `VacancyEmployment` | `INTERNSHIP`, `PART_TIME`, `FULL_TIME` |
-| 33 | `notification_category_enum` | `NotificationCategory` | `LEARNING`, `ADMISSION`, `PARENT_CONSENT`, `SYSTEM` |
-| 34 | `notification_status_enum` | `NotificationStatus` | `UNREAD`, `READ`, `ACTION_REQUIRED` |
-| 35 | `device_platform_enum` | `DevicePlatform` | `IOS`, `ANDROID`, `WEB` |
-| 36 | `org_verification_status_enum` | `OrgVerificationStatus` | `PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED` |
-| 37 | `org_sub_role_enum` | `OrgSubRole` | `ORG_ADMIN`, `METHODIST`, `TEACHER_REVIEWER`, `CURATOR`, `ADMISSIONS_CAREER` |
-| 38 | `org_member_status_enum` | `OrgMemberStatus` | `ACTIVE`, `INVITED`, `DEACTIVATED` |
-| 39 | `file_asset_status_enum` | `FileAssetStatus` | `PENDING`, `UPLOADED`, `DELETED` |
-| 40 | `audit_severity_enum` | `AuditSeverity` | `INFO`, `WARNING`, `CRITICAL` |
+| 31 | `notification_category_enum` | `NotificationCategory` | `LEARNING`, `ADMISSION`, `PARENT_CONSENT`, `SYSTEM` |
+| 32 | `notification_status_enum` | `NotificationStatus` | `UNREAD`, `READ`, `ACTION_REQUIRED` |
+| 33 | `device_platform_enum` | `DevicePlatform` | `IOS`, `ANDROID`, `WEB` |
+| 34 | `org_verification_status_enum` | `OrgVerificationStatus` | `PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED` |
+| 35 | `org_sub_role_enum` | `OrgSubRole` | `ORG_ADMIN`, `METHODIST`, `TEACHER_REVIEWER`, `CURATOR`, `ADMISSIONS_CAREER` |
+| 36 | `org_member_status_enum` | `OrgMemberStatus` | `ACTIVE`, `INVITED`, `DEACTIVATED` |
+| 37 | `file_asset_status_enum` | `FileAssetStatus` | `PENDING`, `UPLOADED`, `DELETED` |
+| 38 | `audit_severity_enum` | `AuditSeverity` | `INFO`, `WARNING`, `CRITICAL` |
 
 ---
 
-## 3. Исчерпывающее описание всех 65 таблиц
+## 3. Исчерпывающее описание всех 63 таблиц
 
 ### GROUP A: Users & Auth (6 tables)
 
@@ -341,9 +337,9 @@
 #### 5. `student_profiles`
 
 - **Модель Prisma:** `StudentProfile`
-- **Назначение:** Расширенный профиль школьника, абитуриента или студента (1:1 к `users`): возраст/признак несовершеннолетнего (`is_minor`), балл аттестата/ЕГЭ, статус поступления (`enrollment_status` для серверного гейта вакансий) и агрегат XP/уровня.
+- **Назначение:** Расширенный профиль школьника, абитуриента или студента (1:1 к `users`): возраст/признак несовершеннолетнего (`is_minor`), средний балл аттестата (`gpa_or_exam_score`, `3.00–5.00`), статус поступления (`enrollment_status`) и агрегат XP/уровня.
 - **Первичный ключ (PK):** `user_id`
-- **Используется в модулях:** `CommonGuards` (`JwtAuthGuard`, `OrgMembershipGuard`, `ParentChildGuard`, `EnrolledStudentGuard`), `AdmissionModule`, `AiModule`, `AuthModule`, `CareerModule`, `DiagnosticsModule`, `GamificationModule`, `LearningModule`, `OrganizationsModule`, `ParentModule`, `RoadmapModule`, `StudentModule`, `prisma/seed.ts`
+- **Используется в модулях:** `CommonGuards` (`JwtAuthGuard`, `OrgMembershipGuard`, `ParentChildGuard`), `AdmissionModule`, `AiModule`, `AuthModule`, `DiagnosticsModule`, `GamificationModule`, `LearningModule`, `OrganizationsModule`, `ParentModule`, `RoadmapModule`, `StudentModule`, `prisma/seed.ts`
 
 **Поля и типы PostgreSQL:**
 
@@ -374,7 +370,7 @@
 
 - **Ограничения уникальности:** только `PRIMARY KEY`
 - **Индексы:** `INDEX (enrollment_status)`
-- **Связи:** исходящая `1:1` к `users`; исходящая `N:1` к `organizations`; исходящая `N:1` к `specialties`; входящая `1:N` от `parent_profiles` (`ON DELETE SET NULL`); входящая `1:N` от `parent_access_codes` (`ON DELETE CASCADE`); входящая `1:N` от `parent_child_links` (`ON DELETE CASCADE`); входящая `1:N` от `diagnostic_attempts` (`ON DELETE CASCADE`); входящая `1:1` от `student_skill_profiles` (`ON DELETE CASCADE`); входящая `1:N` от `enrollment_requests` (`ON DELETE RESTRICT`); входящая `1:N` от `course_enrollments` (`ON DELETE CASCADE`); входящая `1:N` от `lesson_completions` (`ON DELETE CASCADE`); входящая `1:N` от `assignment_submissions` (`ON DELETE CASCADE`); входящая `1:N` от `certificates` (`ON DELETE CASCADE`); входящая `1:1` от `career_roadmaps` (`ON DELETE CASCADE`); входящая `1:N` от `xp_transactions` (`ON DELETE CASCADE`); входящая `1:1` от `student_streaks` (`ON DELETE CASCADE`); входящая `1:N` от `student_achievements` (`ON DELETE CASCADE`); входящая `1:N` от `ai_conversations` (`ON DELETE CASCADE`); входящая `1:N` от `ai_user_memory` (`ON DELETE CASCADE`); входящая `1:N` от `saved_vacancies` (`ON DELETE CASCADE`); входящая `1:N` от `group_memberships` (`ON DELETE CASCADE`); входящая `1:N` от `curator_notes` (`ON DELETE CASCADE`)
+- **Связи:** исходящая `1:1` к `users`; исходящая `N:1` к `organizations`; исходящая `N:1` к `specialties`; входящая `1:N` от `parent_profiles` (`ON DELETE SET NULL`); входящая `1:N` от `parent_access_codes` (`ON DELETE CASCADE`); входящая `1:N` от `parent_child_links` (`ON DELETE CASCADE`); входящая `1:N` от `diagnostic_attempts` (`ON DELETE CASCADE`); входящая `1:1` от `student_skill_profiles` (`ON DELETE CASCADE`); входящая `1:N` от `enrollment_requests` (`ON DELETE RESTRICT`); входящая `1:N` от `course_enrollments` (`ON DELETE CASCADE`); входящая `1:N` от `lesson_completions` (`ON DELETE CASCADE`); входящая `1:N` от `assignment_submissions` (`ON DELETE CASCADE`); входящая `1:N` от `certificates` (`ON DELETE CASCADE`); входящая `1:1` от `career_roadmaps` (`ON DELETE CASCADE`); входящая `1:N` от `xp_transactions` (`ON DELETE CASCADE`); входящая `1:1` от `student_streaks` (`ON DELETE CASCADE`); входящая `1:N` от `student_achievements` (`ON DELETE CASCADE`); входящая `1:N` от `ai_conversations` (`ON DELETE CASCADE`); входящая `1:N` от `ai_user_memory` (`ON DELETE CASCADE`); входящая `1:N` от `group_memberships` (`ON DELETE CASCADE`); входящая `1:N` от `curator_notes` (`ON DELETE CASCADE`)
 
 **Пример записи:**
 
@@ -602,7 +598,7 @@
 - **Модель Prisma:** `ParentChildLink`
 - **Назначение:** Активные и отозванные связи «родитель ↔ ребёнок» с раздельными разрешениями на просмотр диагностики, профпроб и карьерной дорожной карты (`ParentChildGuard`).
 - **Первичный ключ (PK):** `id`
-- **Используется в модулях:** `CommonGuards` (`JwtAuthGuard`, `OrgMembershipGuard`, `ParentChildGuard`, `EnrolledStudentGuard`), `AuthModule`, `ParentModule`, `prisma/seed.ts`
+- **Используется в модулях:** `CommonGuards` (`JwtAuthGuard`, `OrgMembershipGuard`, `ParentChildGuard`), `AuthModule`, `ParentModule`, `prisma/seed.ts`
 
 **Поля и типы PostgreSQL:**
 
@@ -1076,7 +1072,7 @@
 #### 20. `specialties`
 
 - **Модель Prisma:** `Specialty`
-- **Назначение:** Каталог образовательных программ СПО, бакалавриата и специалитета ГУАП (и партнёрских учебных заведений) с перечнем ЕГЭ, ключевых навыков и ориентиром стартовой зарплаты.
+- **Назначение:** Каталог образовательных программ Колледжа ГУАП (СПО и партнёрских учебных заведений) с требованиями аттестата, ключевых навыков и ориентиром стартовой зарплаты.
 - **Первичный ключ (PK):** `id`
 - **Используется в модулях:** `AdmissionModule`, `AiModule`, `DiagnosticsModule`, `LaborMarketModule`, `LearningModule`, `ParentModule`, `SpecialtiesModule`, `prisma/seed.ts`, `WorkersModule` (`apps/api/src/workers/*`)
 
@@ -1366,10 +1362,13 @@
 | `title` | `title` | `varchar(255)` | `NOT NULL` | — | — |
 | `type` | `type` | `lesson_type_enum` | `NOT NULL` | — | — |
 | `duration_minutes` | `durationMinutes` | `integer` | `NOT NULL` | — | — |
+| `description` | `description` | `text` | `NULL` | — | — |
 | `theory_markdown` | `theoryMarkdown` | `text` | `NULL` | — | — |
 | `video_url` | `videoUrl` | `text` | `NULL` | — | — |
 | `video_transcript` | `videoTranscript` | `text` | `NULL` | — | — |
 | `checklist_items` | `checklistItems` | `jsonb` | `NULL` | — | — |
+| `image_urls` | `imageUrls` | `text[]` | `NOT NULL` | `ARRAY[]::text[]` | — |
+| `attachments_json` | `attachmentsJson` | `jsonb` | `NULL` | — | — |
 | `deleted_at` | `deletedAt` | `timestamptz` | `NULL` | — | — |
 | `created_at` | `createdAt` | `timestamptz` | `NOT NULL` | `now()` | — |
 | `updated_at` | `updatedAt` | `timestamptz` | `NOT NULL` | `now() (@updatedAt)` | — |
@@ -2501,109 +2500,7 @@
 
 ---
 
-### GROUP H: Labor Market hh.ru & VacancyCache (3 tables)
-
-#### 49. `vacancy_cache`
-
-- **Модель Prisma:** `VacancyCache`
-- **Назначение:** Локальный кэш стажировок и стартовых вакансий из официального API `hh.ru` и партнёрских программ ГУАП (доступен студентам только при `enrollment_status = ENROLLED`).
-- **Первичный ключ (PK):** `id`
-- **Используется в модулях:** `Integrations` (`HhAdapter`), `AiModule`, `CareerModule`, `LaborMarketModule`, `prisma/seed.ts`
-
-**Поля и типы PostgreSQL:**
-
-| Колонка PostgreSQL | Поле Prisma | Тип PostgreSQL | Nullable | По умолчанию | Атрибуты |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `id` | `uuid` | `NOT NULL` | `gen_random_uuid() / uuid()` | `PK` |
-| `source` | `source` | `varchar(24)` | `NOT NULL` | — | — |
-| `external_id` | `externalId` | `varchar(80)` | `NOT NULL` | — | — |
-| `title` | `title` | `varchar(255)` | `NOT NULL` | — | — |
-| `employer_name` | `employerName` | `varchar(255)` | `NOT NULL` | — | — |
-| `city` | `city` | `varchar(120)` | `NOT NULL` | — | — |
-| `format` | `format` | `vacancy_format_enum` | `NOT NULL` | — | — |
-| `employment_type` | `employmentType` | `vacancy_employment_enum` | `NOT NULL` | — | — |
-| `salary_from_rub` | `salaryFromRub` | `integer` | `NULL` | — | — |
-| `salary_to_rub` | `salaryToRub` | `integer` | `NULL` | — | — |
-| `specialty_codes` | `specialtyCodes` | `jsonb` | `NOT NULL` | — | — |
-| `required_skills` | `requiredSkills` | `jsonb` | `NOT NULL` | — | — |
-| `external_url` | `externalUrl` | `text` | `NULL` | — | — |
-| `is_active` | `isActive` | `boolean` | `NOT NULL` | `true` | — |
-| `published_at` | `publishedAt` | `timestamptz` | `NOT NULL` | — | — |
-| `synced_at` | `syncedAt` | `timestamptz` | `NOT NULL` | `now()` | — |
-
-**Внешние ключи (FK) и правила удаления:** отсутствуют (корневая/системная таблица).
-
-- **Ограничения уникальности:** `UNIQUE (source, external_id)`
-- **Индексы:** `INDEX (is_active, city, employment_type, published_at DESC)`
-- **Связи:** входящая `1:N` от `saved_vacancies` (`ON DELETE CASCADE`)
-
-**Пример записи:**
-
-```json
-{
-  "id": "a1b2c3d4-0000-4000-8000-000973119777",
-  "source": "Пример (source)",
-  "external_id": "b2c3d4e5-1111-4000-8000-002127994431",
-  "title": "Профпроба ГУАП: Backend-разработка",
-  "employer_name": "Пример (employer_name)",
-  "city": "Санкт-Петербург",
-  "format": "OFFICE",
-  "employment_type": "INTERNSHIP",
-  "salary_from_rub": 130000,
-  "salary_to_rub": 130000,
-  "specialty_codes": {
-    "source": "guap-platform"
-  },
-  "required_skills": [
-    "TypeScript",
-    "PostgreSQL"
-  ],
-  "external_url": "Пример (external_url)",
-  "is_active": true,
-  "published_at": "2026-12-04T10:15:00.000Z",
-  "synced_at": "2026-12-04T10:15:00.000Z"
-}
-```
-
----
-
-#### 50. `saved_vacancies`
-
-- **Модель Prisma:** `SavedVacancy`
-- **Назначение:** Избранные вакансии, сохранённые подтверждёнными студентами (`ENROLLED`).
-- **Первичный ключ (PK):** `id`
-- **Используется в модулях:** `CareerModule`
-
-**Поля и типы PostgreSQL:**
-
-| Колонка PostgreSQL | Поле Prisma | Тип PostgreSQL | Nullable | По умолчанию | Атрибуты |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `id` | `uuid` | `NOT NULL` | `gen_random_uuid() / uuid()` | `PK` |
-| `student_id` | `studentId` | `uuid` | `NOT NULL` | — | FK -> `student_profiles.user_id` |
-| `vacancy_id` | `vacancyId` | `uuid` | `NOT NULL` | — | FK -> `vacancy_cache.id` |
-| `saved_at` | `savedAt` | `timestamptz` | `NOT NULL` | `now()` | — |
-
-**Внешние ключи (FK) и правила удаления:**
-
-- `(student_id)` → `student_profiles(user_id)` — связь `N:1`, `ON DELETE CASCADE`, `ON UPDATE CASCADE`.
-- `(vacancy_id)` → `vacancy_cache(id)` — связь `N:1`, `ON DELETE CASCADE`, `ON UPDATE CASCADE`.
-
-- **Ограничения уникальности:** `UNIQUE (student_id, vacancy_id)`
-- **Индексы:** индексы PK/UNIQUE
-- **Связи:** исходящая `N:1` к `student_profiles`; исходящая `N:1` к `vacancy_cache`
-
-**Пример записи:**
-
-```json
-{
-  "id": "a1b2c3d4-0000-4000-8000-000237463447",
-  "student_id": "b2c3d4e5-1111-4000-8000-000650177646",
-  "vacancy_id": "b2c3d4e5-1111-4000-8000-001339452631",
-  "saved_at": "2026-12-04T10:15:00.000Z"
-}
-```
-
----
+### GROUP H: Labor Market Analytics Snapshots (1 table)
 
 #### 51. `market_analytics_snapshots`
 
@@ -2892,7 +2789,7 @@
 - **Модель Prisma:** `OrgMember`
 - **Назначение:** Членство сотрудников в организации (`organization_id`) с массивом назначенных подролей (`ORG_ADMIN`, `METHODIST`, `TEACHER_REVIEWER`, `CURATOR`, `ADMISSIONS_CAREER`).
 - **Первичный ключ (PK):** `id`
-- **Используется в модулях:** `CommonGuards` (`JwtAuthGuard`, `OrgMembershipGuard`, `ParentChildGuard`, `EnrolledStudentGuard`), `AuthModule`, `OrganizationsModule`, `prisma/seed.ts`, `StorageModule`
+- **Используется в модулях:** `CommonGuards` (`JwtAuthGuard`, `OrgMembershipGuard`, `ParentChildGuard`), `AuthModule`, `OrganizationsModule`, `prisma/seed.ts`, `StorageModule`
 
 **Поля и типы PostgreSQL:**
 

@@ -19,7 +19,6 @@ export type Permission =
   | 'admission:calculate_basic'
   | 'admission:calculate_full'
   | 'admission:apply'
-  | 'vacancies:read'
   | 'ai_navigator:use'
   | 'parent_code:manage'
   | 'consents:sign_own'

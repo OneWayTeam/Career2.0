@@ -4,11 +4,6 @@ import type {
   Specialty,
 } from '@career-nav/shared-types';
 
-export interface EgeScoreInput {
-  subject: string;
-  score: number;
-}
-
 export type CollegeAdmissionLevel = 'HIGH' | 'MEDIUM' | 'LOW';
 
 export interface CollegeAdmissionInput {
@@ -36,9 +31,11 @@ export interface CollegeAdmissionResult {
   recommendations: string[];
 }
 
-const MAX_EXTRA_POINTS = 10;
-const HIGH_CHANCE_DELTA = 10;
-const BORDERLINE_DELTA = -10;
+export interface AdmissionChanceInput {
+  certificateGpa: number;
+  baseGrade?: 9 | 11;
+  honorsCertificate?: boolean;
+}
 
 const MIN_COLLEGE_GPA = 3.0;
 const MAX_COLLEGE_GPA = 5.0;
@@ -174,88 +171,40 @@ export function calculateCollegeAdmissionChance(
   };
 }
 
+/**
+ * Evaluates admission chance for a College СПО specialty using certificate GPA (3.00..5.00).
+ */
 export function calculateAdmissionChance(
-  egeScores: readonly EgeScoreInput[],
-  extraPoints: number,
+  input: AdmissionChanceInput,
   specialty: Specialty,
   nowIso: string = new Date().toISOString(),
 ): AdmissionCalculation {
-  const cutoffScore = specialty.cutoffScoreLastYear;
-
-  // Smart handling for College GPA scale (<= 5.0)
-  if (cutoffScore <= MAX_COLLEGE_GPA) {
-    const rawGpa =
-      egeScores.length > 0
-        ? egeScores.reduce((sum, item) => sum + item.score, 0) / egeScores.length
-        : MIN_COLLEGE_GPA;
-    const studentGpa = round2(clamp(rawGpa, MIN_COLLEGE_GPA, MAX_COLLEGE_GPA));
-    const collegeResult = calculateCollegeAdmissionChance({
-      certificateGpa: studentGpa,
-      baseGrade: 9,
-      cutoffBudgetGpa: cutoffScore,
-      cutoffPaidGpa:
-        specialty.cutoffPaidGpa ?? round2(Math.max(MIN_COLLEGE_GPA, cutoffScore - 0.8)),
-      hasHonorsCertificate: extraPoints > 0,
-    });
-
-    return {
-      specialtyId: specialty.id,
-      studentScore: studentGpa,
-      cutoffScore,
-      delta: collegeResult.budgetGap,
-      band: collegeResult.band,
-      recommendations: collegeResult.recommendations,
-      calculatedAt: nowIso,
-    };
-  }
-
-  // Legacy ЕГЭ (0..310) scale
-  const sanitizedExamsTotal = egeScores.reduce(
-    (sum, item) => sum + clamp(Math.round(item.score), 0, 100),
-    0,
+  const cutoffBudgetGpa = round2(
+    clamp(specialty.cutoffScoreLastYear, MIN_COLLEGE_GPA, MAX_COLLEGE_GPA),
   );
-  const sanitizedExtra = clamp(Math.round(extraPoints), 0, MAX_EXTRA_POINTS);
-  const studentScore = sanitizedExamsTotal + sanitizedExtra;
-  const delta = studentScore - cutoffScore;
+  const cutoffPaidGpa = round2(
+    clamp(
+      specialty.cutoffPaidGpa ?? Math.max(MIN_COLLEGE_GPA, cutoffBudgetGpa - 0.8),
+      MIN_COLLEGE_GPA,
+      MAX_COLLEGE_GPA,
+    ),
+  );
 
-  let band: AdmissionChanceBand;
-  let recommendations: string[];
-
-  if (delta >= HIGH_CHANCE_DELTA) {
-    band = 'HIGH';
-    recommendations = [
-      `Ваш суммарный балл (${studentScore}) выше ориентира прошлого года на ${delta} б.`,
-      `Вы можете рассматривать направление «${specialty.title}» (${specialty.code}) как приоритетное при подаче документов.`,
-      'Пройдите профильную профпробу ГУАП, чтобы укрепить портфолио и подтвердить интерес к направлению.',
-    ];
-  } else if (delta >= BORDERLINE_DELTA) {
-    band = 'BORDERLINE';
-    const gapText =
-      delta >= 0
-        ? `запас всего ${delta} б. относительно проходного ориентира (${cutoffScore}).`
-        : `не хватает ${Math.abs(delta)} б. до проходного ориентира (${cutoffScore}).`;
-    recommendations = [
-      `Пограничная зона: ${gapText}`,
-      'Проверьте возможность получить до 10 дополнительных баллов за индивидуальные достижения (аттестат с отличием, олимпиады, ГТО, волонтёрство).',
-      'Добавьте в список сравнения 2–3 смежных направления с более низким проходным баллом в качестве запасного варианта.',
-    ];
-  } else {
-    band = 'BELOW';
-    const deficit = Math.abs(delta);
-    recommendations = [
-      `Текущий балл ниже прошлогоднего ориентира на ${deficit} б.`,
-      'Сфокусируйтесь на подготовке по профильным экзаменам и рассмотрите смежные программы СПО или бакалавриата.',
-      'Обсудите с ИИ-навигатором «Нави» пошаговый план повышения баллов и альтернативные траектории поступления.',
-    ];
-  }
+  const collegeResult = calculateCollegeAdmissionChance({
+    certificateGpa: input.certificateGpa,
+    baseGrade: input.baseGrade ?? 9,
+    cutoffBudgetGpa,
+    cutoffPaidGpa,
+    hasHonorsCertificate: input.honorsCertificate,
+  });
 
   return {
     specialtyId: specialty.id,
-    studentScore,
-    cutoffScore,
-    delta,
-    band,
-    recommendations,
+    studentScore: collegeResult.certificateGpa,
+    cutoffScore: collegeResult.cutoffBudgetGpa,
+    delta: collegeResult.budgetGap,
+    band: collegeResult.band,
+    recommendations: collegeResult.recommendations,
     calculatedAt: nowIso,
   };
 }
