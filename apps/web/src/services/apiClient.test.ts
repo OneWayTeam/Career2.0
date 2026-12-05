@@ -15,14 +15,29 @@ function failure(status: number) {
   return Response.json({ success: false, error: { message: 'Запрос отклонён' } }, { status });
 }
 
+test('Bearer прикрепляется к защищённому запросу и отсутствует в публичном', async () => {
+  const fetcher = vi.fn<typeof fetch>(async () => success({ saved: true }));
+  const api = createApiClient(base, fetcher);
+  api.acceptToken(oldToken);
+
+  await api.request('/me', result);
+  await api.request('/auth/login', result, { public: true, method: 'POST', body: {} });
+  expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe('Bearer old');
+  expect(new Headers(fetcher.mock.calls[1]?.[1]?.headers).has('Authorization')).toBe(false);
+});
+
 test('параллельные 401 и поздний ответ используют обновлённый токен и исходные параметры запроса', async () => {
   let resolveLate: (response: Response) => void = () => {};
   const late = new Promise<Response>((resolve) => {
     resolveLate = resolve;
   });
+  let resolveRefresh: (response: Response) => void = () => {};
+  const refreshResponse = new Promise<Response>((resolve) => {
+    resolveRefresh = resolve;
+  });
   const fetcher = vi.fn<typeof fetch>(async (url, init) => {
     const headers = new Headers(init?.headers);
-    if (url === `${base}/auth/refresh`) return success(newToken);
+    if (url === `${base}/auth/refresh`) return refreshResponse;
     if (headers.get('Authorization') === 'Bearer new') return success({ saved: true });
     if (url === `${base}/slow`) return late;
     return failure(401);
@@ -30,10 +45,14 @@ test('параллельные 401 и поздний ответ использу
   const api = createApiClient(base, fetcher);
   api.acceptToken(oldToken);
   const pending = api.request('/slow', result);
-  await Promise.all([
+  const writesInFlight = Promise.all([
     api.request('/write', result, { method: 'POST', body: { value: 42 }, query: { active: true } }),
     api.request('/second', result),
   ]);
+  const refreshCalls = () => fetcher.mock.calls.filter(([url]) => url === `${base}/auth/refresh`);
+  await vi.waitFor(() => expect(refreshCalls().length).toBeGreaterThan(0));
+  resolveRefresh(success(newToken));
+  await writesInFlight;
   resolveLate(failure(401));
   await expect(pending).resolves.toEqual({ saved: true });
 
@@ -46,7 +65,7 @@ test('параллельные 401 и поздний ответ использу
   expect(retry.get('Idempotency-Key')).toBe(first.get('Idempotency-Key'));
   expect(retry.get('X-Correlation-Id')).toBe(first.get('X-Correlation-Id'));
   expect(writes[1]?.[1]?.body).toBe(writes[0]?.[1]?.body);
-  const refreshes = fetcher.mock.calls.filter(([url]) => url === `${base}/auth/refresh`);
+  const refreshes = refreshCalls();
   expect(refreshes).toHaveLength(1);
   expect(refreshes[0]?.[1]).toMatchObject({ credentials: 'include', method: 'POST', body: '{}' });
   expect(new Headers(refreshes[0]?.[1]?.headers).has('Authorization')).toBe(false);
