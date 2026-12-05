@@ -11,13 +11,20 @@
 
 ```ts
 export interface ApiMeta {
-  requestId: string;
-  timestamp: string; // ISO-8601
+  requestId?: string;
+  timestamp?: string; // ISO-8601
+  page?: number;
+  limit?: number;
+  total?: number;
+  totalPages?: number;
+  [key: string]: unknown;
 }
 
 export interface ApiSuccessResponse<T> {
+  success?: true;
   data: T;
-  meta: ApiMeta;
+  meta?: ApiMeta;
+  correlationId?: string;
 }
 
 export interface PaginationParams {
@@ -55,13 +62,16 @@ export interface ApiFieldError {
 }
 
 export interface ApiErrorEnvelope {
+  success?: false;
   error: {
     code: ApiErrorCode;
     message: string; // понятное сообщение на русском для UI
+    details?: unknown;
     fieldErrors?: ApiFieldError[];
-    requestId: string;
-    retryable: boolean;
+    requestId?: string;
+    retryable?: boolean;
   };
+  correlationId?: string;
 }
 ```
 
@@ -91,13 +101,14 @@ flowchart LR
 ### 3.1 `AuthRepository`
 | Метод репозитория | HTTP Endpoint | Назначение |
 | --- | --- | --- |
-| `login(dto)` | `POST /api/v1/auth/login` | Вход (Student / Parent / Organization) |
-| `operatorLogin(dto)` | `POST /api/v1/auth/operator/login` | Вход `PLATFORM_ADMIN` (email + password + `totpCode`) |
-| `register(dto)` | `POST /api/v1/auth/register` | Регистрация (включая `parentAccessCode` или `orgInviteCode`) |
-| `refreshSession(refreshToken)` | `POST /api/v1/auth/refresh` | Обновление токенов (очередь 401 retry) |
-| `requestPasswordReset(email)` | `POST /api/v1/auth/password-reset` | Письмо для восстановления пароля |
+| `login(dto)` | `POST /api/v1/auth/login` | Вход (Student / Parent / Organization; при наличии `totpCode` поддерживает `PLATFORM_ADMIN`) |
+| `operatorLogin(dto)` | `POST /api/v1/auth/operator/login` | Изолированный вход `PLATFORM_ADMIN` (email + password + `totpCode`) |
+| `extendOperatorSession()` | `POST /api/v1/auth/operator/extend-session` | Скользящее продление 30-минутной сессии оператора |
+| `registerStudent/Parent/Organization(dto)` | `POST /api/v1/auth/register` | Регистрация (включая `childLinkCode` или заявку организации) |
+| `refreshSession(refreshToken)` | `POST /api/v1/auth/refresh` | Обновление токенов (очередь 401 retry + `HttpOnly` cookie `cn_refresh_token`) |
+| `requestPasswordReset(email)` | `POST /api/v1/auth/forgot-password` | Письмо для восстановления пароля |
 | `verifyEmail(token)` | `POST /api/v1/auth/verify-email` | Подтверждение почты |
-| `logout()` | `POST /api/v1/auth/logout` | Завершение сессии |
+| `logout()` | `POST /api/v1/auth/logout` | Завершение сессии и очистка `cn_access_token` / `cn_refresh_token` cookies |
 
 ### 3.2 `StudentRepository` (Траектория, Диагностика, Профиль)
 | Метод репозитория | HTTP Endpoint | Назначение |
@@ -121,15 +132,15 @@ flowchart LR
 | `appealAiResult(submissionId, reason)` | `POST /api/v1/submissions/:id/appeal` | Апелляция на ИИ-проверку (`S35`) |
 | `getSubmissionMessages(submissionId)` / `sendMessage(...)` | `GET/POST /api/v1/submissions/:id/messages` | Чат с преподавателем (`S39`, `O20`) |
 
-### 3.4 `CatalogAndCareerRepository` (Специальности, Калькулятор, Поступление, Вакансии)
+### 3.4 `CareerRepository` (Специальности СПО, Калькулятор аттестата, Поступление, Карьерная аналитика)
 | Метод репозитория | HTTP Endpoint | Назначение |
 | --- | --- | --- |
-| `listSpecialties(filters)` | `GET /api/v1/specialties` | Каталог специальностей с процентом совпадения |
+| `listSpecialties(filters)` | `GET /api/v1/specialties` | Каталог специальностей СПО с процентом совпадения |
 | `getSpecialtyDetail(id)` | `GET /api/v1/specialties/:id` | Детали специальности |
-| `calculateAdmission(dto)` | `POST /api/v1/admission/calculate` | Расчёт шансов (`HIGH` / `BORDERLINE` / `BELOW`) |
-| `submitEnrollmentRequest(dto)` / `getEnrollmentStatus()` | `POST/GET /api/v1/admission/enrollment` | Заявка и статус подтверждения поступления |
-| `getCareerMarketOverview()` | `GET /api/v1/career/market` | Аналитика рынка профессий |
-| `listVacancies(filters)` / `toggleSaveVacancy(id)` | `GET /api/v1/career/vacancies`, `POST .../save` | Вакансии и избранное (с серверной проверкой гейта) |
+| `calculateAdmission(dto)` | `GET /api/v1/specialties/:code/admission-chance` | Расчёт шансов по среднему баллу аттестата `3.00–5.00` (`HIGH` / `BORDERLINE` / `BELOW`) |
+| `submitEnrollmentRequest(dto)` / `getEnrollmentStatus()` | `POST /api/v1/admission/enrollment`, `GET /api/v1/admission/status` | Заявка и статус подтверждения поступления |
+| `getCareerMarketOverview()` | `GET /api/v1/market/career-outlook` | Аналитика рынка профессий СПО |
+| `listVacancies(filters)` / `toggleSaveVacancy(id)` | `GET /api/v1/career/vacancies`, `POST .../save` | Стажировки и избранное (с серверной проверкой гейта; скрыты из основного маршрута ученика) |
 
 ### 3.5 `AiNavigatorRepository` (ИИ-навигатор «Нави»)
 | Метод репозитория | HTTP Endpoint | Назначение |
@@ -147,11 +158,11 @@ flowchart LR
 | `listConsents()` / `signConsent(id)` / `withdrawConsent(id, reason)` | `GET/POST /api/v1/parent/consents/*` | Юридические согласия (`P04–P06`) |
 
 ### 3.7 `OrganizationRepository` (5 подролей)
-- **ORG_ADMIN:** `registerOrganization`, `getOrgDashboard`, `listStaff`, `updateStaffRoles`, `createInviteLink`, `updateOrgSettings` (`/api/v1/org/*`).
-- **METHODIST:** `listOrgCourses`, `upsertCourse`, `upsertLesson`, `upsertAssignment`, `upsertAiRubric`, `publishCourse`, `bindSpecialties` (`/api/v1/org/courses/*`).
-- **TEACHER_REVIEWER:** `listReviewQueue`, `getSubmissionForReview`, `acceptSubmission`, `returnForRevision` (`/api/v1/org/reviews/*`).
-- **CURATOR:** `listGroups`, `getGroupDetail`, `getGroupStudentDetail`, `regenerateGroupInviteCode` (`/api/v1/org/groups/*`).
-- **ADMISSIONS_CAREER:** `getAdmissionsDashboard`, `listEnrollmentRequests`, `decideEnrollmentRequest`, `listCutoffScores`, `updateCutoffScore` (`/api/v1/org/admissions/*`).
+- **ORG_ADMIN:** `getDashboard`, `listStaff`, `updateStaffRoles`, `createInviteLink` (`/api/v1/org/:orgId/*`, `POST /api/v1/org/invites/:token/accept`).
+- **METHODIST:** `listCourses`, `upsertCourse`, `getCourseEditorBundle`, `saveCourseConstructor` (уроки с `description`, `imageUrls`, `attachments` и задания с рубриками), `publishCourse` (`/api/v1/org/:orgId/courses/*`).
+- **TEACHER_REVIEWER:** `listReviewQueue`, `submitReviewDecision` (`/api/v1/org/:orgId/submissions/*`).
+- **CURATOR:** `listGroups`, `regenerateGroupInviteCode` (`/api/v1/org/:orgId/groups/*`, `POST /api/v1/student/groups/join`).
+- **ADMISSIONS_CAREER:** `listEnrollmentRequests` / `getOrgAdmissions`, `decideEnrollmentRequest`, `updateSpecialtyCutoff`, `updateSpecialtyQuota` (`/api/v1/org/:orgId/admissions*`, `PATCH /api/v1/org/:orgId/specialties/:specialtyId/quota`).
 
 ### 3.8 `AdminRepository` & `NotificationRepository`
 - **Admin:** `getPlatformDashboard`, `getSystemAnalytics`, `listOrganizations`, `decideOrganizationVerification`, `listDiagnosticQuestions`, `upsertDiagnosticQuestion`, `triggerImportExport`, `listLegalDocuments`, `publishLegalVersion`, `listConsentRegistry`, `listAiRequests`, `getAiRequestDetail`, `listAuditLogs` (`/api/v1/admin/*`).

@@ -18,6 +18,7 @@
 | `ORG_AUTHORITY_DOCUMENT` | `career-nav-uploads` (`S3_BUCKET_UPLOADS`) | `ORG_MEMBER` (`ORG_ADMIN`) | Доверенность / приказ для верификации организации (`organizations.authority_file_id`) |
 | `CERTIFICATE` | `career-nav-certificates` (`S3_BUCKET_CERTIFICATES`) | Воркер `CertificatesProcessor` / система | Сгенерированные PDF-сертификаты профпроб (`certificates.pdf_file_id`) |
 | `LEGAL_DOCUMENT` | `career-nav-legal` (`S3_BUCKET_LEGAL`) | **Только `PLATFORM_ADMIN`** | Подписанные PDF-редакции нормативных документов |
+| `LESSON_MEDIA` | `career-nav-uploads` (`S3_BUCKET_UPLOADS`) | `ORG_MEMBER` (`METHODIST`, `ORG_ADMIN`), `PLATFORM_ADMIN` | Изображения и файловые вложения к урокам конструктора курсов |
 
 Для корректной работы внутри Docker-сети `StorageService` инициализирует два экземпляра `S3Client`:
 - `s3Internal` (`S3_ENDPOINT`, например `http://minio:9000`) — для серверных операций `PutObject`, `GetObject (Range)` и `DeleteObject`;

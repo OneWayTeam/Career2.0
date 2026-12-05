@@ -7,107 +7,89 @@
 
 ## 1. Корневой роутер и Protected Route Guards
 
-`RootNavigator` подписан на `authStore` (`session`, `user.role`, `user.activeOrgSubRole`, `studentProfile.onboardingCompleted`) и **декларативно монтирует только один активный граф**. Переход на экраны другой роли невозможен физически.
+`RootNavigator` подписан на `useAuthStore` (`session`, `user`, `isHydrated`, `hasCompletedOnboarding`) и **декларативно монтирует только один активный граф** (`resolveRootBranch`: `Auth | Student | Parent | Organization | Admin`). Переход на экраны другой роли невозможен физически.
 
 ```mermaid
 flowchart TD
-    Root["RootNavigator"] -->|No session| Auth["AuthStack (04 Public Website Mobile)"]
-    Root -->|role=STUDENT & !onboardingCompleted| Onb["OnboardingStack (S01-S08)"]
-    Root -->|role=STUDENT & onboardingCompleted| Student["StudentRootStack (5 Tabs + Modals)"]
-    Root -->|role=PARENT| Parent["ParentRootStack (4 Tabs + Modals)"]
-    Root -->|role=ORGANIZATION & pending| OrgPending["OrgPendingStack (O01-O02)"]
-    Root -->|role=ORGANIZATION & approved| Org["OrganizationRootStack (Dynamic 4 Tabs by OrgSubRole)"]
-    Root -->|role=PLATFORM_ADMIN & mfaVerified| Admin["AdminRootStack (5 Tabs + Modals)"]
+    Root["RootNavigator"] -->|!isHydrated| Splash["SplashScreen"]
+    Root -->|No session or !hasCompletedOnboarding| Auth["AuthNavigator (8 экранов)"]
+    Root -->|role=STUDENT| Student["StudentNavigator (5 вкладок + LiquidGlassTabBar)"]
+    Root -->|role=PARENT| Parent["ParentNavigator (4 вкладки)"]
+    Root -->|role=ORGANIZATION| Org["OrgNavigator (3–4 вкладки по OrgSubRole)"]
+    Root -->|role=PLATFORM_ADMIN| Admin["AdminNavigator (5 вкладок)"]
 ```
 
 ### Route Guards
-1. **Auth Guard:** при `401 Unauthorized` и неуспешном refresh — очистка `SecureStore`, сброс TanStack Query кэша, возврат в `AuthStack`.
-2. **Operator 2FA & TTL Guard:** для `PLATFORM_ADMIN` таймер неактивности 30 минут; по истечении — принудительный logout на `OperatorLogin`.
-3. **Enrollment Gate:** внутри `Student` при попытке открыть `VacancyCatalog` при `enrollmentStatus !== 'CONFIRMED'` рендерится `VacancyLocked` (`53-19648`) с CTA перехода на `EnrollmentFlow`.
-4. **Org Sub-Role Guard:** проверяет `canAccessRoute(user, routeName)` из `@career-nav/domain`; при попытке открыть deep link чужой подроли рендерится `StatePanel (NoAccess)`.
+1. **Auth Guard:** при `401 Unauthorized` `apiClient` выполняет single-flight `/auth/refresh`; при неуспехе — очистка `secureStorage`, уведомление `sessionExpiredHandler` и возврат в `AuthNavigator`.
+2. **Operator 2FA & TTL Guard:** для `PLATFORM_ADMIN` вход через `LoginScreen` требует 2FA TOTP (`operatorLogin`), сессия хранит `idleTimeoutMinutes: 30`.
+3. **Enrollment Gate:** внутри `Student` витрина вакансий открывается только при `enrollmentStatus === 'CONFIRMED'` (при этом из основного хаба карьеры и `CareerRoadmapScreen` вакансии удалены и доступны лишь через целевой переход из `CareerAnalyticsScreen`).
+4. **Org Sub-Role Guard:** внутри `OrgNavigator` и экранов `organization/*` проверяются разрешения из `@career-nav/domain`; вкладка `OrgAnalyticsTab` скрывается при отсутствии `org:read_admissions`, а прямые экраны проверяют `can(...)` и показывают `OrgAccessDenied`.
 
 ---
 
-## 2. Auth & Guest Stack (без нижней навигации)
+## 2. Auth Stack (`AuthNavigator.tsx`, без нижней навигации)
 
-- `Welcome` (`53:692` Главная)
-- `Login` (`53:3466` Вход)
-- `Register` (`53:3375` Регистрация: Студент / Родитель с кодом / Организация)
-- `AccountCreated` (`53:3977`)
-- `VerifyEmail` (`53:4045`)
-- `ResetPassword` (`53:3541`) -> `ResetPasswordSent` (`53:4115`)
-- `GuestStart` (`53:7061` Гостевой старт)
-- `LinkError` (`53:7131` Ошибка ссылки)
-- `HelpAndDocs` (`53:7196` Помощь и юридические документы)
-- `OperatorLogin` (`53:7437` Вход оператора платформы с 2FA — доступен по выделенной точке входа/deep link)
+Фактически зарегистрированные экраны (`8` экранов):
+- `Splash` (`SplashScreen.tsx`)
+- `Onboarding` (`OnboardingScreen.tsx` — свайпы/шаги знакомства и СПО Колледжа ГУАП)
+- `Welcome` (`WelcomeScreen.tsx` — стартовый экран и быстрый демо-вход по ролям)
+- `Login` (`LoginScreen.tsx` — вход и динамическое 2FA TOTP-поле при выборе `PLATFORM_ADMIN` или ошибке `MFA_REQUIRED`)
+- `RegisterRole` (`RegisterRoleScreen.tsx`)
+- `RegisterForm` (`RegisterFormScreen.tsx` — регистрация Ученика / Родителя по коду доступа / Организации)
+- `ForgotPassword` (`ForgotPasswordScreen.tsx`)
+- `ProfileSetup` (`ProfileSetupScreen.tsx` — первичный профиль, выбор класса/балла аттестата и интересов)
+
+> *Примечание:* экраны `OperatorLogin`, `AccountCreated`, `VerifyEmail`, `ResetPasswordSent`, `GuestStart`, `LinkError`, `HelpAndDocs` объединены с перечисленными 8 экранами и не регистрируются отдельными маршрутами в `AuthNavigator`.
 
 ---
 
-## 3. Student Navigation Tree (5 Bottom Tabs)
+## 3. Student Navigation Tree (`StudentNavigator.tsx`, 5 вкладок + `LiquidGlassTabBar`)
 
-**Header Actions (на корневых экранах вкладок):** `Bell` -> `NotificationCenter`, `User` -> `ProfileOverview`.
+Названия вкладок в интерфейсе заданы в `src/localization/ru.ts` (`ru.tabs.student`):
 
-| Tab # | Название | Иконка (`Navigator / Icon`) | Вложенный Stack (`NativeStack`) |
+| Tab # | Route Key | Название (`ru.ts`) | Иконка (`lucide-react-native`) | Ключевые экраны во вложенном Stack |
+| :---: | --- | --- | --- | --- |
+| 1 | `RoadmapTab` | **Главная** | `Home` | `StudentDashboard` (`StudentDashboardScreen`), `Roadmap` (`CareerRoadmapScreen` — Duolingo S-curve), `Achievements`, `Notifications` |
+| 2 | `TrialsTab` | **Обучение** | `BookOpen` | `Trials` (`TrialsListScreen`), `TrialDetail`, `CoursesCatalog`, `CourseDetail`, `Lesson`, `Assignment`, а также переключение через `HubSwitcher` в Диагностику (`Diagnostics`, `DiagnosticRunner`, `DiagnosticResults`, `SkillsProfile`) |
+| 3 | `CatalogTab` | **Карьера** | `Briefcase` | `Specialties` (`SpecialtiesListScreen`), `SpecialtyDetail`, `SpecialtyMatching`, `AdmissionCalculator` (калькулятор аттестата СПО `3.00–5.00`), `AdmissionAnalytics`, `CareerAnalytics`, `Vacancies`, `VacancyDetail` |
+| 4 | `AssistantTab` | **Нави** | `Compass` | `AiAssistant` (`AiAssistantScreen` + `naviLocalRouter.ts` с локальным роутингом и эскалацией к LLM на 3-м повторе) |
+| 5 | `MoreTab` | **Сервисы** | `LayoutGrid` | `More` (`MoreScreen` — быстрый каталог сервисов без вакансий), `Profile` (включая код привязки родителя и Demo Role Switcher), `Settings`, `Achievements`, `Notifications` + кросс-переходы в обучение и карьеру |
+
+---
+
+## 4. Parent Navigation Tree (`ParentNavigator.tsx`, 4 вкладки)
+
+| Tab # | Route Key | Название (`ru.ts`) | Вложенный Stack |
 | :---: | --- | --- | --- |
-| 1 | **Маршрут** | `Route` | `TrajectoryHome` (`46:68`), `Roadmap` (`S42`), `RoadmapNodeDetail` (`S43`), `Reward` (`S44`), `DiagnosticIntro` (`S09`), `DiagnosticInstructions` (`S10`), `DiagnosticRunner` (`S11–S20`), `DiagnosticResultsOverview` (`S21`), `DiagnosticResultsSkills` (`S22`), `DiagnosticMethodology` (`S26`) |
-| 2 | **Пробы** | `Book` | `TrialsCatalog` (`S23`), `TrialDetail` (`S24`), `LessonOutline` (`S25`), `LessonViewer` (`S27–S29`: Theory/Video/Checklist), `AutoTest` (`S30–S31`), `AiAssignment` (`S32–S34`: Task/Pending/Result), `AiAppeal` (`S35`), `ManualAssignment` (`S36–S38`, `S40`: Submit/Pending/Feedback/Resubmit), `ManualChat` (`S39`), `Certificate` (`S41`) |
-| 3 | **Каталог** | `Grid` | `SpecialtyCatalog` (`SE\|specialtyCatalog`), `SpecialtyDetail` (`SE\|specialtyDetail`), `SpecialtyCompare` (`SE\|specialtyCompare`), `CourseCompare` (`SE\|courseCompare`), `AdmissionCalculator` (`SE\|calculator*`: High/Borderline/Below), `EnrollmentFlow` (`SE\|enrollment*`: Request/Pending/Confirmed) |
-| 4 | **Нави** | `Chat` | `AiChat` (`SE\|aiChat` / `Generating` / `Answer`), `AiHistory` (`SE\|aiHistory`) |
-| 5 | **Ещё** | `More` | **Перехватывает нажатие** и открывает overlay/bottom sheet `MoreMenuSheet` (`49:986`), из которого открываются экраны в `StudentRootStack`: **Карьера** (`CareerMarket`, `VacancyCatalog` / `VacancyLocked`, `SavedVacancies`), **Профиль** (`ProfileOverview`, `ProfilePersonal`, `ProfileInterests`, `ProfileCertificates`, `ParentLinkCode`, `SecuritySettings`, `LegalConsents`), **Уведомления** (`NotificationCenter`, `NotificationChannels`), **Помощь** (`HelpAndDocs`) |
+| 1 | `ParentHomeTab` | **Обзор** | `ParentDashboard` (+ привязка ребёнка в `BottomSheet`), `ParentReports`, `Notifications` |
+| 2 | `ParentProgressTab` | **Прогресс** | `ParentProgress`, `ParentReports` |
+| 3 | `ParentConsentsTab` | **Согласия** | `ParentConsents` (реестр, подписание и отзыв согласий в одном экране с `ModalDialog`) |
+| 4 | `ParentMoreTab` | **Ещё** | `ParentMore`, `Profile` (+Demo Role Switcher), `Settings`, `Notifications` |
 
 ---
 
-## 4. Parent Navigation Tree (4 Bottom Tabs)
+## 5. Organization Navigation Tree (`OrgNavigator.tsx`, унифицированные 3–4 вкладки)
 
-| Tab # | Название | Вложенный Stack |
-| :---: | --- | --- |
-| 1 | **Обзор** | `ParentDashboard` (`P01_Dashboard`), `ChildReport` (`P02_ChildReport`), `AddChild` (`P08_AddChild`) |
-| 2 | **Пробы** | `ParentTrials` (`P03_Trials`) + `FilterBottomSheet` (`53:37114`) |
-| 3 | **Согласия** | `ParentConsents` (`P04_Consents`), `SignConsent` (`P05_SignConsent`), `WithdrawConsent` (`P06_WithdrawConsent`) |
-| 4 | **Уведомления** | `ParentNotifications` (`P07_Notifications`) |
+В отличие от ранних схем с разными таб-барами, `OrgNavigator` использует единую структуру вкладок с динамической подменой рабочей вкладки по `resolveOrgWorkspaceConfig(subRole)` и быстрым `FilterChips`-свитчером подролей прямо на `OrgDashboardScreen`:
 
----
-
-## 5. Organization Navigation Tree (4 Role-Scoped Bottom Tabs)
-
-Навигатор `OrganizationNavigator` динамически собирает набор вкладок строго под `activeOrgSubRole`:
-
-- **`ORG_ADMIN`:**
-  1. `Обзор` -> `OrgDashboard` (`O03`)
-  2. `Команда` -> `StaffList` (`O04` + `FilterBottomSheet`), `StaffRoleEditor` (`O05`)
-  3. `Ссылки` -> `InviteLink` (`O06`)
-  4. `Профиль` -> `OrgSettings` (`O07`), переключение подроли (если у пользователя >1 подроли)
-- **`METHODIST`:**
-  1. `Курсы` -> `CourseList` (`O08` + `FilterBottomSheet`), `CourseBuilder` (`O09`), `LessonEditor` (`O10`), `AssignmentEditor` (`O11`), `AiRubricEditor` (`O12`), `AutoTestEditor` (`O13`)
-  2. `Специальности` -> `SpecialtiesBinding` (`O15` + `FilterBottomSheet`)
-  3. `Публикация` -> `CoursePublish` (`O14`)
-  4. `Профиль` -> `OrgMemberProfile` (переключение подроли / настройки)
-- **`TEACHER_REVIEWER`:**
-  1. `Очередь` -> `ReviewQueue` (`O16` + `FilterBottomSheet`), `ReviewWork` (`O17`), `AcceptedFeedback` (`O18`), `ReturnForRevision` (`O19`)
-  2. `Сообщения` -> `ReviewerMessages` (`O20`)
-  3. `Профиль` -> `OrgMemberProfile`
-  *(Примечание: у `TEACHER_REVIEWER` и `CURATOR` по макетам 3 вкладки + единый tab bar layout без пустых заглушек; при расширении — вкладка Уведомления.)*
-- **`CURATOR`:**
-  1. `Группы` -> `GroupsDashboard` (`O21`), `GroupDetail` (`O22` + `FilterBottomSheet`), `StudentDetail` (`O23`)
-  2. `Инвайты` -> `GroupInviteCodes` (`O24`)
-  3. `Профиль` -> `OrgMemberProfile`
-- **`ADMISSIONS_CAREER`:**
-  1. `Обзор` -> `AdmissionsDashboard` (`O25`)
-  2. `Реестр` -> `EnrollmentRegistry` (`O26` + `FilterBottomSheet`), `EnrollmentReview` (`O27`), `EnrollmentConfirmed` (`O28`)
-  3. `Баллы` -> `CutoffScores` (`O29` + `FilterBottomSheet`), `EditCutoffScores` (`O30`)
-  4. `Профиль` -> `OrgMemberProfile`
+| Tab # | Route Key | Назначение | Зависимость от подроли (`OrgSubRole`) |
+| :---: | --- | --- | --- |
+| 1 | `OrgDashboardTab` | **Обзор** | `OrgDashboardScreen`, `NotificationsScreen` (все 5 подролей) |
+| 2 | `OrgWorkspaceTab` | **Рабочая зона** | `ORG_ADMIN` -> `OrgStaffScreen`; `METHODIST` -> `OrgCoursesScreen` (rich-конструктор уроков); `TEACHER_REVIEWER` -> `OrgReviewsScreen` + `OrgReviewDetailScreen`; `CURATOR` -> `OrgGroupsStudentsScreen`; `ADMISSIONS_CAREER` -> `OrgAdmissionsScreen` (реестр + квоты СПО) |
+| 3 | `OrgAnalyticsTab` | **Аналитика** *(условно)* | Монтируется при наличии права `org:read_admissions` (`ORG_ADMIN` и `ADMISSIONS_CAREER`) -> `OrgAnalyticsScreen` |
+| 4 | `OrgMoreTab` | **Ещё** | `OrgMoreScreen` (переход к общим `ProfileScreen`, `SettingsScreen`, `NotificationsScreen`) |
 
 ---
 
-## 6. Platform Admin Navigation Tree (5 Bottom Tabs)
+## 6. Platform Admin Navigation Tree (`AdminNavigator.tsx`, 5 вкладок)
 
-| Tab # | Название | Вложенный Stack |
-| :---: | --- | --- |
-| 1 | **Обзор** | `PlatformDashboard` (`53-7551`), `SystemAnalytics` (`53-9899`) |
-| 2 | **Организ.** | `OrganizationList` (`53-7761`), `OrganizationDetail` (`53-7953`), `ApproveOrganization` (`53-8110`) |
-| 3 | **Контент** | `DiagnosticBank` (`53-8222`), `QuestionEditor` (`53-8427`), `ImportExport` (`53-8684`), `LegalDocuments` (`53-8860`), `LegalVersionEditor` (`53-9014`), `ConsentRegistry` (`53-9151`) |
-| 4 | **AI** | `AiMonitor` (`53-9341`), `AiRequestDetail` (`53-9545`) |
-| 5 | **Аудит** | `AuditLog` (`53-9702`) |
+| Tab # | Route Key | Название | Фактический экран |
+| :---: | --- | --- | --- |
+| 1 | `AdminOverviewTab` | **Обзор** | `AdminOverviewScreen` + `NotificationsScreen` |
+| 2 | `AdminOrgsTab` | **Организ.** | `AdminOrgsUsersScreen` (реестр организаций, верификация, пользователи) |
+| 3 | `AdminContentTab` | **Контент** | `AdminContentDiagnosticsScreen` (банк вопросов, юр. документы, реестр согласий) |
+| 4 | `AdminAiTab` | **AI** | `AdminAiMonitorScreen` (мониторинг Нави и детали запросов) |
+| 5 | `AdminAuditTab` | **Аудит** | `AdminAuditLogScreen` + переходы к `SettingsScreen` и `ProfileScreen` |
 
 ---
 

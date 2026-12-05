@@ -7,40 +7,47 @@
 
 ## 1. Цветовая система и Light / Dark Parity
 
-В Figma-переменных `Navigator v02` определена светлая семантическая палитра с фирменным синим ГУАП (`#005AAA`), малиновым акцентом (`#E72B70`) и графитовой поверхностью ИИ-навигатора «Нави» (`#202329`). В соответствии с [ANTI_SLOP_RULES.md](./ANTI_SLOP_RULES.md), приложение реализует **строгий Light + Dark parity** с контрастностью >= WCAG AA через единый слой семантических токенов.
+В исходном аудите Figma `Navigator v02` определена светлая семантическая палитра с фирменным синим ГУАП (`#005AAA`), малиновым акцентом (`#E72B70`) и палитрой поверхностей для Light и Dark тем. После финальной доработки в коде источником истины является пакет `@career-nav/design-tokens` (`packages/design-tokens/src/colors.ts`), реализующий **строгий Light + Dark parity** с контрастностью >= WCAG AA через единый слой семантических токенов.
 
-### 1.1 Семантическая палитра (Exact Figma Light Tokens + Dark Parity)
+### 1.1 Семантическая палитра (Synced with `@career-nav/design-tokens`)
 
-| Token Name | Figma Light (Exact) | Dark Parity (Proposed) | Назначение |
+| Token Name | Light (`lightColors`) | Dark (`darkColors`) | Назначение |
 | --- | --- | --- | --- |
-| `brand/blue` | `#005AAA` | `#3B8CE0` | Фирменный синий ГУАП (основной акцент, логотип) |
-| `brand/raspberry` | `#E72B70` | `#F25C92` | Фирменный малиновый акцент ГУАП (выделение, ревизия, бейджи) |
-| `action/primary` | `#005AAA` | `#2E82D6` | Primary CTA, активная вкладка, выбранный чекбокс |
-| `action/hover` | `#004C91` | `#4494E4` | Hover-состояние Primary CTA |
-| `action/pressed` | `#003D75` | `#226BB5` | Pressed-состояние Primary CTA |
-| `action/disabled` | `#E2E5E9` | `#2A2F38` | Фон неактивных кнопок и контролов |
-| `focus/ring` | `#005AAA` | `#5BA4F0` | Кольцо фокуса (accessibility / keyboard focus) |
-| `bg/page` | `#F7F8FA` | `#0F1216` | Основной фон экрана |
-| `bg/surface` | `#FFFFFF` | `#171B22` | Карточки, шапка, нижняя навигация, поля ввода |
-| `bg/subtle` | `#F0F2F5` | `#1F242D` | Вторичные панели, Loading/Skeleton/Disabled/Offline StatePanel |
-| `bg/goal` | `#EDF1F6` | `#1B2330` | Акцентный блок текущей цели, панель сравнения, операторский инфо-блок |
-| `bg/assistant` | `#202329` | `#12151B` | Тёмная карточка ИИ-навигатора «Нави» (Assistant prompt) |
-| `text/primary` | `#1B1D21` | `#F1F3F6` | Основной текст и заголовки |
-| `text/secondary` | `#626974` | `#9CA4B0` | Вторичный текст, подписи, неактивные вкладки |
-| `text/disabled` | `#7C838D` | `#636B78` | Текст неактивных кнопок и заблокированных полей |
-| `text/inverse` | `#FFFFFF` | `#FFFFFF` | Текст на `action/primary` и `bg/assistant` |
-| `text/inverse-muted` | `#C2C7D0` | `#B2B9C5` | Вторичный текст на тёмных поверхностях (`bg/assistant`) |
-| `border/subtle` | `#E1E5EA` | `#2B313C` | Тонкие разделители (`1px`), обводка Secondary Button и полей |
-| `status/success` | `#137548` | `#34C07F` | Успешное выполнение, пройденный этап |
-| `status/success-bg` | `#EAF5EF` | `#132B20` | Фон успешного StatePanel / статуса |
-| `status/revision` | `#AA2457` | `#E85B8E` | Статус «На доработку», метка контура платформы (`ПЛАТФОРМА / 01`) |
-| `status/warning-bg` | `#FFF4DB` | `#2E2513` | Фон состояний `NoAccess` и `Confirmation` |
-| `status/error` | `#BA2830` | `#F0646C` | Ошибка валидации, сбой загрузки |
-| `status/error-bg` | `#FDECEE` | `#31181C` | Фон состояний `Error` и `ValidationError` |
-| `chart/secondary` | `#8AA7C6` | `#5B7C9F` | Вторичные серии диаграмм и сравнительные шкалы |
-| `chart/track` | `#DEE4ED` | `#28303D` | Трек прогресс-баров и полос Skeleton |
+| `brand/blue` | `#005AAA` | `#3B93F5` | Фирменный синий ГУАП (основной акцент, логотип) |
+| `brand/raspberry` | `#E72B70` | `#F0568C` | Фирменный малиновый акцент ГУАП (выделение, ревизия, бейджи) |
+| `action/primary` | `#005AAA` | `#3B93F5` | Primary CTA, активная вкладка, выбранный чекбокс |
+| `action/hover` | `#004A8E` | `#5AA6F8` | Hover-состояние Primary CTA |
+| `action/pressed` | `#003B73` | `#2579D9` | Pressed-состояние Primary CTA |
+| `action/disabled` | `#E4E7EE` | `#1C2436` | Фон неактивных кнопок и контролов |
+| `focus/ring` | `#005AAA` | `#5AA6F8` | Кольцо фокуса (accessibility / keyboard focus) |
+| `bg/page` | `#F2F4F8` | `#0A0E17` | Основной фон экрана |
+| `bg/surface` | `#FFFFFF` | `#131926` | Карточки, шапка, нижняя навигация, поля ввода |
+| `bg/elevated` | `#FFFFFF` | `#1C2436` | Поднятые оверлеи (`ModalDialog`, `BottomSheet`, `Toast`) |
+| `bg/subtle` | `#ECEFF5` | `#182032` | Вторичные панели, Loading/Skeleton/Disabled/Offline `StatePanel` |
+| `bg/goal` | `#EAF2FC` | `#111B2E` | Акцентный блок текущей цели, панель сравнения, операторский инфо-блок |
+| `bg/assistant` | `#FFFFFF` | `#0D1220` | Поверхность карточки ИИ-навигатора «Нави» (`surfaceAssistant`) |
+| `text/primary` | `#111827` | `#EEF1F6` | Основной текст и заголовки |
+| `text/secondary` | `#4B5565` | `#98A2B3` | Вторичный текст, подписи, неактивные вкладки |
+| `text/disabled` | `#768091` | `#667085` | Текст неактивных кнопок и заблокированных полей |
+| `text/inverse` | `#FFFFFF` | `#FFFFFF` | Текст на `action/primary` и фото-баннерах `HeroBanner` |
+| `text/inverse-muted` | `#CBD2DF` | `#B4BECA` | Вторичный текст на тёмных поверхностях |
+| `border/subtle` | `rgba(15, 23, 42, 0.08)` | `rgba(238, 242, 248, 0.08)` | Тонкие разделители (`1px`), обводка Secondary Button и полей |
+| `status/success` | `#15803D` | `#4CC38A` | Успешное выполнение, пройденный этап |
+| `status/success-bg` | `#EBF7F0` | `rgba(76, 195, 138, 0.12)` | Фон успешного `StatePanel` / статуса |
+| `status/warning` | `#A16207` | `#EAB348` | Предупреждение, ожидание, на границе ориентира |
+| `status/warning-bg` | `#FEF5E3` | `rgba(234, 179, 72, 0.12)` | Фон состояний `NoAccess` и `Confirmation` |
+| `status/revision` | `#B81F58` | `#F0568C` | Статус «На доработку», метка контура платформы (`ПЛАТФОРМА`) |
+| `status/error` | `#DC2626` | `#E5484D` | Ошибка валидации, сбой загрузки |
+| `status/error-bg` | `#FDECEC` | `rgba(229, 72, 77, 0.13)` | Фон состояний `Error` и `ValidationError` |
+| `chart/secondary` | `#7D96B5` | `#64748B` | Вторичные серии диаграмм и сравнительные шкалы |
+| `chart/track` | `#E2E7F0` | `rgba(238, 242, 248, 0.09)` | Трек прогресс-баров и полос `Skeleton` |
 
-> **Запреты из `ANTI_SLOP_RULES.md`:** 0 хардкодных hex-значений в фича-экранах, 0 градиентов/неоновых свечений, в тёмной теме — ступени поверхностей и hairline-бордеры вместо тяжёлых теней.
+### 1.2 Категориальная палитра и градиенты `HeroBanner`
+
+- **5 категориальных тонов (`QuickActionGrid`):** `cobalt` (`#005AAA` / `#4DA3FF`, фон `#E5F1FF` / `rgba(59,147,245,0.18)`), `emerald` (`#0D8A55` / `#3DD68C`, фон `#E2F7EE` / `rgba(61,214,140,0.16)`), `indigo` (`#4F46E5` / `#818CF8`, фон `#ECEBFF` / `rgba(129,140,248,0.18)`), `amber` (`#D97706` / `#FBBF24`, фон `#FEF3DC` / `rgba(251,191,36,0.16)`), `raspberry` (`#E72B70` / `#F46296`, фон `#FDE7F0` / `rgba(244,98,150,0.18)`).
+- **4 градиента `HeroBanner` (`hero*Start` → `hero*End`):** `cobalt` (`#005AAA→#0A2E6E` / `#124899→#0A1D42`), `emerald` (`#0D7A4E→#074231` / `#0F5E42→#082921`), `indigo` (`#3B3FA8→#1C205C` / `#2D3182→#13163D`), `navy` (`#102347→#1E1038` / `#122042→#1C1030`).
+
+> **Запреты из `ANTI_SLOP_RULES.md`:** 0 хардкодных hex-значений в фича-экранах, 0 градиентов/неоновых свечений на обычных карточках и кнопках (градиентные подложки применяются только в `HeroBanner`), в тёмной теме — ступени поверхностей и hairline-бордеры вместо тяжёлых теней.
 
 ---
 
@@ -50,41 +57,42 @@
 
 | Style Token | Font Family | Weight | Size / LineHeight | Letter Spacing | Применение |
 | --- | --- | ---: | --- | ---: | --- |
-| `Navigator v02 / Display` | Manrope | 700 (Bold) | `44 / 50` | `-1.4%` (`-0.62px`) | Hero-заголовки (Desktop / Promo) |
-| `Navigator v02 / Goal` | Manrope | 700 (Bold) | `32 / 38` | `-0.8%` | Заголовок текущей цели |
-| `Navigator v02 / Metric` | Manrope | 600 (SemiBold) | `32 / 36` | `-1.0%` (`-0.32px`) | Крупные показатели (XP, прогресс, баллы) |
-| `Navigator v02 / Mobile title` | Manrope | 700 (Bold) | `30 / 36` | `-1.0%` (`-0.30px`) | Главный заголовок мобильного экрана (`H1`) |
-| `Navigator v02 / Section` | Manrope | 700 (Bold) | `24 / 30` | `-0.5%` (`-0.12px`) | Заголовок секции / карточки формы (`H2`) |
-| `Navigator v02 / Title` | Manrope | 600 (SemiBold) | `20 / 26` | `-0.3%` (`-0.06px`) | Заголовок элемента списка / карточки (`H3`) |
-| `Navigator v02 / Brand` | Manrope | 700 (Bold) | `18 / 21` | `-0.4%` (`-0.07px`) | Название экрана в мобильной шапке |
-| `Navigator v02 / Body` | Inter | 400 (Regular) | `16 / 24` | `0` | Основной текст, значение в полях ввода |
+| `Navigator v02 / Display` | Manrope | 600 (SemiBold) | `38 / 44` | `-0.4px` | Hero-заголовки (Desktop / Promo) |
+| `Navigator v02 / Goal` | Manrope | 600 (SemiBold) | `30 / 36` | `-0.24px` | Заголовок текущей цели (`tabular-nums`) |
+| `Navigator v02 / Metric` | Manrope | 600 (SemiBold) | `28 / 32` | `-0.2px` | Крупные показатели (XP, прогресс, баллы, `tabular-nums`) |
+| `Navigator v02 / Mobile title` | Manrope | 600 (SemiBold) | `28 / 34` | `-0.2px` | Главный заголовок мобильного экрана (`H1`) |
+| `Navigator v02 / Section` | Manrope | 600 (SemiBold) | `22 / 28` | `-0.1px` | Заголовок секции / карточки формы (`H2`) |
+| `Navigator v02 / Title` | Manrope | 600 (SemiBold) | `18 / 24` | `-0.05px` | Заголовок элемента списка / карточки (`H3`) |
+| `Navigator v02 / Brand` | Manrope | 600 (SemiBold) | `17 / 22` | `0` | Название экрана в мобильной шапке |
+| `Navigator v02 / Body` | Inter | 400 (Regular) | `15 / 22` | `0` | Основной текст, значение в полях ввода |
 | `Navigator v02 / Body small` | Inter | 400 (Regular) | `14 / 20` | `0` | Описания карточек, подписи пунктов |
 | `Navigator v02 / Label` | Inter | 500 (Medium) | `14 / 20` | `0` | Лейблы полей, статусы, системная строка |
 | `Navigator v02 / Action` | Inter | 600 (SemiBold) | `14 / 20` | `0` | Текст кнопок (`Primary` / `Secondary`) |
-| `Navigator v02 / Caption` | Inter | 500 (Medium) | `12 / 16` | `+0.1%` | Подсказки полей, метаданные, коды специальностей |
-| `Navigator v02 / Micro` | Inter | 500 (Medium) | `11 / 14` | `+0.1%` | Подписи вкладок нижней навигации |
+| `Navigator v02 / Caption` | Inter | 500 (Medium) | `12 / 16` | `+0.05px` | Подсказки полей, метаданные, коды специальностей СПО |
+| `Navigator v02 / Micro` | Inter | 500 (Medium) | `11 / 14` | `+0.05px` | Подписи вкладок нижней навигации |
 
 **Правила реализации:**
-- Все числовые метрики, проценты совпадения, баллы, XP и даты используют `fontVariant: ['tabular-nums']`.
-- Подключить `@expo-google-fonts/manrope` и `@expo-google-fonts/inter` (веса `400`, `500`, `600`, `700`).
+- Все числовые метрики, проценты совпадения, баллы аттестата, XP и даты используют `fontVariant: ['tabular-nums']`.
+- В Mobile подключены `@expo-google-fonts/manrope` (`500`, `600`, `700`) и `@expo-google-fonts/inter` (`400`, `500`, `600`); в Web — `next/font/google` с `subsets: ['cyrillic', 'latin']`.
 
 ---
 
 ## 3. Сетка, отступы и радиусы
 
 - **Базовый мобильный viewport:** `393×852` (iPhone 15/16) и `360×800` (Android baseline, проверено на `01 — Visual reset`).
-- **Spacing scale (строго кратно 4px):** `0, 4, 8, 12, 16, 20, 24, 32, 40`.
+- **Spacing scale (строго кратно 4px, плюс микро-шаг `2px`):** `0, 2, 4, 8, 12, 16, 20, 24, 32, 40`.
   - Внешний padding скроллируемого контента: `20px` (Student / Admin) или `16px` (Organization forms).
   - Вертикальный шаг между секциями: `24px`, внутри карточек: `16px`, между лейблом и полем: `8px`.
-- **Radii:**
-  - `6px` (`radius/6`): мелкие образцы, элементы навигации, полосы скелетона.
-  - `10px` (`radius/10`): кнопки (`48px` height), поля ввода (`min-h 48px`), компактные панели.
-  - `16px` (`radius/16`): карточки контента, блок цели (`bg/goal`), карточка ИИ-навигатора (`bg/assistant`), `StatePanel`.
-  - `4px`: чекбоксы (`20×20`).
+- **Radii (`packages/design-tokens/src/layout.ts`):**
+  - `4px` (`radii.xs`): чекбоксы (`20×20`).
+  - `8px` (`radii.sm`): бейджи (`Badge`), полосы скелетона, внутренние сегменты табов.
+  - `12px` (`radii.md`): кнопки (`48px` height), поля ввода (`min-h 48px`), `FilterChips`, `Select`.
+  - `16px` (`radii.lg`): карточки контента, блок цели (`bg/goal`), карточка ИИ-навигатора (`bg/assistant`), `StatePanel`, `ModalDialog`, верхние углы `BottomSheet`. (`HeroBanner` использует `20px`, `LiquidGlassTabBar` — `33px`).
+  - `9999px` (`radii.full`): `Avatar`, `Switch`, `RadioGroup`, `ProgressBar`, `HubSwitcher`, `IconButton`.
 - **Touch targets & Chrome:**
-  - Мобильная шапка: `56px` height, кнопки `Bell` и `User` — `44×44pt` с иконкой `24×24`.
-  - Нижняя панель навигации: `80px` height (с учётом safe area / home indicator), элементы `48px` height.
-  - Кнопки и поля ввода: фиксированная минимальная высота `48px`.
+  - Мобильная шапка `AppHeader`: `54px` (`headerHeight: 52`), кнопки `Bell` и `User` — `44×44pt` (`IconButton` `40px` + `hitSlop: 4`) с иконкой `20–24px`.
+  - Нижняя панель навигации: `66px` плавающая капсула `LiquidGlassTabBar` (`bottomNavHeight: 62` + `insets.bottom`).
+  - Кнопки и поля ввода: минимальная высота `48px`.
 
 ---
 
@@ -99,7 +107,7 @@
 - **Bottom Tabs (5 вкладок):**
   1. `Маршрут` — Личная траектория (`46:68`), Roadmap (`S42`), Node Detail (`S43`), Reward (`S44`), Диагностика (`S09–S20`), Результаты (`S21–S22`, `S26`).
   2. `Пробы` — Каталог профпроб (`S23`), Детали (`S24`), Уроки (`S25`, `S27–S29`), Задания и проверки (`S30–S41`).
-  3. `Каталог` — Специальности (`SE|specialtyCatalog`, `SE|specialtyDetail`, `SE|specialtyCompare`), Сравнение курсов (`SE|courseCompare`), Калькулятор поступления (`SE|calculator*`), Поступление (`SE|enrollment*`).
+  3. `Карьера` (`Каталог`) — Специальности СПО (`SE|specialtyCatalog`, `SE|specialtyDetail`, `SE|specialtyCompare`), Калькулятор поступления по среднему баллу аттестата СПО (`3.00–5.00`, после 9/11 класса, бюджет/контракт — `SE|calculator*`), Поступление (`SE|enrollment*`).
   4. `Нави` — ИИ-навигатор чат (`SE|aiChat` / `Generating` / `Answer`), История диалогов (`SE|aiHistory`).
   5. `Ещё` — открывает overlay/sheet `Ещё возможности` (`49:986`): **Карьера** (Рынок профессий, Вакансии, Сохранённые), **Профиль** (Обзор, Личные данные, Интересы, Сертификаты, Код родителя, Безопасность, Согласия), **Уведомления** (Центр, Каналы), **Помощь**.
 - **Header actions:** `Bell` -> Центр уведомлений, `User` -> Профиль.
@@ -140,8 +148,8 @@
 4. `Navigator / Metric` (`value` Manrope 32/36 + `label` Inter 12/16, tabular-nums)
 5. `Navigator / Navigation item` (Mobile `72×48` & Desktop `144×44`, состояния `Default`, `Active`, `Hover`, `Focus`)
 6. `Navigator / Route step` (`Completed`, `Active`, `Locked` — Mobile `353×64` & Desktop)
-7. `Navigator / Assistant prompt` (тёмная карточка «Нави» `#202329`, `radius/16`)
-8. `Navigator / Current goal` (блок текущей цели на `#EDF1F6`)
+7. `Navigator / Assistant prompt` (карточка «Нави» `surfaceAssistant` `#FFFFFF` / `#0D1220`, `radii.lg` `16px`)
+8. `Navigator / Current goal` (блок текущей цели на `#EAF2FC` / `#111B2E`)
 9. `Navigator / Field` (`Text`, `Password`, `Select`, `Textarea` × 4 состояния: `Default`, `Focus`, `Error`, `Disabled`)
 10. `Navigator / Selection` (`Checkbox`, `Radio`, `Switch` × 4 состояния: `Off`, `On`, `Disabled`, `Error`)
 

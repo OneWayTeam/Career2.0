@@ -10,7 +10,7 @@
 
 Модуль ИИ (`AiModule`) решает две строго изолированные прикладные задачи платформы «Карьерный навигатор ГУАП»:
 
-1. **Профориентационный ИИ-ассистент «Нави» (`AiService` + `AiToolsService`):** персональный помощник школьника (9–11 класс) и студента СПО/ВО, который объясняет результаты диагностики, подбирает профпробы, рассчитывает шансы поступления в ГУАП (9 класс GPA / 11 класс ЕГЭ, бюджет и платное), показывает аналитику зарплат и формирует пошаговый план развития навыков.
+1. **Профориентационный ИИ-ассистент «Нави» (`AiService` + `AiToolsService`):** персональный помощник школьника (9–11 класс) и студента СПО, который объясняет результаты диагностики, подбирает профпробы, рассчитывает шансы поступления в Колледж ГУАП (по среднему баллу аттестата `3.00–5.00`, после 9/11 класса, бюджет и платное), показывает аналитику зарплат и формирует пошаговый план развития навыков.
 2. **Критериальное ИИ-оценивание практических работ (`AiGradingService` + очередь `ai-grading`):** автоматизированная проверка текстовых работ студентов строго по активной рубрике методиста с жёстким серверным контролем границ баллов `[0, maxScore]`, защитой от prompt injection внутри ответа студента и правом студента на апелляцию преподавателю (`TEACHER_REVIEWER`).
 
 ```mermaid
@@ -96,8 +96,8 @@ export interface LlmProvider {
 | --- | --- | --- | --- | --- |
 | 1 | `navigate_to` | `{ route: string, label?: string }` | — (серверный реестр маршрутов) | `NAVIGATE`. Проверяется функцией `isAllowedAppRoute()`: разрешены только 13 статических экранов (`/home`, `/diagnostics`, `/trials`, `/specialties`, `/admission/calculator` и др.) и 3 UUID-шаблона (`/trials/:uuid`, `/specialties/:uuid`, `/assignments/:uuid`). Любые внешние URL (`://`), `..` и `javascript:` блокируются. |
 | 2 | `recommend_trials` | `{ limit?: 1..5, skillTag?: string }` | `course_enrollments`, `courses` | `TRIAL_RECOMMENDATION`. Исключает уже завершённые курсы студента, выбирает только `status = 'PUBLISHED'`. |
-| 3 | `explain_specialty` | `{ specialtyId?: string, query?: string }` | `specialties`, `specialty_passing_scores` | `SPECIALTY_CARD`. Возвращает код ФГОС, институт ГУАП, ЕГЭ и проходные баллы последних лет. |
-| 4 | `check_admission_chances` | `{ baseGrade?: 'GRADE_9'\|'GRADE_11', score?: number, specialtyId?: string }` | `student_profiles`, `specialty_passing_scores`, `specialties` | `ADMISSION_CHECK`. Сопоставляет GPA (0–5, СПО) или сумму ЕГЭ (0–310, ВО) с проходными баллами бюджета и платного приёма (`HIGH` / `MEDIUM` / `LOW`). |
+| 3 | `explain_specialty` | `{ specialtyId?: string, query?: string }` | `specialties`, `specialty_passing_scores` | `SPECIALTY_CARD`. Возвращает код ФГОС, подразделение ГУАП, требования и проходные баллы аттестата последних лет. |
+| 4 | `check_admission_chances` | `{ baseGrade?: 'GRADE_9'\|'GRADE_11', score?: number, specialtyId?: string }` | `student_profiles`, `specialty_passing_scores`, `specialties` | `ADMISSION_CHECK`. Сопоставляет средний балл аттестата (3.00–5.00, СПО 9/11 кл.) с проходными баллами бюджета и платного приёма (`HIGH` / `MEDIUM` / `LOW`). |
 | 5 | `get_salary_outlook` | `{ specialtyCode?: string }` | `market_analytics_snapshots`, `specialties`, `vacancy_cache` | `SALARY_OUTLOOK`. Отдаёт агрегированную статистику зарплат и спроса без раскрытия закрытого каталога вакансий до статуса `ENROLLED`. |
 | 6 | `build_skill_plan` | `{ targetSpecialtyId?: string }` | `student_skill_profiles`, `career_roadmaps`, `roadmap_steps`, `courses`, `specialties` | `SKILL_PLAN`. Строит 4-недельный пошаговый план развития компетенций с валидными внутренними маршрутами. |
 | 7 | `get_diagnostic_summary` | `{}` | `diagnostic_results`, `student_skill_profiles` | `DIAGNOSTIC_SUMMARY` (или `NAVIGATE -> /diagnostics`, если диагностика ещё не пройдена). |

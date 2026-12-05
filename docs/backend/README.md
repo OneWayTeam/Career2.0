@@ -22,7 +22,7 @@
 | Документ | Содержание |
 | --- | --- |
 | [AUTH_AND_RBAC.md](./AUTH_AND_RBAC.md) | JWT Access + ротация Refresh-токенов с детекцией повторного использования (`Reuse Detection`), 4 верхнеуровневых роли, 5 подролей организации и цепочка RBAC/ABAC Guards. |
-| [API_REFERENCE.md](./API_REFERENCE.md) | **Полный реестр всех 136 HTTP-операций по 113 маршрутам `/api/v1/*`** (1:1 со Swagger `/api/docs-json`): параметры, роли, ответы, коды ошибок, таблицы БД и проверки безопасности. |
+| [API_REFERENCE.md](./API_REFERENCE.md) | **Полный реестр всех 151 HTTP-операций по 127 маршрутам `/api/v1/*`** (1:1 со Swagger `/api/docs-json`): параметры, роли, ответы, коды ошибок, таблицы БД и проверки безопасности. |
 | [FRONTEND_INTEGRATION.md](./FRONTEND_INTEGRATION.md) | Интеграция `apps/mobile` (`apiClient`, `SecureStore`, single-flight `401` refresh, идемпотентная `offlineQueue`, 10 `httpRepositories`, `IS_MOCK_MODE`) и подключение будущего `apps/web`. |
 
 ### Искусственный интеллект, очереди, хранилище и внешние сервисы
@@ -38,7 +38,7 @@
 | Документ | Содержание |
 | --- | --- |
 | [SECURITY.md](./SECURITY.md) | Карта защиты по OWASP API Security Top 10 (2023), защита от SQLi, IDOR, brute-force, mass assignment, prompt injection, редактирование секретов, технические механизмы 152-ФЗ (с правовым разграничением) и события `AuditLog`. |
-| [TESTING.md](./TESTING.md) | Полное руководство по автотестам и подтверждённые результаты: `16` unit/integration наборов (`142` теста) + `2` Security & E2E набора (`15` тестов) = **`18 suites / 157 tests`**, плюс примечание по локальному статусу Docker Desktop. |
+| [TESTING.md](./TESTING.md) | Полное руководство по автотестам и подтверждённые результаты для `apps/api`: `5` unit/integration наборов (`57` тестов) + `2` Security & E2E набора (`16` тестов) = **`7 suites / 73 tests`**. |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | Развёртывание в Docker Compose (`dev` и защищённый `prod`), пошаговые команды для Windows PowerShell и Linux Bash, миграции Prisma, идемпотентный сидер (9 демо-аккаунтов) и скрипты `db-backup` / `db-restore`. |
 | [ENVIRONMENT.md](./ENVIRONMENT.md) | Полный справочник всех переменных `.env.example`, правила Zod-валидации `env.config.ts` и генерация криптостойких ключей для production. |
 

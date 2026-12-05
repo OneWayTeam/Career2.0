@@ -35,7 +35,7 @@
 
 ### 2.3 Заголовки безопасности, CORS и Rate Limiting
 - **HTTP Headers:** middleware `helmet()` в [`main.ts`](../../apps/api/src/main.ts) устанавливает `X-Content-Type-Options: nosniff`, `X-Frame-Options`, `Strict-Transport-Security`, `Cross-Origin-Opener-Policy` и скрывает `X-Powered-By`.
-- **CORS:** настраивается списком разрешённых источников `CORS_ORIGINS` (обязателен в `docker-compose.prod.yml`).
+- **CORS:** настраивается списком разрешённых источников `CORS_ORIGINS` (включая `http://localhost:3001,http://127.0.0.1:3001` для `apps/web`; обязателен в `docker-compose.prod.yml`).
 - **Rate Limiting:** глобальный `ThrottlerGuard` (`@nestjs/throttler`) ограничивает частоту запросов (`120` запросов в минуту), дополняясь прикладными суточными лимитами модуля ИИ.
 
 ### 2.4 Безопасность ИИ и редактирование секретов в логах

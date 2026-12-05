@@ -26,9 +26,9 @@ navigate_mobile/
 ├── packages/
 │   ├── design-tokens/             # @career-nav/design-tokens — палитра Light/Dark, типографика, spacing, radii, motion
 │   ├── shared-types/              # @career-nav/shared-types — доменные сущности, enum ролей, брендированные ID
-│   ├── shared-validation/         # @career-nav/shared-validation — Zod-схемы форм, DTO, deep links, правил 152-ФЗ
+│   ├── shared-validation/         # @career-nav/shared-validation — Zod-схемы форм, DTO, deep links, согласий
 │   ├── api-contracts/             # @career-nav/api-contracts — REST DTO, ApiError, Pagination, Repository-интерфейсы
-│   └── domain/                    # @career-nav/domain — чистые доменные сервисы (RBAC, калькулятор поступления, скоринг, roadmap)
+│   └── domain/                    # @career-nav/domain — чистые доменные сервисы (RBAC, калькулятор СПО GPA, адаптивный скоринг, roadmap)
 ├── docs/                          # Проектная документация, аудит Figma, ADR, отчёт о тестировании
 ├── tsconfig.base.json             # Общие строгие настройки TypeScript для всех пакетов и приложений
 ├── eslint.config.mjs              # Единая flat-конфигурация ESLint + Anti-Slop правила
@@ -47,9 +47,9 @@ navigate_mobile/
 | --- | --- | --- | --- |
 | `@career-nav/design-tokens` | Единый источник визуальных токенов `Navigator v02` для Mobile (StyleSheet) и Web (CSS Variables / Tailwind) | Семантическая палитра Light + Dark (26 токенов), шкала типографики (13 стилей `Manrope` + `Inter`), spacing (`0..40` кратно 4), radii (`4/6/10/16`), длительности анимаций, touch-target константы | Нет внешних runtime-зависимостей |
 | `@career-nav/shared-types` | Общий словарь типов домена, исключающий рассинхронизацию моделей между экранами, моками и API | Все доменные сущности из [DATA_MODEL.md](./DATA_MODEL.md), `UserRole`, `OrgSubRole`, `Permission`, статусы state machines (`EnrollmentStatus`, `SubmissionStatus`, `RoadmapNodeStatus`), брендированные ID (`UserId`, `OrgId` и др.) | Нет внешних runtime-зависимостей |
-| `@career-nav/shared-validation` | Единые правила валидации на входе в приложение (формы, API-ответы, deep links) | Zod-схемы для Auth (вход, регистрация, 2FA оператора), онбординга студента (возраст/152-ФЗ), привязки родителя по коду, форм методиста/админа, фильтров и ответов API | `zod`, `@career-nav/shared-types` |
-| `@career-nav/api-contracts` | Контракт между клиентом и сервером, а также интерфейсы репозиториев | Request/Response DTO, `ApiResponse<T>`, `PaginatedResponse<T>`, `ApiErrorEnvelope`, коды ошибок, контракты всех репозиториев (`AuthRepository`, `StudentRepository`, `ParentRepository`, `OrganizationRepository`, `AdminRepository`, `AiRepository`, `NotificationRepository`) | `@career-nav/shared-types`, `@career-nav/shared-validation` |
-| `@career-nav/domain` | Чистая, детерминированная и легко тестируемая бизнес-логика без привязки к UI и транспорту | RBAC-движок (`hasPermission`, `canAccessRoute`, `getVisibleTabs`), калькулятор поступления (`evaluateAdmissionChance`: High/Borderline/Below), движок диагностики (расчёт шкал и прогресса), state machine поступления и проверки работ, форматирование RU-дат/баллов | `@career-nav/shared-types` |
+| `@career-nav/shared-validation` | Единые правила валидации на входе в приложение (формы, API-ответы, deep links) | Zod-схемы для Auth (вход, регистрация, 2FA оператора), онбординга студента (возраст, согласие, средний балл `2.00–5.00`), привязки родителя по коду (`6–8` символов), калькулятора СПО (`3.00–5.00`), форм методиста/админа, фильтров и ответов API | `zod`, `@career-nav/shared-types` |
+| `@career-nav/api-contracts` | Контракт между клиентом и сервером, а также интерфейсы репозиториев | Request/Response DTO, `ApiSuccessResponse<T>` (`{ success, data, meta, correlationId }`), `PaginatedResult<T>`, `ApiErrorEnvelope`, коды ошибок, контракты всех 10 репозиториев (`Auth`, `Student`, `Diagnostics`, `Education`, `Career`, `Parent`, `Organization`, `Admin`, `Notifications`, `AiAssistant`) | `@career-nav/shared-types`, `@career-nav/shared-validation` |
+| `@career-nav/domain` | Чистая, детерминированная и легко тестируемая бизнес-логика без привязки к UI и транспорту | RBAC-движок (`hasPermission`, `canAccessRoute`, `getVisibleWebNav`, `canAccessVacancies`, `isMinorAtDate`), калькулятор СПО (`calculateCollegeGpa`, `calculateCollegeAdmissionChance`, `calculateAdmissionChance`: `HIGH`/`BORDERLINE`/`BELOW`), адаптивная диагностика (`evaluateAdaptiveStep`, `scoreDiagnosticAttempt`), прогресс маршрута и генерация кодов доступа | `@career-nav/shared-types` |
 
 ### 3.2 Граф зависимостей (строго ациклический — DAG)
 
@@ -99,11 +99,11 @@ flowchart TD
 
 ---
 
-## 5. Безопасность, 152-ФЗ и наблюдаемость
+## 5. Безопасность, защита данных и наблюдаемость
 
-- **Хранение секретов:** access/refresh токены и флаг 2FA-сессии оператора хранятся исключительно в защищённом хранилище (Mobile: `Expo SecureStore`; Web: `HttpOnly; Secure; SameSite=Lax` cookies).
-- **Изоляция сессии Platform Admin:** короткий TTL (30 минут), обязательная 2FA, принудительная очистка TanStack Query кэша при смене роли или выходе.
-- **Персональные данные (152-ФЗ):** хранение и аудит версий юридических документов, проверка возраста при онбординге студента, явная модель родительских согласий (`SIGNED`, `WITHDRAWN`, `PENDING`).
+- **Хранение секретов:** access/refresh токены и флаг 2FA-сессии оператора хранятся исключительно в защищённом хранилище (Mobile: `Expo SecureStore`; Web: `HttpOnly; SameSite=Lax` cookies через `cn_access_token`/`cn_refresh_token` и/или BFF).
+- **Изоляция сессии Platform Admin:** короткий TTL (30 минут), обязательная TOTP 2FA (`/auth/operator/login`, скользящее продление `/auth/operator/extend-session`), принудительная очистка TanStack Query кэша при смене роли или выходе.
+- **Персональные данные несовершеннолетних:** хранение и аудит версий юридических документов, проверка возраста при онбординге студента (`isMinorAtDate`), явная модель родительских согласий (`SIGNED`, `WITHDRAWN`, `PENDING`).
 - **Наблюдаемость и ошибки:** единый интерфейс `Logger` (без утечки PII/токенов в логи), React Error Boundaries на уровне приложения и отдельных фич, типизированный `ApiErrorEnvelope` с `requestId` для трассировки инцидентов.
 
 ---

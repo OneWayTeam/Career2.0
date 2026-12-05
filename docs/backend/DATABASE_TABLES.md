@@ -35,7 +35,7 @@
 | 22 | [`enrollment_requests`](#22-enrollment-requests) | `EnrollmentRequest` | D: Specialties, 9/11 Passing Scores & Admission Confirmation | `id` | 13 | 4 | Нет |
 | 23 | [`courses`](#23-courses) | `Course` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 15 | 2 | Да |
 | 24 | [`course_specialties`](#24-course-specialties) | `CourseSpecialty` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 3 | 2 | Нет |
-| 25 | [`lessons`](#25-lessons) | `Lesson` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 15 | 1 | Да |
+| 25 | [`lessons`](#25-lessons) | `Lesson` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 18 | 1 | Да |
 | 26 | [`course_enrollments`](#26-course-enrollments) | `CourseEnrollment` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 8 | 2 | Нет |
 | 27 | [`lesson_completions`](#27-lesson-completions) | `LessonCompletion` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 6 | 3 | Нет |
 | 28 | [`assignments`](#28-assignments) | `Assignment` | E: Courses, Trials, Lessons, Assignments, Rubrics, Submissions & Certificates | `id` | 13 | 2 | Да |
@@ -341,7 +341,7 @@
 #### 5. `student_profiles`
 
 - **Модель Prisma:** `StudentProfile`
-- **Назначение:** Расширенный профиль школьника, абитуриента или студента (1:1 к `users`): возраст/признак несовершеннолетнего (`is_minor`), балл аттестата/ЕГЭ, статус поступления (`enrollment_status` для серверного гейта вакансий) и агрегат XP/уровня.
+- **Назначение:** Расширенный профиль школьника, абитуриента или студента (1:1 к `users`): возраст/признак несовершеннолетнего (`is_minor`), средний балл аттестата (`gpa_or_exam_score`, `3.00–5.00`), статус поступления (`enrollment_status` для серверного гейта вакансий) и агрегат XP/уровня.
 - **Первичный ключ (PK):** `user_id`
 - **Используется в модулях:** `CommonGuards` (`JwtAuthGuard`, `OrgMembershipGuard`, `ParentChildGuard`, `EnrolledStudentGuard`), `AdmissionModule`, `AiModule`, `AuthModule`, `CareerModule`, `DiagnosticsModule`, `GamificationModule`, `LearningModule`, `OrganizationsModule`, `ParentModule`, `RoadmapModule`, `StudentModule`, `prisma/seed.ts`
 
@@ -1076,7 +1076,7 @@
 #### 20. `specialties`
 
 - **Модель Prisma:** `Specialty`
-- **Назначение:** Каталог образовательных программ СПО, бакалавриата и специалитета ГУАП (и партнёрских учебных заведений) с перечнем ЕГЭ, ключевых навыков и ориентиром стартовой зарплаты.
+- **Назначение:** Каталог образовательных программ Колледжа ГУАП (СПО и партнёрских учебных заведений) с требованиями аттестата, ключевых навыков и ориентиром стартовой зарплаты.
 - **Первичный ключ (PK):** `id`
 - **Используется в модулях:** `AdmissionModule`, `AiModule`, `DiagnosticsModule`, `LaborMarketModule`, `LearningModule`, `ParentModule`, `SpecialtiesModule`, `prisma/seed.ts`, `WorkersModule` (`apps/api/src/workers/*`)
 
@@ -1366,10 +1366,13 @@
 | `title` | `title` | `varchar(255)` | `NOT NULL` | — | — |
 | `type` | `type` | `lesson_type_enum` | `NOT NULL` | — | — |
 | `duration_minutes` | `durationMinutes` | `integer` | `NOT NULL` | — | — |
+| `description` | `description` | `text` | `NULL` | — | — |
 | `theory_markdown` | `theoryMarkdown` | `text` | `NULL` | — | — |
 | `video_url` | `videoUrl` | `text` | `NULL` | — | — |
 | `video_transcript` | `videoTranscript` | `text` | `NULL` | — | — |
 | `checklist_items` | `checklistItems` | `jsonb` | `NULL` | — | — |
+| `image_urls` | `imageUrls` | `text[]` | `NOT NULL` | `ARRAY[]::text[]` | — |
+| `attachments_json` | `attachmentsJson` | `jsonb` | `NULL` | — | — |
 | `deleted_at` | `deletedAt` | `timestamptz` | `NULL` | — | — |
 | `created_at` | `createdAt` | `timestamptz` | `NOT NULL` | `now()` | — |
 | `updated_at` | `updatedAt` | `timestamptz` | `NOT NULL` | `now() (@updatedAt)` | — |

@@ -38,33 +38,36 @@ apps/web/src/app/
 │   ├── verify-email/page.tsx
 │   └── operator/login/page.tsx    # Изолированный вход Platform Admin (2FA)
 ├── (student)/                     # Layout: Desktop Sidebar (240px) + Header + Main (max-w 1280px)
-│   ├── trajectory/page.tsx        # Личная траектория + Roadmap
-│   ├── diagnostic/...             # Интро, раннер, результаты, навыки, методология
-│   ├── trials/...                 # Каталог, уроки, автотесты, ИИ/ручная проверка, сертификаты
-│   ├── catalog/...                # Специальности, сравнение, калькулятор, поступление
-│   ├── navi/...                   # ИИ-навигатор «Нави» + история
-│   ├── career/...                 # Рынок профессий, вакансии (с гейтом поступления)
-│   └── profile/...                # Профиль, код родителя, безопасность, согласия, уведомления
+│   ├── trajectory/page.tsx        # Личная траектория + Duolingo-style Roadmap
+│   ├── diagnostic/...             # Интро, адаптивный раннер, результаты, навыки
+│   ├── trials/...                 # Каталог профпроб, уроки (с фото/вложениями), автотесты, ИИ/ручная проверка, сертификаты
+│   ├── catalog/...                # Специальности СПО, сравнение, калькулятор аттестата (3.00–5.00), поступление
+│   ├── navi/...                   # ИИ-навигатор «Нави» + история (split-view на xl)
+│   ├── career/...                 # Карьерная аналитика (стажировки вынесены из основного UI; доступны по гейту)
+│   └── profile/...                # Профиль, код родителя (6–8 симв.), безопасность, согласия, уведомления
 ├── (parent)/                      # Layout: Parent Sidebar (4 раздела)
-│   ├── overview/page.tsx          # P01 + переключение детей + P08 добавление по коду
-│   ├── children/[childId]/page.tsx# P02 детальный отчёт ребёнка
-│   ├── trials/page.tsx            # P03 профпробы ребёнка
-│   ├── consents/page.tsx          # P04–P06 подписание и отзыв согласий
-│   └── notifications/page.tsx     # P07 уведомления
-├── (org)/                         # Layout: Dynamic Sidebar по OrgSubRole
-│   ├── dashboard/page.tsx         # ORG_ADMIN / ADMISSIONS_CAREER
-│   ├── team/...                   # ORG_ADMIN: сотрудники, роли, инвайт-ссылки
-│   ├── courses/...                # METHODIST: конструктор курсов, уроков, рубрик, публикация
-│   ├── reviews/...                # TEACHER_REVIEWER: очередь, проверка, возврат, сообщения
-│   ├── groups/...                 # CURATOR: группы, студенты, инвайт-коды
-│   ├── admissions/...             # ADMISSIONS_CAREER: реестр поступлений, проходные баллы
-│   └── settings/page.tsx          # ORG_ADMIN: реквизиты организации
+│   └── parent/
+│       ├── overview/page.tsx      # P01 + переключение детей + P08 добавление по коду
+│       ├── children/[childId]/page.tsx # P02 детальный отчёт ребёнка
+│       ├── trials/page.tsx        # P03 профпробы ребёнка
+│       ├── consents/page.tsx      # P04–P06 подписание и отзыв согласий
+│       └── notifications/page.tsx # P07 уведомления
+├── (org)/                         # Layout: Dynamic Sidebar по OrgSubRole (getVisibleWebNav)
+│   └── org/
+│       ├── dashboard/page.tsx     # Обзор организации по активной подроли
+│       ├── team/...               # ORG_ADMIN: сотрудники, роли, инвайт-ссылки
+│       ├── courses/...            # METHODIST: конструктор курсов, rich-редактор уроков (фото/вложения), рубрики, публикация
+│       ├── reviews/...            # TEACHER_REVIEWER: split-view очередь, проверка, возврат, чат
+│       ├── groups/...             # CURATOR: группы, студенты, инвайт-коды
+│       ├── admissions/...         # ADMISSIONS_CAREER: реестр поступлений, квоты и проходные баллы СПО
+│       └── settings/page.tsx      # ORG_ADMIN: реквизиты организации
 └── (admin)/                       # Layout: Operator Console (30-min session timer)
-    ├── overview/page.tsx          # Дашборд + системная аналитика
-    ├── organizations/...          # Реестр, верификация, одобрение/отклонение
-    ├── content/...                # Банк вопросов, импорт/экспорт, юр. документы, согласия
-    ├── ai/...                     # Мониторинг ИИ «Нави» и детальный инспектор запросов
-    └── audit/page.tsx             # Журнал аудита
+    └── admin/
+        ├── overview/page.tsx      # Дашборд + системная аналитика
+        ├── organizations/...      # Реестр, верификация, одобрение/отклонение
+        ├── content/...            # Банк вопросов, импорт/экспорт, юр. документы, согласия
+        ├── ai/...                 # Мониторинг ИИ «Нави» и детальный инспектор запросов
+        └── audit/page.tsx         # Журнал аудита
 ```
 
 ---
@@ -84,12 +87,12 @@ apps/web/src/app/
 
 ## 4. Аутентификация, RBAC и защита маршрутов
 
-1. **Токены сессии:** хранение JWT/session в `HttpOnly`, `Secure`, `SameSite=Lax` cookies (через BFF Route Handlers `/api/auth/*`), что защищает от XSS.
+1. **Токены сессии (Cookie + Bearer + BFF):** бэкенд `apps/api` поддерживает как `Authorization: Bearer <token>`, так и `HttpOnly; SameSite=Lax` cookies (`cn_access_token`, `cn_refresh_token`, с флагом `Secure` в production), выставляемые на `/api/v1/auth/login`, `/api/v1/auth/operator/login`, `/api/v1/auth/refresh` и очищаемые на `/api/v1/auth/logout`. Для веб-приложения (`http://localhost:3001`, добавлен в `CORS_ORIGINS`) рекомендуется проксировать auth-запросы через Next.js BFF (`/api/auth/*`) либо работать с `HttpOnly` cookie напрямую с `credentials: 'include'` (запрещено хранить токены в `localStorage`).
 2. **Next.js Middleware (`src/middleware.ts`):**
-   - Проверяет наличие валидной сессии и роли/подроли через функции `@career-nav/domain` (`canAccessRoute`).
+   - Проверяет наличие валидной сессии и роли/подроли через функции `@career-nav/domain` (`canAccessRoute(role, subRole, pathname)` и `getVisibleWebNav(role, subRole)`).
    - Неавторизованных пользователей перенаправляет на `/login` (или `/operator/login` для `/admin/*`).
-   - При несоответствии роли возвращает экран `StatePanel (NoAccess)` без утечки данных маршрута.
-3. **Операторская безопасность:** для `(admin)/*` проверяется claim `mfaVerified: true` и скользящее окно неактивности 30 минут с предупреждением за 2 минуты до выхода.
+   - При несоответствии роли или подроли возвращает экран `StatePanel (NoAccess)` без утечки данных маршрута.
+3. **Операторская безопасность (`PLATFORM_ADMIN`):** вход через `/operator/login` с обязательным 6-значным TOTP 2FA (`POST /api/v1/auth/operator/login`, claim `mfaVerified: true`), скользящее окно неактивности `30 минут` (продление через `POST /api/v1/auth/operator/extend-session` с предупреждением за 2 минуты до выхода).
 
 ---
 
@@ -104,7 +107,8 @@ apps/web/src/app/
 
 ## 6. API-клиент, валидация, Error Boundaries и структура модулей
 
-- **API-клиент:** единый `HttpClient` с перехватчиком `401 -> refresh -> retry`, валидацией ответов через Zod-схемы из `@career-nav/shared-validation` и реализацией интерфейсов `@career-nav/api-contracts`. На этапе прототипирования поддерживает те же `MockRepositories`.
+- **API-клиент:** единый `HttpClient` с очередью single-flight `401 -> refresh -> retry`, поддержкой `credentials: 'include'`, валидацией ответов через Zod-схемы из `@career-nav/shared-validation` и реализацией интерфейсов `@career-nav/api-contracts`. На этапе разработки поддерживает те же `MockRepositories` (`NEXT_PUBLIC_DATA_SOURCE=mock|api`).
+- **Конфигурация Next.js:** `transpilePackages` должен включать все 5 пакетов `@career-nav/*` (`design-tokens`, `shared-types`, `shared-validation`, `api-contracts`, `domain`), так как они экспортируют TS-исходники напрямую.
 - **Error Boundaries:**
   - `app/global-error.tsx` — критический сбой приложения.
   - `error.tsx` внутри каждой Route Group — рендерит `StatePanel (Error)` с `requestId` и кнопкой «Повторить».

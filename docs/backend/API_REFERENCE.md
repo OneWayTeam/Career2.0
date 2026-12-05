@@ -1,7 +1,7 @@
 # Полный реестр REST API (`/api/v1/*`) — Career Navigator 2.0 (Карьерный навигатор ГУАП)
 
 > **Источник истины:** программно верифицировано по живой OpenAPI/Swagger спецификации NestJS (`/api/docs-json`, [`apps/api/src/main.ts`](../../apps/api/src/main.ts)) и всем 21 контроллерам в [`apps/api/src/`](../../apps/api/src/)  
-> **Объём API:** **136 HTTP-операций** по **113 уникальным маршрутам** под глобальным префиксом `/api/v1`  
+> **Объём API:** **151 HTTP-операция** по **127 уникальным маршрутам** под глобальным префиксом `/api/v1`  
 > **Интерактивная документация:** `http://localhost:3000/api/docs` (OpenAPI JSON: `http://localhost:3000/api/docs-json`)  
 > **Связанные документы:** [ARCHITECTURE.md](./ARCHITECTURE.md), [AUTH_AND_RBAC.md](./AUTH_AND_RBAC.md), [DATABASE_TABLES.md](./DATABASE_TABLES.md), [SECURITY.md](./SECURITY.md).
 
@@ -48,13 +48,13 @@
 
 | Заголовок | Направление | Назначение |
 | --- | --- | --- |
-| `Authorization: Bearer <JWT>` | Request | JWT Access Token (TTL 15 минут, подпись `JWT_ACCESS_SECRET`). Обязателен на всех маршрутах без декоратора `@Public()`. |
+| `Authorization: Bearer <JWT>` / `Cookie: cn_access_token=<JWT>` | Request | JWT Access Token (TTL 15 минут, подпись `JWT_ACCESS_SECRET`). Обязателен на всех маршрутах без декоратора `@Public()` (Bearer или `HttpOnly` cookie `cn_access_token`). |
 | `X-Correlation-Id` | Request / Response | Сквозной идентификатор трассировки запроса (прокидывается в логи, конверт ответа и `audit_logs.correlation_id`). |
 | `Idempotency-Key` | Request | Ключ идемпотентности мутаций (отправка заданий, офлайн-очередь мобильного клиента). |
 
 ---
 
-## 2. Сводный реестр всех 136 HTTP-операций
+## 2. Сводный реестр всех 151 HTTP-операции
 
 | # | Метод | Полный маршрут | Operation ID | Доступ / Роли | Краткое назначение |
 | --- | --- | --- | --- | --- | --- |
@@ -194,10 +194,25 @@
 | 134 | `DELETE` | `/api/v1/admin/legal-documents/{id}` | `AdminController_deleteLegalDocument` | Строго `PLATFORM_ADMIN`. | Удаление черновой версии юридического документа, на которую ещё нет подписанных согласий (`ON DELETE RESTRICT`). |
 | 135 | `GET` | `/api/v1/admin/audit-logs` | `AdminController_listAuditLogs` | Строго `PLATFORM_ADMIN`. | Фильтрация и пагинированный просмотр централизованного журнала информационной безопасности и аудита действий. |
 | 136 | `GET` | `/api/v1/admin/metrics/system` | `AdminController_getSystemMetrics` | Строго `PLATFORM_ADMIN`. | Получение оперативных системных метрик платформы (распределение пользователей по ролям, очередь организаций, опубликованные вопросы, активные сессии и число событий аудита за 24ч). |
+| 137 | `POST` | `/api/v1/auth/operator/login` | `AuthController_operatorLogin` | Публичный (`@Public()`), но допускает только `PLATFORM_ADMIN`. | Вход оператора платформы по email/паролю + обязательный TOTP 2FA с выдачей JWT и HttpOnly cookies (`cn_access_token`, `cn_refresh_token`). |
+| 138 | `POST` | `/api/v1/auth/operator/extend-session` | `AuthController_extendOperatorSession` | Строго `PLATFORM_ADMIN`. | Продление операторской сессии с ротацией Refresh-токена (body или cookie `cn_refresh_token`) и обновлением HttpOnly cookies. |
+| 139 | `POST` | `/api/v1/admission/enrollment` | `AdmissionController_submitEnrollment` | Строго `STUDENT`. | Подача заявки абитуриента на поступление в выбранную организацию/специальность СПО со средним баллом аттестата (`3.00–5.00`). |
+| 140 | `GET` | `/api/v1/admission/status` | `AdmissionController_getEnrollmentStatus` | Строго `STUDENT`. | Получение текущего статуса заявки (и списка поданных заявок) абитуриента на поступление. |
+| 141 | `GET` | `/api/v1/org/{orgId}/admissions` | `AdmissionController_listOrgAdmissions` | `ORG_MEMBER` (`ADMISSIONS_CAREER`, `ORG_ADMIN`) или `PLATFORM_ADMIN`. | Реестр заявок на зачисление в организацию (с фильтрацией по статусу, специальности и поисковому запросу). |
+| 142 | `PATCH` | `/api/v1/org/{orgId}/specialties/{specialtyId}/quota` | `SpecialtiesController_updateOrgSpecialtyQuota` | `ORG_MEMBER` (`ADMISSIONS_CAREER`, `ORG_ADMIN`) или `PLATFORM_ADMIN`. | Точечное обновление бюджетных/платных квот мест и года приёма для специальности СПО. |
+| 143 | `POST` | `/api/v1/org/invites/{token}/accept` | `OrgInvitesController_acceptInvite` | Любая авторизованная роль. | Принятие приглашения сотрудника в организацию по токену с созданием `OrgMembership` и назначением подролей. |
+| 144 | `POST` | `/api/v1/student/groups/join` | `StudentController_joinGroup` | Строго `STUDENT`. | Вступление студента в учебную группу организации по коду приглашения (`inviteCode`). |
+| 145 | `GET` | `/api/v1/student/consents` | `StudentController_listConsents` | Строго `STUDENT`. | Просмотр зафиксированных согласий пользователя на обработку данных (152-ФЗ). |
+| 146 | `POST` | `/api/v1/student/consents` | `StudentController_signConsent` | Строго `STUDENT`. | Подписание или отзыв согласия пользователя по документу/типу согласия. |
+| 147 | `GET` | `/api/v1/admin/organizations` | `AdminController_listOrganizations` | Строго `PLATFORM_ADMIN`. | Реестр всех организаций платформы с фильтрацией по `status` и `search`. |
+| 148 | `GET` | `/api/v1/admin/consents` | `AdminController_listConsents` | Строго `PLATFORM_ADMIN`. | Просмотр журнала согласий пользователей (`userId`, `documentType`, `granted`). |
+| 149 | `GET` | `/api/v1/admin/ai/requests` | `AdminController_listAiRequests` | Строго `PLATFORM_ADMIN`. | Аудит ИИ-запросов и срабатываний `AiSafetyService` по платформе. |
+| 150 | `GET` | `/api/v1/admin/feature-flags` | `AdminController_listFeatureFlags` | Строго `PLATFORM_ADMIN`. | Получение списка feature flags платформы. |
+| 151 | `PATCH` | `/api/v1/admin/feature-flags/{key}` | `AdminController_updateFeatureFlag` | Строго `PLATFORM_ADMIN`. | Изменение состояния или конфигурации feature flag по ключу `key`. |
 
 ---
 
-## 3. Детальная спецификация каждого из 136 эндпоинтов
+## 3. Детальная спецификация всех 151 эндпоинтов
 
 ### 1. Health & Readiness (`HealthController`)
 
@@ -324,7 +339,10 @@
 - **Назначение:** Аутентификация пользователя по email и паролю с защитой от перебора (блокировка аккаунта после 5 неудачных попыток) и выпуском новой сессии.
 - **Доступ (роли и подроли):** Публичный (`@Public()`)
 - **Цепочка Guards:** `ThrottlerGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Body (`loginSchema`):** `email` (string, email), `password` (string, 1–128), `deviceInfo?` (string, ≤255).
+- **Параметры запроса (Path / Query / Headers / Body):** **Body (`loginSchema`):** `email` (string, email), `password` (string, 1–128), `totpCode?` (6 цифр, обязателен для `PLATFORM_ADMIN`), `deviceInfo?` (string, ≤255). Устанавливает `HttpOnly` cookies `cn_access_token` и `cn_refresh_token`.
+- **Дополнительные операторские маршруты `AuthController`:**
+  - `POST /api/v1/auth/operator/login` (`operatorLoginSchema`: `email`, `password`, `totpCode`, `deviceInfo?`) — вход `PLATFORM_ADMIN` с обязательным RFC 6238 TOTP 2FA и установкой 30-минутной сессии (`mfaVerified: true`).
+  - `POST /api/v1/auth/operator/extend-session` (`@Roles('PLATFORM_ADMIN')`) — продление 30-минутной операторской сессии с перевыпуском access-токена и обновлением cookie.
 - **Коды ошибок:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED` (неверные учётные данные — единый текст без раскрытия существования email), `403 FORBIDDEN` (аккаунт `SUSPENDED` или временно заблокирован `lockedUntil`), `429 TOO_MANY_REQUESTS`
 - **Таблицы PostgreSQL:** `users`, `sessions`, `audit_logs`
 - **Бизнес-логика и проверки безопасности:** Проверяет `timingSafeEqual` хэша пароля, сбрасывает `failed_login_attempts` при успехе или инкрементирует и выставляет `locked_until` (+15 мин) при 5 ошибках подряд; сохраняет `sha256(ip)` и `user_agent` в `sessions`.
@@ -1473,13 +1491,23 @@
 #### 43. `GET /api/v1/specialties/{code}/admission-chance`
 
 - **Контроллер / метод:** `AdmissionController_getAdmissionChance`
-- **Назначение:** Расчёт шансов поступления на специальность СПО (9 класс, средний балл аттестата `0.00–5.00`) или ВО (11 класс, сумма ЕГЭ + индивидуальные достижения `≤10` баллов) отдельно для `BUDGET` и `PAID`.
+- **Назначение:** Расчёт шансов поступления в Колледж ГУАП (СПО) по среднему баллу аттестата (`3.00–5.00`, 9 или 11 класс) отдельно для `BUDGET` и `PAID`.
 - **Доступ (роли и подроли):** Публичный (`@Public()`, при наличии JWT дополнительно сохраняет срез интереса в память студента).
 - **Цепочка Guards:** `ThrottlerGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `code` (код ФГОС или UUID специальности). **Query (`admissionChanceQuerySchema`):** `baseGrade?` (`'GRADE_9' | 'GRADE_11'`), `fundingType` (`'BUDGET' | 'PAID'`, default `'BUDGET'`), `studyForm` (default `'FULL_TIME'`), `gpa?` (0–5), `egeScore?` (0–300), `egeScores?` (строка баллов), `extraPoints` (0–10, default `0`), `year?`.
+- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `code` (код ФГОС или UUID специальности). **Query (`admissionChanceQuerySchema`):** `baseGrade?` (`'GRADE_9' | 'GRADE_11'`), `fundingType` (`'BUDGET' | 'PAID'`, default `'BUDGET'`), `studyForm` (default `'FULL_TIME'`), `gpa?` (3.00–5.00), `honorsCertificate?` (boolean, `+0.05` к GPA, максимум `5.00`), `year?`.
 - **Коды ошибок:** `400 VALIDATION_ERROR / BAD_REQUEST`, `404 NOT_FOUND`
 - **Таблицы PostgreSQL:** `specialties`, `specialty_passing_scores`, `ai_user_memory`
-- **Бизнес-логика и проверки безопасности:** Различает шкалу СПО (`GRADE_9`, GPA 0–5) и ВО (`GRADE_11`, ЕГЭ + `min(extraPoints, 10)`), сопоставляя балл с таблицей `specialty_passing_scores` для выбранной основы обучения.
+- **Бизнес-логика и проверки безопасности:** Использует исключительно шкалу среднего балла аттестата (`3.00–5.00`) для 9 и 11 классов, сопоставляя `min(5.00, gpa + (honorsCertificate ? 0.05 : 0))` с таблицей `specialty_passing_scores`.
+
+> **Новые маршруты `AdmissionController`, `SpecialtiesController`, `OrganizationsController`, `StudentController`, `AdminController`:**
+> - `POST /api/v1/admission/enrollment` (`STUDENT`) — подача заявки на поступление по GPA (`3.00–5.00`).
+> - `GET /api/v1/admission/status` (`STUDENT`) — статус последней заявки на поступление.
+> - `GET /api/v1/org/{orgId}/admissions` (`ADMISSIONS_CAREER | ORG_ADMIN`) — реестр заявок организации.
+> - `PATCH /api/v1/org/{orgId}/specialties/{specialtyId}/quota` (`ADMISSIONS_CAREER | ORG_ADMIN`) — обновление квоты мест и порога аттестата.
+> - `POST /api/v1/org/invites/{token}/accept` (любая авторизованная роль) — принятие приглашения сотрудника организации.
+> - `POST /api/v1/student/groups/join` (`STUDENT`) — вступление в учебную группу по `inviteCode`.
+> - `GET /api/v1/student/consents`, `POST /api/v1/student/consents` (`STUDENT`) — просмотр и подписание согласий (кроме `MINOR_DATA_CONSENT` для несовершеннолетних).
+> - `GET /api/v1/admin/organizations`, `GET /api/v1/admin/consents`, `GET /api/v1/admin/ai/requests`, `GET /api/v1/admin/feature-flags`, `PATCH /api/v1/admin/feature-flags/{key}` (`PLATFORM_ADMIN`).
 
 **Успешный ответ (`200 OK`):**
 
@@ -2197,7 +2225,7 @@
 - **Назначение:** Создание нового урока (`THEORY`, `VIDEO`, `CHECKLIST`, `ASSIGNMENT`) в курсе организации.
 - **Доступ (роли и подроли):** `ORG_MEMBER` (`METHODIST`, `ORG_ADMIN`) организации `:orgId`, либо `PLATFORM_ADMIN`.
 - **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `OrgMembershipGuard`
-- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `orgId` (UUID), `id` (UUID курса). **Body (`createLessonSchema`, `.strict()`):** `moduleOrder` (1–100), `moduleTitle?`, `orderIndex` (1–500), `title` (2–255), `type` (`LessonType`), `durationMinutes` (1–600), `theoryMarkdown?`, `videoUrl?`, `videoTranscript?`, `checklistItems?`.
+- **Параметры запроса (Path / Query / Headers / Body):** **Path:** `orgId` (UUID), `id` (UUID курса). **Body (`createLessonSchema`, `.strict()`):** `moduleOrder` (1–100), `moduleTitle?`, `orderIndex` (1–500), `title` (2–255), `type` (`LessonType`), `durationMinutes` (1–600), `description?`, `theoryMarkdown?`, `videoUrl?`, `videoTranscript?`, `checklistItems?`, `imageUrls?` (string[], до 20), `attachments?` (`{ id?, fileId?, name, url, mimeType?, sizeBytes? }[]`).
 - **Коды ошибок:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT` (дубль `orderIndex`)
 - **Таблицы PostgreSQL:** `courses`, `lessons`
 - **Бизнес-логика и проверки безопасности:** Проверяет владение курсом `orgId` и создаёт запись в `lessons`.
@@ -4169,5 +4197,27 @@ data: {"conversationId":"a1b2c3d4-0000-4000-8000-000000000001","usage":{"promptT
   "correlationId": "c0ffee00-1111-4000-8000-000000000136"
 }
 ```
+
+---
+
+### 19. Расширение API для веб-клиента, СПО-поступления и администрирования (операции 137–151)
+
+- **137. `POST /api/v1/auth/operator/login`** (`AuthController_operatorLogin`, `@Public()`) — вход `PLATFORM_ADMIN` с обязательным 6-значным `totpCode`; при успехе выдаёт JSON `{ accessToken, refreshToken, expiresIn, user }` и устанавливает `HttpOnly; SameSite=Lax; Path=/` cookies `cn_access_token` и `cn_refresh_token`.
+- **138. `POST /api/v1/auth/operator/extend-session`** (`AuthController_extendOperatorSession`, `PLATFORM_ADMIN`) — продление операторской сессии с ротацией Refresh-токена (принимает `refreshToken` из тела или cookie `cn_refresh_token`) и обновлением cookies.
+- **139–141. Поступление СПО по среднему баллу аттестата (`3.00–5.00`)**:
+  - `POST /api/v1/admission/enrollment` (`STUDENT`) — подача заявки (`organizationId`, `specialtyId`, `baseGrade`: `GRADE_9 | GRADE_11`, `fundingType`: `BUDGET | PAID`, `gpa`, `honorsCertificate?`, `comment?`);
+  - `GET /api/v1/admission/status` (`STUDENT`) — статус последней заявки и список всех заявок студента;
+  - `GET /api/v1/org/{orgId}/admissions` (`ORG_MEMBER`: `ADMISSIONS_CAREER` | `ORG_ADMIN` или `PLATFORM_ADMIN`) — список заявок в приёмную комиссию организации.
+- **142. `PATCH /api/v1/org/{orgId}/specialties/{specialtyId}/quota`** (`ORG_MEMBER`: `ADMISSIONS_CAREER` | `ORG_ADMIN` или `PLATFORM_ADMIN`) — обновление `budgetSeats`, `paidSeats`, опционального `year` (`SpecialtyPassingScore`) и квотных параметров.
+- **143. `POST /api/v1/org/invites/{token}/accept`** (JWT) — принятие приглашения сотрудника в организацию по токену с созданием `OrgMembership` и привязкой подролей.
+- **144–146. Группы и согласия студента (`STUDENT`)**:
+  - `POST /api/v1/student/groups/join` — вступление в учебную группу по `inviteCode`;
+  - `GET /api/v1/student/consents` — список подписанных согласий текущего пользователя;
+  - `POST /api/v1/student/consents` — фиксация или отзыв согласия (`legalDocumentId` / `documentType`, `granted`).
+- **147–151. Расширенная админка (`PLATFORM_ADMIN`)**:
+  - `GET /api/v1/admin/organizations` — все организации с фильтрацией по `status` и `search`;
+  - `GET /api/v1/admin/consents` — журнал согласий пользователей;
+  - `GET /api/v1/admin/ai/requests` — лог ИИ-запросов и срабатываний защиты;
+  - `GET /api/v1/admin/feature-flags`, `PATCH /api/v1/admin/feature-flags/{key}` — просмотр и обновление feature flags платформы.
 
 ---

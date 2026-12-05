@@ -91,4 +91,4 @@ sequenceDiagram
 Архитектура монорепозитория изначально спроектирована как мультиканальная (`Mobile + Web`):
 - будущий веб-клиент `apps/web` (Next.js App Router) подключается к **тому же самому API `/api/v1/*`** без дублирования контроллеров или бизнес-логики;
 - пакеты `@career-nav/shared-types`, `@career-nav/shared-validation`, `@career-nav/api-contracts` и `@career-nav/domain` платформо-независимы (не импортируют модули React Native) и переиспользуются в `apps/web` напрямую;
-- на стороне сервера `CORS_ORIGINS` и Bearer-аутентификация уже поддерживают браузерные клиенты и SSE-поток `/api/v1/ai/chat/stream`.
+- на стороне сервера `CORS_ORIGINS` (включая `http://localhost:3001` / `http://127.0.0.1:3001`), Cookie + Bearer аутентификация (`cn_access_token` / `cn_refresh_token` HttpOnly cookies + `Authorization: Bearer`), операторский 2FA (`POST /api/v1/auth/operator/login`, `/operator/extend-session`) и SSE-поток `/api/v1/ai/chat/stream` уже поддерживают браузерные клиенты.

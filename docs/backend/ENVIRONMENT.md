@@ -27,7 +27,7 @@
 | `API_PREFIX` | `api/v1` | Нет | Глобальный префикс всех маршрутов REST API |
 | `LOG_LEVEL` | `debug` | Нет (`info`) | Уровень логирования (`debug \| info \| warn \| error`) |
 | `SWAGGER_ENABLED` | `true` | Да (`false`) | Включение интерактивной документации `/api/docs` |
-| `CORS_ORIGINS` | `http://localhost:3000,http://localhost:8081,http://localhost:19006` | **Да** | Список разрешённых CORS-источников через запятую |
+| `CORS_ORIGINS` | `http://localhost:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:8081,http://localhost:19006` | **Да** | Список разрешённых CORS-источников через запятую |
 
 ### 2.2 PostgreSQL 16 и Prisma ORM
 

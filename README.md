@@ -10,8 +10,8 @@
 - [x] **Монорепозиторий и 5 общих пакетов (`@career-nav/*`):** токены Light/Dark, строгие типы домена, Zod-валидация, API-контракты и чистая бизнес-логика RBAC / калькулятора поступления
 - [x] **Мобильное приложение (`apps/mobile`, Expo SDK 52 + React Native 0.76 + TypeScript strict):**
   - 27 UI-компонентов дизайн-системы `Navigator v02` с полным паритетом тем **Light / Dark / System**
-  - 51 экранный компонент и 6 навигаторов `React Navigation v7` для всех **4 базовых ролей** и **5 подролей организации**
-  - ИИ-навигатор «Нави», калькулятор поступления ЕГЭ + ИД, привязка ребёнка по коду (`152-ФЗ`), обязательная 2FA оператора платформы, подключённый `HttpApiClient`
+  - 43 экранных файла в 9 доменных модулях и 6 навигаторов `React Navigation v7` для всех **4 базовых ролей** и **5 подролей организации**
+  - ИИ-навигатор «Нави», калькулятор поступления в Колледж СПО ГУАП по среднему баллу аттестата (`3.00–5.00`, после 9/11 класса, бюджет/контракт), привязка ребёнка по коду (`6–8` символов, например `GUAP26`), обязательная 2FA оператора платформы, подключённый `HttpApiClient`
 - [x] **Серверная часть и БД (`apps/api`, NestJS 11 + PostgreSQL 16 + Prisma 6.6 + Redis 7 / BullMQ + MinIO):**
   - **65 таблиц PostgreSQL** и **40 перечислений (ENUM)** в 11 предметных доменах (A–K) + идемпотентный seed (104 вопроса диагностики, специальности ГУАП, демо-аккаунты)
   - **135 HTTP-операций** по **113 маршрутам** `/api/v1/*` + автогенерация OpenAPI 3.0 (`/api/docs`)
@@ -49,9 +49,9 @@ navigate_mobile/
 ├── packages/
 │   ├── design-tokens/             # @career-nav/design-tokens — палитра Light/Dark, шрифты, сетка 4px
 │   ├── shared-types/              # @career-nav/shared-types — сущности домена, роли и статусы
-│   ├── shared-validation/         # @career-nav/shared-validation — Zod-схемы форм, DTO и 152-ФЗ
+│   ├── shared-validation/         # @career-nav/shared-validation — Zod-схемы форм, DTO и согласий
 │   ├── api-contracts/             # @career-nav/api-contracts — DTO, ApiError и интерфейсы Repository
-│   └── domain/                    # @career-nav/domain — RBAC, калькулятор ЕГЭ, скоринг, коды доступа
+│   └── domain/                    # @career-nav/domain — RBAC, калькулятор СПО (GPA 3.00–5.00), скоринг, коды доступа
 ├── docs/                          # Архитектура, ADR, docs/backend/, docs/reports/ (DOCX + ER PNG)
 ├── docker-compose.yml             # Локальный стек: postgres, redis, minio, minio-init, api, worker
 ├── eslint.config.mjs              # Единый строгий конфиг ESLint v9

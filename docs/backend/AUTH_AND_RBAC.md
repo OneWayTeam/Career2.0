@@ -10,9 +10,9 @@
 ### 1.1 Токены и сроки жизни (TTL)
 | Артефакт | Формат | TTL | Хранение на сервере | Хранение на клиенте |
 | --- | --- | --- | --- | --- |
-| **Access Token** | JWT (HS256 / RS256, `sub`, `role`, `sid`, `orgId`, `subRoles`, `mfa`, `iat`, `exp`) | **15 минут** | Stateless (проверка подписи + опциональный blacklist отозванного `sid` в Redis) | Mobile: `Expo SecureStore`; Web: memory / `HttpOnly` cookie |
-| **Refresh Token** | Криптостойкая строка 48 байт (`crypto.randomBytes(48).toString('base64url')`) | **30 дней** (для `PLATFORM_ADMIN` — **30 минут** idle timeout) | **Только SHA-256 хэш** в `sessions.refresh_token_hash` (открытый токен в БД никогда не хранится) | Mobile: `Expo SecureStore`; Web: `HttpOnly; Secure; SameSite=Lax` cookie |
-| **Operator 2FA** | RFC 6238 TOTP (6 цифр, шаг 30с, окно ±1) | 30 секунд | `user_mfa_secrets` (секрет зашифрован AES-256-GCM); использованный код блокируется в Redis на 90с (anti-replay) | Authenticator app |
+| **Access Token** | JWT (HS256 / RS256, `sub`, `email`, `role`, `sid`, `iat`, `exp`) | **15 минут** | Stateless (проверка подписи) | Mobile: `Expo SecureStore`; Web: `HttpOnly; SameSite=Lax` cookie (`cn_access_token`) + опциональный `Authorization: Bearer` |
+| **Refresh Token** | Криптостойкая строка 48 байт (`crypto.randomBytes(48).toString('base64url')`) | **30 дней** (для `PLATFORM_ADMIN` — **30 минут** `ADMIN_SESSION_TTL_MINUTES`, продлевается через `POST /api/v1/auth/operator/extend-session`) | **Только SHA-256 хэш** в `sessions.refresh_token_hash` (открытый токен в БД никогда не хранится) | Mobile: `Expo SecureStore`; Web: `HttpOnly; SameSite=Lax` cookie (`cn_refresh_token`, `Secure` в production) |
+| **Operator 2FA** | RFC 6238 TOTP (6 цифр, шаг 30с, окно ±1; детерминированный dev-код `123456` при `NODE_ENV !== 'production'`) | 30 секунд | `user_mfa_secrets` (секрет зашифрован AES-256-GCM) | Authenticator app |
 
 ### 1.2 Ротация Refresh-токенов и обнаружение компрометации (Reuse Detection)
 Каждый успешный `POST /api/v1/auth/refresh` выполняется внутри PostgreSQL-транзакции:
@@ -34,8 +34,8 @@
   - Успешный вход сбрасывает `failed_login_attempts = 0` и `locked_until = NULL`.
   - Ответ при неверном email или пароле всегда одинаковый (`401 UNAUTHORIZED: Неверный адрес электронной почты или пароль`) — без раскрытия существования email (anti-enumeration).
 - **Rate Limiting (`@nestjs/throttler` + Redis):**
-  - `POST /api/v1/auth/login`, `POST /api/v1/auth/operator/login`: `10 req / 1 min` по IP + `5 req / 1 min` по email.
-  - `POST /api/v1/auth/register/*`: `5 req / 15 min` по IP.
+  - `POST /api/v1/auth/login`, `POST /api/v1/auth/operator/login`, `POST /api/v1/auth/operator/extend-session`: глобальный лимит + строгий контроль перебора.
+  - `POST /api/v1/auth/register`: лимитируется `ThrottlerGuard`.
   - `POST /api/v1/parent/children/link` (подбор кода доступа): `5 req / 15 min` по userId + IP.
   - `POST /api/v1/ai/threads/messages`: `20 req / 1 min` + дневная квота из `system_settings`.
   - Глобальный лимит API: `120 req / 1 min` на пользователя/IP.
@@ -86,9 +86,9 @@ flowchart LR
 
 ### 3.1 Спецификация каждого Guard
 1. **`JwtAuthGuard` (глобальный, отключается только через `@Public()`):**
-   - Извлекает Bearer-токен (или cookie для Web), проверяет подпись и `exp`.
-   - Для `PLATFORM_ADMIN` дополнительно проверяет `payload.mfa === true` и отсутствие истечения 30-минутного idle-окна (`sessions.last_active_at` в Redis/БД).
-   - Помещает типизированный `AuthUser` (`userId`, `role`, `sessionId`, `organizationId`, `orgSubRoles`, `mfaVerified`) в `request.user`.
+   - Извлекает `Authorization: Bearer <token>` либо (при отсутствии заголовка) `HttpOnly` cookie `cn_access_token` из `Cookie`, проверяет подпись и `exp`.
+   - Для `ORG_MEMBER` загружает активные членства из `org_members`.
+   - Помещает типизированный `AuthUser` (`id`, `email`, `role`, `sessionId`, `memberships`) в `request.user`.
 2. **`RolesGuard` (`@Roles(...)`):**
    - Проверяет `request.user.role` против разрешённых ролей маршрута. При несовпадении возвращает `403 FORBIDDEN`.
 3. **`OrgMembershipGuard` (`@OrgSubRoles(...)`):**

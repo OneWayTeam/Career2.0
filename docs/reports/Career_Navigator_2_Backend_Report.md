@@ -83,7 +83,7 @@
 | 2 | A | `sessions` | Активные и отозванные сессии Refresh-токенов (SHA-256 хэш, семейство токенов, защита от reuse, IP/User-Agent). | PK: id; UQ: refreshTokenHash; FK: userId->User |
 | 3 | A | `verification_tokens` | Одноразовые токены подтверждения email и сброса пароля с ограниченным сроком жизни. | PK: id; UQ: tokenHash; FK: userId->User |
 | 4 | A | `user_mfa_secrets` | Зашифрованные (AES-256-GCM) секреты TOTP 2FA и резервные коды (обязательны для PLATFORM_ADMIN). | PK: id; UQ: userId; FK: userId->User |
-| 5 | A | `student_profiles` | Профиль школьника/абитуриента/студента: ступень обучения, баллы ЕГЭ/аттестата, статус зачисления (ENROLLED), XP и уровень. | PK: userId; FK: userId->User, enrolledOrganizationId->Organization, enrolledSpecialtyId->Specialty |
+| 5 | A | `student_profiles` | Профиль школьника/абитуриента/студента СПО: ступень обучения, средний балл аттестата (`3.00–5.00`), статус зачисления (ENROLLED), XP и уровень. | PK: userId; FK: userId->User, enrolledOrganizationId->Organization, enrolledSpecialtyId->Specialty |
 | 6 | A | `parent_profiles` | Профиль родителя/законного представителя и ссылка на текущего активного выбранного ребёнка. | PK: userId; FK: userId->User, activeChildId->StudentProfile |
 | 7 | B | `legal_documents` | Версионируемые юридические документы платформы (Политика ПДн, Пользовательское соглашение, Согласие 152-ФЗ). | PK: id; FK: publishedByAdminId->User |
 | 8 | B | `consents` | Журнал подписанных и отозванных согласий на обработку ПДн (в т.ч. согласие родителя за несовершеннолетнего). | PK: id; FK: documentId->LegalDocument, subjectUserId->User, signerUserId->User |
@@ -103,7 +103,7 @@
 | 22 | D | `enrollment_requests` | Заявки на поступление и подтверждение зачисления (статусы PENDING/ENROLLED/REJECTED, баллы, приказ). | PK: id; FK: studentId->StudentProfile, organizationId->Organization, specialtyId->Specialty... |
 | 23 | E | `courses` | Каталог курсов и образовательных профпроб организаций (статус черновика/публикации, теги навыков, флаг профпробы). | PK: id; FK: organizationId->Organization, createdByUserId->User |
 | 24 | E | `course_specialties` | Связь «многие-ко-многим» между курсами/профпробами и специальностями ГУАП. | PK: id; FK: courseId->Course, specialtyId->Specialty |
-| 25 | E | `lessons` | Модули и уроки курсов (теория Markdown, видео, транскрипт, чек-лист, тип ASSIGNMENT/THEORY/VIDEO). | PK: id; FK: courseId->Course |
+| 25 | E | `lessons` | Модули и уроки курсов (теория Markdown, `description`, `imageUrls[]`, `attachmentsJson`, видео, транскрипт, чек-лист, тип ASSIGNMENT/THEORY/VIDEO). | PK: id; FK: courseId->Course |
 | 26 | E | `course_enrollments` | Записи студентов на курсы и профпробы с отслеживанием процента прогресса и статуса завершения. | PK: id; FK: studentId->StudentProfile, courseId->Course |
 | 27 | E | `lesson_completions` | Отметки о завершении конкретных уроков студентом для расчёта прогресса и начисления XP. | PK: id; FK: enrollmentId->CourseEnrollment, lessonId->Lesson, studentId->StudentProfile |
 | 28 | E | `assignments` | Практические задания и автотесты внутри уроков (режимы AUTO, AI_ASSISTED, MANUAL, проходной и максимальный балл). | PK: id; UQ: lessonId; FK: courseId->Course, lessonId->Lesson |
@@ -266,15 +266,20 @@ apps/api/
     └── flows.e2e-spec.ts           # 5 сквозных HTTP E2E-сценариев
 ```
 
-### Полный реестр REST API (135 HTTP-операций по 113 уникальным маршрутам `/api/v1/*`)
+### Полный реестр REST API (151 HTTP-операция по 127 уникальным маршрутам `/api/v1/*`)
 
 | Метод | Endpoint | Назначение | Доступ |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/health` | Базовая проверка работоспособности API | Публичный (`@Public`) |
 | `GET` | `/api/v1/health/live` | Liveness-проба процесса (uptime, статус alive) | Публичный (`@Public`) |
 | `GET` | `/api/v1/health/ready` | Readiness-проба с проверкой подключения к PostgreSQL (SELECT 1) | Публичный (`@Public`) |
+| `GET` | `/api/v1/admin/organizations` | Список всех организаций платформы (с фильтром статуса верификации и поиском) | JWT; PLATFORM_ADMIN |
 | `GET` | `/api/v1/admin/organizations/pending` | Список организаций, ожидающих верификации | JWT; PLATFORM_ADMIN |
 | `PATCH` | `/api/v1/admin/organizations/:id/verify` | Одобрение или отклонение верификации организации | JWT; PLATFORM_ADMIN |
+| `GET` | `/api/v1/admin/consents` | Журнал согласий пользователей на обработку данных (фильтры `userId`, `documentType`, `granted`) | JWT; PLATFORM_ADMIN |
+| `GET` | `/api/v1/admin/ai/requests` | Аудит/лог ИИ-запросов (статус безопасности, провайдер, пользователь) | JWT; PLATFORM_ADMIN |
+| `GET` | `/api/v1/admin/feature-flags` | Список feature flags платформы | JWT; PLATFORM_ADMIN |
+| `PATCH` | `/api/v1/admin/feature-flags/:key` | Переключение/обновление значения feature flag | JWT; PLATFORM_ADMIN |
 | `GET` | `/api/v1/admin/diagnostic-questions` | Просмотр банка диагностических вопросов | JWT; PLATFORM_ADMIN |
 | `POST` | `/api/v1/admin/diagnostic-questions` | Создание нового вопроса диагностики | JWT; PLATFORM_ADMIN |
 | `PATCH` | `/api/v1/admin/diagnostic-questions/:id` | Редактирование вопроса диагностики | JWT; PLATFORM_ADMIN |
@@ -286,8 +291,11 @@ apps/api/
 | `DELETE` | `/api/v1/admin/legal-documents/:id` | Удаление/архивация юридического документа | JWT; PLATFORM_ADMIN |
 | `GET` | `/api/v1/admin/audit-logs` | Просмотр и фильтрация журнала аудита безопасности | JWT; PLATFORM_ADMIN |
 | `GET` | `/api/v1/admin/metrics/system` | Системные метрики платформы (пользователи, курсы, ИИ, заявки) | JWT; PLATFORM_ADMIN |
-| `GET` | `/api/v1/specialties/:code/admission-chance` | Расчёт шансов поступления по баллам 9/11 класса | Публичный (`@Public`) |
-| `POST` | `/api/v1/org/:orgId/admissions/confirm` | Подтверждение зачисления абитуриента (перевод в ENROLLED) | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ADMISSIONS_CAREER, ORG_ADMIN |
+| `GET` | `/api/v1/specialties/:code/admission-chance` | Расчёт шансов поступления в колледж СПО по среднему баллу аттестата (`3.00–5.00`, 9/11 класс) | Публичный (`@Public`) |
+| `POST` | `/api/v1/admission/enrollment` | Подача заявки абитуриента на поступление в выбранную организацию/специальность СПО | JWT; STUDENT |
+| `GET` | `/api/v1/admission/status` | Статус текущей заявки (или списка заявок) абитуриента на поступление | JWT; STUDENT |
+| `GET` | `/api/v1/org/:orgId/admissions` | Реестр заявок на зачисление в организацию для приёмной комиссии | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ADMISSIONS_CAREER, ORG_ADMIN |
+| `POST` | `/api/v1/org/:orgId/admissions/confirm` | Подтверждение или отклонение зачисления абитуриента (перевод в ENROLLED / REJECTED) | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ADMISSIONS_CAREER, ORG_ADMIN |
 | `GET` | `/api/v1/ai/conversations` | Список диалогов студента с ИИ-навигатором «Нави» | JWT; STUDENT, PLATFORM_ADMIN |
 | `POST` | `/api/v1/ai/conversations` | Создание нового диалога с ИИ-навигатором | JWT; STUDENT, PLATFORM_ADMIN |
 | `GET` | `/api/v1/ai/conversations/:id` | Получение истории сообщений конкретного ИИ-диалога | JWT; STUDENT, PLATFORM_ADMIN |
@@ -299,9 +307,11 @@ apps/api/
 | `GET` | `/api/v1/ai/memory` | Просмотр фактов долговременной памяти ИИ о студенте | JWT; STUDENT, PLATFORM_ADMIN |
 | `DELETE` | `/api/v1/ai/memory/:factId` | Удаление выбранного факта из памяти ИИ | JWT; STUDENT, PLATFORM_ADMIN |
 | `POST` | `/api/v1/org/:orgId/assignments/:id/test-ai-grading` | Тестовый запуск ИИ-оценивания задания по рубрике для методиста | JWT; Роли: Любой авторизованный (JWT); Подроли: METHODIST, ORG_ADMIN |
-| `POST` | `/api/v1/auth/register` | Регистрация нового пользователя (STUDENT/PARENT/ORG_MEMBER) | Публичный (`@Public`) |
-| `POST` | `/api/v1/auth/login` | Аутентификация по email/паролю (+ TOTP 2FA для админа) и выдача JWT | Публичный (`@Public`) |
-| `POST` | `/api/v1/auth/refresh` | Ротация Refresh-токена с обнаружением повторного использования (reuse detection) | Публичный (`@Public`) |
+| `POST` | `/api/v1/auth/register` | Регистрация нового пользователя (STUDENT/PARENT/ORG_MEMBER) + установка HttpOnly cookies (`cn_access_token`, `cn_refresh_token`) | Публичный (`@Public`) |
+| `POST` | `/api/v1/auth/login` | Аутентификация по email/паролю (+ TOTP 2FA для админа) и выдача JWT + HttpOnly cookies | Публичный (`@Public`) |
+| `POST` | `/api/v1/auth/operator/login` | Вход оператора `PLATFORM_ADMIN` с обязательной проверкой TOTP 2FA и выдачей JWT + HttpOnly cookies | Публичный (`@Public`) |
+| `POST` | `/api/v1/auth/operator/extend-session` | Продление операторской сессии с ротацией Refresh-токена и обновлением HttpOnly cookies | JWT; PLATFORM_ADMIN |
+| `POST` | `/api/v1/auth/refresh` | Ротация Refresh-токена (body или cookie `cn_refresh_token`) с обнаружением повторного использования (reuse detection) | Публичный (`@Public`) |
 | `POST` | `/api/v1/auth/logout` | Завершение текущей сессии (отзыв Refresh-токена) | JWT; Любой авторизованный (JWT) |
 | `POST` | `/api/v1/auth/logout-all` | Отзыв всех активных сессий пользователя на всех устройствах | JWT; Любой авторизованный (JWT) |
 | `POST` | `/api/v1/auth/forgot-password` | Запрос токена восстановления пароля | Публичный (`@Public`) |
@@ -395,9 +405,14 @@ apps/api/
 | `GET` | `/api/v1/specialties` | Каталог специальностей ГУАП с фильтрацией | Публичный (`@Public`) |
 | `GET` | `/api/v1/specialties/:code` | Детальная карточка специальности и проходных баллов по коду ФГОС | Публичный (`@Public`) |
 | `GET` | `/api/v1/org/:orgId/specialties` | Список специальностей организации для приёмной комиссии | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ORG_ADMIN, ADMISSIONS_CAREER |
-| `PATCH` | `/api/v1/org/:orgId/specialties/:id/passing-scores` | Обновление проходных баллов и квот мест специальности | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ORG_ADMIN, ADMISSIONS_CAREER |
+| `PATCH` | `/api/v1/org/:orgId/specialties/:id/passing-scores` | Обновление проходных баллов аттестата и квот мест специальности | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ORG_ADMIN, ADMISSIONS_CAREER |
+| `PATCH` | `/api/v1/org/:orgId/specialties/:specialtyId/quota` | Обновление квоты бюджетных/платных мест специальности | JWT; Роли: ORG_MEMBER, PLATFORM_ADMIN; Подроли: ORG_ADMIN, ADMISSIONS_CAREER |
+| `POST` | `/api/v1/org/invites/:token/accept` | Принятие приглашения в организацию по токену (автопривязка OrgMembership и подроли) | JWT |
 | `GET` | `/api/v1/student/profile` | Получение расширенного профиля студента | JWT; STUDENT |
-| `PATCH` | `/api/v1/student/profile` | Обновление профиля студента (город, класс, баллы, интересы) | JWT; STUDENT |
+| `PATCH` | `/api/v1/student/profile` | Обновление профиля студента (город, класс, средний балл аттестата, интересы) | JWT; STUDENT |
+| `POST` | `/api/v1/student/groups/join` | Вступление студента в учебную группу по коду приглашения | JWT; STUDENT |
+| `GET` | `/api/v1/student/consents` | Получение перечня зафиксированных согласий пользователя на обработку данных | JWT; STUDENT |
+| `POST` | `/api/v1/student/consents` | Фиксация или отзыв согласия пользователя | JWT; STUDENT |
 | `POST` | `/api/v1/student/parent-invite` | Генерация временного кода привязки для родителя | JWT; STUDENT |
 | `GET` | `/api/v1/me` | Профиль текущего аутентифицированного пользователя | JWT; Любой авторизованный (JWT) |
 | `PATCH` | `/api/v1/me` | Обновление базовых полей учётной записи пользователя | JWT; Любой авторизованный (JWT) |
@@ -458,8 +473,8 @@ apps/api/
 | --- | --- |
 | `navigate_to` | Формирование безопасной навигационной карточки на разрешённый экран приложения (проверка по строгому allowlist маршрутов). |
 | `recommend_trials` | Подбор опубликованных образовательных профпроб и курсов ГУАП с учётом профиля студента и фильтра по навыку. |
-| `explain_specialty` | Выдача структурированного описания специальности ГУАП, списка экзаменов ЕГЭ/ОГЭ и актуальных проходных баллов. |
-| `check_admission_chances` | Расчёт шансов поступления в ГУАП по базе 9 или 11 класса (бюджет/контракт) на основе таблицы specialty_passing_scores. |
+| `explain_specialty` | Выдача структурированного описания специальности СПО ГУАП, базы поступления (9/11 класс) и актуальных проходных баллов аттестата (`3.00–5.00`). |
+| `check_admission_chances` | Расчёт шансов поступления в колледж СПО ГУАП по среднему баллу аттестата на базе 9 или 11 класса (бюджет/контракт) на основе таблицы specialty_passing_scores. |
 | `get_salary_outlook` | Агрегированный обзор медианных зарплат и спроса по направлению из market_analytics_snapshots (без утечки закрытых вакансий). |
 | `build_skill_plan` | Построение пошагового плана развития компетенций под целевую специальность на основе разрыва навыков. |
 | `get_diagnostic_summary` | Извлечение сводки последних результатов профориентационной диагностики студента и доминирующих треков. |
@@ -476,8 +491,8 @@ apps/api/
 | Проверка типов TypeScript (`npm run typecheck`) | PASS (7/7 воркспейсов, 0 ошибок) | Строгая компиляция `tsc --noEmit` в apps/api, apps/mobile и 5 пакетах packages/* |
 | Статический анализ ESLint (`npm run lint`) | PASS (0 ошибок) | Единая конфигурация ESLint v9 (eslint.config.mjs) по всему монорепозиторию |
 | Проверка форматирования (`npm run format:check`) | PASS (0 расхождений) | Prettier 3.4.2 для TS/TSX/JSON/MD файлов |
-| Модульные и интеграционные тесты (`npm run test`) | PASS (16/16 наборов, 142/142 тестов) | Jest 29.7: @career-nav/domain, @career-nav/mobile (компоненты и потоки) и @career-nav/api (unit-тесты сервисов) |
-| Security & E2E тесты API (`security.e2e-spec.ts`, `flows.e2e-spec.ts`) | PASS (2/2 набора, 15/15 тестов) | Supertest против полного NestJS AppModule + in-memory Prisma: все 9 кейсов безопасности (IDOR, ParentChildGuard, OrgMembershipGuard, RolesGuard, OrgSubRoles, EnrollmentGate, FileAsset IDOR, Idempotency-Key) + 5 сквозных флоу |
+| Модульные и интеграционные тесты (`npm --workspace @career-nav/api run test`) | PASS (5/5 наборов, 57/57 тестов) | Jest 29.7: `@career-nav/api` (auth/RBAC, cookie + TOTP 2FA, GPA-only admission, core-business, schema, AI, integrations) |
+| Security & E2E тесты API (`security.e2e-spec.ts`, `flows.e2e-spec.ts`) | PASS (2/2 набора, 16/16 тестов) | Supertest против полного NestJS AppModule + in-memory Prisma: все 9 кейсов безопасности (IDOR, ParentChildGuard, OrgMembershipGuard, RolesGuard, OrgSubRoles, EnrollmentGate, FileAsset IDOR, Idempotency-Key) + 6 сквозных флоу (включая CORS `:3001`, Cookie auth, admission enrollment, operator TOTP) |
 | Валидация и генерация Prisma (`prisma validate`, `prisma generate`) | PASS (0 ошибок) | Корректность 65 моделей, 40 ENUM и 90 внешних ключей в apps/api/prisma/schema.prisma |
 | Валидация Docker Compose (`docker compose config`) | PASS (0 ошибок) | Синтаксическая и структурная проверка 6 сервисов (postgres, redis, minio, minio-init, api, worker) |
 | Запуск миграций и seed в живом контейнере PostgreSQL 16 | ОТЛОЖЕНО (Docker Desktop offline) | Локальный демон Docker Desktop не был запущен в тестовой среде; миграция и seed проверяются сразу после запуска Docker Desktop |
@@ -498,7 +513,7 @@ apps/api/
 
 ## 9. Заключение
 
-В ходе проекта спроектирована, реализована и протестирована серверная платформа **Career Navigator 2.0 (Карьерный навигатор ГУАП)**, интегрированная с мобильным приложением `apps/mobile` в едином монорепозитории. Созданы полная реляционная база данных PostgreSQL 16 (**65 таблиц**, **40 ENUM**), модульный REST API на NestJS 11 (**135 HTTP-операций** по **113 маршрутам** с автоматической документацией OpenAPI 3.0), инфраструктура кэширования и фоновых очередей (Redis 7 + BullMQ), приватное S3-хранилище MinIO и безопасный ИИ-модуль «Нави» с 8 инструментами и рубричным оцениванием. Строгий контроль доступа (RBAC/ABAC, 5 подролей организаций, защита от IDOR, гейтинг вакансий и ротация Refresh-токенов) подтверждён автоматическими тестами безопасности.
+В ходе проекта спроектирована, реализована и протестирована серверная платформа **Career Navigator 2.0 (Карьерный навигатор ГУАП)**, интегрированная с мобильным и веб-клиентами (`apps/mobile`, `apps/web`) в едином монорепозитории. Созданы полная реляционная база данных PostgreSQL 16 (**65 таблиц**, **40 ENUM**), модульный REST API на NestJS 11 (**151 HTTP-операция** по **127 маршрутам** с автоматической документацией OpenAPI 3.0), инфраструктура кэширования и фоновых очередей (Redis 7 + BullMQ), приватное S3-хранилище MinIO и безопасный ИИ-модуль «Нави» с 8 инструментами и рубричным оцениванием. Строгий контроль доступа (RBAC/ABAC, 5 подролей организаций, защита от IDOR, гейтинг вакансий и ротация Refresh-токенов) подтверждён автоматическими тестами безопасности.
 
 ## 10. Ограничения и дальнейшее развитие
 

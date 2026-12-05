@@ -1,6 +1,6 @@
 # Anti-Slop Rules — Career Navigator 2.0 (Карьерный навигатор ГУАП)
 
-> Built for **Career Navigator 2.0** (React Native + Expo + TypeScript + GUAP identity).
+> Built for **Career Navigator 2.0** (`apps/mobile` React Native + Expo, `apps/web` Next.js + React, TypeScript + GUAP identity).
 > Incorporates design craft principles adapted from [unslop](https://heydamir.design/unslop) by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), licensed under CC BY 4.0, combined with Career Navigator 2.0 engineering and product standards.
 
 ---
@@ -53,15 +53,15 @@ Every screen and component must reinforce a single, recognizable product identit
 - **Readability:** No negative letter-spacing on small text (`<= 14px`). No italics for emphasis.
 
 ### 2.5 Radii & Details
-- **Nested radius math:** `innerRadius = max(4, outerRadius - padding)`. Not everything is a full pill (`9999`). Use deliberate radii by component class (e.g., inputs/buttons `8–12`, cards `12–16`, bottom sheets/modals `16–24`).
+- **Nested radius math:** `innerRadius = max(4, outerRadius - padding)`. Not everything is a full pill (`9999`). Use deliberate radii from `@career-nav/design-tokens` (`xs: 4`, `sm: 8`, `md: 12` for inputs/buttons, `lg: 16` for cards/modals/sheets).
 - **Clean data display:** Stat blocks show label, figure, and meaningful context (e.g., `+3 за неделю`). Do not stuff sparklines or mini-bars into every stat card as decoration.
 - **Active/pressed states:** Subtle surface tint or hairline highlight on press/selection — never oversized scale bounces or glowing borders.
 
 ### 2.6 Copy & Domain Realism
-- **Plain, specific Russian copy:** Headlines name the screen or context directly («Вакансии», «Мои отклики», «Резюме»), not greeting slop («С возвращением, Иван! 👋»).
+- **Plain, specific Russian copy:** Headlines name the screen or context directly («Специальности СПО», «Калькулятор аттестата», «Онлайн-профпробы»), not greeting slop («С возвращением, Иван! 👋»).
 - **No exclamation marks or hype:** No `!` or `!!` in UI labels, no «Революционный», «Магия», «AI-powered», «New ✨», «Beta 🚀».
 - **Concise labels & placeholders:** `Поиск` instead of `Ищите что угодно...`. No trailing periods on headings, buttons, or short labels.
-- **Realistic GUAP data:** Mock and seed data must reflect real GUAP context (institutes, specialties, plausible Saint Petersburg employers, realistic internship schedules and salary ranges). Zero `Lorem ipsum`, `[X]`, or `123,456`.
+- **Realistic GUAP data:** Mock and seed data must reflect real GUAP / Колледж ГУАП СПО context (institutes, СПО specialties, certificate GPA `3.00–5.00` for 9/11 grades on budget/contract, plausible Saint Petersburg trial courses and admission quotas; СПО-only admission model). Zero `Lorem ipsum`, `[X]`, or `123,456`.
 
 ### 2.7 Motion
 - **Purposeful only:** Animate `transform` and `opacity` (via `react-native-reanimated` or native driver). Never animate layout properties (`width`, `height`, `margin`, `padding`, `top`, `left`).
@@ -96,7 +96,7 @@ Every screen and component must reinforce a single, recognizable product identit
 Before any commit or PR is considered complete:
 1. `tsc --noEmit` passes with 0 errors.
 2. Linter (`eslint`) and formatter (`prettier`) pass with 0 errors.
-3. Unit / component tests (Jest + React Native Testing Library) pass for modified logic and critical UI flows.
+3. Unit / component tests (`Jest` + React Native Testing Library for `apps/mobile`; `Vitest` + React Testing Library + `Playwright` for `apps/web`) pass for modified logic and critical UI flows.
 
 ---
 
