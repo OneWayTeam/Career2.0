@@ -151,6 +151,13 @@ a {
   font: var(--cn-type-label-font);
 }
 
+.ui-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+}
+
 .ui-field input,
 .ui-theme-select {
   min-inline-size: 0;
@@ -188,8 +195,22 @@ a {
   display: grid;
 }
 
-.ui-input-wrap input {
+.ui-input-wrap[data-has-leading='true'] input {
+  padding-inline-start: 2.65rem;
+}
+
+.ui-input-wrap[data-has-trailing='true'] input {
   padding-inline-end: calc(var(--cn-control-min-size) + var(--cn-space-8));
+}
+
+.ui-input-leading {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--cn-space-12);
+  display: flex;
+  align-items: center;
+  color: var(--cn-text-secondary);
+  pointer-events: none;
 }
 
 .ui-input-trailing {

@@ -34,10 +34,21 @@ type InputProps = ComponentPropsWithRef<'input'> & {
   label: string;
   hint?: string;
   error?: string;
+  leadingIcon?: ReactNode;
   trailingAction?: ReactNode;
+  labelAction?: ReactNode;
 };
 
-export function Input({ label, hint, error, id, trailingAction, ...props }: InputProps) {
+export function Input({
+  label,
+  hint,
+  error,
+  id,
+  leadingIcon,
+  trailingAction,
+  labelAction,
+  ...props
+}: InputProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const describedBy = [
@@ -57,13 +68,31 @@ export function Input({ label, hint, error, id, trailingAction, ...props }: Inpu
     />
   );
 
+  const hasAdornment = Boolean(leadingIcon || trailingAction);
+
   return (
     <div className="ui-field">
-      <label htmlFor={inputId}>{label}</label>
-      {trailingAction ? (
-        <div className="ui-input-wrap">
+      {labelAction ? (
+        <div className="ui-field-head">
+          <label htmlFor={inputId}>{label}</label>
+          {labelAction}
+        </div>
+      ) : (
+        <label htmlFor={inputId}>{label}</label>
+      )}
+      {hasAdornment ? (
+        <div
+          className="ui-input-wrap"
+          data-has-leading={leadingIcon ? 'true' : undefined}
+          data-has-trailing={trailingAction ? 'true' : undefined}
+        >
+          {leadingIcon && (
+            <span className="ui-input-leading" aria-hidden="true">
+              {leadingIcon}
+            </span>
+          )}
           {control}
-          <div className="ui-input-trailing">{trailingAction}</div>
+          {trailingAction && <div className="ui-input-trailing">{trailingAction}</div>}
         </div>
       ) : (
         control
@@ -83,6 +112,8 @@ export function PasswordInput({
   hint,
   error,
   id,
+  leadingIcon,
+  labelAction,
   ...props
 }: Omit<InputProps, 'type' | 'trailingAction'>) {
   const [visible, setVisible] = useState(false);
@@ -94,6 +125,8 @@ export function PasswordInput({
       label={label}
       hint={hint}
       error={error}
+      leadingIcon={leadingIcon}
+      labelAction={labelAction}
       type={visible ? 'text' : 'password'}
       trailingAction={
         <Button

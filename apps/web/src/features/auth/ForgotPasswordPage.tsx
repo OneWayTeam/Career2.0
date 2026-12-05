@@ -1,11 +1,19 @@
 import { passwordRecoverySchema } from '@career-nav/shared-validation';
-import { ArrowLeft, MailCheck, RefreshCw } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Loader2,
+  Mail,
+  MailCheck,
+  RefreshCw,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { authRepository } from '@/services/authRepository';
 import { isDemoMode } from '@/store/authStore';
-import { BrandLogo, Button, Card, Input, useToast } from '@/ui';
+import { Button, Input, useToast } from '@/ui';
 import { formatAuthError } from './demoAccounts';
 import './auth.css';
 
@@ -49,103 +57,133 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="auth-scaffold">
-      <Card>
-        <div className="auth-form">
-          <div className="auth-scaffold-top">
-            <Link to="/login" className="auth-back-link">
-              <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" />
-              Ко входу
-            </Link>
-            <BrandLogo size={34} />
-          </div>
+    <section className="auth-panel">
+      <div className="auth-form-body">
+        <header className="auth-panel-header">
+          <h1>Восстановление доступа</h1>
+          <p>
+            {sentToEmail
+              ? 'Проверьте электронную почту — мы направили ссылку для обновления пароля.'
+              : 'Укажите адрес электронной почты, привязанный к вашему профилю ГУАП.'}
+          </p>
+        </header>
 
-          <div className="auth-scaffold-header">
-            <h1>Восстановление доступа</h1>
-            <p>Отправим ссылку для сброса пароля на вашу электронную почту</p>
-          </div>
-
-          {sentToEmail ? (
-            <div className="auth-form">
-              <Card variant="goal">
-                <div className="auth-success-header">
-                  <MailCheck
-                    size={20}
-                    strokeWidth={1.75}
-                    className="auth-success-icon"
-                    aria-hidden="true"
-                  />
+        {sentToEmail ? (
+          <div className="auth-stage-enter auth-recovery-sent" key="sent">
+            <div className="auth-sent-card">
+              <div className="auth-sent-head">
+                <span className="auth-sent-emblem" aria-hidden="true">
+                  <MailCheck size={22} strokeWidth={1.9} />
+                </span>
+                <div>
                   <h2>Письмо отправлено</h2>
+                  <p className="auth-sent-address">{sentToEmail}</p>
                 </div>
-                <p>
-                  Инструкция по смене пароля направлена на адрес {sentToEmail}. Проверьте папку
-                  «Входящие» и «Спам».
-                </p>
-                {resendCount > 0 && (
-                  <p className="auth-success-resend">Повторно отправлено: {resendCount}</p>
-                )}
-              </Card>
+              </div>
 
-              {errors.root?.message && (
-                <p className="auth-error" role="alert">
-                  {errors.root.message}
-                </p>
-              )}
+              <p className="auth-sent-note">
+                Инструкция по смене пароля направлена на указанный адрес. Если письмо не появилось в
+                течение пары минут, проверьте папку «Спам».
+              </p>
+
+              <div className="auth-sent-meta">
+                {resendCount > 0 && (
+                  <span className="auth-sent-resend-badge">Повторно отправлено: {resendCount}</span>
+                )}
+                <button
+                  type="button"
+                  className="auth-inline-action"
+                  onClick={() => {
+                    clearErrors();
+                    setSentToEmail(null);
+                  }}
+                >
+                  Указать другую почту
+                </button>
+              </div>
+            </div>
+
+            {errors.root?.message && (
+              <div className="auth-alert" role="alert">
+                <AlertCircle size={18} strokeWidth={1.85} aria-hidden="true" />
+                <span>{errors.root.message}</span>
+              </div>
+            )}
+
+            <div className="auth-footer-stack">
+              <Button
+                className="auth-submit-btn"
+                onClick={() => navigate('/login', { state: { prefillEmail: sentToEmail } })}
+              >
+                <span>Вернуться ко входу</span>
+                <ArrowRight size={18} strokeWidth={1.85} aria-hidden="true" />
+              </Button>
 
               <Button
                 variant="secondary"
+                className="auth-action-full"
                 disabled={isSubmitting}
                 onClick={() => void sendRecovery(sentToEmail, true)}
               >
-                <RefreshCw size={18} strokeWidth={1.75} aria-hidden="true" />
-                Отправить письмо повторно
-              </Button>
-
-              <Button onClick={() => navigate('/login', { state: { prefillEmail: sentToEmail } })}>
-                Вернуться ко входу
+                {isSubmitting ? (
+                  <Loader2 size={18} strokeWidth={2} className="auth-spinner" aria-hidden="true" />
+                ) : (
+                  <RefreshCw size={17} strokeWidth={1.8} aria-hidden="true" />
+                )}
+                <span>Отправить письмо повторно</span>
               </Button>
             </div>
-          ) : (
-            <form
-              className="auth-form"
-              noValidate
-              onSubmit={handleSubmit(async (values) => {
-                clearErrors();
-                const parsed = passwordRecoverySchema.safeParse(values);
-                if (!parsed.success) {
-                  const message = parsed.error.issues[0]?.message ?? 'Проверьте электронную почту';
-                  setError('email', { message }, { shouldFocus: true });
-                  return;
-                }
-                await sendRecovery(parsed.data.email, false);
-              })}
-            >
-              <Input
-                label="Электронная почта"
-                type="email"
-                placeholder="Email"
-                autoComplete="email"
-                error={errors.email?.message}
-                {...register('email')}
-              />
+          </div>
+        ) : (
+          <form
+            className="auth-stage-enter auth-form-body"
+            key="request"
+            noValidate
+            onSubmit={handleSubmit(async (values) => {
+              clearErrors();
+              const parsed = passwordRecoverySchema.safeParse(values);
+              if (!parsed.success) {
+                const message = parsed.error.issues[0]?.message ?? 'Проверьте электронную почту';
+                setError('email', { message }, { shouldFocus: true });
+                return;
+              }
+              await sendRecovery(parsed.data.email, false);
+            })}
+          >
+            <Input
+              label="Электронная почта"
+              type="email"
+              placeholder="name@example.ru"
+              autoComplete="email"
+              leadingIcon={<Mail size={18} strokeWidth={1.75} />}
+              error={errors.email?.message}
+              {...register('email')}
+            />
 
-              {errors.root?.message && (
-                <p className="auth-error" role="alert">
-                  {errors.root.message}
-                </p>
-              )}
-
-              <Button type="submit" disabled={isSubmitting}>
-                Отправить ссылку
-              </Button>
-
-              <div className="auth-links">
-                <Link to="/login">Вернуться ко входу</Link>
+            {errors.root?.message && (
+              <div className="auth-alert" role="alert">
+                <AlertCircle size={18} strokeWidth={1.85} aria-hidden="true" />
+                <span>{errors.root.message}</span>
               </div>
-            </form>
-          )}
-        </div>
-      </Card>
-    </div>
+            )}
+
+            <Button type="submit" className="auth-submit-btn" disabled={isSubmitting}>
+              {isSubmitting ? (
+                <Loader2 size={18} strokeWidth={2} className="auth-spinner" aria-hidden="true" />
+              ) : null}
+              <span>Отправить ссылку</span>
+              {!isSubmitting ? (
+                <ArrowRight size={18} strokeWidth={1.85} aria-hidden="true" />
+              ) : null}
+            </Button>
+
+            <Link to="/login" className="auth-secondary-action">
+              <ArrowLeft size={17} strokeWidth={1.8} aria-hidden="true" />
+              <span>Вернуться ко входу</span>
+            </Link>
+          </form>
+        )}
+      </div>
+    </section>
   );
 }

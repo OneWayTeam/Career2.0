@@ -1,78 +1,106 @@
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Compass,
+  GraduationCap,
+  KeyRound,
+  Mail,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { env } from '@/config/env';
 import { STORY_ASSETS } from '@/features/landing/storyData';
 import { ThemeSelect } from '@/router/ThemeSelect';
 import { BrandLogo } from '@/ui';
+import './auth.css';
 
 interface AuthShellProps {
   mode: 'login' | 'operator' | 'register' | 'forgot';
   children: ReactNode;
 }
 
-const SHELL_COPY = {
-  login: {
-    eyebrow: 'Единый вход · Навигатор 2.0',
-    title: 'Возвращайтесь к своей траектории в ГУАП',
-    lead: 'Личный прогресс, результаты профпроб и расчёт шансов поступления в Колледж СПО доступны с любого устройства.',
-    image: STORY_ASSETS.heroCampus,
-    highlights: [
-      'Ученик, родитель, 5 подролей организации и оператор',
-      'Безопасная сессия с автоматическим обновлением токена',
-      'Синхронизация уведомлений и настроек темы',
-    ],
+const LOGIN_STAGES = [
+  {
+    Icon: Compass,
+    title: 'Диагностика интересов',
+    detail: 'Живой профиль склонностей без шаблонных анкет',
   },
-  operator: {
-    eyebrow: 'Защищённый контур · 2FA',
-    title: 'Операторский доступ к платформе ГУАП',
-    lead: 'Верификация образовательных организаций, контроль каталога диагностики и журнал безопасности.',
-    image: STORY_ASSETS.aerospaceLab,
-    highlights: [
-      'Двухфакторная проверка по 6-значному TOTP-коду',
-      'Аудит действий и мониторинг AI-провайдеров',
-      'Изолированный маршрут без смешения с публичным входом',
-    ],
+  {
+    Icon: Sparkles,
+    title: 'Профпробы в лабораториях',
+    detail: 'Практика по ИТ, беспилотным системам и кибербезопасности',
   },
-  register: {
-    eyebrow: 'Старт пути · 2 минуты',
-    title: 'Выберите свою роль и настройте доступ',
-    lead: 'Платформа объединяет абитуриентов 8–11 классов, родителей и преподавателей Колледжа СПО ГУАП.',
-    image: STORY_ASSETS.campusHall,
-    highlights: [
-      'Персональная настройка профиля по баллу аттестата (3.00–5.00)',
-      'Связка родителя с учеником по безопасному коду доступа',
-      'Заявки партнёрских организаций и 5 ролей RBAC',
-    ],
+  {
+    Icon: GraduationCap,
+    title: 'Поступление в Колледж ГУАП',
+    detail: 'Честный расчёт шансов по среднему баллу аттестата 3.00–5.00',
   },
-  forgot: {
-    eyebrow: 'Восстановление доступа',
-    title: 'Быстрый возврат в учётную запись',
-    lead: 'Укажите электронную почту, использованную при регистрации, и получите ссылку для обновления пароля.',
-    image: STORY_ASSETS.heroDiagnostics,
-    highlights: [
-      'Письмо со ссылкой приходит в течение нескольких минут',
-      'Контроль повторной отправки на том же экране',
-      'Сохранение введённой почты при возврате ко входу',
-    ],
+] as const;
+
+const RECOVERY_STEPS = [
+  {
+    Icon: Mail,
+    title: 'Укажите почту аккаунта',
+    detail: 'Ту же электронную почту, с которой вы регистрировались в навигаторе.',
   },
-} as const;
+  {
+    Icon: KeyRound,
+    title: 'Откройте письмо со ссылкой',
+    detail: 'Ссылка придёт в течение нескольких минут — загляните во «Входящие» или «Спам».',
+  },
+  {
+    Icon: ShieldCheck,
+    title: 'Задайте новый пароль и вернитесь',
+    detail: 'Ваш прогресс, результаты профпроб и маршрутные цели останутся на месте.',
+  },
+] as const;
 
 export function AuthShell({ mode, children }: AuthShellProps) {
-  const copy = SHELL_COPY[mode];
+  const showModeSwitch = mode === 'login' || mode === 'register';
 
   return (
-    <div className="auth-shell">
-      <header className="auth-shell-topbar">
-        <div className="auth-shell-topbar-inner">
-          <Link to="/" className="ui-app-brand">
+    <div className="auth-shell" data-auth-mode={mode}>
+      <div className="auth-ambient" aria-hidden="true">
+        <div className="auth-ambient-glow auth-ambient-cobalt" />
+        <div className="auth-ambient-glow auth-ambient-raspberry" />
+        <svg className="auth-ambient-arc" viewBox="0 0 1200 600" preserveAspectRatio="none">
+          <path d="M -40 480 C 260 440, 420 120, 760 220 C 980 280, 1080 120, 1260 60" />
+        </svg>
+      </div>
+
+      <header className="auth-topbar">
+        <div className="auth-topbar-inner">
+          <Link to="/" className="auth-brand">
             <BrandLogo alt="" size={34} />
-            <span>{env.appName}</span>
+            <span className="auth-brand-copy">
+              <strong>{env.appName}</strong>
+              <small>Колледж СПО</small>
+            </span>
           </Link>
 
-          <div className="auth-shell-topbar-actions">
-            <Link to="/" className="auth-top-home">
-              <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+          {showModeSwitch && (
+            <nav className="auth-mode-switch" aria-label="Переключение входа и регистрации">
+              <Link
+                to="/login"
+                className="auth-mode-tab"
+                aria-current={mode === 'login' ? 'page' : undefined}
+              >
+                Вход
+              </Link>
+              <Link
+                to="/register"
+                className="auth-mode-tab"
+                aria-current={mode === 'register' ? 'page' : undefined}
+              >
+                Регистрация
+              </Link>
+            </nav>
+          )}
+
+          <div className="auth-topbar-actions">
+            <Link to="/" className="auth-home-pill">
+              <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
               <span>На главную</span>
             </Link>
             <ThemeSelect />
@@ -80,32 +108,81 @@ export function AuthShell({ mode, children }: AuthShellProps) {
         </div>
       </header>
 
-      <main id="main-content" tabIndex={-1} className="auth-shell-main">
-        <div className="auth-shell-grid">
-          <aside className="auth-showcase" aria-label="О платформе">
-            <div className="auth-showcase-media">
-              <img src={copy.image} alt="" decoding="async" />
-              <div className="auth-showcase-scrim" aria-hidden="true" />
-            </div>
+      <main id="main-content" tabIndex={-1} className="auth-main">
+        {mode === 'login' && (
+          <div className="auth-login-layout">
+            <aside className="auth-editorial" aria-label="О платформе">
+              <div className="auth-editorial-copy">
+                <p className="auth-editorial-kicker">Колледж ГУАП · Санкт-Петербург</p>
+                <h2 className="auth-editorial-title">
+                  Продолжайте свой маршрут к инженерной и ИТ-профессии
+                </h2>
+                <p className="auth-editorial-lead">
+                  Все пройденные пробы, рекомендации по специальностям и прогноз поступления по
+                  среднему баллу аттестата сохраняются в вашем личном пространстве.
+                </p>
+              </div>
 
-            <div className="auth-showcase-content">
-              <span className="auth-showcase-eyebrow">{copy.eyebrow}</span>
-              <h2 className="auth-showcase-title">{copy.title}</h2>
-              <p className="auth-showcase-lead">{copy.lead}</p>
+              <figure className="auth-editorial-visual">
+                <img
+                  src={STORY_ASSETS.campusHall}
+                  alt="Атриум технологического университета ГУАП"
+                  width={1376}
+                  height={768}
+                  decoding="async"
+                />
+                <div className="auth-editorial-scrim" aria-hidden="true" />
+                <figcaption className="auth-editorial-track">
+                  {LOGIN_STAGES.map(({ Icon, title, detail }) => (
+                    <div key={title} className="auth-track-item">
+                      <span className="auth-track-node" aria-hidden="true">
+                        <Icon size={16} strokeWidth={1.85} />
+                      </span>
+                      <div>
+                        <strong>{title}</strong>
+                        <span>{detail}</span>
+                      </div>
+                    </div>
+                  ))}
+                </figcaption>
+              </figure>
+            </aside>
 
-              <ul className="auth-showcase-list">
-                {copy.highlights.map((item) => (
-                  <li key={item}>
-                    <CheckCircle2 size={16} strokeWidth={1.85} aria-hidden="true" />
-                    <span>{item}</span>
+            <div className="auth-stage-slot">{children}</div>
+          </div>
+        )}
+
+        {mode === 'operator' && <div className="auth-centered-layout">{children}</div>}
+
+        {mode === 'register' && <div className="auth-register-layout">{children}</div>}
+
+        {mode === 'forgot' && (
+          <div className="auth-forgot-layout">
+            <aside className="auth-recovery-guide" aria-label="Как проходит восстановление">
+              <p className="auth-editorial-kicker">Поддержка доступа</p>
+              <h2 className="auth-editorial-title">Вернём доступ за пару минут</h2>
+              <p className="auth-editorial-lead">
+                Восстановление не затрагивает ваш прогресс, портфолио профпроб и настройки профиля.
+              </p>
+
+              <ol className="auth-recovery-steps">
+                {RECOVERY_STEPS.map(({ Icon, title, detail }) => (
+                  <li key={title} className="auth-recovery-step">
+                    <span className="auth-recovery-step-icon" aria-hidden="true">
+                      <Icon size={18} strokeWidth={1.85} />
+                    </span>
+                    <div>
+                      <strong>{title}</strong>
+                      <p>{detail}</p>
+                    </div>
                   </li>
                 ))}
-              </ul>
-            </div>
-          </aside>
+              </ol>
+            </aside>
 
-          <div className="auth-shell-form-col">{children}</div>
-        </div>
+            <div className="auth-stage-slot">{children}</div>
+          </div>
+        )}
       </main>
     </div>
   );
