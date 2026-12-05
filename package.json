@@ -8,11 +8,16 @@
     "packages/*"
   ],
   "scripts": {
+    "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test --workspaces --if-present",
+    "web:dev": "npm run dev --workspace=@career-nav/web",
+    "web:build": "npm run build --workspace=@career-nav/web",
+    "web:test": "npm run test --workspace=@career-nav/web",
+    "web:e2e": "npm run test:e2e --workspace=@career-nav/web",
     "db:generate": "npm run db:generate --workspace=@career-nav/api",
     "db:migrate": "npm run db:migrate --workspace=@career-nav/api",
     "db:seed": "npm run db:seed --workspace=@career-nav/api",
