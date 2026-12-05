@@ -30,16 +30,6 @@
     radial-gradient(48vw 48vh at 84% 78%, rgba(231, 43, 112, 0.14), transparent 72%);
 }
 
-.story-atmosphere-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, rgba(238, 241, 246, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(238, 241, 246, 0.035) 1px, transparent 1px);
-  background-size: 72px 72px;
-  mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, #000000 30%, transparent 100%);
-}
-
 /* Smart contextual top-right login button (hides while actively scrolling, restores when idle) */
 .story-floating-auth {
   position: fixed;
@@ -229,12 +219,18 @@
   stroke-linecap: round;
 }
 
+.story-route-glow {
+  fill: none;
+  stroke: rgba(59, 147, 245, 0.2);
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+
 .story-route-active {
   fill: none;
   stroke: #3b93f5;
   stroke-width: 4;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 8px rgba(59, 147, 245, 0.45));
 }
 
 .story-checkpoints {
@@ -371,6 +367,8 @@
   border-radius: var(--cn-radius-xl);
   aspect-ratio: 16 / 10;
   background: rgba(15, 23, 42, 0.48);
+  contain: layout paint;
+  will-change: clip-path;
 }
 
 .story-masked-compact {
@@ -382,6 +380,8 @@
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 /* Checkpoint 3 inline interest bars (no boxed card) */
@@ -579,6 +579,8 @@
   overflow: hidden;
   border-radius: var(--cn-radius-xl);
   aspect-ratio: 16 / 9;
+  contain: layout paint;
+  will-change: clip-path;
 }
 
 .story-culmination-portal img {
@@ -586,6 +588,8 @@
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 .story-culmination-caption {

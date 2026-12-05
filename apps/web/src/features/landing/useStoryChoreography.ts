@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { type RefObject, useEffect, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { STORY_CHECKPOINTS } from './storyData';
 
 let registered = false;
@@ -57,20 +57,25 @@ interface UseStoryChoreographyOptions {
   rootRef: RefObject<HTMLDivElement | null>;
   routeRef: RefObject<HTMLDivElement | null>;
   svgRef: RefObject<SVGSVGElement | null>;
+  glowPathRef: RefObject<SVGPathElement | null>;
   activePathRef: RefObject<SVGPathElement | null>;
   ghostPathRef: RefObject<SVGPathElement | null>;
-  onCheckpointChange: (index: number, progress: number) => void;
+  onCheckpointChange: (index: number) => void;
 }
 
 export function useStoryChoreography({
   rootRef,
   routeRef,
   svgRef,
+  glowPathRef,
   activePathRef,
   ghostPathRef,
   onCheckpointChange,
 }: UseStoryChoreographyOptions) {
   const [reduced, setReduced] = useState(isReducedMotionOrJsdom);
+  const checkpointCbRef = useRef(onCheckpointChange);
+  checkpointCbRef.current = onCheckpointChange;
+  const lastIndexRef = useRef(-1);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -88,7 +93,7 @@ export function useStoryChoreography({
     ensureScrollTrigger();
 
     if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
-      onCheckpointChange(0, 0);
+      checkpointCbRef.current(0);
       return;
     }
 
@@ -100,12 +105,19 @@ export function useStoryChoreography({
       if (ghostPathRef.current) {
         ghostPathRef.current.setAttribute('d', d);
       }
+      if (glowPathRef.current) {
+        glowPathRef.current.setAttribute('d', d);
+      }
       if (activePathRef.current) {
         activePathRef.current.setAttribute('d', d);
         const total = activePathRef.current.getTotalLength();
         activePathRef.current.style.strokeDasharray = `${total}`;
+        if (glowPathRef.current) {
+          glowPathRef.current.style.strokeDasharray = `${total}`;
+        }
         if (reduced) {
           activePathRef.current.style.strokeDashoffset = '0';
+          if (glowPathRef.current) glowPathRef.current.style.strokeDashoffset = '0';
         }
         return total;
       }
@@ -113,14 +125,14 @@ export function useStoryChoreography({
     };
 
     let pathLength = syncGeometry();
+    let lastWidth = routeEl.clientWidth;
 
     if (reduced) {
-      onCheckpointChange(STORY_CHECKPOINTS.length - 1, 1);
+      checkpointCbRef.current(STORY_CHECKPOINTS.length - 1);
       return;
     }
 
     const ctx = gsap.context(() => {
-      // 1. Continuous ambient atmosphere shift across the full story height
       const atmosphere = root.querySelector<HTMLElement>('.story-atmosphere');
       if (atmosphere) {
         gsap
@@ -129,7 +141,7 @@ export function useStoryChoreography({
               trigger: root,
               start: 'top top',
               end: 'bottom bottom',
-              scrub: 0.4,
+              scrub: 0.5,
             },
           })
           .to(atmosphere, {
@@ -155,7 +167,6 @@ export function useStoryChoreography({
           });
       }
 
-      // 2. Act I: Opening image parallax & typography scroll-out glide
       const opening = root.querySelector<HTMLElement>('.story-opening');
       const openingBg = root.querySelector<HTMLElement>('.story-opening-photo');
       const openingCopy = root.querySelector<HTMLElement>('.story-opening-copy');
@@ -164,21 +175,22 @@ export function useStoryChoreography({
       if (openingBg) {
         gsap.fromTo(
           openingBg,
-          { scale: 1.09 },
-          { scale: 1, duration: 1.3, ease: 'power3.out', overwrite: 'auto' },
+          { scale: 1.07, force3D: true },
+          { scale: 1, duration: 1.25, ease: 'power3.out', force3D: true, overwrite: 'auto' },
         );
       }
 
       if (openingItems.length > 0) {
         gsap.fromTo(
           openingItems,
-          { y: 18, opacity: 0.9 },
+          { y: 18, opacity: 0.9, force3D: true },
           {
             y: 0,
             opacity: 1,
             stagger: 0.09,
             duration: 0.75,
             ease: 'power3.out',
+            force3D: true,
             clearProps: 'transform',
           },
         );
@@ -186,36 +198,40 @@ export function useStoryChoreography({
 
       if (opening && openingBg) {
         gsap.to(openingBg, {
-          yPercent: 18,
-          scale: 1.12,
+          yPercent: 14,
+          scale: 1.08,
+          force3D: true,
           ease: 'none',
           scrollTrigger: {
             trigger: opening,
             start: 'top top',
             end: 'bottom top',
-            scrub: true,
+            scrub: 0.5,
           },
         });
       }
 
       if (opening && openingCopy) {
         gsap.to(openingCopy, {
-          yPercent: -14,
-          opacity: 0.25,
+          yPercent: -12,
+          opacity: 0.2,
+          force3D: true,
           ease: 'none',
           scrollTrigger: {
             trigger: opening,
             start: 'top top',
             end: 'bottom top',
-            scrub: true,
+            scrub: 0.5,
           },
         });
       }
 
-      // 3. Act II: SVG route line stroke-dashoffset drawn by real scroll
-      if (activePathRef.current && pathLength > 0) {
+      const drawTargets = [activePathRef.current, glowPathRef.current].filter(
+        (el): el is SVGPathElement => Boolean(el),
+      );
+      if (drawTargets.length > 0 && pathLength > 0) {
         gsap.fromTo(
-          activePathRef.current,
+          drawTargets,
           { strokeDashoffset: pathLength },
           {
             strokeDashoffset: 0,
@@ -230,14 +246,16 @@ export function useStoryChoreography({
                   STORY_CHECKPOINTS.length - 1,
                   Math.max(0, Math.round(self.progress * (STORY_CHECKPOINTS.length - 0.3))),
                 );
-                onCheckpointChange(idx, self.progress);
+                if (lastIndexRef.current !== idx) {
+                  lastIndexRef.current = idx;
+                  checkpointCbRef.current(idx);
+                }
               },
             },
           },
         );
       }
 
-      // Progressive arrival & mask choreography per checkpoint
       const checkpoints = root.querySelectorAll<HTMLElement>('.story-checkpoint');
       for (const checkpoint of checkpoints) {
         const isCenter = checkpoint.dataset.kind === 'culmination';
@@ -245,29 +263,31 @@ export function useStoryChoreography({
         if (body && !isCenter) {
           gsap.fromTo(
             body,
-            { y: 28, opacity: 0.28 },
+            { y: 24, opacity: 0.32, force3D: true },
             {
               y: 0,
               opacity: 1,
+              force3D: true,
               ease: 'power2.out',
               scrollTrigger: {
                 trigger: checkpoint,
                 start: 'top 90%',
                 end: 'top 54%',
-                scrub: 0.45,
+                scrub: 0.5,
               },
             },
           );
         }
 
+        // Pure clip-path on container; pure GPU transform on inner image (zero conflicting scales!)
         const mask = checkpoint.querySelector<HTMLElement>('[data-story-mask]');
         if (mask) {
           const fromClip =
             mask.dataset.storyMask === 'arch'
-              ? 'inset(14% 8% 12% 8% round 140px 140px 20px 20px)'
+              ? 'inset(12% 6% 10% 6% round 120px 120px 20px 20px)'
               : mask.dataset.storyMask === 'diagonal'
-                ? 'polygon(0 14%, 100% 0%, 100% 86%, 0% 100%)'
-                : 'inset(12% 4% 12% 4% round 28px)';
+                ? 'polygon(0 12%, 100% 0%, 100% 88%, 0% 100%)'
+                : 'inset(10% 3% 10% 3% round 24px)';
 
           const toClip =
             mask.dataset.storyMask === 'diagonal'
@@ -276,10 +296,9 @@ export function useStoryChoreography({
 
           gsap.fromTo(
             mask,
-            { clipPath: fromClip, scale: 0.96 },
+            { clipPath: fromClip },
             {
               clipPath: toClip,
-              scale: 1,
               ease: 'power2.out',
               scrollTrigger: {
                 trigger: checkpoint,
@@ -295,51 +314,68 @@ export function useStoryChoreography({
         if (img) {
           gsap.fromTo(
             img,
-            { scale: 1.12 },
+            { scale: 1.09, yPercent: -4, force3D: true },
             {
               scale: 1,
+              yPercent: 4,
+              force3D: true,
               ease: 'none',
               scrollTrigger: {
                 trigger: checkpoint,
                 start: 'top bottom',
                 end: 'bottom top',
-                scrub: true,
+                scrub: 0.55,
               },
             },
           );
         }
       }
 
-      // Culmination checkpoint 10 iris expansion into university atrium
       const culminationFrame = root.querySelector<HTMLElement>('.story-culmination-portal');
       if (culminationFrame) {
         gsap.fromTo(
           culminationFrame,
-          { clipPath: 'inset(14% 16% 14% 16% round 180px)', scale: 0.9 },
+          { clipPath: 'inset(12% 14% 12% 14% round 160px)' },
           {
-            clipPath: 'inset(0% 0% 0% 0% round 28px)',
-            scale: 1,
+            clipPath: 'inset(0% 0% 0% 0% round 24px)',
             ease: 'power2.out',
             scrollTrigger: {
               trigger: culminationFrame,
               start: 'top 92%',
-              end: 'top 38%',
-              scrub: 0.6,
+              end: 'top 40%',
+              scrub: 0.55,
             },
           },
         );
+        const culminationImg = culminationFrame.querySelector<HTMLElement>('img');
+        if (culminationImg) {
+          gsap.fromTo(
+            culminationImg,
+            { scale: 1.08, force3D: true },
+            {
+              scale: 1,
+              force3D: true,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: culminationFrame,
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 0.55,
+              },
+            },
+          );
+        }
       }
 
-      // 4. Act III: Monumental Finale reveal
       const finale = root.querySelector<HTMLElement>('.story-finale-inner');
       if (finale) {
         gsap.fromTo(
           finale,
-          { y: 36, scale: 0.96, opacity: 0.35 },
+          { y: 30, opacity: 0.35, force3D: true },
           {
             y: 0,
-            scale: 1,
             opacity: 1,
+            force3D: true,
             ease: 'power2.out',
             scrollTrigger: {
               trigger: finale,
@@ -352,18 +388,26 @@ export function useStoryChoreography({
       }
     }, root);
 
+    let resizeTimer: number | undefined;
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
-            pathLength = syncGeometry();
-            ScrollTrigger.refresh();
+            const nextWidth = routeEl.clientWidth;
+            if (Math.abs(nextWidth - lastWidth) < 2) return;
+            lastWidth = nextWidth;
+            if (resizeTimer !== undefined) window.clearTimeout(resizeTimer);
+            resizeTimer = window.setTimeout(() => {
+              pathLength = syncGeometry();
+              ScrollTrigger.refresh();
+            }, 120);
           })
         : null;
     resizeObserver?.observe(routeEl);
 
     return () => {
+      if (resizeTimer !== undefined) window.clearTimeout(resizeTimer);
       resizeObserver?.disconnect();
       ctx.revert();
     };
-  }, [rootRef, routeRef, svgRef, activePathRef, ghostPathRef, reduced, onCheckpointChange]);
+  }, [rootRef, routeRef, svgRef, glowPathRef, activePathRef, ghostPathRef, reduced]);
 }

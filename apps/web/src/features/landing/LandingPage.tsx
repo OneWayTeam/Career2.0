@@ -77,7 +77,8 @@ function CheckpointVisual({
           alt={checkpoint.imageAlt ?? ''}
           width={1376}
           height={768}
-          loading="lazy"
+          decoding="async"
+          loading="eager"
         />
       </figure>
     );
@@ -109,7 +110,8 @@ function CheckpointVisual({
           alt={checkpoint.imageAlt ?? ''}
           width={1376}
           height={768}
-          loading="lazy"
+          decoding="async"
+          loading="eager"
         />
       </figure>
     );
@@ -125,7 +127,8 @@ function CheckpointVisual({
               alt={checkpoint.imageAlt ?? ''}
               width={1376}
               height={768}
-              loading="lazy"
+              decoding="async"
+              loading="eager"
             />
           </figure>
         )}
@@ -189,7 +192,8 @@ function CheckpointVisual({
           alt={checkpoint.imageAlt ?? ''}
           width={1376}
           height={768}
-          loading="lazy"
+          decoding="async"
+          loading="eager"
         />
       </figure>
     );
@@ -212,23 +216,23 @@ export function LandingPage() {
   const rootRef = useRef<HTMLDivElement>(null);
   const routeRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const glowPathRef = useRef<SVGPathElement>(null);
   const activePathRef = useRef<SVGPathElement>(null);
   const ghostPathRef = useRef<SVGPathElement>(null);
 
   const user = useAuthStore((state) => state.user);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [routeProgress, setRouteProgress] = useState(0);
   const [previewGpa, setPreviewGpa] = useState(4.65);
 
-  const handleCheckpointChange = useCallback((index: number, progress: number) => {
+  const handleCheckpointChange = useCallback((index: number) => {
     setActiveIndex(index);
-    setRouteProgress(progress);
   }, []);
 
   useStoryChoreography({
     rootRef,
     routeRef,
     svgRef,
+    glowPathRef,
     activePathRef,
     ghostPathRef,
     onCheckpointChange: handleCheckpointChange,
@@ -238,7 +242,6 @@ export function LandingPage() {
     <div ref={rootRef} className="story-root">
       <div className="story-atmosphere" aria-hidden="true">
         <div className="story-atmosphere-glow" />
-        <div className="story-atmosphere-grid" />
       </div>
 
       <FloatingAuthButton />
@@ -296,13 +299,10 @@ export function LandingPage() {
             </p>
           </div>
 
-          <div
-            ref={routeRef}
-            className="story-route-canvas"
-            data-progress={routeProgress.toFixed(2)}
-          >
+          <div ref={routeRef} className="story-route-canvas">
             <svg ref={svgRef} className="story-route-svg" aria-hidden="true">
               <path ref={ghostPathRef} className="story-route-ghost" />
+              <path ref={glowPathRef} className="story-route-glow" />
               <path ref={activePathRef} className="story-route-active" />
             </svg>
 
@@ -351,7 +351,8 @@ export function LandingPage() {
                             alt={checkpoint.imageAlt ?? ''}
                             width={1376}
                             height={768}
-                            loading="lazy"
+                            decoding="async"
+                            loading="eager"
                           />
                           <figcaption className="story-culmination-caption">
                             Двери Колледжа ГУАП открыты для тех, кто проверил интерес делом
