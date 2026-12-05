@@ -2,7 +2,7 @@ import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { env } from '@/config/env';
-import { LANDING_ASSETS } from '@/features/landing/landingData';
+import { STORY_ASSETS } from '@/features/landing/storyData';
 import { ThemeSelect } from '@/router/ThemeSelect';
 import { BrandLogo } from '@/ui';
 
@@ -16,7 +16,7 @@ const SHELL_COPY = {
     eyebrow: 'Единый вход · Навигатор 2.0',
     title: 'Возвращайтесь к своей траектории в ГУАП',
     lead: 'Личный прогресс, результаты профпроб и расчёт шансов поступления в Колледж СПО доступны с любого устройства.',
-    image: LANDING_ASSETS.campus,
+    image: STORY_ASSETS.heroCampus,
     highlights: [
       'Ученик, родитель, 5 подролей организации и оператор',
       'Безопасная сессия с автоматическим обновлением токена',
@@ -27,7 +27,7 @@ const SHELL_COPY = {
     eyebrow: 'Защищённый контур · 2FA',
     title: 'Операторский доступ к платформе ГУАП',
     lead: 'Верификация образовательных организаций, контроль каталога диагностики и журнал безопасности.',
-    image: LANDING_ASSETS.editorialAerospaceLab,
+    image: STORY_ASSETS.aerospaceLab,
     highlights: [
       'Двухфакторная проверка по 6-значному TOTP-коду',
       'Аудит действий и мониторинг AI-провайдеров',
@@ -38,7 +38,7 @@ const SHELL_COPY = {
     eyebrow: 'Старт пути · 2 минуты',
     title: 'Выберите свою роль и настройте доступ',
     lead: 'Платформа объединяет абитуриентов 8–11 классов, родителей и преподавателей Колледжа СПО ГУАП.',
-    image: LANDING_ASSETS.editorialCampusHall,
+    image: STORY_ASSETS.campusHall,
     highlights: [
       'Персональная настройка профиля по баллу аттестата (3.00–5.00)',
       'Связка родителя с учеником по безопасному коду доступа',
@@ -49,7 +49,7 @@ const SHELL_COPY = {
     eyebrow: 'Восстановление доступа',
     title: 'Быстрый возврат в учётную запись',
     lead: 'Укажите электронную почту, использованную при регистрации, и получите ссылку для обновления пароля.',
-    image: LANDING_ASSETS.diagnostics,
+    image: STORY_ASSETS.heroDiagnostics,
     highlights: [
       'Письмо со ссылкой приходит в течение нескольких минут',
       'Контроль повторной отправки на том же экране',

@@ -1,7 +1,6 @@
 import type { User } from '@career-nav/shared-types';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { queryClient } from '@/services/queryClient';
@@ -10,6 +9,7 @@ import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { ToastProvider } from '@/ui';
 import { LandingPage } from './LandingPage';
+import { STORY_CHECKPOINTS } from './storyData';
 
 function renderLanding() {
   return render(
@@ -36,6 +36,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   queryClient.clear();
   useAuthStore.setState(useAuthStore.getInitialState());
@@ -45,44 +46,58 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('лендинг отображает все 6 сцен, быстрый вход, колледж ГУАП и не содержит 152-ФЗ или ЕГЭ', async () => {
-  const user = userEvent.setup();
+test('единая скролл-история отображает все 10 контрольных точек, финал и соблюдает anti-slop без хедера, 152-ФЗ и ЕГЭ', () => {
   renderLanding();
 
-  expect(screen.getByRole('heading', { level: 1, name: 'Карьерный навигатор ГУАП' })).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Обзор' })).toHaveAttribute('aria-current', 'location');
-  const quickLoginLinks = screen.getAllByRole('link', { name: 'Быстрый вход' });
-  expect(quickLoginLinks.length).toBeGreaterThanOrEqual(1);
-  for (const link of quickLoginLinks) {
+  expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+
+  for (const checkpoint of STORY_CHECKPOINTS) {
+    expect(screen.getByRole('heading', { level: 3, name: checkpoint.title })).toBeVisible();
+  }
+
+  expect(screen.getByRole('heading', { level: 2, name: 'Карьерный навигатор ГУАП' })).toBeVisible();
+  expect(screen.getByText('Твоё будущее начинается с правильного выбора')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Создать аккаунт' })).toHaveAttribute(
+    'href',
+    '/register',
+  );
+
+  const loginLinks = screen.getAllByRole('link', { name: 'Войти' });
+  expect(loginLinks.length).toBeGreaterThanOrEqual(2);
+  for (const link of loginLinks) {
     expect(link).toHaveAttribute('href', '/login');
   }
-  const createAccountLinks = screen.getAllByRole('link', { name: 'Создать аккаунт' });
-  expect(createAccountLinks.length).toBeGreaterThanOrEqual(1);
-  for (const link of createAccountLinks) {
-    expect(link).toHaveAttribute('href', '/register');
-  }
-  expect(screen.getByRole('link', { name: 'Войти' })).toHaveAttribute('href', '/login');
-  expect(screen.getByRole('link', { name: 'Колледж ГУАП' })).toHaveAttribute('href', '#college');
-  expect(screen.getByText('09.02.07')).toBeVisible();
 
   expect(document.body.textContent).not.toMatch(/152\s*-?\s*ФЗ/i);
   expect(document.body.textContent).not.toMatch(/ЕГЭ/i);
+});
 
-  await user.click(screen.getByRole('tab', { name: /03 Выбор направления/ }));
-  expect(screen.getByRole('tabpanel')).toHaveTextContent(
-    'Короткий список из 2–3 осознанных специальностей',
-  );
+test('плавающая кнопка входа скрывается при активной прокрутке и появляется после паузы', () => {
+  vi.useFakeTimers();
+  renderLanding();
 
-  await user.click(screen.getByRole('tab', { name: 'Родитель' }));
-  expect(screen.getByText('Спокойный контроль прогресса ребёнка')).toBeVisible();
+  const floatingLogin = document.querySelector('.story-floating-auth');
+  expect(floatingLogin).not.toBeNull();
+  expect(floatingLogin).toHaveAttribute('data-scroll-visible', 'true');
+
+  act(() => {
+    window.dispatchEvent(new Event('wheel'));
+  });
+  expect(floatingLogin).toHaveAttribute('data-scroll-visible', 'false');
+
+  act(() => {
+    vi.advanceTimersByTime(320);
+  });
+  expect(floatingLogin).toHaveAttribute('data-scroll-visible', 'true');
 });
 
 test('авторизованный пользователь на главной видит ссылку входа в свой кабинет', () => {
   const student: User = {
     id: 'student-1',
     role: 'STUDENT',
-    fullName: 'Артём Соколов',
-    email: 'artem@guap.ru',
+    fullName: 'Алексей Соколов',
+    email: 'student@guap-demo.ru',
     orgSubRoles: [],
     emailVerified: true,
     mfaEnabled: false,

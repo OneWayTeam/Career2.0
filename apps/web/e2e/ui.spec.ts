@@ -3,7 +3,9 @@ import { darkColors, lightColors } from '../../../packages/design-tokens/src';
 
 const fixture = '/e2e/fixtures/ui.html';
 
-test('темы, исходные ассеты и навигация работают через обычную точку входа', async ({ page }) => {
+test('лендинг отображается без стандартного хедера, сохраняет брендовый логотип и адаптив', async ({
+  page,
+}) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize({ width: 390, height: 844 });
   // Stop the React entry point so this assertion covers the pre-render theme.
@@ -15,42 +17,32 @@ test('темы, исходные ассеты и навигация работа
   await page.unroute('**/src/main.tsx');
   await page.reload();
 
-  const theme = page.getByRole('combobox', { name: 'Цветовая тема' });
-  await expect(theme).toHaveValue('system');
-  await page.emulateMedia({ colorScheme: 'light' });
-  await expect(root).toHaveAttribute('data-theme', 'light');
-  await theme.selectOption('dark');
-  await page.reload();
-  await expect(theme).toHaveValue('dark');
-  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('header')).toHaveCount(0);
+  await expect(page.locator('.story-floating-auth')).toBeVisible();
 
-  const menu = page.getByRole('button', { name: 'Открыть меню' });
-  await menu.click();
-  const drawer = page.getByRole('dialog', { name: 'Разделы' });
-  await expect(drawer).toBeVisible();
-  await drawer.getByRole('link', { name: 'Колледж ГУАП' }).click();
-  await expect(drawer).toBeHidden();
-  await expect(page).toHaveURL(/#college$/);
-
-  for (const photo of await page.locator('.ui-hero img').all()) {
+  for (const photo of await page.locator('.story-root img').all()) {
     await photo.scrollIntoViewIfNeeded();
-    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1372);
-    await expect(photo).toHaveCSS('object-fit', 'cover');
+    await expect
+      .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
   }
 
-  const logo = page.locator('.ui-brand-logo');
-  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(199);
-  await expect(logo).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(logo).toHaveCSS('border-top-width', '0px');
+  for (const logo of await page.locator('.ui-brand-logo').all()) {
+    await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(199);
+    await expect(logo).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(logo).toHaveCSS('border-top-width', '0px');
+  }
+
+  const mobileOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(mobileOverflow).toBe(false);
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(menu).toBeHidden();
-  await expect(page.getByRole('link', { name: 'Колледж ГУАП' })).toHaveAttribute(
-    'aria-current',
-    'location',
+  const desktopOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
   );
-  await theme.selectOption('light');
-  await expect(root).toHaveAttribute('data-theme', 'light');
+  expect(desktopOverflow).toBe(false);
 });
 
 for (const mode of ['light', 'dark'] as const) {
