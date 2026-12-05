@@ -410,11 +410,32 @@ export function useStoryChoreography({
         );
       }
 
+      for (const bar of root.querySelectorAll<HTMLElement>('[data-axis-fill]')) {
+        const target = bar.dataset.axisFill ?? '80%';
+        gsap.fromTo(
+          bar,
+          { scaleX: 0, transformOrigin: 'left center', force3D: true },
+          {
+            scaleX: 1,
+            force3D: true,
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: bar,
+              start: 'top 90%',
+              end: 'top 56%',
+              scrub: 0.45,
+            },
+          },
+        );
+        bar.style.inlineSize = target;
+      }
+
       const checkpoints = root.querySelectorAll<HTMLElement>('.story-checkpoint');
       for (const checkpoint of checkpoints) {
         const isCenter = checkpoint.dataset.kind === 'culmination';
         const body = checkpoint.querySelector<HTMLElement>('.story-checkpoint-body');
         if (body && !isCenter) {
+          const offset = checkpoint.dataset.align === 'left' ? -24 : 24;
           gsap
             .timeline({
               scrollTrigger: {
@@ -426,11 +447,11 @@ export function useStoryChoreography({
             })
             .fromTo(
               body,
-              { y: 26, opacity: 0.2, force3D: true },
-              { y: 0, opacity: 1, duration: 0.35, ease: 'power2.out' },
+              { x: offset, y: 22, opacity: 0.16, force3D: true },
+              { x: 0, y: 0, opacity: 1, duration: 0.35, ease: 'power2.out' },
             )
             .to(body, { y: 0, opacity: 1, duration: 0.35 })
-            .to(body, { y: -14, opacity: 0.45, duration: 0.3, ease: 'power1.in' });
+            .to(body, { y: -14, opacity: 0.42, duration: 0.3, ease: 'power1.in' });
         }
       }
 

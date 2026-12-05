@@ -88,7 +88,11 @@ function CheckpointVisual({ checkpoint }: { checkpoint: StoryCheckpoint }) {
               <strong>{axis.value}%</strong>
             </div>
             <div className="story-axis-line" aria-hidden="true">
-              <div className="story-axis-fill" style={{ inlineSize: `${axis.value}%` }} />
+              <div
+                className="story-axis-fill"
+                data-axis-fill={`${axis.value}%`}
+                style={{ inlineSize: `${axis.value}%` }}
+              />
             </div>
           </div>
         ))}
@@ -123,6 +127,21 @@ function CheckpointVisual({ checkpoint }: { checkpoint: StoryCheckpoint }) {
           loading="eager"
         />
       </figure>
+    );
+  }
+
+  if (checkpoint.kind === 'gpa') {
+    return (
+      <div className="story-chance-threshold">
+        <div className="story-chance-row">
+          <span>Бюджетные профили СПО</span>
+          <strong>от 4.45 аттестата</strong>
+        </div>
+        <div className="story-chance-row">
+          <span>Договорная форма обучения</span>
+          <strong>от 3.60 аттестата</strong>
+        </div>
+      </div>
     );
   }
 
@@ -459,7 +478,7 @@ export function LandingPage() {
                     <div className="story-node-anchor">
                       <div
                         className="story-node-disc"
-                        data-checkpoint-node={checkpoint.code}
+                        data-checkpoint-node={checkpoint.key}
                         data-state={state}
                       >
                         <span className="story-node-lip" aria-hidden="true" />
@@ -471,7 +490,6 @@ export function LandingPage() {
                           )}
                         </span>
                       </div>
-                      <span className="story-node-index">{checkpoint.code}</span>
                     </div>
 
                     <div className="story-checkpoint-body">

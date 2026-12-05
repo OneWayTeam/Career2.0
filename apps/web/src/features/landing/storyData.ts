@@ -64,7 +64,6 @@ export const OUTCOME_HIGHLIGHTS = [
 
 export interface StoryCheckpoint {
   index: number;
-  code: string;
   key: string;
   title: string;
   narrative: string;
@@ -88,7 +87,6 @@ export interface StoryCheckpoint {
 export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   {
     index: 0,
-    code: '01',
     key: 'intro',
     title: 'Знакомство с карьерным навигатором',
     narrative:
@@ -99,7 +97,6 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   },
   {
     index: 1,
-    code: '02',
     key: 'diagnostic',
     title: 'Прохождение профориентационной диагностики',
     narrative:
@@ -112,7 +109,6 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   },
   {
     index: 2,
-    code: '03',
     key: 'interests',
     title: 'Определение интересов и сильных сторон',
     narrative:
@@ -123,7 +119,6 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   },
   {
     index: 3,
-    code: '04',
     key: 'trials',
     title: 'Участие в онлайн-профессиональных пробах',
     narrative:
@@ -136,7 +131,6 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   },
   {
     index: 4,
-    code: '05',
     key: 'specialties',
     title: 'Знакомство со специальностями колледжа ГУАП',
     narrative:
@@ -149,7 +143,6 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   },
   {
     index: 5,
-    code: '06',
     key: 'direction',
     title: 'Определение подходящего направления',
     narrative:
@@ -160,7 +153,6 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   },
   {
     index: 6,
-    code: '07',
     key: 'chances',
     title: 'Оценка шансов поступления',
     narrative:
@@ -171,7 +163,6 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   },
   {
     index: 7,
-    code: '08',
     key: 'roadmap',
     title: 'Формирование персонального образовательного маршрута',
     narrative:
@@ -184,7 +175,6 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   },
   {
     index: 8,
-    code: '09',
     key: 'preparation',
     title: 'Подготовка к поступлению',
     narrative:
@@ -195,7 +185,6 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   },
   {
     index: 9,
-    code: '10',
     key: 'admission',
     title: 'Поступление в колледж ГУАП',
     narrative:

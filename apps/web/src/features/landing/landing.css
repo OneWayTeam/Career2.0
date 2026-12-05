@@ -496,17 +496,32 @@
   position: relative;
   display: grid;
   justify-items: center;
-  gap: var(--cn-space-4);
 }
 
-.story-node-index {
-  position: relative;
-  padding: 2px 6px;
-  border-radius: var(--cn-radius-xs);
-  background: var(--story-bg, #09152b);
-  color: rgba(191, 204, 224, 0.92);
-  font: var(--cn-type-caption-font);
+.story-chance-threshold {
+  display: grid;
+  gap: var(--cn-space-12);
+  max-inline-size: 28rem;
+  margin-block-start: var(--cn-space-8);
+  padding-block: var(--cn-space-12);
+  border-block: 1px solid rgba(238, 241, 246, 0.16);
+}
+
+.story-chance-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--cn-space-12);
+  font: var(--cn-type-body-small-font);
   font-variant-numeric: tabular-nums;
+}
+
+.story-chance-row span {
+  color: rgba(218, 226, 238, 0.84);
+}
+
+.story-chance-row strong {
+  color: #4cc38a;
 }
 
 .story-node-disc {
@@ -565,7 +580,7 @@
   color: #ffffff;
 }
 
-/* Duplicate selector removed below — keep clean ordering */
+/* Checkpoints have no numeric labels */
 
 .story-checkpoint-body {
   display: grid;
