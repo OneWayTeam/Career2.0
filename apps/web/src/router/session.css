@@ -5,8 +5,8 @@
   margin-inline: auto;
 }
 
-.session-panel>.ui-button,
-.session-workspace>.ui-button {
+.session-panel > .ui-button,
+.session-workspace > .ui-button {
   justify-self: start;
 }
 
@@ -15,6 +15,10 @@
   gap: var(--cn-space-16);
   max-inline-size: 56rem;
   margin-inline: auto;
+}
+
+.session-workspace:has(.onboarding-shell) {
+  max-inline-size: 68rem;
 }
 
 .session-bell-link {

@@ -1,5 +1,13 @@
 import { ApiError } from '@career-nav/api-contracts';
-import { Compass } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Calculator,
+  Calendar,
+  Compass,
+  Loader2,
+  MapPin,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -8,7 +16,7 @@ import {
   studentRepository,
 } from '@/services/studentRepository';
 import { useAuthStore } from '@/store/authStore';
-import { BrandLogo, Button, Card, ErrorState, FilterChips, Input, Skeleton, useToast } from '@/ui';
+import { Button, ErrorState, FilterChips, Input, Skeleton, useToast } from '@/ui';
 import { OnboardingPreviewCard } from './OnboardingPreviewCard';
 import {
   INTEREST_OPTIONS,
@@ -108,12 +116,12 @@ export function ProfileSetupPage() {
   if (loading) {
     return (
       <div className="onboarding-shell">
-        <Card>
+        <section className="onboarding-panel">
           <div className="onboarding-section">
             <Skeleton />
             <Skeleton variant="block" />
           </div>
-        </Card>
+        </section>
       </div>
     );
   }
@@ -121,128 +129,176 @@ export function ProfileSetupPage() {
   if (loadError) {
     return (
       <div className="onboarding-shell">
-        <Card>
+        <section className="onboarding-panel">
           <ErrorState
             title="Профиль недоступен"
             description={loadError}
             onRetry={() => void loadProfile()}
           />
-        </Card>
+        </section>
       </div>
     );
   }
 
   const parsedGpa = parseCertificateGpa(values.gpaText);
+  const sliderGpa = parsedGpa !== null && parsedGpa >= 3 && parsedGpa <= 5 ? parsedGpa : 4.5;
 
   return (
     <div className="onboarding-shell onboarding-layout">
       <div className="onboarding-main-col">
-        <Card>
+        <section className="onboarding-panel">
           <div className="onboarding-section">
-            <div className="onboarding-top">
-              <BrandLogo size={32} />
-              <span className="onboarding-counter">Аттестат 3.00–5.00</span>
-            </div>
-
-            <div className="onboarding-header">
+            <header className="onboarding-header">
               <h1>Настройка профиля</h1>
               <p>
-                Укажите класс, средний балл аттестата и интересующие направления для подбора
-                траектории ГУАП
+                Укажите класс, средний балл аттестата (3.00–5.00) и интересующие направления для
+                точного подбора траектории Колледжа ГУАП.
               </p>
-            </div>
+            </header>
 
-            <Input
-              label="Дата рождения"
-              type="date"
-              value={values.birthDate}
-              error={errors.birthDate}
-              onChange={(event) => updateField('birthDate', event.currentTarget.value)}
-            />
+            <div className="onboarding-group-block">
+              <h2 className="onboarding-group-title">Учебный статус и аттестат</h2>
 
-            <div className="auth-select-field">
-              <label htmlFor="profile-setup-grade">Текущий класс или курс</label>
-              <select
-                id="profile-setup-grade"
-                value={values.gradeOrCourse}
-                onChange={(event) => updateField('gradeOrCourse', event.currentTarget.value)}
-              >
-                {PROFILE_SETUP_GRADE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              {errors.gradeOrCourse && (
-                <p className="ui-field-error" role="alert">
-                  {errors.gradeOrCourse}
-                </p>
-              )}
-            </div>
+              <div className="onboarding-grid-two">
+                <Input
+                  label="Дата рождения"
+                  type="date"
+                  leadingIcon={<Calendar size={18} strokeWidth={1.75} />}
+                  value={values.birthDate}
+                  error={errors.birthDate}
+                  onChange={(event) => updateField('birthDate', event.currentTarget.value)}
+                />
 
-            <Input
-              label="Средний балл аттестата (3.00–5.00)"
-              inputMode="decimal"
-              hint={`Текущее значение: ${parsedGpa !== null ? parsedGpa.toFixed(2) : '—'}`}
-              value={values.gpaText}
-              error={errors.gpaText}
-              onChange={(event) => updateField('gpaText', event.currentTarget.value)}
-            />
-
-            <Input
-              label="Город"
-              value={values.city}
-              error={errors.city}
-              onChange={(event) => updateField('city', event.currentTarget.value)}
-            />
-
-            <Input
-              label="Регион"
-              value={values.region}
-              error={errors.region}
-              onChange={(event) => updateField('region', event.currentTarget.value)}
-            />
-
-            <div className="onboarding-section">
-              <div className="onboarding-row-header">
-                <span>Интересующие направления</span>
-                <output>Выбрано: {values.interests.length}</output>
+                <div className="onboarding-select-field">
+                  <label htmlFor="profile-setup-grade">Текущий класс или курс</label>
+                  <select
+                    id="profile-setup-grade"
+                    className="onboarding-select-control"
+                    value={values.gradeOrCourse}
+                    onChange={(event) => updateField('gradeOrCourse', event.currentTarget.value)}
+                  >
+                    {PROFILE_SETUP_GRADE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.gradeOrCourse && (
+                    <p className="ui-field-error" role="alert">
+                      {errors.gradeOrCourse}
+                    </p>
+                  )}
+                </div>
               </div>
-              <FilterChips
-                label="Интересующие направления"
-                options={INTEREST_OPTIONS}
-                value={values.interests}
-                onChange={(next) => updateField('interests', next)}
-              />
-              {errors.interests && (
-                <p className="ui-field-error" role="alert">
-                  {errors.interests}
-                </p>
-              )}
+
+              <div className="onboarding-gpa-panel">
+                <Input
+                  label="Средний балл аттестата (3.00–5.00)"
+                  inputMode="decimal"
+                  leadingIcon={<Calculator size={18} strokeWidth={1.75} />}
+                  hint={`Текущее значение: ${parsedGpa !== null ? parsedGpa.toFixed(2) : '—'}`}
+                  value={values.gpaText}
+                  error={errors.gpaText}
+                  onChange={(event) => updateField('gpaText', event.currentTarget.value)}
+                />
+
+                <div className="onboarding-slider-wrap">
+                  <input
+                    type="range"
+                    aria-label="Шкала среднего балла аттестата"
+                    min={3}
+                    max={5}
+                    step={0.05}
+                    value={sliderGpa}
+                    className="onboarding-gpa-slider"
+                    onChange={(event) =>
+                      updateField('gpaText', Number(event.currentTarget.value).toFixed(2))
+                    }
+                  />
+                  <div className="onboarding-slider-ticks" aria-hidden="true">
+                    <span>3.00</span>
+                    <span>4.00</span>
+                    <span>5.00</span>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <Card variant="subtle">
-              <div className="onboarding-note">
-                <Compass size={18} strokeWidth={1.75} aria-hidden="true" />
+            <div className="onboarding-group-block">
+              <h2 className="onboarding-group-title">География и направления интересов</h2>
+
+              <div className="onboarding-grid-two">
+                <Input
+                  label="Город"
+                  leadingIcon={<MapPin size={18} strokeWidth={1.75} />}
+                  value={values.city}
+                  error={errors.city}
+                  onChange={(event) => updateField('city', event.currentTarget.value)}
+                />
+
+                <Input
+                  label="Регион"
+                  leadingIcon={<MapPin size={18} strokeWidth={1.75} />}
+                  value={values.region}
+                  error={errors.region}
+                  onChange={(event) => updateField('region', event.currentTarget.value)}
+                />
+              </div>
+
+              <div className="onboarding-block">
+                <div className="onboarding-row-header">
+                  <span>Интересующие направления</span>
+                  <output>Выбрано: {values.interests.length}</output>
+                </div>
+                <FilterChips
+                  label="Интересующие направления"
+                  options={INTEREST_OPTIONS}
+                  value={values.interests}
+                  onChange={(next) => updateField('interests', next)}
+                />
+                {errors.interests && (
+                  <p className="ui-field-error" role="alert">
+                    {errors.interests}
+                  </p>
+                )}
+              </div>
+
+              <div className="onboarding-guidance">
+                <Compass size={18} strokeWidth={1.85} aria-hidden="true" />
                 <p>
                   Выбранные интересы и балл аттестата влияют на ранжирование специальностей Колледжа
-                  ГУАП
+                  ГУАП.
                 </p>
               </div>
-            </Card>
+            </div>
 
             {errors.root && (
-              <p className="ui-field-error" role="alert">
-                {errors.root}
-              </p>
+              <div className="onboarding-alert" role="alert">
+                <AlertCircle size={18} strokeWidth={1.85} aria-hidden="true" />
+                <span>{errors.root}</span>
+              </div>
             )}
 
-            <Button disabled={saving} onClick={() => void handleSave()}>
-              Сохранить и перейти к маршруту
+            <Button
+              className="onboarding-primary-btn onboarding-save-full"
+              disabled={saving}
+              onClick={() => void handleSave()}
+            >
+              {saving ? (
+                <Loader2
+                  size={18}
+                  strokeWidth={2}
+                  className="onboarding-spinner"
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span>Сохранить и перейти к маршруту</span>
+              {!saving ? <ArrowRight size={18} strokeWidth={1.85} aria-hidden="true" /> : null}
             </Button>
           </div>
-        </Card>
+        </section>
       </div>
+
       <OnboardingPreviewCard values={values} mode="setup" />
     </div>
   );
