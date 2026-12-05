@@ -1,0 +1,23 @@
+.web-home {
+  display: grid;
+  gap: var(--cn-space-16);
+  max-inline-size: 76rem;
+  margin-inline: auto;
+}
+
+.web-home-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--cn-space-16);
+}
+
+.web-home-sections section {
+  display: grid;
+}
+
+@media (min-width: 56rem) {
+  .web-home,
+  .web-home-sections {
+    gap: var(--cn-space-24);
+  }
+}

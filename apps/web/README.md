@@ -1,7 +1,25 @@
-# Career Navigator 2.0 — Web Application (`apps/web`)
+# Карьерный навигатор ГУАП — веб-приложение
 
-## Status: Intentionally Deferred
+Веб-приложение использует Vite, React и React Router. Общие пакеты подключаются из
+корневого npm workspace. [WEB_ARCHITECTURE.md](../../docs/WEB_ARCHITECTURE.md)
+содержит более ранний проект архитектуры на Next.js.
 
-The Web application (Next.js App Router) is fully architected in [docs/WEB_ARCHITECTURE.md](../../docs/WEB_ARCHITECTURE.md) and shares the same domain foundation (`@career-nav/design-tokens`, `@career-nav/shared-types`, `@career-nav/shared-validation`, `@career-nav/api-contracts`, `@career-nav/domain`).
+Из корня репозитория:
 
-Implementation of `apps/web` is intentionally deferred until the Expo React Native mobile application (`apps/mobile`) is complete. All shared packages are kept strictly platform-independent (zero React Native / Expo / DOM imports) so `apps/web` can consume them directly when Phase 4 begins.
+```sh
+npm ci
+npm run web:dev
+npm run web:test
+npm exec --workspace=@career-nav/web -- playwright install chromium
+npm run web:e2e
+npm run web:build
+```
+
+Слой `src/ui` экспортирует раскладку, общие компоненты и `useToast`. Точка входа
+подключает `ThemeProvider`, `ToastProvider` и общие стили. Тема сохраняет в
+`localStorage` выбранный режим. Vite добавляет палитру и настройку темы в HTML
+перед запуском React. Логотип и фотографии используются из мобильного
+приложения и входят в веб-сборку.
+
+`npm run lint` проверяет весь `apps/web/src` на наличие эмодзи. Проверку можно
+запустить отдельно командой `npm run lint:emoji --workspace=@career-nav/web`.

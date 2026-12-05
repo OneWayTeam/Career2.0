@@ -2,12 +2,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { themeHtml } from './theme-html';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const packagesDir = path.resolve(currentDir, '../../packages');
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [themeHtml(), react()],
   resolve: {
     alias: {
       '@': path.resolve(currentDir, 'src'),

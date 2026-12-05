@@ -62,6 +62,10 @@ jobs:
       - run: npm run db:generate
       - name: Run workspace tests
         run: npm run test --workspaces --if-present -- --runInBand
+      - name: Install Chromium for web tests
+        run: npm exec --workspace=@career-nav/web -- playwright install --with-deps chromium
+      - name: Run web end-to-end tests
+        run: npm run web:e2e
       - name: Run API HTTP end-to-end tests
         run: npm test --workspace=@career-nav/api -- --config test/jest-e2e.json --runInBand
       - name: Validate, migrate and seed PostgreSQL
@@ -87,6 +91,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run db:generate
+      - name: Build web application
+        run: npm run web:build
       - name: Build NestJS API
         run: npm run build --workspace=@career-nav/api
       - name: Export Expo bundles for iOS and Android
