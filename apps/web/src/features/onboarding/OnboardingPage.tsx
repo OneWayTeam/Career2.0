@@ -9,6 +9,7 @@ import {
 } from '@/services/studentRepository';
 import { useAuthStore } from '@/store/authStore';
 import { Badge, BrandLogo, Button, Card, FilterChips, Input, ProgressBar, useToast } from '@/ui';
+import { OnboardingPreviewCard } from './OnboardingPreviewCard';
 import {
   INTEREST_OPTIONS,
   ONBOARDING_GRADE_OPTIONS,
@@ -133,175 +134,178 @@ export function OnboardingPage() {
   }
 
   return (
-    <div className="onboarding-shell">
-      <Card>
-        <div className="onboarding-section">
-          <div className="onboarding-top">
-            <div className="onboarding-brand">
-              <BrandLogo size={32} />
-              <span className="onboarding-counter">
-                {stepIndex + 1} из {ONBOARDING_STEPS.length}
-              </span>
+    <div className="onboarding-shell onboarding-layout">
+      <div className="onboarding-main-col">
+        <Card>
+          <div className="onboarding-section">
+            <div className="onboarding-top">
+              <div className="onboarding-brand">
+                <BrandLogo size={32} />
+                <span className="onboarding-counter">
+                  {stepIndex + 1} из {ONBOARDING_STEPS.length}
+                </span>
+              </div>
+              {!isLastStep && (
+                <Button variant="quiet" disabled={isSaving} onClick={() => void handleSubmit(true)}>
+                  Пропустить
+                </Button>
+              )}
             </div>
-            {!isLastStep && (
-              <Button variant="quiet" disabled={isSaving} onClick={() => void handleSubmit(true)}>
-                Пропустить
-              </Button>
+
+            <ProgressBar
+              label="Прогресс заполнения анкеты"
+              value={Math.round(((stepIndex + 1) / ONBOARDING_STEPS.length) * 100)}
+            />
+
+            <div className="onboarding-meta">
+              <StepIcon size={20} strokeWidth={1.75} className="onboarding-step-icon" />
+              <Badge tone="brand">{currentStep.badge}</Badge>
+            </div>
+
+            <div className="onboarding-header">
+              <h1>{currentStep.title}</h1>
+              <p>{currentStep.subtitle}</p>
+            </div>
+
+            {stepIndex === 0 && (
+              <div className="onboarding-section">
+                <Input
+                  label="Дата рождения"
+                  type="date"
+                  value={values.birthDate}
+                  error={errors.birthDate}
+                  onChange={(event) => updateField('birthDate', event.currentTarget.value)}
+                />
+                <Input
+                  label="Город"
+                  placeholder="Санкт-Петербург"
+                  value={values.city}
+                  error={errors.city}
+                  onChange={(event) => updateField('city', event.currentTarget.value)}
+                />
+                <Input
+                  label="Регион"
+                  placeholder="Санкт-Петербург"
+                  value={values.region}
+                  error={errors.region}
+                  onChange={(event) => updateField('region', event.currentTarget.value)}
+                />
+              </div>
             )}
-          </div>
 
-          <ProgressBar
-            label="Прогресс заполнения анкеты"
-            value={Math.round(((stepIndex + 1) / ONBOARDING_STEPS.length) * 100)}
-          />
+            {stepIndex === 1 && (
+              <div className="onboarding-section">
+                <div className="onboarding-section">
+                  <div className="onboarding-row-header">
+                    <span>Класс</span>
+                    <output>{values.gradeOrCourse}</output>
+                  </div>
+                  <FilterChips
+                    label="Выбор класса"
+                    options={ONBOARDING_GRADE_OPTIONS}
+                    value={[values.gradeOrCourse]}
+                    onChange={(next) => {
+                      const chosen = next.at(-1);
+                      if (chosen) updateField('gradeOrCourse', chosen);
+                    }}
+                  />
+                  {errors.gradeOrCourse && (
+                    <p className="ui-field-error" role="alert">
+                      {errors.gradeOrCourse}
+                    </p>
+                  )}
+                </div>
 
-          <div className="onboarding-meta">
-            <StepIcon size={20} strokeWidth={1.75} className="onboarding-step-icon" />
-            <Badge tone="brand">{currentStep.badge}</Badge>
-          </div>
+                <Input
+                  label="Средний балл аттестата (3.00–5.00)"
+                  inputMode="decimal"
+                  placeholder="4,75"
+                  hint="Поддерживаются точка и запятая (например, 4.75 или 4,75)"
+                  value={values.gpaText}
+                  error={errors.gpaText}
+                  onChange={(event) => updateField('gpaText', event.currentTarget.value)}
+                />
 
-          <div className="onboarding-header">
-            <h1>{currentStep.title}</h1>
-            <p>{currentStep.subtitle}</p>
-          </div>
+                <Card variant="goal">
+                  <div className="onboarding-gpa-preview">
+                    <span>Текущий балл аттестата</span>
+                    <strong>
+                      {parsedGpa !== null && parsedGpa >= 3 && parsedGpa <= 5
+                        ? parsedGpa.toFixed(2)
+                        : '—'}
+                    </strong>
+                  </div>
+                </Card>
+              </div>
+            )}
 
-          {stepIndex === 0 && (
-            <div className="onboarding-section">
-              <Input
-                label="Дата рождения"
-                type="date"
-                value={values.birthDate}
-                error={errors.birthDate}
-                onChange={(event) => updateField('birthDate', event.currentTarget.value)}
-              />
-              <Input
-                label="Город"
-                placeholder="Санкт-Петербург"
-                value={values.city}
-                error={errors.city}
-                onChange={(event) => updateField('city', event.currentTarget.value)}
-              />
-              <Input
-                label="Регион"
-                placeholder="Санкт-Петербург"
-                value={values.region}
-                error={errors.region}
-                onChange={(event) => updateField('region', event.currentTarget.value)}
-              />
-            </div>
-          )}
-
-          {stepIndex === 1 && (
-            <div className="onboarding-section">
+            {stepIndex === 2 && (
               <div className="onboarding-section">
                 <div className="onboarding-row-header">
-                  <span>Класс</span>
-                  <output>{values.gradeOrCourse}</output>
+                  <span>Интересующие направления</span>
+                  <output>Выбрано: {values.interests.length}</output>
                 </div>
                 <FilterChips
-                  label="Выбор класса"
-                  options={ONBOARDING_GRADE_OPTIONS}
-                  value={[values.gradeOrCourse]}
-                  onChange={(next) => {
-                    const chosen = next.at(-1);
-                    if (chosen) updateField('gradeOrCourse', chosen);
-                  }}
+                  label="Интересующие направления СПО"
+                  options={INTEREST_OPTIONS}
+                  value={values.interests}
+                  onChange={(next) => updateField('interests', next)}
                 />
-                {errors.gradeOrCourse && (
+                {errors.interests && (
                   <p className="ui-field-error" role="alert">
-                    {errors.gradeOrCourse}
+                    {errors.interests}
                   </p>
                 )}
+                <Card variant="subtle">
+                  <div className="onboarding-note">
+                    <Compass size={18} strokeWidth={1.75} aria-hidden="true" />
+                    <p>
+                      Выбранные интересы влияют на ранжирование специальностей Колледжа ГУАП и
+                      подбор первых профессиональных проб
+                    </p>
+                  </div>
+                </Card>
               </div>
+            )}
 
-              <Input
-                label="Средний балл аттестата (3.00–5.00)"
-                inputMode="decimal"
-                placeholder="4,75"
-                hint="Поддерживаются точка и запятая (например, 4.75 или 4,75)"
-                value={values.gpaText}
-                error={errors.gpaText}
-                onChange={(event) => updateField('gpaText', event.currentTarget.value)}
-              />
+            {errors.root && (
+              <p className="ui-field-error" role="alert">
+                {errors.root}
+              </p>
+            )}
 
-              <Card variant="goal">
-                <div className="onboarding-gpa-preview">
-                  <span>Текущий балл аттестата</span>
-                  <strong>
-                    {parsedGpa !== null && parsedGpa >= 3 && parsedGpa <= 5
-                      ? parsedGpa.toFixed(2)
-                      : '—'}
-                  </strong>
-                </div>
-              </Card>
+            <div className="onboarding-dots" aria-hidden="true">
+              {ONBOARDING_STEPS.map((item, idx) => (
+                <span
+                  key={item.badge}
+                  className="onboarding-dot"
+                  data-active={idx === stepIndex ? 'true' : undefined}
+                />
+              ))}
             </div>
-          )}
 
-          {stepIndex === 2 && (
-            <div className="onboarding-section">
-              <div className="onboarding-row-header">
-                <span>Интересующие направления</span>
-                <output>Выбрано: {values.interests.length}</output>
-              </div>
-              <FilterChips
-                label="Интересующие направления СПО"
-                options={INTEREST_OPTIONS}
-                value={values.interests}
-                onChange={(next) => updateField('interests', next)}
-              />
-              {errors.interests && (
-                <p className="ui-field-error" role="alert">
-                  {errors.interests}
-                </p>
+            <div className="onboarding-actions">
+              {isLastStep ? (
+                <Button disabled={isSaving} onClick={() => void handleSubmit(false)}>
+                  Сохранить и начать
+                </Button>
+              ) : (
+                <Button onClick={handleNext}>Далее</Button>
               )}
-              <Card variant="subtle">
-                <div className="onboarding-note">
-                  <Compass size={18} strokeWidth={1.75} aria-hidden="true" />
-                  <p>
-                    Выбранные интересы влияют на ранжирование специальностей Колледжа ГУАП и подбор
-                    первых профессиональных проб
-                  </p>
-                </div>
-              </Card>
+              {stepIndex > 0 && (
+                <Button
+                  variant="quiet"
+                  disabled={isSaving}
+                  onClick={() => setStepIndex((prev) => Math.max(prev - 1, 0))}
+                >
+                  Назад
+                </Button>
+              )}
             </div>
-          )}
-
-          {errors.root && (
-            <p className="ui-field-error" role="alert">
-              {errors.root}
-            </p>
-          )}
-
-          <div className="onboarding-dots" aria-hidden="true">
-            {ONBOARDING_STEPS.map((item, idx) => (
-              <span
-                key={item.badge}
-                className="onboarding-dot"
-                data-active={idx === stepIndex ? 'true' : undefined}
-              />
-            ))}
           </div>
-
-          <div className="onboarding-actions">
-            {isLastStep ? (
-              <Button disabled={isSaving} onClick={() => void handleSubmit(false)}>
-                Сохранить и начать
-              </Button>
-            ) : (
-              <Button onClick={handleNext}>Далее</Button>
-            )}
-            {stepIndex > 0 && (
-              <Button
-                variant="quiet"
-                disabled={isSaving}
-                onClick={() => setStepIndex((prev) => Math.max(prev - 1, 0))}
-              >
-                Назад
-              </Button>
-            )}
-          </div>
-        </div>
-      </Card>
+        </Card>
+      </div>
+      <OnboardingPreviewCard values={values} mode="onboarding" />
     </div>
   );
 }

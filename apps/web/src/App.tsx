@@ -1,6 +1,5 @@
-import { WelcomePage } from '@/features/auth/WelcomePage';
-import './home.css';
+import { LandingPage } from '@/features/landing/LandingPage';
 
 export function App() {
-  return <WelcomePage />;
+  return <LandingPage />;
 }

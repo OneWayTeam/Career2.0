@@ -16,7 +16,7 @@ export interface DemoRoleCard {
   Icon: LucideIcon;
 }
 
-export const DEMO_PASSWORD = 'Password123';
+export const DEMO_PASSWORD = 'DemoPass123!';
 export const DEMO_TOTP_CODE = '123456';
 
 export const DEMO_ROLE_CARDS: readonly DemoRoleCard[] = [
@@ -25,7 +25,7 @@ export const DEMO_ROLE_CARDS: readonly DemoRoleCard[] = [
     role: 'STUDENT',
     label: 'Ученик',
     subtitle: 'Колледж СПО, профпробы и аттестат',
-    email: 'artem.sokolov@guap.ru',
+    email: 'student@guap-demo.ru',
     tone: 'cobalt',
     Icon: GraduationCap,
   },
@@ -34,7 +34,7 @@ export const DEMO_ROLE_CARDS: readonly DemoRoleCard[] = [
     role: 'PARENT',
     label: 'Родитель',
     subtitle: 'Прогресс, шансы и согласия ребёнка',
-    email: 'elena.sokolova@guap.ru',
+    email: 'parent@guap-demo.ru',
     tone: 'emerald',
     Icon: Users,
   },
@@ -44,7 +44,7 @@ export const DEMO_ROLE_CARDS: readonly DemoRoleCard[] = [
     defaultSubRole: 'ORG_ADMIN',
     label: 'Организация',
     subtitle: '5 подролей, курсы и приём СПО',
-    email: 'org.admin@guap.ru',
+    email: 'org.admin@guap-demo.ru',
     tone: 'indigo',
     Icon: Building2,
   },
@@ -53,7 +53,7 @@ export const DEMO_ROLE_CARDS: readonly DemoRoleCard[] = [
     role: 'PLATFORM_ADMIN',
     label: 'Администратор',
     subtitle: '2FA, верификация, реестры и аудит',
-    email: 'admin@guap.ru',
+    email: 'admin@guap-demo.ru',
     tone: 'raspberry',
     Icon: ShieldCheck,
   },

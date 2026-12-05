@@ -4,6 +4,7 @@ import { type ReactNode, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { App } from '@/App';
 import { env } from '@/config/env';
+import { AuthShell } from '@/features/auth/AuthShell';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
@@ -57,11 +58,7 @@ function AuthPage({ page }: { page: 'login' | 'register' | 'operator' | 'forgot'
   }
 
   return (
-    <AppLayout
-      appName={env.appName}
-      navItems={[{ href: '/', label: 'На главную' }]}
-      actions={<ThemeSelect />}
-    >
+    <AuthShell mode={page}>
       {page === 'register' ? (
         <RegisterPage />
       ) : page === 'forgot' ? (
@@ -69,7 +66,7 @@ function AuthPage({ page }: { page: 'login' | 'register' | 'operator' | 'forgot'
       ) : (
         <LoginPage key={page} operator={page === 'operator'} />
       )}
-    </AppLayout>
+    </AuthShell>
   );
 }
 
@@ -136,7 +133,7 @@ function WorkspaceLayout({ children, role }: { children: ReactNode; role: Worksp
     >
       <div className={normalizedPath === home ? 'session-panel' : 'session-workspace'}>
         {children}
-        {normalizedPath !== settingsPath && (
+        {normalizedPath === home && (
           <Button
             variant="secondary"
             disabled={isBusy}

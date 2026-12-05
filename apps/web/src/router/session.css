@@ -5,8 +5,8 @@
   margin-inline: auto;
 }
 
-.session-panel > .ui-button,
-.session-workspace > .ui-button {
+.session-panel>.ui-button,
+.session-workspace>.ui-button {
   justify-self: start;
 }
 

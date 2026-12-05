@@ -1,13 +1,16 @@
 .settings-shell {
   display: grid;
   gap: var(--cn-space-24);
-  max-inline-size: 44rem;
+  max-inline-size: 48rem;
   margin-inline: auto;
 }
 
 .settings-header h1 {
   margin: 0;
-  font: var(--cn-type-section-font);
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.5rem, 2.4vw, 1.95rem);
+  line-height: 1.18;
 }
 
 .settings-section {

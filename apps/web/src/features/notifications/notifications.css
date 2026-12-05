@@ -46,6 +46,7 @@
 }
 
 .notifications-row {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
@@ -59,6 +60,7 @@
   color: var(--cn-text-primary);
   text-align: start;
   cursor: pointer;
+  transition: background-color var(--cn-duration-press) ease;
 }
 
 .notifications-list li:last-child .notifications-row {
@@ -67,6 +69,7 @@
 
 .notifications-row[data-unread='true'] {
   background: var(--cn-primary-subtle);
+  box-shadow: inset 3px 0 0 var(--cn-primary);
 }
 
 .notifications-row:hover {
@@ -128,4 +131,10 @@
   color: var(--cn-text-secondary);
   font: var(--cn-type-caption-font);
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notifications-row {
+    transition: none;
+  }
 }

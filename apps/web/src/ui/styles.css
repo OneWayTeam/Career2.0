@@ -57,6 +57,10 @@ a {
   font: var(--cn-type-action-font);
   text-align: center;
   cursor: pointer;
+  transition:
+    background-color var(--cn-duration-press) ease,
+    border-color var(--cn-duration-press) ease,
+    color var(--cn-duration-press) ease;
 }
 
 .ui-button:hover {
@@ -796,6 +800,12 @@ html:has(.ui-dialog[open]) {
 @media (prefers-reduced-motion: reduce) {
   .ui-toast {
     animation: none;
+  }
+
+  .ui-button,
+  .ui-filter-chips button,
+  .ui-tabs button {
+    transition: none;
   }
 }
 

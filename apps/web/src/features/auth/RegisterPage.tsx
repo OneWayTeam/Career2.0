@@ -4,7 +4,14 @@ import {
   parentRegisterSchema,
   studentRegisterSchema,
 } from '@career-nav/shared-validation';
-import { ArrowLeft, Building2, GraduationCap, type LucideIcon, Users } from 'lucide-react';
+import {
+  ArrowLeft,
+  Building2,
+  GraduationCap,
+  type LucideIcon,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -146,6 +153,12 @@ export function RegisterPage() {
             </div>
 
             <Button onClick={() => setStep('form')}>Продолжить</Button>
+
+            <div className="auth-operator-callout">
+              <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>Администратор платформы ГУАП?</span>
+              <Link to="/operator/login">Вход оператора с 2FA</Link>
+            </div>
 
             <div className="auth-links">
               <Link to="/login">Уже есть аккаунт</Link>
