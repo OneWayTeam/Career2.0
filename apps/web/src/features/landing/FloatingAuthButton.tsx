@@ -4,8 +4,13 @@ import { homeFor } from '@/router/roles';
 import { useAuthStore } from '@/store/authStore';
 import { useScrollIdleVisibility } from './useScrollIdleVisibility';
 
-export function FloatingAuthButton() {
-  const visible = useScrollIdleVisibility(280);
+interface FloatingAuthButtonProps {
+  suppressed?: boolean;
+}
+
+export function FloatingAuthButton({ suppressed = false }: FloatingAuthButtonProps) {
+  const idleVisible = useScrollIdleVisibility(280);
+  const visible = !suppressed && idleVisible;
   const user = useAuthStore((state) => state.user);
   const hasRouter = useInRouterContext();
   const target = user ? homeFor(user.role) : '/login';

@@ -61,6 +61,7 @@ interface UseStoryChoreographyOptions {
   activePathRef: RefObject<SVGPathElement | null>;
   ghostPathRef: RefObject<SVGPathElement | null>;
   onCheckpointChange: (index: number) => void;
+  onProductZoneChange?: (active: boolean) => void;
 }
 
 export function useStoryChoreography({
@@ -71,11 +72,15 @@ export function useStoryChoreography({
   activePathRef,
   ghostPathRef,
   onCheckpointChange,
+  onProductZoneChange,
 }: UseStoryChoreographyOptions) {
   const [reduced, setReduced] = useState(isReducedMotionOrJsdom);
   const checkpointCbRef = useRef(onCheckpointChange);
   checkpointCbRef.current = onCheckpointChange;
+  const productZoneCbRef = useRef(onProductZoneChange);
+  productZoneCbRef.current = onProductZoneChange;
   const lastIndexRef = useRef(-1);
+  const lastZoneRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -94,6 +99,7 @@ export function useStoryChoreography({
 
     if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
       checkpointCbRef.current(0);
+      productZoneCbRef.current?.(true);
       return;
     }
 
@@ -129,6 +135,7 @@ export function useStoryChoreography({
 
     if (reduced) {
       checkpointCbRef.current(STORY_CHECKPOINTS.length - 1);
+      productZoneCbRef.current?.(true);
       return;
     }
 
@@ -491,11 +498,33 @@ export function useStoryChoreography({
         }
       }
 
+      // Stage 6: Transition from admission story into regular site header, CTA and footer
+      const productZone = root.querySelector<HTMLElement>('.story-product-zone');
+      if (productZone) {
+        ScrollTrigger.create({
+          trigger: productZone,
+          start: 'top 65%',
+          end: 'bottom bottom',
+          onEnter: () => {
+            if (!lastZoneRef.current) {
+              lastZoneRef.current = true;
+              productZoneCbRef.current?.(true);
+            }
+          },
+          onLeaveBack: () => {
+            if (lastZoneRef.current) {
+              lastZoneRef.current = false;
+              productZoneCbRef.current?.(false);
+            }
+          },
+        });
+      }
+
       const finale = root.querySelector<HTMLElement>('.story-finale-inner');
       if (finale) {
         gsap.fromTo(
           finale,
-          { y: 30, opacity: 0.35, force3D: true },
+          { y: 28, opacity: 0.35, force3D: true },
           {
             y: 0,
             opacity: 1,
@@ -503,8 +532,8 @@ export function useStoryChoreography({
             ease: 'power2.out',
             scrollTrigger: {
               trigger: finale,
-              start: 'top 92%',
-              end: 'top 52%',
+              start: 'top 90%',
+              end: 'top 50%',
               scrub: 0.5,
             },
           },

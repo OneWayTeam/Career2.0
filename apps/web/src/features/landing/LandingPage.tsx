@@ -18,6 +18,7 @@ import { homeFor } from '@/router/roles';
 import { useAuthStore } from '@/store/authStore';
 import { BrandLogo } from '@/ui';
 import { FloatingAuthButton } from './FloatingAuthButton';
+import { LandingSiteHeader } from './LandingSiteHeader';
 import {
   INTEREST_WEIGHTS,
   OUTCOME_HIGHLIGHTS,
@@ -192,10 +193,15 @@ export function LandingPage() {
 
   const user = useAuthStore((state) => state.user);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [inProductZone, setInProductZone] = useState(false);
   const [previewGpa, setPreviewGpa] = useState(4.65);
 
   const handleCheckpointChange = useCallback((index: number) => {
     setActiveIndex(index);
+  }, []);
+
+  const handleProductZoneChange = useCallback((active: boolean) => {
+    setInProductZone(active);
   }, []);
 
   useStoryChoreography({
@@ -206,6 +212,7 @@ export function LandingPage() {
     activePathRef,
     ghostPathRef,
     onCheckpointChange: handleCheckpointChange,
+    onProductZoneChange: handleProductZoneChange,
   });
 
   const chanceVerdict = describeChance(previewGpa);
@@ -217,7 +224,8 @@ export function LandingPage() {
         <div className="story-atmosphere-glow" />
       </div>
 
-      <FloatingAuthButton />
+      <FloatingAuthButton suppressed={inProductZone} />
+      <LandingSiteHeader visible={inProductZone} />
 
       <main id="main-content" tabIndex={-1} className="story-main">
         {/* STAGE 1: ASYMMETRIC CINEMATIC HERO */}
@@ -522,40 +530,78 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* STAGE 6: FINALE */}
-        <section className="story-finale" aria-label="Начало собственного пути">
-          <div className="story-finale-inner">
-            <BrandLogo alt="" size={52} />
+        {/* STAGE 6: ADMISSION TRANSITION TO REAL PRODUCT SITE */}
+        <section id="product-cta" className="story-product-zone" aria-label="Переход к платформе">
+          <div className="story-daylight-bridge" aria-hidden="true" />
 
-            <h2 className="story-finale-title">Карьерный навигатор ГУАП</h2>
+          <div className="story-finale">
+            <div className="story-finale-inner">
+              <BrandLogo alt="" size={52} />
 
-            <p className="story-finale-slogan">
-              Твоё будущее начинается с правильного выбора
-            </p>
+              <h2 className="story-finale-title">Карьерный навигатор ГУАП</h2>
 
-            <div className="story-finale-actions">
-              {user ? (
-                <Link to={homeFor(user.role)} className="story-cta story-cta-primary">
-                  <span>Перейти в личный кабинет</span>
-                  <ArrowRight size={18} strokeWidth={1.85} aria-hidden="true" />
-                </Link>
-              ) : (
-                <>
-                  <Link to="/register" className="story-cta story-cta-primary">
-                    <span>Создать аккаунт</span>
+              <p className="story-finale-slogan">
+                Твоё будущее начинается с правильного выбора
+              </p>
+
+              <p className="story-finale-sub">
+                Единая образовательная среда для школьников 8–11 классов, родителей и
+                преподавателей Колледжа СПО ГУАП.
+              </p>
+
+              <div className="story-finale-actions">
+                {user ? (
+                  <Link to={homeFor(user.role)} className="story-cta story-cta-primary">
+                    <span>Перейти в личный кабинет</span>
                     <ArrowRight size={18} strokeWidth={1.85} aria-hidden="true" />
                   </Link>
-                  <Link to="/login" className="story-cta story-cta-secondary">
-                    Войти
-                  </Link>
-                </>
-              )}
-            </div>
-
-            <div className="story-finale-footnote">
-              <Link to="/operator/login">Вход для сотрудника и оператора</Link>
+                ) : (
+                  <>
+                    <Link to="/register" className="story-cta story-cta-primary">
+                      <span>Создать аккаунт</span>
+                      <ArrowRight size={18} strokeWidth={1.85} aria-hidden="true" />
+                    </Link>
+                    <Link to="/login" className="story-cta story-cta-secondary">
+                      Войти
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
           </div>
+
+          <footer className="story-site-footer">
+            <div className="story-site-footer-inner">
+              <div className="story-footer-brand">
+                <div className="story-footer-brand-row">
+                  <BrandLogo alt="" size={30} />
+                  <strong>Карьерный навигатор ГУАП</strong>
+                </div>
+                <p>
+                  Платформа профориентации, онлайн-профпроб и расчёта шансов поступления в Колледж
+                  СПО ГУАП по среднему баллу аттестата.
+                </p>
+              </div>
+
+              <div className="story-footer-cols">
+                <div className="story-footer-col">
+                  <strong>Разделы</strong>
+                  <a href="#opening">Начало</a>
+                  <a href="#problem">Проблема и решение</a>
+                  <a href="#capabilities">Возможности</a>
+                  <a href="#route-story">Персональный маршрут</a>
+                </div>
+
+                <div className="story-footer-col">
+                  <strong>Доступ</strong>
+                  <Link to="/login">Войти</Link>
+                  <Link to="/register">Создать аккаунт</Link>
+                  <Link to="/forgot-password">Восстановление пароля</Link>
+                  <Link to="/operator/login">Вход для оператора</Link>
+                </div>
+              </div>
+            </div>
+          </footer>
         </section>
       </main>
     </div>

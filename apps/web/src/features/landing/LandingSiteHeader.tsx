@@ -1,0 +1,82 @@
+import { Link, useInRouterContext } from 'react-router-dom';
+import { env } from '@/config/env';
+import { homeFor } from '@/router/roles';
+import { ThemeSelect } from '@/router/ThemeSelect';
+import { useAuthStore } from '@/store/authStore';
+import { BrandLogo } from '@/ui';
+
+interface LandingSiteHeaderProps {
+  visible: boolean;
+}
+
+function SafeLink({ href, ...props }: React.ComponentPropsWithoutRef<'a'> & { href: string }) {
+  const hasRouter = useInRouterContext();
+  if (hasRouter && href.startsWith('/') && !/^[/\\]{2}/.test(href)) {
+    return <Link to={href} {...props} />;
+  }
+  return <a href={href} {...props} />;
+}
+
+export function LandingSiteHeader({ visible }: LandingSiteHeaderProps) {
+  const user = useAuthStore((state) => state.user);
+
+  return (
+    <header
+      className="story-site-header"
+      data-header-visible={visible ? 'true' : 'false'}
+      aria-hidden={visible ? undefined : true}
+    >
+      <div className="story-site-header-inner">
+        <a href="#opening" className="story-site-brand" tabIndex={visible ? 0 : -1}>
+          <BrandLogo alt="" size={32} />
+          <span>{env.appName}</span>
+        </a>
+
+        <nav aria-label="Навигация по разделам" className="story-site-nav">
+          <a href="#opening" tabIndex={visible ? 0 : -1}>
+            Начало
+          </a>
+          <a href="#capabilities" tabIndex={visible ? 0 : -1}>
+            Возможности
+          </a>
+          <a href="#route-story" tabIndex={visible ? 0 : -1}>
+            Маршрут
+          </a>
+          <a href="#product-cta" tabIndex={visible ? 0 : -1}>
+            Поступление
+          </a>
+        </nav>
+
+        <div className="story-site-actions">
+          <ThemeSelect />
+          {user ? (
+            <SafeLink
+              href={homeFor(user.role)}
+              className="story-site-btn story-site-btn-primary"
+              tabIndex={visible ? 0 : -1}
+            >
+              Войти в кабинет
+            </SafeLink>
+          ) : (
+            <>
+              <SafeLink
+                href="/login"
+                className="story-site-btn story-site-btn-ghost"
+                tabIndex={visible ? 0 : -1}
+              >
+                Войти
+              </SafeLink>
+              <SafeLink
+                href="/register"
+                className="story-site-btn story-site-btn-primary"
+                tabIndex={visible ? 0 : -1}
+              >
+                Создать аккаунт
+              </SafeLink>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

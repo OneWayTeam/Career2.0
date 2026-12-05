@@ -72,6 +72,133 @@
   opacity: 0;
   transform: translateY(-12px);
   pointer-events: none;
+  visibility: hidden;
+}
+
+/* Stage 6 Standard Product Header (appears when user completes the cinematic route) */
+.story-site-header {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 45;
+  border-block-end: 1px solid var(--cn-border);
+  background: color-mix(in srgb, var(--cn-surface) 92%, transparent);
+  color: var(--cn-text-primary);
+  opacity: 0;
+  transform: translateY(-100%);
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    opacity 260ms ease,
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 300ms;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .story-site-header {
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+}
+
+.story-site-header[data-header-visible='true'] {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  visibility: visible;
+  transition:
+    opacity 260ms ease,
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+.story-site-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+  max-inline-size: 80rem;
+  min-block-size: var(--cn-control-header-height);
+  margin-inline: auto;
+  padding-inline: var(--cn-space-12);
+}
+
+.story-site-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cn-space-8);
+  color: var(--cn-text-primary);
+  font: var(--cn-type-brand-font);
+  text-decoration: none;
+  min-inline-size: 0;
+}
+
+.story-site-brand span {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.story-site-nav {
+  display: none;
+  align-items: center;
+  gap: var(--cn-space-16);
+}
+
+.story-site-nav a {
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-label-font);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.story-site-nav a:hover {
+  color: var(--cn-text-primary);
+}
+
+.story-site-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--cn-space-8);
+  flex-shrink: 0;
+}
+
+.story-site-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.35rem;
+  padding: var(--cn-space-4) var(--cn-space-12);
+  border-radius: var(--cn-radius-md);
+  font: var(--cn-type-label-font);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.story-site-btn-ghost {
+  border: 1px solid var(--cn-border-strong);
+  color: var(--cn-text-primary);
+  background: transparent;
+}
+
+.story-site-btn-ghost:hover {
+  background: var(--cn-secondary-hover);
+}
+
+.story-site-btn-primary {
+  background: var(--cn-primary);
+  color: var(--cn-on-primary);
+}
+
+.story-site-btn-primary:hover {
+  background: var(--cn-primary-hover);
+}
+
+.story-site-actions .story-site-btn-ghost {
+  display: none;
 }
 
 .story-main {
@@ -856,21 +983,30 @@
   font-size: clamp(1rem, 1.7vw, 1.35rem);
 }
 
-/* ACT III: MONUMENTAL FINALE */
+/* STAGE 6: ADMISSION TRANSITION TO REAL PRODUCT SITE */
+.story-product-zone {
+  position: relative;
+  background: var(--cn-background);
+  color: var(--cn-text-primary);
+}
+
+.story-daylight-bridge {
+  block-size: clamp(5rem, 12vh, 9rem);
+  background: linear-gradient(180deg, #071226 0%, var(--cn-background) 100%);
+}
+
 .story-finale {
   position: relative;
   display: grid;
   place-items: center;
-  min-block-size: clamp(32rem, 84svh, 52rem);
-  padding: clamp(4rem, 9vw, 8rem) clamp(1.25rem, 4vw, 3rem);
+  padding: clamp(4rem, 9vw, 7.5rem) clamp(1.25rem, 4vw, 3rem);
   text-align: center;
-  background: radial-gradient(70vw 55vh at 50% 45%, rgba(0, 90, 170, 0.3), transparent 72%);
 }
 
 .story-finale-inner {
   display: grid;
   justify-items: center;
-  gap: var(--cn-space-20);
+  gap: var(--cn-space-16);
   max-inline-size: 46rem;
 }
 
@@ -878,18 +1014,27 @@
   margin: 0;
   font-family: Manrope, system-ui, sans-serif;
   font-weight: 700;
-  font-size: clamp(2.15rem, 5.2vw, 4.25rem);
+  font-size: clamp(2.15rem, 5vw, 4rem);
   line-height: 1.08;
   letter-spacing: -0.03em;
-  color: #ffffff;
+  color: var(--cn-text-primary);
 }
 
 .story-finale-slogan {
   margin: 0;
   max-inline-size: 34ch;
-  color: rgba(226, 232, 244, 0.9);
-  font-size: clamp(1.1rem, 1.9vw, 1.5rem);
-  line-height: 1.4;
+  color: var(--cn-text-link);
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: clamp(1.15rem, 2vw, 1.55rem);
+  line-height: 1.35;
+}
+
+.story-finale-sub {
+  margin: 0;
+  max-inline-size: 48ch;
+  color: var(--cn-text-secondary);
+  line-height: 1.6;
 }
 
 .story-finale-actions {
@@ -917,42 +1062,118 @@
 }
 
 .story-cta-primary {
-  background: #ffffff;
-  color: #005aaa;
+  background: var(--cn-primary);
+  color: var(--cn-on-primary);
 }
 
 .story-cta-primary:hover {
-  background: #e8f1fc;
+  background: var(--cn-primary-hover);
   transform: translateY(-1px);
 }
 
 .story-cta-secondary {
-  border: 1px solid rgba(255, 255, 255, 0.36);
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  border: 1px solid var(--cn-border-strong);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
 }
 
 .story-cta-secondary:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--cn-secondary-hover);
 }
 
-.story-finale-footnote {
-  margin-block-start: var(--cn-space-12);
+.story-site-footer {
+  border-block-start: 1px solid var(--cn-border);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  padding: clamp(2.5rem, 6vw, 4rem) clamp(1.25rem, 4vw, 3rem);
 }
 
-.story-finale-footnote a {
-  color: rgba(203, 213, 225, 0.78);
+.story-site-footer-inner {
+  display: grid;
+  gap: var(--cn-space-32);
+  max-inline-size: 76rem;
+  margin-inline: auto;
+}
+
+.story-footer-brand {
+  display: grid;
+  gap: var(--cn-space-12);
+  max-inline-size: 28rem;
+}
+
+.story-footer-brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cn-space-8);
+}
+
+.story-footer-brand-row strong {
+  font: var(--cn-type-brand-font);
+}
+
+.story-footer-brand p {
+  margin: 0;
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-body-small-font);
+  line-height: 1.55;
+}
+
+.story-footer-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cn-space-24);
+}
+
+.story-footer-col {
+  display: grid;
+  align-content: start;
+  gap: var(--cn-space-8);
+}
+
+.story-footer-col strong {
+  font: var(--cn-type-label-font);
+  margin-block-end: var(--cn-space-4);
+}
+
+.story-footer-col a {
+  color: var(--cn-text-secondary);
   font: var(--cn-type-body-small-font);
   text-decoration: none;
 }
 
-.story-finale-footnote a:hover {
-  color: #ffffff;
-  text-decoration: underline;
+.story-footer-col a:hover {
+  color: var(--cn-text-link);
+}
+
+@media (min-width: 48rem) {
+  .story-site-brand span {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    clip-path: none;
+    overflow: visible;
+  }
+
+  .story-site-actions .story-site-btn-ghost {
+    display: inline-flex;
+  }
+
+  .story-site-header-inner {
+    padding-inline: var(--cn-space-24);
+  }
 }
 
 /* Desktop winding S-curve layout across the 10-checkpoint route */
 @media (min-width: 60rem) {
+  .story-site-nav {
+    display: flex;
+  }
+
+  .story-site-footer-inner {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    align-items: start;
+  }
+
   .story-opening-asymmetry {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
     align-items: end;
@@ -1035,6 +1256,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .story-floating-auth,
+  .story-site-header,
   .story-checkpoint,
   .story-node-disc,
   .story-gpa-bar-fill,
