@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: career_ci
+          POSTGRES_PASSWORD: career_ci
+          POSTGRES_DB: career_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U career_ci -d career_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - name: Run workspace tests
+        run: npm run test --workspaces --if-present -- --runInBand
+      - name: Run API HTTP end-to-end tests
+        run: npm test --workspace=@career-nav/api -- --config test/jest-e2e.json --runInBand
+      - name: Validate, migrate and seed PostgreSQL
+        env:
+          DATABASE_URL: postgresql://career_ci:career_ci@127.0.0.1:${{ job.services.postgres.ports[5432] }}/career_ci
+        run: |
+          npm run db:validate --workspace=@career-nav/api
+          npm run db:migrate
+          npm run db:seed
+          npm run db:seed
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - name: Build NestJS API
+        run: npm run build --workspace=@career-nav/api
+      - name: Export Expo bundles for iOS and Android
+        run: npm exec --workspace=@career-nav/mobile -- expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/expo-export" --max-workers 2
