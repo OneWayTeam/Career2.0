@@ -17,6 +17,7 @@ import {
   verifyTotpCode,
 } from '../../common';
 import type { AuthenticatedUser, JwtAccessPayload } from '../../common';
+import { assertSessionAccount } from '../../common/utils/session-account';
 import { getEnvConfig } from '../../config/env.config';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -34,6 +35,7 @@ export interface AuthRequestContext {
   ipAddress?: string;
   userAgent?: string;
   correlationId?: string;
+  expectedUserId?: string | string[];
 }
 
 export interface AuthTokensResponse {
@@ -568,6 +570,8 @@ export class AuthService {
     if (!existingSession) {
       throw new UnauthorizedException('Invalid refresh token');
     }
+
+    assertSessionAccount(ctx.expectedUserId, existingSession.userId);
 
     // Reuse detection: if token was already rotated or revoked, revoke the ENTIRE token family
     if (existingSession.revokedAt !== null || existingSession.replacedBySessionId !== null) {

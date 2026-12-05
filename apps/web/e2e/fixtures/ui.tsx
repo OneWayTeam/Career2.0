@@ -31,6 +31,7 @@ const toasts = {
 function Fixture() {
   const { showToast } = useToast();
   const [dialog, setDialog] = useState<'modal' | 'drawer' | null>(null);
+  const [modalOverDrawer, setModalOverDrawer] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [tab, setTab] = useState('budget');
   const [retry, setRetry] = useState(false);
@@ -97,8 +98,8 @@ function Fixture() {
 
       <Modal
         title="Поступление"
-        open={dialog === 'modal'}
-        onClose={() => setDialog(null)}
+        open={dialog === 'modal' || modalOverDrawer}
+        onClose={() => (modalOverDrawer ? setModalOverDrawer(false) : setDialog(null))}
         footer={
           <Button variant="secondary" onClick={showAll}>
             Проверить уведомления
@@ -108,6 +109,7 @@ function Fixture() {
         {longContent}
       </Modal>
       <Drawer title="Документы" open={dialog === 'drawer'} onClose={() => setDialog(null)}>
+        <Button onClick={() => setModalOverDrawer(true)}>Открыть окно поверх панели</Button>
         {longContent}
       </Drawer>
     </main>

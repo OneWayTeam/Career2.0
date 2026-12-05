@@ -146,3 +146,67 @@ test('таймаут применяется при чтении тела даж�
   ).rejects.toMatchObject({ statusCode: 408, retryable: true });
   expect(controller.signal.aborted).toBe(false);
 });
+
+test('cookie-only запрос со старым пользователем завершает локальную сессию без refresh', async () => {
+  const fetcher = vi.fn<typeof fetch>(async () =>
+    Response.json(
+      {
+        success: false,
+        error: { code: 'SESSION_EXPIRED', message: 'Session belongs to a different account' },
+      },
+      { status: 401 },
+    ),
+  );
+  const api = createApiClient(base, fetcher);
+  const expired = vi.fn();
+  api.setPrincipal('first-account');
+  api.setSessionExpiredHandler(expired);
+
+  await expect(api.request('/notifications', z.unknown())).rejects.toMatchObject({
+    code: 'SESSION_EXPIRED',
+  });
+  expect(expired).toHaveBeenCalledTimes(1);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const headers = new Headers(fetcher.mock.lastCall?.[1]?.headers);
+  expect(headers.get('X-Expected-User-Id')).toBe('first-account');
+  expect(headers.has('Authorization')).toBe(false);
+});
+
+test('две вкладки восстанавливают сессию с одним refresh и без лишней проверки первой вкладки', async () => {
+  const key = `career-nav:refresh:${base}`;
+  localStorage.removeItem(key);
+  let lock = Promise.resolve();
+  vi.stubGlobal('navigator', {
+    locks: {
+      request(_key: string, callback: () => Promise<void>) {
+        const acquired = lock.then(callback);
+        lock = acquired.catch(() => undefined);
+        return acquired;
+      },
+    },
+  });
+  let activeCookie = false;
+  const calls: string[] = [];
+  const fetcher = vi.fn<typeof fetch>(async (url) => {
+    const path = new URL(String(url)).pathname;
+    calls.push(path);
+    if (path.endsWith('/auth/refresh')) {
+      activeCookie = true;
+      return success(newToken);
+    }
+    return activeCookie ? success({ id: 'student' }) : failure(401);
+  });
+  try {
+    const first = createApiClient(base, fetcher);
+    const second = createApiClient(base, fetcher);
+    const me = z.object({ id: z.string() });
+    await expect(
+      Promise.all([first.request('/me', me), second.request('/me', me)]),
+    ).resolves.toEqual([{ id: 'student' }, { id: 'student' }]);
+    expect(calls.slice(0, 3)).toEqual(['/api/v1/me', '/api/v1/me', '/api/v1/auth/refresh']);
+    expect(calls.filter((path) => path.endsWith('/auth/refresh'))).toHaveLength(1);
+  } finally {
+    localStorage.removeItem(key);
+    vi.unstubAllGlobals();
+  }
+});

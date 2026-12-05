@@ -445,6 +445,23 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     expect(meCookieRes.status).toBe(200);
     expect(meCookieRes.body.data.email).toBe('web.cookie.student@guap.test');
 
+    const expectedAccount = String(meCookieRes.body.data.id);
+    const previousAccount = 'a9000000-0000-4000-8000-000000000098';
+    const mismatchedAccess = await request(server)
+      .get('/api/v1/me')
+      .set('Cookie', cookieHeader)
+      .set('X-Expected-User-Id', previousAccount);
+    expect(mismatchedAccess.status).toBe(401);
+    expect(mismatchedAccess.body.error.code).toBe('SESSION_EXPIRED');
+    const mismatchedRefresh = await request(server)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader)
+      .set('X-Expected-User-Id', previousAccount)
+      .send({});
+    expect(mismatchedRefresh.status).toBe(401);
+    expect(mismatchedRefresh.body.error.code).toBe('SESSION_EXPIRED');
+    expect(mismatchedRefresh.headers['set-cookie']).toBeUndefined();
+
     // 3. Student submits College GPA enrollment request & reads status
     const enrollRes = await request(server)
       .post('/api/v1/admission/enrollment')
@@ -464,6 +481,13 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       .set('Cookie', cookieHeader);
     expect(statusRes.status).toBe(200);
     expect(statusRes.body.data.enrollmentStatus).toBe('PENDING');
+    const matchingRefresh = await request(server)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader)
+      .set('X-Expected-User-Id', expectedAccount)
+      .send({});
+    expect(matchingRefresh.status).toBe(200);
+    expect(matchingRefresh.body.data.user.id).toBe(expectedAccount);
 
     // 4. Operator TOTP login + extend-session
     const adminPasswordHash = await hashPassword('OperatorPass123!');

@@ -139,7 +139,7 @@ a {
   min-inline-size: 0;
   min-block-size: var(--cn-control-input-height);
   padding: var(--cn-space-8) var(--cn-space-12);
-  border: 1px solid var(--cn-border-strong);
+  border: 1px solid var(--cn-text-secondary);
   border-radius: var(--cn-radius-md);
   background: var(--cn-surface);
   color: var(--cn-text-primary);
@@ -218,7 +218,7 @@ a {
 .ui-filter-chips button,
 .ui-tabs button {
   min-block-size: var(--cn-control-min-size);
-  border-color: var(--cn-border-strong);
+  border-color: var(--cn-text-secondary);
   background: var(--cn-surface);
   color: var(--cn-text-secondary);
   font: var(--cn-type-label-font);

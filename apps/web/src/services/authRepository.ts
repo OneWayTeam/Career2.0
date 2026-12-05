@@ -23,6 +23,9 @@ export const organizationSubRole = z.enum([
   'ADMISSIONS_CAREER',
 ]);
 
+const organizationVerification = z.enum(['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED']);
+export type OrganizationVerification = z.infer<typeof organizationVerification>;
+
 const backendRole = z.enum(['STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN']);
 const tokensSchema = z.object({
   accessToken: z.string().min(1),
@@ -48,6 +51,7 @@ const profileSchema = z.object({
       subRoles: z.array(organizationSubRole),
       activeSubRole: organizationSubRole.nullable(),
       status: z.string(),
+      organization: z.object({ verificationStatus: organizationVerification }),
     }),
   ),
 });
@@ -55,7 +59,13 @@ const profileSchema = z.object({
 function mapProfile(profile: z.infer<typeof profileSchema>) {
   const membership =
     profile.role === 'ORG_MEMBER'
-      ? profile.orgMemberships.find((item) => item.status === 'ACTIVE' && item.subRoles.length > 0)
+      ? (profile.orgMemberships.find(
+          (item) =>
+            item.status === 'ACTIVE' &&
+            item.subRoles.length > 0 &&
+            item.organization.verificationStatus === 'APPROVED',
+        ) ??
+        profile.orgMemberships.find((item) => item.status === 'ACTIVE' && item.subRoles.length > 0))
       : undefined;
   const approvedSubRole = membership?.activeSubRole;
   const activeOrgSubRole =
@@ -79,6 +89,7 @@ function mapProfile(profile: z.infer<typeof profileSchema>) {
 
   return {
     user,
+    organizationVerification: membership?.organization.verificationStatus,
     selectedChildId: user.role === 'PARENT' ? (profile.parentProfile?.activeChildId ?? null) : null,
   };
 }
@@ -137,6 +148,10 @@ export const authRepository = {
     });
   },
   async logout() {
-    await apiClient.request('/auth/logout', z.unknown(), { method: 'POST', body: {} });
+    await apiClient.request('/auth/logout', z.unknown(), {
+      method: 'POST',
+      body: {},
+      cookieOnly: true,
+    });
   },
 };

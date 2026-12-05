@@ -1,5 +1,6 @@
 import { Menu } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { BrandLogo } from './brand';
 import { Button } from './controls';
 import { Drawer } from './Dialog';
@@ -18,6 +19,14 @@ interface AppLayoutProps {
   children: ReactNode;
 }
 
+function LayoutLink({ href, ...props }: ComponentPropsWithoutRef<'a'> & { href: string }) {
+  const hasRouter = useInRouterContext();
+  if (hasRouter && href.startsWith('/') && !/^[/\\]{2}/.test(href)) {
+    return <Link to={href} {...props} />;
+  }
+  return <a href={href} {...props} />;
+}
+
 export function AppLayout({ appName, navItems, actions, children }: AppLayoutProps) {
   const [navOpen, setNavOpen] = useState(false);
 
@@ -34,10 +43,10 @@ export function AppLayout({ appName, navItems, actions, children }: AppLayoutPro
   const navigation = (
     <nav aria-label="Основная навигация" className="ui-nav">
       {navItems.map(({ href, label, icon, current }) => (
-        <a key={href} href={href} aria-current={current} onClick={() => setNavOpen(false)}>
+        <LayoutLink key={href} href={href} aria-current={current} onClick={() => setNavOpen(false)}>
           {icon && <span aria-hidden="true">{icon}</span>}
           {label}
-        </a>
+        </LayoutLink>
       ))}
     </nav>
   );
@@ -59,10 +68,10 @@ export function AppLayout({ appName, navItems, actions, children }: AppLayoutPro
         >
           <Menu size={24} strokeWidth={1.75} aria-hidden="true" />
         </Button>
-        <a href="/" className="ui-app-brand">
+        <LayoutLink href="/" className="ui-app-brand">
           <BrandLogo alt="" />
           <span>{appName}</span>
-        </a>
+        </LayoutLink>
         {actions && <div className="ui-topbar-actions">{actions}</div>}
       </header>
       <aside className="ui-sidebar">{navigation}</aside>

@@ -10,6 +10,7 @@ interface RequestOptions {
   query?: Query;
   body?: unknown;
   public?: boolean;
+  cookieOnly?: boolean;
   signal?: AbortSignal;
   timeoutMs?: number;
   idempotencyKey?: string;
@@ -92,6 +93,7 @@ export function createApiClient(
   fetcher: typeof fetch = globalThis.fetch.bind(globalThis),
 ) {
   const base = baseUrl.replace(/\/+$/, '');
+  const refreshKey = `career-nav:refresh:${base}`;
   let accessToken: string | null = null;
   let principalId: string | null = null;
   let generation = 0;
@@ -116,6 +118,7 @@ export function createApiClient(
     options: PreparedRequest,
     correlationId: string,
     bearer: string | null,
+    expectedAccount?: string | null,
   ): Promise<unknown> {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(options.query ?? {})) {
@@ -130,6 +133,7 @@ export function createApiClient(
     const headers = new Headers({ Accept: 'application/json', 'X-Correlation-Id': correlationId });
     if (options.body !== undefined) headers.set('Content-Type', 'application/json');
     if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
+    if (expectedAccount) headers.set('X-Expected-User-Id', expectedAccount);
     if (options.idempotencyKey) headers.set('Idempotency-Key', options.idempotencyKey);
 
     try {
@@ -193,7 +197,9 @@ export function createApiClient(
     if (checkCookie) {
       try {
         // Another tab may already have rotated the shared HttpOnly cookie.
-        const me = z.object({ id: z.string() }).parse(await send('/me', {}, newRequestId(), null));
+        const me = z
+          .object({ id: z.string() })
+          .parse(await send('/me', {}, newRequestId(), null, principalId));
         if (generation !== expectedGeneration) throw sessionExpired();
         if (principalId && principalId !== me.id) {
           expireSession();
@@ -204,11 +210,12 @@ export function createApiClient(
         credentialVersion += 1;
         return;
       } catch (error) {
-        if (
-          !(error instanceof ApiError && error.statusCode === 401) ||
-          generation !== expectedGeneration
-        )
+        if (generation !== expectedGeneration || !(error instanceof ApiError)) throw error;
+        if (error.code === 'SESSION_EXPIRED') {
+          expireSession();
           throw error;
+        }
+        if (error.statusCode !== 401) throw error;
       }
     }
 
@@ -218,6 +225,7 @@ export function createApiClient(
         { method: 'POST', body: '{}' },
         newRequestId(),
         null,
+        principalId,
       );
       if (generation !== expectedGeneration) throw sessionExpired();
       const tokens = tokenSchema.safeParse(data);
@@ -229,6 +237,12 @@ export function createApiClient(
         });
       }
       acceptToken(tokens.data);
+      try {
+        // The marker contains no session data. Tabs use it to detect a completed rotation.
+        globalThis.localStorage.setItem(refreshKey, newRequestId());
+      } catch {
+        // Cookie probing remains available when storage is disabled.
+      }
     } catch (error) {
       if (
         generation === expectedGeneration &&
@@ -242,12 +256,25 @@ export function createApiClient(
     }
   }
 
-  function refresh(expectedGeneration: number) {
+  function readRefreshMarker() {
+    try {
+      return globalThis.localStorage.getItem(refreshKey);
+    } catch {
+      return undefined;
+    }
+  }
+
+  function refresh(expectedGeneration: number, markerAtRequest: string | null | undefined) {
     if (!refreshFlight) {
       const locks = globalThis.navigator?.locks;
       refreshFlight = (
         locks
-          ? locks.request(`career-nav:refresh:${base}`, () => renew(expectedGeneration, true))
+          ? locks.request(refreshKey, () =>
+              renew(
+                expectedGeneration,
+                markerAtRequest === undefined || readRefreshMarker() !== markerAtRequest,
+              ),
+            )
           : renew(expectedGeneration, false)
       ).finally(() => {
         refreshFlight = null;
@@ -274,16 +301,47 @@ export function createApiClient(
       const correlationId = newRequestId();
       const request: PreparedRequest = { ...options, body: JSON.stringify(options.body) };
       if (request.method && request.method !== 'GET') request.idempotencyKey ??= newRequestId();
+      const bearer = request.public || request.cookieOnly ? null : accessToken;
+      const expectedAccount = request.public ? null : principalId;
+      // A guest's cookie-only GET /me already established that the access cookie is absent or invalid.
+      const markerAtRequest =
+        !request.public &&
+        !bearer &&
+        path === '/me' &&
+        (!request.method || request.method === 'GET') &&
+        globalThis.navigator?.locks
+          ? readRefreshMarker()
+          : undefined;
       let data: unknown;
       try {
-        data = await send(path, request, correlationId, request.public ? null : accessToken);
+        data = await send(path, request, correlationId, bearer, expectedAccount);
       } catch (error) {
         if (request.public || !(error instanceof ApiError) || error.statusCode !== 401) throw error;
         if (generation !== currentGeneration) throw sessionExpired();
-        if (credentialVersion === versionUsed) await refresh(currentGeneration);
+        if (error.code === 'SESSION_EXPIRED') {
+          expireSession();
+          throw error;
+        }
+        if (credentialVersion === versionUsed) await refresh(currentGeneration, markerAtRequest);
         if (generation !== currentGeneration) throw sessionExpired();
         if (request.signal?.aborted) throw request.signal.reason;
-        data = await send(path, request, correlationId, accessToken);
+        try {
+          data = await send(
+            path,
+            request,
+            correlationId,
+            request.cookieOnly ? null : accessToken,
+            principalId,
+          );
+        } catch (retryError) {
+          if (
+            generation === currentGeneration &&
+            retryError instanceof ApiError &&
+            retryError.code === 'SESSION_EXPIRED'
+          )
+            expireSession();
+          throw retryError;
+        }
       }
       if (!request.public && generation !== currentGeneration) throw sessionExpired();
       const parsed = schema.safeParse(data);

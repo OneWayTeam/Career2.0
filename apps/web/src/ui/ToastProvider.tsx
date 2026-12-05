@@ -97,7 +97,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     function placeViewport() {
       // A native modal makes everything outside it inert and sits above all z-index layers.
-      const dialog = [...document.querySelectorAll('dialog:modal')].at(-1);
+      const focusedDialog = document.activeElement?.closest('dialog:modal');
+      const dialog = focusedDialog ?? [...document.querySelectorAll('dialog:modal')].at(-1);
       const target = dialog ?? document.body;
       if (viewport.parentElement !== target) target.append(viewport);
     }

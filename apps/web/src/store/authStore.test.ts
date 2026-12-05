@@ -95,3 +95,28 @@ test('отказ refresh сбрасывает токен, сессию, акти
   await apiClient.request('/me', z.unknown());
   expect(new Headers(backendFetch.mock.lastCall?.[1]?.headers).has('Authorization')).toBe(false);
 });
+
+test('выход при истёкшей серверной сессии завершается локально', async () => {
+  backendFetch.mockImplementation(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path === '/api/v1/auth/login') {
+      return data({ user: account, accessToken: 'parent-token', expiresIn: 60 });
+    }
+    if (
+      path === '/api/v1/me' &&
+      !backendFetch.mock.calls.some(([previous]) => String(previous).endsWith('/auth/logout'))
+    ) {
+      return data({
+        ...account,
+        status: 'ACTIVE',
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+        orgMemberships: [],
+      });
+    }
+    return Response.json({ error: { message: 'Session expired' } }, { status: 401 });
+  });
+  await useAuthStore.getState().login({ email: account.email, password: 'unit-test' });
+  await expect(useAuthStore.getState().logout()).resolves.toBeUndefined();
+  expect(useAuthStore.getState()).toMatchObject({ status: 'guest', session: null, isBusy: false });
+});

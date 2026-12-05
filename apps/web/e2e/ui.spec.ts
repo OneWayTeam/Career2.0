@@ -142,3 +142,16 @@ test('на узком экране стек центрирован и уважа
   expect(bounds.x + bounds.width / 2).toBe(195);
   await expect(stack.getByRole('listitem').first()).toHaveCSS('animation-name', 'none');
 });
+
+test('уведомление остаётся доступным в верхнем из двух диалогов', async ({ page }) => {
+  await page.goto(fixture);
+  await page.getByRole('button', { name: 'Открыть боковую панель' }).click();
+  await page.getByRole('button', { name: 'Открыть окно поверх панели' }).click();
+  const top = page.getByRole('dialog', { name: 'Поступление' });
+  await top.getByRole('button', { name: 'Проверить уведомления' }).click();
+  const close = top.getByRole('button', {
+    name: 'Закрыть уведомление: Не удалось сохранить заявку',
+  });
+  await close.click();
+  await expect(close).toHaveCount(0);
+});

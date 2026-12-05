@@ -109,7 +109,7 @@ function WorkspaceLayout({ children, role }: { children: ReactNode; role: Worksp
 
 function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNode }) {
   const { pathname, search, hash } = useLocation();
-  const { status, user, activeOrgSubRole, restore } = useAuthStore();
+  const { status, user, activeOrgSubRole, restore, session } = useAuthStore();
 
   if (status === 'idle' || status === 'loading') return <SessionLoading />;
   if (status === 'unavailable') {
@@ -128,6 +128,24 @@ function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNod
   }
   const home = homeFor(user.role);
   if (user.role !== role) return <Navigate to={home} replace />;
+  const verification = session?.organizationVerification;
+  if (role === 'ORGANIZATION' && activeOrgSubRole && verification !== 'APPROVED') {
+    return (
+      <WorkspaceLayout role={role}>
+        <Card>
+          <EmptyState
+            title={verification === 'PENDING' ? 'Организация на проверке' : 'Доступ ограничен'}
+            description={
+              verification === 'PENDING'
+                ? 'Кабинет откроется после одобрения заявки оператором'
+                : 'Кабинет доступен сотрудникам одобренных организаций'
+            }
+          />
+        </Card>
+      </WorkspaceLayout>
+    );
+  }
+
   if (!canAccessRoute(role, activeOrgSubRole, pathname)) {
     if (pathname === home || pathname === `${home}/`) {
       return (

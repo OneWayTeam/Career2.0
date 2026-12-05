@@ -164,7 +164,13 @@ export class AuthController {
   ) {
     const refreshToken =
       dto.refreshToken ?? getCookieValue(req.headers?.cookie, REFRESH_COOKIE_NAME) ?? undefined;
-    const tokens = await this.authService.refresh({ refreshToken }, extractContext(req));
+    const tokens = await this.authService.refresh(
+      { refreshToken },
+      {
+        ...extractContext(req),
+        expectedUserId: req.headers['x-expected-user-id'],
+      },
+    );
     setAuthCookies(res, tokens);
     return tokens;
   }

@@ -11,7 +11,8 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
     const headers = {
       'Access-Control-Allow-Origin': request.headers().origin ?? 'http://localhost:3001',
       'Access-Control-Allow-Credentials': 'true',
-      'Access-Control-Allow-Headers': 'authorization,content-type,x-correlation-id,idempotency-key',
+      'Access-Control-Allow-Headers':
+        'authorization,content-type,x-correlation-id,idempotency-key,x-expected-user-id',
       'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
     };
     if (request.method() === 'OPTIONS') {
@@ -51,6 +52,7 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
                 status: 'ACTIVE',
                 activeSubRole: initialSubRole,
                 subRoles: [initialSubRole],
+                organization: { verificationStatus: 'APPROVED' },
               },
             ]
           : [],
@@ -122,4 +124,24 @@ test('оператор использует отдельный маршрут в
   await expect(page).toHaveURL(/\/admin$/);
   expect(endpoints).toContain('/auth/operator/login');
   expect(endpoints).not.toContain('/auth/login');
+});
+
+test('переходы по ссылке кабинета и логотипу сохраняют состояние SPA', async ({ page }) => {
+  const endpoints = await mockApi(page, 'STUDENT');
+  const documents: string[] = [];
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) documents.push(new URL(request.url()).pathname);
+  });
+  await page.goto('/student');
+  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Личный кабинет' }).click();
+  await page.getByRole('link', { name: 'Карьерный навигатор ГУАП' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole('link', { name: 'Войти в кабинет' }).click();
+  await expect(page).toHaveURL(/\/student$/);
+  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+
+  expect(documents).toEqual(['/student']);
+  expect(endpoints.filter((path) => path === '/me')).toHaveLength(1);
 });

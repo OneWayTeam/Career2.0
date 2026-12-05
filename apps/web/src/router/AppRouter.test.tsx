@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { OrganizationVerification } from '@/services/authRepository';
 import { queryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
@@ -27,7 +28,11 @@ const workspaces = [
 
 type Role = Exclude<UserRole, 'GUEST'>;
 
-function authenticate(role: Role, activeOrgSubRole?: OrgSubRole) {
+function authenticate(
+  role: Role,
+  activeOrgSubRole?: OrgSubRole,
+  organizationVerification: OrganizationVerification = 'APPROVED',
+) {
   const user: User = {
     id: 'test-user',
     role,
@@ -44,7 +49,7 @@ function authenticate(role: Role, activeOrgSubRole?: OrgSubRole) {
   useAuthStore.setState({
     user,
     activeOrgSubRole,
-    session: { user, source: 'mock' },
+    session: { user, source: 'mock', organizationVerification },
     status: 'authenticated',
   });
 }
@@ -166,3 +171,10 @@ test.each(workspaces)(
     expect(screen.getByRole('heading', { name: /^Вход$/ })).toBeVisible();
   },
 );
+
+test('организация на проверке не открывает защищённый раздел', () => {
+  authenticate('ORGANIZATION', 'ORG_ADMIN', 'PENDING');
+  open('/org/team');
+  expect(screen.getByRole('heading', { name: 'Организация на проверке' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Сотрудники' })).not.toBeInTheDocument();
+});

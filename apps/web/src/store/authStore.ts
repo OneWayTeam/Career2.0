@@ -4,7 +4,11 @@ import type { LoginInput, OperatorLoginInput } from '@career-nav/shared-validati
 import { create } from 'zustand';
 import { env } from '@/config/env';
 import { apiClient } from '@/services/apiClient';
-import { authRepository, type RegisterPayload } from '@/services/authRepository';
+import {
+  authRepository,
+  type OrganizationVerification,
+  type RegisterPayload,
+} from '@/services/authRepository';
 import { queryClient } from '@/services/queryClient';
 import { useAppStore } from './appStore';
 
@@ -15,6 +19,7 @@ type Profile = Awaited<ReturnType<typeof authRepository.restore>>;
 interface WebSession {
   user: User;
   source: 'api' | 'mock';
+  organizationVerification?: OrganizationVerification;
 }
 
 interface AuthState {
@@ -56,7 +61,7 @@ function setSession(profile: Profile, source: WebSession['source']) {
   const { user, selectedChildId } = profile;
   useAppStore.getState().setSelectedChild(selectedChildId);
   useAuthStore.setState({
-    session: { user, source },
+    session: { user, source, organizationVerification: profile.organizationVerification },
     user,
     activeOrgSubRole: user.activeOrgSubRole,
     status: 'authenticated',
@@ -128,6 +133,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       if (session.source === 'api') await authRepository.logout();
       clearSession();
+    } catch (error) {
+      if (!(error instanceof ApiError && error.statusCode === 401)) throw error;
+      if (get().session === session) clearSession();
     } finally {
       set({ isBusy: false });
     }
@@ -140,6 +148,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     setSession(
       {
         selectedChildId: null,
+        organizationVerification: activeOrgSubRole ? 'APPROVED' : undefined,
         user: {
           id: `demo-${activeOrgSubRole ?? role}`,
           email: 'demo@guap.example',
