@@ -125,7 +125,7 @@ function WorkspaceLayout({ children, role }: { children: ReactNode; role: Worksp
           <Link
             to={notificationsPath}
             className="session-bell-link"
-            aria-label={unread > 0 ? `Уведомления (${unread})` : 'Уведомления'}
+            aria-label={unread > 0 ? `Центр уведомлений (${unread})` : 'Центр уведомлений'}
           >
             <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
             {unread > 0 && <span className="session-bell-badge">{unread}</span>}

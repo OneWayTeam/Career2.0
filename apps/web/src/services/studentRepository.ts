@@ -3,11 +3,7 @@ import { apiClient } from './apiClient';
 import { useAuthStore } from '@/store/authStore';
 
 export type BackendEducationStage =
-  | 'SCHOOL_9'
-  | 'SCHOOL_10_11'
-  | 'COLLEGE'
-  | 'UNIVERSITY'
-  | 'GRADUATE';
+  'SCHOOL_9' | 'SCHOOL_10_11' | 'COLLEGE' | 'UNIVERSITY' | 'GRADUATE';
 
 export interface StudentOnboardingPayload {
   birthDate?: string | null;

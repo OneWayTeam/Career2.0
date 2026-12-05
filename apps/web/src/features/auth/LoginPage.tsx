@@ -6,12 +6,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { DemoRolePicker } from '@/router/AuthPages';
 import { isDemoMode, useAuthStore } from '@/store/authStore';
 import { BrandLogo, Button, Card, FilterChips, Input, PasswordInput, useToast } from '@/ui';
-import {
-  DEMO_PASSWORD,
-  DEMO_ROLE_CARDS,
-  DEMO_TOTP_CODE,
-  formatAuthError,
-} from './demoAccounts';
+import { DEMO_PASSWORD, DEMO_ROLE_CARDS, DEMO_TOTP_CODE, formatAuthError } from './demoAccounts';
 import { ApiError } from '@career-nav/api-contracts';
 import './auth.css';
 
@@ -88,10 +83,15 @@ export function LoginPage({ operator = false }: { operator?: boolean }) {
             clearErrors();
             const parsed = schema.safeParse(values);
             if (!parsed.success) {
-              for (const [index, issue] of parsed.error.issues.entries()) {
+              const seen = new Set<string>();
+              for (const issue of parsed.error.issues) {
                 const field = issue.path[0];
-                if (field === 'email' || field === 'password' || field === 'totpCode') {
-                  setError(field, { message: issue.message }, { shouldFocus: index === 0 });
+                if (
+                  (field === 'email' || field === 'password' || field === 'totpCode') &&
+                  !seen.has(field)
+                ) {
+                  setError(field, { message: issue.message }, { shouldFocus: seen.size === 0 });
+                  seen.add(field);
                 }
               }
               return;

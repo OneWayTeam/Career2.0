@@ -114,14 +114,7 @@ export function Avatar({
   size?: 'sm' | 'md' | 'lg';
 }) {
   if (src) {
-    return (
-      <img
-        src={src}
-        alt={name}
-        className="ui-avatar"
-        data-size={size}
-      />
-    );
+    return <img src={src} alt={name} className="ui-avatar" data-size={size} />;
   }
 
   return (

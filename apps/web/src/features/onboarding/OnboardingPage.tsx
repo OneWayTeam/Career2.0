@@ -8,16 +8,7 @@ import {
   studentRepository,
 } from '@/services/studentRepository';
 import { useAuthStore } from '@/store/authStore';
-import {
-  Badge,
-  BrandLogo,
-  Button,
-  Card,
-  FilterChips,
-  Input,
-  ProgressBar,
-  useToast,
-} from '@/ui';
+import { Badge, BrandLogo, Button, Card, FilterChips, Input, ProgressBar, useToast } from '@/ui';
 import {
   INTEREST_OPTIONS,
   ONBOARDING_GRADE_OPTIONS,
@@ -105,9 +96,7 @@ export function OnboardingPage() {
   }
 
   async function handleSubmit(skipToEnd = false) {
-    const targetValues = skipToEnd
-      ? values
-      : values;
+    const targetValues = skipToEnd ? values : values;
     const validation = validateFullOnboarding(targetValues);
     if (!validation.valid || !validation.payload) {
       setErrors(validation.fieldErrors);

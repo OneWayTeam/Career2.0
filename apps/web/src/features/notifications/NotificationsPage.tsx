@@ -9,15 +9,7 @@ import {
 import { queryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
-import {
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  FilterChips,
-  Skeleton,
-  useToast,
-} from '@/ui';
+import { Button, Card, EmptyState, ErrorState, FilterChips, Skeleton, useToast } from '@/ui';
 import './notifications.css';
 
 type FilterKind = 'all' | 'unread';
@@ -90,8 +82,7 @@ export function NotificationsPage() {
   }, [load]);
 
   const unreadCount = items.filter((item) => item.status !== 'READ').length;
-  const visibleItems =
-    filter === 'unread' ? items.filter((item) => item.status !== 'READ') : items;
+  const visibleItems = filter === 'unread' ? items.filter((item) => item.status !== 'READ') : items;
 
   async function handleMarkAsRead(item: WebNotificationItem) {
     if (item.status === 'READ' || busy) return;

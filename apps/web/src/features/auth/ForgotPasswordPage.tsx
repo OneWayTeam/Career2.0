@@ -101,9 +101,7 @@ export function ForgotPasswordPage() {
                 Отправить письмо повторно
               </Button>
 
-              <Button
-                onClick={() => navigate('/login', { state: { prefillEmail: sentToEmail } })}
-              >
+              <Button onClick={() => navigate('/login', { state: { prefillEmail: sentToEmail } })}>
                 Вернуться ко входу
               </Button>
             </div>

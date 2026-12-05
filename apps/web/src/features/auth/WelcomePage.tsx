@@ -7,12 +7,7 @@ import { homeFor } from '@/router/roles';
 import { ThemeSelect } from '@/router/ThemeSelect';
 import { isDemoMode, useAuthStore } from '@/store/authStore';
 import { AppLayout, Card, FilterChips, HeroBanner, useToast } from '@/ui';
-import {
-  DEMO_ROLE_CARDS,
-  type DemoRoleCard,
-  ORG_SUB_ROLES,
-  formatAuthError,
-} from './demoAccounts';
+import { DEMO_ROLE_CARDS, type DemoRoleCard, ORG_SUB_ROLES, formatAuthError } from './demoAccounts';
 import './auth.css';
 
 const SECTIONS = [

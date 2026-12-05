@@ -130,9 +130,7 @@ export function SettingsPage() {
               {user && user.role !== 'GUEST' && (
                 <div className="settings-badges">
                   <Badge tone="brand">{roleNames[user.role]}</Badge>
-                  {activeOrgSubRole && (
-                    <Badge tone="info">{subRoleNames[activeOrgSubRole]}</Badge>
-                  )}
+                  {activeOrgSubRole && <Badge tone="info">{subRoleNames[activeOrgSubRole]}</Badge>}
                 </div>
               )}
             </div>
@@ -150,9 +148,7 @@ export function SettingsPage() {
         <h2 id="settings-theme-heading" className="settings-section-title">
           Тема оформления
         </h2>
-        <p className="settings-section-hint">
-          Выбор сохраняется в браузере и применяется сразу
-        </p>
+        <p className="settings-section-hint">Выбор сохраняется в браузере и применяется сразу</p>
 
         <SegmentedTabs
           label="Выбор темы оформления"
@@ -306,9 +302,7 @@ export function SettingsPage() {
           </>
         }
       >
-        <p>
-          Сессия на этом устройстве будет завершена. Вы сможете снова войти в любой момент.
-        </p>
+        <p>Сессия на этом устройстве будет завершена. Вы сможете снова войти в любой момент.</p>
       </Modal>
     </div>
   );

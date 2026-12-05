@@ -199,16 +199,21 @@ export function RegisterPage() {
                 });
               } else {
                 const validationError = student?.error ?? parent?.error ?? organization?.error;
-                for (const [index, issue] of (validationError?.issues ?? []).entries()) {
+                const seen = new Set<string>();
+                for (const issue of validationError?.issues ?? []) {
                   const field = issue.path[0];
                   if (typeof field === 'string' && field in values) {
-                    setError(
-                      field as keyof RegistrationFields,
-                      { message: issue.message },
-                      { shouldFocus: index === 0 },
-                    );
-                  } else {
+                    if (!seen.has(field)) {
+                      setError(
+                        field as keyof RegistrationFields,
+                        { message: issue.message },
+                        { shouldFocus: seen.size === 0 },
+                      );
+                      seen.add(field);
+                    }
+                  } else if (!seen.has('root')) {
                     setError('root', { message: issue.message });
+                    seen.add('root');
                   }
                 }
               }

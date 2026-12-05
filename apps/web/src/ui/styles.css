@@ -231,7 +231,9 @@ a {
   border-radius: var(--cn-radius-full);
   background: var(--cn-surface-subtle);
   cursor: pointer;
-  transition: background-color var(--cn-duration-press) ease, border-color var(--cn-duration-press) ease;
+  transition:
+    background-color var(--cn-duration-press) ease,
+    border-color var(--cn-duration-press) ease;
 }
 
 .ui-switch[aria-checked='true'] {

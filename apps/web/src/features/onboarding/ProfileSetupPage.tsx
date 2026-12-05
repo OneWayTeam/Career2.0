@@ -8,16 +8,7 @@ import {
   studentRepository,
 } from '@/services/studentRepository';
 import { useAuthStore } from '@/store/authStore';
-import {
-  BrandLogo,
-  Button,
-  Card,
-  ErrorState,
-  FilterChips,
-  Input,
-  Skeleton,
-  useToast,
-} from '@/ui';
+import { BrandLogo, Button, Card, ErrorState, FilterChips, Input, Skeleton, useToast } from '@/ui';
 import {
   INTEREST_OPTIONS,
   PROFILE_SETUP_GRADE_OPTIONS,
