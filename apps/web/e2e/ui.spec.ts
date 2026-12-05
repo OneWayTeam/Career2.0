@@ -3,7 +3,7 @@ import { darkColors, lightColors } from '../../../packages/design-tokens/src';
 
 const fixture = '/e2e/fixtures/ui.html';
 
-test('лендинг отображается без стандартного хедера, сохраняет брендовый логотип и адаптив', async ({
+test('лендинг переходит от плавающей кнопки входа к хедеру сайта, сохраняет логотип и адаптив', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -17,11 +17,11 @@ test('лендинг отображается без стандартного х
   await page.unroute('**/src/main.tsx');
   await page.reload();
 
-  await expect(page.locator('header')).toHaveCount(0);
+  await expect(page.locator('.story-atmosphere-grid')).toHaveCount(0);
   await expect(page.locator('.story-floating-auth')).toBeVisible();
+  await expect(page.locator('.story-site-header')).toHaveAttribute('data-header-visible', 'false');
 
   for (const photo of await page.locator('.story-root img').all()) {
-    await photo.scrollIntoViewIfNeeded();
     await expect
       .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
@@ -32,6 +32,10 @@ test('лендинг отображается без стандартного х
     await expect(logo).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(logo).toHaveCSS('border-top-width', '0px');
   }
+
+  await page.locator('#product-cta').scrollIntoViewIfNeeded();
+  await expect(page.locator('.story-site-header')).toHaveAttribute('data-header-visible', 'true');
+  await expect(page.locator('.story-site-footer')).toBeVisible();
 
   const mobileOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,

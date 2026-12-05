@@ -250,7 +250,10 @@ export function LandingPage() {
             </div>
 
             <div className="story-opening-asymmetry">
-              <h1 className="story-hero-display" aria-label="Твой путь в технологии начинается здесь">
+              <h1
+                className="story-hero-display"
+                aria-label="Твой путь в технологии начинается здесь"
+              >
                 <span className="story-line-mask">
                   <span className="story-line-inner">Твой путь</span>
                 </span>
@@ -311,9 +314,7 @@ export function LandingPage() {
           </div>
 
           <div className="story-stage-inner story-problem-pivot" data-scene-enter="up">
-            <p>
-              Выбор специальности не должен быть догадкой в последний месяц лета.
-            </p>
+            <p>Выбор специальности не должен быть догадкой в последний месяц лета.</p>
           </div>
         </section>
 
@@ -325,7 +326,12 @@ export function LandingPage() {
               <svg className="story-cap-compass" viewBox="0 0 320 320">
                 <circle cx="160" cy="160" r="132" className="story-compass-ring" />
                 <circle cx="160" cy="160" r="92" className="story-compass-ring story-compass-mid" />
-                <circle cx="160" cy="160" r="52" className="story-compass-ring story-compass-core" />
+                <circle
+                  cx="160"
+                  cy="160"
+                  r="52"
+                  className="story-compass-ring story-compass-core"
+                />
                 <path d="M 160 28 A 132 132 0 0 1 286 196" className="story-compass-arc" />
               </svg>
             </div>
@@ -380,8 +386,8 @@ export function LandingPage() {
             <div className="story-cap-copy" data-scene-enter="right">
               <h2>Познакомиться со специальностями и оценить свои шансы</h2>
               <p>
-                Открытый справочник СПО Колледжа ГУАП и расчёт конкурса по среднему баллу
-                аттестата (3.00–5.00) на бюджет и договорную форму.
+                Открытый справочник СПО Колледжа ГУАП и расчёт конкурса по среднему баллу аттестата
+                (3.00–5.00) на бюджет и договорную форму.
               </p>
 
               <div className="story-programs-ledger" aria-label="Направления Колледжа ГУАП">
@@ -410,7 +416,10 @@ export function LandingPage() {
                   className="story-gpa-slider"
                 />
                 <div className="story-gpa-bar" aria-hidden="true">
-                  <div className="story-gpa-bar-fill" style={{ inlineSize: `${gpaFillPercent}%` }} />
+                  <div
+                    className="story-gpa-bar-fill"
+                    style={{ inlineSize: `${gpaFillPercent}%` }}
+                  />
                 </div>
                 <div className="story-gpa-verdict">
                   <strong>{chanceVerdict.label}</strong>
@@ -540,13 +549,11 @@ export function LandingPage() {
 
               <h2 className="story-finale-title">Карьерный навигатор ГУАП</h2>
 
-              <p className="story-finale-slogan">
-                Твоё будущее начинается с правильного выбора
-              </p>
+              <p className="story-finale-slogan">Твоё будущее начинается с правильного выбора</p>
 
               <p className="story-finale-sub">
-                Единая образовательная среда для школьников 8–11 классов, родителей и
-                преподавателей Колледжа СПО ГУАП.
+                Единая образовательная среда для школьников 8–11 классов, родителей и преподавателей
+                Колледжа СПО ГУАП.
               </p>
 
               <div className="story-finale-actions">

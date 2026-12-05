@@ -99,7 +99,6 @@ export function useStoryChoreography({
 
     if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
       checkpointCbRef.current(0);
-      productZoneCbRef.current?.(true);
       return;
     }
 
@@ -135,8 +134,19 @@ export function useStoryChoreography({
 
     if (reduced) {
       checkpointCbRef.current(STORY_CHECKPOINTS.length - 1);
-      productZoneCbRef.current?.(true);
-      return;
+      const productZone = root.querySelector<HTMLElement>('.story-product-zone');
+      const zoneTrigger = productZone
+        ? ScrollTrigger.create({
+            trigger: productZone,
+            start: 'top 65%',
+            end: 'bottom bottom',
+            onEnter: () => productZoneCbRef.current?.(true),
+            onLeaveBack: () => productZoneCbRef.current?.(false),
+          })
+        : null;
+      return () => {
+        zoneTrigger?.kill();
+      };
     }
 
     const ctx = gsap.context(() => {
