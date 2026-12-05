@@ -1,0 +1,131 @@
+.notifications-shell {
+  display: grid;
+  gap: var(--cn-space-16);
+  max-inline-size: 48rem;
+  margin-inline: auto;
+}
+
+.notifications-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+}
+
+.notifications-header h1 {
+  margin: 0;
+  font: var(--cn-type-section-font);
+}
+
+.notifications-header p {
+  margin: var(--cn-space-4) 0 0;
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-body-small-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.notifications-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+}
+
+.notifications-list-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.notifications-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notifications-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--cn-space-12);
+  inline-size: 100%;
+  min-block-size: var(--cn-control-button-height);
+  padding: var(--cn-space-16);
+  border: 0;
+  border-block-end: 1px solid var(--cn-border);
+  background: transparent;
+  color: var(--cn-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.notifications-list li:last-child .notifications-row {
+  border-block-end: 0;
+}
+
+.notifications-row[data-unread='true'] {
+  background: var(--cn-primary-subtle);
+}
+
+.notifications-row:hover {
+  background: var(--cn-secondary-hover);
+}
+
+.notifications-row:disabled {
+  cursor: default;
+}
+
+.notifications-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--cn-space-32);
+  block-size: var(--cn-space-32);
+  border-radius: var(--cn-radius-sm);
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-secondary);
+}
+
+.notifications-row[data-unread='true'] .notifications-icon {
+  background: var(--cn-surface);
+  color: var(--cn-text-link);
+}
+
+.notifications-content {
+  display: grid;
+  gap: var(--cn-space-4);
+  min-inline-size: 0;
+}
+
+.notifications-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-8);
+}
+
+.notifications-title-row strong {
+  font: var(--cn-type-label-font);
+}
+
+.notifications-dot {
+  flex-shrink: 0;
+  inline-size: var(--cn-space-8);
+  block-size: var(--cn-space-8);
+  border-radius: var(--cn-radius-full);
+  background: var(--cn-accent);
+}
+
+.notifications-body {
+  margin: 0;
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-body-small-font);
+}
+
+.notifications-meta {
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+  font-variant-numeric: tabular-nums;
+}

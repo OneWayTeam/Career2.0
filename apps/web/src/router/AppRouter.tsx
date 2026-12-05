@@ -1,4 +1,5 @@
 import { canAccessRoute, getVisibleWebNav } from '@career-nav/domain';
+import { Bell, House, Settings } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { App } from '@/App';
@@ -6,8 +7,10 @@ import { env } from '@/config/env';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
+import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage';
 import { ProfileSetupPage } from '@/features/onboarding/ProfileSetupPage';
+import { SettingsPage } from '@/features/settings/SettingsPage';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
 import { SessionEffects } from '@/store/SessionEffects';
@@ -85,26 +88,67 @@ function AccessRestricted({ home }: { home: string }) {
 function WorkspaceLayout({ children, role }: { children: ReactNode; role: WorkspaceRole }) {
   const { logout, isBusy } = useAuthStore();
   const { showToast } = useToast();
+  const unread = useAppStore((state) => state.unreadNotificationsCount);
+  const { pathname } = useLocation();
+
+  const normalizedPath = pathname.replace(/\/$/, '') || '/';
+  const home = homeFor(role);
+  const notificationsPath = `${home}/notifications`;
+  const settingsPath = role === 'ORGANIZATION' ? '/org/profile' : `${home}/settings`;
 
   return (
     <AppLayout
       appName={env.appName}
-      navItems={[{ href: homeFor(role), label: 'Личный кабинет' }]}
-      actions={<ThemeSelect />}
+      navItems={[
+        {
+          href: home,
+          label: 'Личный кабинет',
+          icon: <House size={20} strokeWidth={1.75} />,
+          current: normalizedPath === home ? 'page' : undefined,
+        },
+        {
+          href: notificationsPath,
+          label: 'Уведомления',
+          icon: <Bell size={20} strokeWidth={1.75} />,
+          badge: unread > 0 ? unread : undefined,
+          current: normalizedPath === notificationsPath ? 'page' : undefined,
+        },
+        {
+          href: settingsPath,
+          label: 'Настройки аккаунта',
+          icon: <Settings size={20} strokeWidth={1.75} />,
+          current: normalizedPath === settingsPath ? 'page' : undefined,
+        },
+      ]}
+      actions={
+        <>
+          <Link
+            to={notificationsPath}
+            className="session-bell-link"
+            aria-label={unread > 0 ? `Уведомления (${unread})` : 'Уведомления'}
+          >
+            <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
+            {unread > 0 && <span className="session-bell-badge">{unread}</span>}
+          </Link>
+          <ThemeSelect />
+        </>
+      }
     >
-      <div className="session-panel">
+      <div className={normalizedPath === home ? 'session-panel' : 'session-workspace'}>
         {children}
-        <Button
-          variant="secondary"
-          disabled={isBusy}
-          onClick={() => {
-            void logout().catch(() =>
-              showToast({ tone: 'error', message: 'Не удалось выйти. Попробуйте ещё раз' }),
-            );
-          }}
-        >
-          Выйти
-        </Button>
+        {normalizedPath !== settingsPath && (
+          <Button
+            variant="secondary"
+            disabled={isBusy}
+            onClick={() => {
+              void logout().catch(() =>
+                showToast({ tone: 'error', message: 'Не удалось выйти. Попробуйте ещё раз' }),
+              );
+            }}
+          >
+            Выйти
+          </Button>
+        )}
       </div>
     </AppLayout>
   );
@@ -180,6 +224,14 @@ function Workspace({ role }: { role: WorkspaceRole }) {
   if (!user) return null;
 
   const normalizedPath = pathname.replace(/\/$/, '');
+  const home = homeFor(role);
+  if (normalizedPath === `${home}/notifications`) {
+    return <NotificationsPage />;
+  }
+  const settingsPath = role === 'ORGANIZATION' ? '/org/profile' : `${home}/settings`;
+  if (normalizedPath === settingsPath) {
+    return <SettingsPage />;
+  }
   if (role === 'STUDENT' && normalizedPath === '/student/onboarding') {
     return <OnboardingPage />;
   }

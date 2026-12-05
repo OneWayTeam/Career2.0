@@ -5,8 +5,51 @@
   margin-inline: auto;
 }
 
-.session-panel > .ui-button {
+.session-panel > .ui-button,
+.session-workspace > .ui-button {
   justify-self: start;
+}
+
+.session-workspace {
+  display: grid;
+  gap: var(--cn-space-16);
+  max-inline-size: 56rem;
+  margin-inline: auto;
+}
+
+.session-bell-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--cn-control-min-size);
+  block-size: var(--cn-control-min-size);
+  border: 1px solid var(--cn-border);
+  border-radius: var(--cn-radius-md);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  text-decoration: none;
+}
+
+.session-bell-link:hover {
+  background: var(--cn-secondary-hover);
+}
+
+.session-bell-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.25rem;
+  block-size: 1.25rem;
+  padding-inline: var(--cn-space-4);
+  border-radius: var(--cn-radius-full);
+  background: var(--cn-accent);
+  color: var(--cn-text-inverse);
+  font: var(--cn-type-caption-font);
+  font-variant-numeric: tabular-nums;
 }
 
 .session-panel h1 {
