@@ -133,6 +133,7 @@ export function useStoryChoreography({
     }
 
     const ctx = gsap.context(() => {
+      // 1. Continuous tonal background transformation across all 6 stages
       const atmosphere = root.querySelector<HTMLElement>('.story-atmosphere');
       if (atmosphere) {
         gsap
@@ -145,53 +146,78 @@ export function useStoryChoreography({
             },
           })
           .to(atmosphere, {
-            '--story-bg': '#0b1933',
-            '--story-glow-x': '72%',
+            '--story-bg': '#0c1c38',
+            '--story-glow-x': '76%',
             '--story-glow-y': '28%',
             '--story-glow-opacity': 0.52,
+            duration: 0.25,
+          })
+          .to(atmosphere, {
+            '--story-bg': '#102448',
+            '--story-glow-x': '22%',
+            '--story-glow-y': '50%',
+            '--story-glow-opacity': 0.58,
             duration: 0.3,
           })
           .to(atmosphere, {
-            '--story-bg': '#0e2246',
-            '--story-glow-x': '24%',
-            '--story-glow-y': '54%',
-            '--story-glow-opacity': 0.6,
-            duration: 0.35,
+            '--story-bg': '#0a1934',
+            '--story-glow-x': '62%',
+            '--story-glow-y': '68%',
+            '--story-glow-opacity': 0.48,
+            duration: 0.25,
           })
           .to(atmosphere, {
-            '--story-bg': '#07142b',
+            '--story-bg': '#071226',
             '--story-glow-x': '50%',
-            '--story-glow-y': '74%',
-            '--story-glow-opacity': 0.48,
-            duration: 0.35,
+            '--story-glow-y': '44%',
+            '--story-glow-opacity': 0.36,
+            duration: 0.2,
           });
       }
 
+      // 2. Stage 1 Asymmetric Hero entrance & split scroll-out
       const opening = root.querySelector<HTMLElement>('.story-opening');
       const openingBg = root.querySelector<HTMLElement>('.story-opening-photo');
-      const openingCopy = root.querySelector<HTMLElement>('.story-opening-copy');
-      const openingItems = root.querySelectorAll<HTMLElement>('.story-opening-rise');
+      const heroLines = root.querySelectorAll<HTMLElement>('.story-line-inner');
+      const openingFade = root.querySelectorAll<HTMLElement>('.story-opening-fade');
+      const heroDisplay = root.querySelector<HTMLElement>('.story-hero-display');
+      const heroWeight = root.querySelector<HTMLElement>('.story-hero-counterweight');
+      const heroOrbit = root.querySelector<HTMLElement>('.story-hero-orbit');
 
       if (openingBg) {
         gsap.fromTo(
           openingBg,
-          { scale: 1.07, force3D: true },
-          { scale: 1, duration: 1.25, ease: 'power3.out', force3D: true, overwrite: 'auto' },
+          { scale: 1.09, force3D: true },
+          { scale: 1, duration: 1.35, ease: 'power3.out', force3D: true, overwrite: 'auto' },
         );
       }
 
-      if (openingItems.length > 0) {
+      if (heroLines.length > 0) {
         gsap.fromTo(
-          openingItems,
-          { y: 18, opacity: 0.9, force3D: true },
+          heroLines,
+          { yPercent: 110, force3D: true },
+          {
+            yPercent: 0,
+            duration: 0.9,
+            stagger: 0.11,
+            ease: 'power3.out',
+            force3D: true,
+          },
+        );
+      }
+
+      if (openingFade.length > 0) {
+        gsap.fromTo(
+          openingFade,
+          { y: 18, opacity: 0.15, force3D: true },
           {
             y: 0,
             opacity: 1,
-            stagger: 0.09,
-            duration: 0.75,
-            ease: 'power3.out',
+            stagger: 0.14,
+            delay: 0.2,
+            duration: 0.8,
+            ease: 'power2.out',
             force3D: true,
-            clearProps: 'transform',
           },
         );
       }
@@ -199,33 +225,161 @@ export function useStoryChoreography({
       if (opening && openingBg) {
         gsap.to(openingBg, {
           yPercent: 14,
-          scale: 1.08,
+          scale: 1.1,
           force3D: true,
           ease: 'none',
           scrollTrigger: {
             trigger: opening,
             start: 'top top',
             end: 'bottom top',
-            scrub: 0.5,
+            scrub: 0.55,
           },
         });
       }
 
-      if (opening && openingCopy) {
-        gsap.to(openingCopy, {
+      if (opening && heroDisplay) {
+        gsap.to(heroDisplay, {
+          x: -44,
+          yPercent: -18,
+          opacity: 0.1,
+          force3D: true,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: opening,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 0.55,
+          },
+        });
+      }
+
+      if (opening && heroWeight) {
+        gsap.to(heroWeight, {
+          x: 40,
           yPercent: -12,
-          opacity: 0.2,
+          opacity: 0.08,
           force3D: true,
           ease: 'none',
           scrollTrigger: {
             trigger: opening,
             start: 'top top',
             end: 'bottom top',
-            scrub: 0.5,
+            scrub: 0.55,
           },
         });
       }
 
+      if (opening && heroOrbit) {
+        gsap.to(heroOrbit, {
+          rotation: 120,
+          scale: 1.15,
+          force3D: true,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: opening,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 0.55,
+          },
+        });
+      }
+
+      // 3. Stage 2-4 Scroll enter -> hold -> exit lifecycles
+      for (const el of root.querySelectorAll<HTMLElement>('[data-scene-enter]')) {
+        const dir = el.dataset.sceneEnter;
+        const fromVars: gsap.TweenVars =
+          dir === 'left'
+            ? { x: -38, y: 12, opacity: 0.12, force3D: true }
+            : dir === 'right'
+              ? { x: 38, y: 12, opacity: 0.12, force3D: true }
+              : { y: 36, opacity: 0.15, force3D: true };
+
+        gsap
+          .timeline({
+            scrollTrigger: {
+              trigger: el,
+              start: 'top 92%',
+              end: 'bottom 12%',
+              scrub: 0.55,
+            },
+          })
+          .fromTo(el, fromVars, { x: 0, y: 0, opacity: 1, duration: 0.34, ease: 'power2.out' })
+          .to(el, { y: 0, opacity: 1, duration: 0.36 })
+          .to(el, { y: -18, opacity: 0.38, duration: 0.3, ease: 'power1.in' });
+      }
+
+      const compass = root.querySelector<HTMLElement>('.story-cap-compass');
+      if (compass) {
+        gsap.fromTo(
+          compass,
+          { rotation: -24, scale: 0.92, force3D: true },
+          {
+            rotation: 48,
+            scale: 1.04,
+            force3D: true,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: compass,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.55,
+            },
+          },
+        );
+      }
+
+      // 4. Mask clip-path + single-controller image transform across ALL story figures
+      for (const mask of root.querySelectorAll<HTMLElement>('[data-story-mask]')) {
+        const mode = mask.dataset.storyMask;
+        const fromClip =
+          mode === 'arch'
+            ? 'inset(12% 6% 10% 6% round 120px 120px 20px 20px)'
+            : mode === 'diagonal'
+              ? 'polygon(0 12%, 100% 0%, 100% 88%, 0% 100%)'
+              : 'inset(10% 3% 10% 3% round 24px)';
+
+        const toClip =
+          mode === 'diagonal'
+            ? 'polygon(0 0%, 100% 0%, 100% 100%, 0% 100%)'
+            : 'inset(0% 0% 0% 0% round 24px)';
+
+        gsap.fromTo(
+          mask,
+          { clipPath: fromClip },
+          {
+            clipPath: toClip,
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: mask,
+              start: 'top 92%',
+              end: 'top 46%',
+              scrub: 0.55,
+            },
+          },
+        );
+
+        const img = mask.querySelector<HTMLElement>('img');
+        if (img) {
+          gsap.fromTo(
+            img,
+            { scale: 1.09, yPercent: -4, force3D: true },
+            {
+              scale: 1,
+              yPercent: 4,
+              force3D: true,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: mask,
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 0.55,
+              },
+            },
+          );
+        }
+      }
+
+      // 5. Stage 5: SVG route line drawing through the 10 checkpoints
       const drawTargets = [activePathRef.current, glowPathRef.current].filter(
         (el): el is SVGPathElement => Boolean(el),
       );
@@ -261,73 +415,22 @@ export function useStoryChoreography({
         const isCenter = checkpoint.dataset.kind === 'culmination';
         const body = checkpoint.querySelector<HTMLElement>('.story-checkpoint-body');
         if (body && !isCenter) {
-          gsap.fromTo(
-            body,
-            { y: 24, opacity: 0.32, force3D: true },
-            {
-              y: 0,
-              opacity: 1,
-              force3D: true,
-              ease: 'power2.out',
-              scrollTrigger: {
-                trigger: checkpoint,
-                start: 'top 90%',
-                end: 'top 54%',
-                scrub: 0.5,
-              },
-            },
-          );
-        }
-
-        // Pure clip-path on container; pure GPU transform on inner image (zero conflicting scales!)
-        const mask = checkpoint.querySelector<HTMLElement>('[data-story-mask]');
-        if (mask) {
-          const fromClip =
-            mask.dataset.storyMask === 'arch'
-              ? 'inset(12% 6% 10% 6% round 120px 120px 20px 20px)'
-              : mask.dataset.storyMask === 'diagonal'
-                ? 'polygon(0 12%, 100% 0%, 100% 88%, 0% 100%)'
-                : 'inset(10% 3% 10% 3% round 24px)';
-
-          const toClip =
-            mask.dataset.storyMask === 'diagonal'
-              ? 'polygon(0 0%, 100% 0%, 100% 100%, 0% 100%)'
-              : 'inset(0% 0% 0% 0% round 24px)';
-
-          gsap.fromTo(
-            mask,
-            { clipPath: fromClip },
-            {
-              clipPath: toClip,
-              ease: 'power2.out',
+          gsap
+            .timeline({
               scrollTrigger: {
                 trigger: checkpoint,
                 start: 'top 92%',
-                end: 'top 46%',
-                scrub: 0.55,
+                end: 'bottom 14%',
+                scrub: 0.5,
               },
-            },
-          );
-        }
-
-        const img = checkpoint.querySelector<HTMLElement>('.story-masked-media img');
-        if (img) {
-          gsap.fromTo(
-            img,
-            { scale: 1.09, yPercent: -4, force3D: true },
-            {
-              scale: 1,
-              yPercent: 4,
-              force3D: true,
-              ease: 'none',
-              scrollTrigger: {
-                trigger: checkpoint,
-                start: 'top bottom',
-                end: 'bottom top',
-                scrub: 0.55,
-              },
-            },
-          );
+            })
+            .fromTo(
+              body,
+              { y: 26, opacity: 0.2, force3D: true },
+              { y: 0, opacity: 1, duration: 0.35, ease: 'power2.out' },
+            )
+            .to(body, { y: 0, opacity: 1, duration: 0.35 })
+            .to(body, { y: -14, opacity: 0.45, duration: 0.3, ease: 'power1.in' });
         }
       }
 

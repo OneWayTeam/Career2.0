@@ -113,38 +113,89 @@
     radial-gradient(circle at 20% 35%, rgba(0, 90, 170, 0.32), transparent 60%);
 }
 
-.story-opening-copy {
+.story-opening-shell {
   inline-size: 100%;
-  max-inline-size: 74rem;
+  max-inline-size: 80rem;
+  min-block-size: calc(100svh - clamp(4rem, 10vw, 8rem));
   margin-inline: auto;
   display: grid;
-  gap: var(--cn-space-20);
+  grid-template-rows: auto 1fr;
+  align-items: end;
+  gap: var(--cn-space-24);
 }
 
-.story-opening-mark {
+.story-opening-brand {
+  align-self: start;
   display: inline-flex;
   align-items: center;
   gap: var(--cn-space-12);
-  color: rgba(238, 241, 246, 0.86);
+  color: rgba(238, 241, 246, 0.9);
   font: var(--cn-type-body-small-font);
 }
 
-.story-opening-title {
+.story-opening-asymmetry {
+  display: grid;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  align-items: end;
+}
+
+.story-hero-display {
   margin: 0;
-  max-inline-size: 16ch;
   font-family: Manrope, system-ui, sans-serif;
   font-weight: 700;
-  font-size: clamp(2.3rem, 6vw, 4.75rem);
+  font-size: clamp(2.4rem, 5.8vw, 4.75rem);
   line-height: 1.03;
   letter-spacing: -0.03em;
   color: #ffffff;
 }
 
-.story-opening-lead {
+.story-line-mask {
+  display: block;
+  overflow: hidden;
+  padding-block-end: 0.08em;
+}
+
+.story-line-inner {
+  display: block;
+  will-change: transform;
+}
+
+.story-line-accent {
+  color: #79b8ff;
+}
+
+.story-hero-counterweight {
+  display: grid;
+  gap: var(--cn-space-16);
+  max-inline-size: 28rem;
+  justify-self: start;
+}
+
+.story-hero-orbit {
+  display: block;
+  overflow: visible;
+}
+
+.story-orbit-ring {
+  fill: none;
+  stroke: rgba(121, 184, 255, 0.38);
+  stroke-width: 1.25;
+  stroke-dasharray: 6 6;
+}
+
+.story-orbit-inner {
+  stroke: rgba(238, 241, 246, 0.22);
+  stroke-dasharray: none;
+}
+
+.story-orbit-dot {
+  fill: #79b8ff;
+}
+
+.story-hero-premise {
   margin: 0;
-  max-inline-size: 52ch;
-  color: rgba(226, 232, 244, 0.88);
-  font-size: clamp(1rem, 1.45vw, 1.25rem);
+  color: rgba(226, 232, 244, 0.9);
+  font-size: clamp(1rem, 1.35vw, 1.1875rem);
   line-height: 1.55;
 }
 
@@ -154,7 +205,6 @@
   align-items: center;
   gap: var(--cn-space-8);
   min-block-size: var(--cn-control-min-size);
-  margin-block-start: var(--cn-space-12);
   color: #79b8ff;
   font: var(--cn-type-label-font);
   text-decoration: none;
@@ -162,6 +212,193 @@
 
 .story-opening-cue:hover {
   color: #ffffff;
+}
+
+/* STAGES 2-4: PROBLEM, CAPABILITIES & OUTCOME BRIDGE */
+.story-stage {
+  position: relative;
+  padding: clamp(4rem, 9vw, 8rem) clamp(1.25rem, 5vw, 4rem);
+}
+
+.story-stage-inner {
+  inline-size: 100%;
+  max-inline-size: 76rem;
+  margin-inline: auto;
+}
+
+.story-problem-grid {
+  display: grid;
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: start;
+}
+
+.story-problem-lead h2 {
+  margin: 0;
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.9rem, 3.8vw, 3.2rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+
+.story-problem-lead p {
+  margin: var(--cn-space-16) 0 0;
+  max-inline-size: 40ch;
+  color: rgba(203, 213, 225, 0.86);
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  line-height: 1.6;
+}
+
+.story-dilemma-stream {
+  display: grid;
+  gap: var(--cn-space-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-dilemma-item {
+  padding-inline-start: var(--cn-space-20);
+  border-inline-start: 2px solid rgba(59, 147, 245, 0.45);
+}
+
+.story-dilemma-item h3 {
+  margin: 0;
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+  color: #ffffff;
+}
+
+.story-dilemma-item p {
+  margin: var(--cn-space-4) 0 0;
+  color: rgba(203, 213, 225, 0.82);
+  font: var(--cn-type-body-small-font);
+  line-height: 1.55;
+}
+
+.story-problem-pivot {
+  margin-block-start: clamp(3rem, 7vw, 5.5rem);
+  padding-block-start: var(--cn-space-24);
+  border-block-start: 1px solid rgba(238, 241, 246, 0.16);
+}
+
+.story-problem-pivot p {
+  margin: 0;
+  max-inline-size: 28ch;
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: clamp(1.4rem, 2.8vw, 2.25rem);
+  line-height: 1.25;
+  color: #79b8ff;
+}
+
+.story-capabilities-stage {
+  display: grid;
+  gap: clamp(4.5rem, 10vw, 8.5rem);
+  padding: clamp(2rem, 5vw, 4rem) clamp(1.25rem, 5vw, 4rem);
+}
+
+.story-cap-split,
+.story-cap-trials-grid,
+.story-cap-specialties,
+.story-outcome-layout {
+  display: grid;
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: center;
+}
+
+.story-cap-orbit-wrap {
+  display: grid;
+  place-items: center;
+}
+
+.story-cap-compass {
+  inline-size: min(100%, 20rem);
+  block-size: auto;
+  overflow: visible;
+}
+
+.story-compass-ring {
+  fill: none;
+  stroke: rgba(121, 184, 255, 0.24);
+  stroke-width: 1.25;
+}
+
+.story-compass-mid {
+  stroke-dasharray: 6 6;
+}
+
+.story-compass-core {
+  stroke: rgba(238, 241, 246, 0.34);
+}
+
+.story-compass-arc {
+  fill: none;
+  stroke: #3b93f5;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.story-cap-copy {
+  display: grid;
+  gap: var(--cn-space-16);
+  min-inline-size: 0;
+}
+
+.story-cap-copy h2 {
+  margin: 0;
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.65rem, 3.2vw, 2.65rem);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.story-cap-copy > p {
+  margin: 0;
+  max-inline-size: 48ch;
+  color: rgba(218, 226, 238, 0.88);
+  line-height: 1.6;
+}
+
+.story-cap-photo,
+.story-tall-mask,
+.story-outcome-panoramic {
+  margin: 0;
+}
+
+.story-outcome-panoramic {
+  aspect-ratio: 16 / 9;
+}
+
+.story-outcome-copy {
+  display: grid;
+  gap: var(--cn-space-20);
+}
+
+.story-outcome-copy h2 {
+  margin: 0;
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.7rem, 3.4vw, 2.75rem);
+  line-height: 1.14;
+  color: #ffffff;
+}
+
+.story-outcome-threads {
+  display: grid;
+  gap: var(--cn-space-12);
+  padding-inline-start: var(--cn-space-20);
+  border-inline-start: 2px solid #4cc38a;
+}
+
+.story-outcome-threads p {
+  margin: 0;
+  color: rgba(226, 232, 244, 0.9);
+  line-height: 1.55;
 }
 
 /* ACT II: CONTINUOUS 10-CHECKPOINT EDUCATIONAL ROUTE */
@@ -701,6 +938,28 @@
 
 /* Desktop winding S-curve layout across the 10-checkpoint route */
 @media (min-width: 60rem) {
+  .story-opening-asymmetry {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    align-items: end;
+  }
+
+  .story-hero-counterweight {
+    justify-self: end;
+  }
+
+  .story-problem-grid,
+  .story-cap-split,
+  .story-cap-trials-grid,
+  .story-cap-specialties,
+  .story-outcome-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .story-problem-lead {
+    position: sticky;
+    inset-block-start: 6rem;
+  }
+
   .story-checkpoint[data-align='center'] {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;

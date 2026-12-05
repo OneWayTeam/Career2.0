@@ -1,5 +1,6 @@
 import editorialAerospaceLab from '../../../assets/landing/editorial-aerospace-lab.jpg';
 import editorialCampusHall from '../../../assets/landing/editorial-campus-hall.jpg';
+import editorialStudents from '../../../assets/landing/editorial-students.jpg';
 import storyGuapAdmission from '../../../assets/story/story-guap-admission.jpg';
 import storyOpeningCampus from '../../../assets/story/story-opening-campus.jpg';
 import storyRoboticsPractice from '../../../assets/story/story-robotics-practice.jpg';
@@ -7,6 +8,7 @@ import storyStudentFocus from '../../../assets/story/story-student-focus.jpg';
 import heroCampus from '../../../../mobile/assets/images/hero-campus.jpg';
 import heroCollege from '../../../../mobile/assets/images/hero-college.jpg';
 import heroDiagnostics from '../../../../mobile/assets/images/hero-diagnostics.jpg';
+import heroTrials from '../../../../mobile/assets/images/hero-trials.jpg';
 
 export const STORY_ASSETS = {
   openingCampus: storyOpeningCampus,
@@ -15,10 +17,50 @@ export const STORY_ASSETS = {
   guapAdmission: storyGuapAdmission,
   aerospaceLab: editorialAerospaceLab,
   campusHall: editorialCampusHall,
+  editorialStudents,
   heroCampus,
   heroCollege,
   heroDiagnostics,
+  heroTrials,
 } as const;
+
+export const PROBLEM_DILEMMAS = [
+  {
+    title: 'Не знаешь, какую профессию выбрать',
+    detail: 'Названий специальностей десятки, а чем на самом деле занимаются специалисты — неясно.',
+  },
+  {
+    title: 'Не понимаешь, какие направления тебе подходят',
+    detail: 'Сложно оценить без практики, где больше программирования, инженерии или анализа.',
+  },
+  {
+    title: 'Не ясно, куда поступать после 9 или 11 класса',
+    detail: 'Разрозненные списки программ СПО и меняющиеся проходные баллы запутывают ещё до лета.',
+  },
+  {
+    title: 'Нет уверенности в своих шансах на зачисление',
+    detail: 'Непонятно, достаточно ли текущего среднего балла аттестата для бюджета и договора.',
+  },
+] as const;
+
+export const INTEREST_WEIGHTS = [
+  { label: 'Программная инженерия и ИИ', value: 92 },
+  { label: 'Беспилотные авиационные системы', value: 86 },
+  { label: 'Информационная безопасность', value: 78 },
+] as const;
+
+export const SPO_PROGRAMS = [
+  { code: '09.02.07', title: 'Информационные системы и программирование', gpa: '4.68' },
+  { code: '25.02.08', title: 'Эксплуатация беспилотных авиационных систем', gpa: '4.45' },
+  { code: '10.02.05', title: 'Обеспечение информационной безопасности', gpa: '4.52' },
+  { code: '15.02.16', title: 'Технология машиностроения', gpa: '4.18' },
+] as const;
+
+export const OUTCOME_HIGHLIGHTS = [
+  'Осознанные интересы, проверенные не теорией, а живой задачей',
+  'Короткий список из 2–3 подходящих специальностей Колледжа ГУАП',
+  'Реалистичный ориентир по среднему баллу аттестата 3.00–5.00 и план подготовки',
+] as const;
 
 export interface StoryCheckpoint {
   index: number;
@@ -43,19 +85,6 @@ export interface StoryCheckpoint {
   imageAlt?: string;
 }
 
-export const INTEREST_WEIGHTS = [
-  { label: 'Программная инженерия и ИИ', value: 92 },
-  { label: 'Беспилотные авиационные системы', value: 86 },
-  { label: 'Информационная безопасность', value: 78 },
-] as const;
-
-export const SPO_PROGRAMS = [
-  { code: '09.02.07', title: 'Информационные системы и программирование', gpa: '4.68' },
-  { code: '25.02.08', title: 'Эксплуатация беспилотных авиационных систем', gpa: '4.45' },
-  { code: '10.02.05', title: 'Обеспечение информационной безопасности', gpa: '4.52' },
-  { code: '15.02.16', title: 'Технология машиностроения', gpa: '4.18' },
-] as const;
-
 export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   {
     index: 0,
@@ -64,7 +93,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     title: 'Знакомство с карьерным навигатором',
     narrative:
       'Школьник 8–11 класса открывает единое пространство без разрозненных таблиц и рекламного шума.',
-    emphasis: 'Первый шаг от вопроса «кем стать» к ясному плану действий',
+    emphasis: 'Первый шаг от сомнений к ясному плану',
     align: 'right',
     kind: 'origin',
   },
@@ -75,7 +104,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     title: 'Прохождение профориентационной диагностики',
     narrative:
       'Вопросы подстраиваются под ответы в реальном времени — без шаблонных анкет на сотню пунктов.',
-    emphasis: '8–12 минут живого диалога вместо формального теста',
+    emphasis: 'Живой диалог вместо формального теста',
     align: 'left',
     kind: 'photo-arch',
     image: storyStudentFocus,
@@ -88,7 +117,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     title: 'Определение интересов и сильных сторон',
     narrative:
       'Алгоритм выделяет реальные склонности к коду, конструированию, электронике или системной аналитике.',
-    emphasis: 'Точный профиль интересов с опорой на сильные стороны',
+    emphasis: 'Точный профиль с опорой на сильные стороны',
     align: 'right',
     kind: 'axes',
   },
@@ -99,12 +128,11 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     title: 'Участие в онлайн-профессиональных пробах',
     narrative:
       'Практические задания от методистов Колледжа ГУАП позволяют испытать будущую специальность руками.',
-    emphasis: 'Онлайн-модули, лабораторная практика и комментарий наставника',
+    emphasis: 'Онлайн-модули и оценка преподавателя',
     align: 'left',
     kind: 'photo-diagonal',
-    image: storyRoboticsPractice,
-    imageAlt:
-      'Настройка автономного беспилотного аппарата и датчиков телеметрии на лабораторном столе',
+    image: heroTrials,
+    imageAlt: 'Рабочий стенд лабораторной профпробы по электронике и робототехнике',
   },
   {
     index: 4,
@@ -113,11 +141,11 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     title: 'Знакомство со специальностями колледжа ГУАП',
     narrative:
       'Открываются реальные программы СПО после 9-го и 11-го классов со сроками обучения и проходными баллами.',
-    emphasis: 'Актуальные направления Колледжа (ФПТИ) ГУАП',
+    emphasis: 'Актуальные направления Колледжа ГУАП',
     align: 'right',
     kind: 'programs',
-    image: editorialAerospaceLab,
-    imageAlt: 'Инженерная лаборатория аэрокосмического и робототехнического профиля ГУАП',
+    image: heroCollege,
+    imageAlt: 'Современный учебный корпус Колледжа СПО ГУАП в вечернем освещении',
   },
   {
     index: 5,
@@ -126,7 +154,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     title: 'Определение подходящего направления',
     narrative:
       'После практики список сужается до двух-трёх осознанных специальностей, где совпадают интерес и результат.',
-    emphasis: 'Уверенный фокус вместо сомнений в последний месяц лета',
+    emphasis: 'Уверенный фокус вместо спешки летом',
     align: 'left',
     kind: 'statement',
   },
@@ -136,7 +164,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     key: 'chances',
     title: 'Оценка шансов поступления',
     narrative:
-      'Калькулятор среднего балла аттестата (3.00–5.00) сразу показывает конкурс на бюджет и договорные места.',
+      'Расчёт по среднему баллу аттестата (3.00–5.00) показывает реальную картину на бюджет и договорные места.',
     emphasis: 'Честный прогноз на основе вашего аттестата',
     align: 'right',
     kind: 'gpa',
@@ -148,11 +176,11 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     title: 'Формирование персонального образовательного маршрута',
     narrative:
       'Учёба в школе, профпробы и целевой средний балл складываются в последовательную дорожную карту.',
-    emphasis: 'Единый маршрут от 8–11 класса до зачисления',
+    emphasis: 'Единый маршрут до самого зачисления',
     align: 'left',
     kind: 'photo-window',
-    image: editorialCampusHall,
-    imageAlt: 'Современный атриум кампуса с естественным светом и открытыми галереями',
+    image: editorialStudents,
+    imageAlt: 'Командная работа студентов над инженерным прототипом дрона в студии',
   },
   {
     index: 8,
@@ -161,7 +189,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     title: 'Подготовка к поступлению',
     narrative:
       'Удобный ритм подготовки виден и ученику, и родителю по безопасному коду доступа — без авралов перед приёмной комиссией.',
-    emphasis: 'Собранное портфолио и целевой балл аттестата без стресса',
+    emphasis: 'Собранное портфолио и целевой балл аттестата',
     align: 'right',
     kind: 'readiness',
   },
