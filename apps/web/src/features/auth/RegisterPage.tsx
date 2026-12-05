@@ -249,23 +249,54 @@ export function RegisterPage() {
   const onSubmit = handleSubmit(async (values) => {
     clearErrors();
 
-    if (org) {
-      if (values.password !== values.confirmPassword) {
-        setError('confirmPassword', { message: 'Пароли не совпадают' }, { shouldFocus: true });
-        return;
-      }
-      if (!values.privacyAccepted) {
-        setError('privacyAccepted', {
-          message: 'Необходимо согласие на обработку персональных данных',
-        });
-        return;
-      }
-    }
+    const passwordMismatch =
+      values.confirmPassword.length > 0 && values.password !== values.confirmPassword;
+    const missingConsent = !values.privacyAccepted;
 
     const student =
       selectedRole === 'STUDENT' ? studentRegisterSchema.safeParse(values) : undefined;
     const parent = selectedRole === 'PARENT' ? parentRegisterSchema.safeParse(values) : undefined;
     const organization = org ? organizationRegisterSchema.safeParse(values) : undefined;
+
+    const hasSchemaError =
+      (selectedRole === 'STUDENT' && !student?.success) ||
+      (selectedRole === 'PARENT' && !parent?.success) ||
+      (org && !organization?.success);
+
+    if (hasSchemaError || passwordMismatch || missingConsent) {
+      const validationError = student?.error ?? parent?.error ?? organization?.error;
+      const seen = new Set<string>();
+      for (const issue of validationError?.issues ?? []) {
+        const field = issue.path[0];
+        if (typeof field === 'string' && field in values) {
+          if (!seen.has(field)) {
+            setError(
+              field as keyof RegistrationFields,
+              { message: issue.message },
+              { shouldFocus: seen.size === 0 },
+            );
+            seen.add(field);
+          }
+        } else if (!seen.has('root')) {
+          setError('root', { message: issue.message });
+          seen.add('root');
+        }
+      }
+      if (passwordMismatch && !seen.has('confirmPassword')) {
+        setError(
+          'confirmPassword',
+          { message: 'Пароли не совпадают' },
+          { shouldFocus: seen.size === 0 },
+        );
+        seen.add('confirmPassword');
+      }
+      if (missingConsent && !seen.has('privacyAccepted')) {
+        setError('privacyAccepted', {
+          message: 'Необходимо согласие на обработку персональных данных',
+        });
+      }
+      return;
+    }
 
     try {
       if (student?.success) {
@@ -284,25 +315,6 @@ export function RegisterPage() {
           tone: 'success',
           message: 'Заявка организации отправлена на проверку',
         });
-      } else {
-        const validationError = student?.error ?? parent?.error ?? organization?.error;
-        const seen = new Set<string>();
-        for (const issue of validationError?.issues ?? []) {
-          const field = issue.path[0];
-          if (typeof field === 'string' && field in values) {
-            if (!seen.has(field)) {
-              setError(
-                field as keyof RegistrationFields,
-                { message: issue.message },
-                { shouldFocus: seen.size === 0 },
-              );
-              seen.add(field);
-            }
-          } else if (!seen.has('root')) {
-            setError('root', { message: issue.message });
-            seen.add('root');
-          }
-        }
       }
     } catch (error) {
       const message = formatAuthError(error);

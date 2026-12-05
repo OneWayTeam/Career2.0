@@ -1,15 +1,15 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { AppRouter } from '@/router/AppRouter';
 import { apiClient } from '@/services/apiClient';
 import { queryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { ToastProvider } from '@/ui';
-import { AppRouter } from '@/router/AppRouter';
 
 const { backendFetch } = vi.hoisted(() => ({ backendFetch: vi.fn<typeof fetch>() }));
 
@@ -29,6 +29,11 @@ vi.mock('@/services/apiClient', async (importOriginal) => {
   };
 });
 
+function CurrentPath() {
+  const { pathname } = useLocation();
+  return <output aria-label="Текущий URL">{pathname}</output>;
+}
+
 function renderAt(path: string) {
   return render(
     <QueryClientProvider client={queryClient}>
@@ -36,6 +41,7 @@ function renderAt(path: string) {
         <ThemeProvider>
           <ToastProvider>
             <AppRouter />
+            <CurrentPath />
           </ToastProvider>
         </ThemeProvider>
       </MemoryRouter>
@@ -60,7 +66,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('форма входа валидирует поля, переключает видимость пароля и показывает ошибку сервера в форме и Toast', async () => {
+test('форма входа скрывает тестовые аккаунты, валидирует поля, переключает пароль и показывает ошибку сервера в форме и Toast', async () => {
   backendFetch.mockImplementation(async () =>
     Response.json(
       { success: false, error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' } },
@@ -70,6 +76,9 @@ test('форма входа валидирует поля, переключае�
 
   const user = userEvent.setup();
   renderAt('/login');
+
+  expect(screen.queryByText(/Тестовые аккаунты/i)).not.toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/\bJWT\b|\bRBAC\b/i);
 
   await user.click(screen.getByRole('button', { name: /^Войти$/ }));
   expect(screen.getByText('Введите электронную почту')).toBeVisible();
@@ -97,19 +106,50 @@ test('форма входа валидирует поля, переключае�
   );
 });
 
-test('двухшаговая регистрация проверяет поля для ученика, родителя и организации и не содержит упоминаний закона', async () => {
+test('трёхшаговая регистрация проверяет роли, сложность пароля, согласие без 152-ФЗ и ведёт ученика в онбординг', async () => {
+  backendFetch.mockImplementation(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path === '/api/v1/auth/register') {
+      return Response.json({
+        success: true,
+        data: {
+          accessToken: 'student-reg-token',
+          expiresIn: 900,
+          user: { id: 'student-new', role: 'STUDENT' },
+        },
+      });
+    }
+    if (path === '/api/v1/me') {
+      return Response.json({
+        success: true,
+        data: {
+          id: 'student-new',
+          email: 'artem.new@guap.ru',
+          fullName: 'Артём Соколов',
+          role: 'STUDENT',
+          status: 'ACTIVE',
+          createdAt: '2026-01-01',
+          updatedAt: '2026-01-01',
+          studentProfile: { onboardingCompleted: false },
+          orgMemberships: [],
+        },
+      });
+    }
+    return Response.json({ success: true, data: { unreadCount: 0 } });
+  });
+
   const user = userEvent.setup();
   renderAt('/register');
 
+  // Stage 1: Role selection
   expect(screen.getByRole('heading', { name: 'Кто вы' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Продолжить' }));
-  expect(screen.getByRole('heading', { name: 'Регистрация ученика' })).toBeVisible();
 
-  await user.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
+  // Stage 2: Role-specific identity details
+  expect(screen.getByRole('heading', { name: 'Регистрация ученика' })).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Продолжить' }));
   expect(screen.getByText('Введите имя и фамилию')).toBeVisible();
-  expect(screen.getByText('Необходимо согласие на обработку персональных данных')).toBeVisible();
-  expect(document.body.textContent).not.toMatch(/152\s*-?\s*ФЗ/i);
-  expect(document.body.textContent).toContain('Принимаю политику конфиденциальности ГУАП');
+  expect(screen.getByText('Введите электронную почту')).toBeVisible();
 
   await user.selectOptions(screen.getByLabelText('Роль'), 'PARENT');
   expect(screen.getByRole('heading', { name: 'Регистрация родителя' })).toBeVisible();
@@ -119,10 +159,42 @@ test('двухшаговая регистрация проверяет поля 
   await user.selectOptions(screen.getByLabelText('Роль'), 'ORGANIZATION');
   expect(screen.getByRole('heading', { name: 'Регистрация организации' })).toBeVisible();
   expect(screen.getByLabelText('ИНН')).toBeVisible();
+  expect(screen.getByLabelText('Роль в организации')).toBeVisible();
   expect(document.body.textContent).not.toMatch(/152\s*-?\s*ФЗ/i);
+
+  await user.selectOptions(screen.getByLabelText('Роль'), 'STUDENT');
+  await user.type(screen.getByLabelText('Имя и фамилия'), 'Артём Соколов');
+  await user.type(screen.getByLabelText('Электронная почта'), 'artem.new@guap.ru');
+  await user.click(screen.getByRole('button', { name: 'Продолжить' }));
+
+  // Stage 3: Password strength + consent + submit
+  expect(screen.getByRole('heading', { name: 'Защита аккаунта' })).toBeVisible();
+  expect(document.body.textContent).toContain('Принимаю политику конфиденциальности ГУАП');
+  expect(document.body.textContent).not.toMatch(/152\s*-?\s*ФЗ/i);
+
+  await user.type(screen.getByLabelText('Пароль'), 'weak');
+  expect(screen.getByText('Слабый')).toBeVisible();
+
+  await user.clear(screen.getByLabelText('Пароль'));
+  await user.type(screen.getByLabelText('Пароль'), 'StrongPass2026');
+  expect(screen.getByText('Отличный')).toBeVisible();
+
+  await user.type(screen.getByLabelText('Подтверждение пароля'), 'OtherPass2026');
+  await user.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
+  expect(screen.getByText('Пароли не совпадают')).toBeVisible();
+  expect(screen.getByText('Необходимо согласие на обработку персональных данных')).toBeVisible();
+
+  await user.clear(screen.getByLabelText('Подтверждение пароля'));
+  await user.type(screen.getByLabelText('Подтверждение пароля'), 'StrongPass2026');
+  await user.click(screen.getByRole('checkbox', { name: /Принимаю политику конфиденциальности/ }));
+  await user.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
+
+  await waitFor(() => {
+    expect(screen.getByLabelText('Текущий URL').textContent).toBe('/student/onboarding');
+  });
 });
 
-test('восстановление пароля отправляет запрос, показывает подтверждение и считает повторные отправки', async () => {
+test('восстановление пароля отправляет запрос, показывает подтверждение, считает повторы и переносит почту ко входу', async () => {
   backendFetch.mockImplementation(async () =>
     Response.json({ success: true, data: { sent: true } }, { status: 200 }),
   );
@@ -141,5 +213,62 @@ test('восстановление пароля отправляет запро�
   await user.click(screen.getByRole('button', { name: 'Отправить письмо повторно' }));
   await waitFor(() => {
     expect(screen.getByText('Повторно отправлено: 1')).toBeVisible();
+  });
+
+  await user.click(screen.getByRole('button', { name: 'Вернуться ко входу' }));
+  await waitFor(() => {
+    expect(screen.getByLabelText('Текущий URL').textContent).toBe('/login');
+  });
+  expect(screen.getByLabelText('Электронная почта')).toHaveValue('student@guap.ru');
+});
+
+test('вход оператора требует 6-значный код 2FA и отправляет запрос на /auth/operator/login', async () => {
+  backendFetch.mockImplementation(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path === '/api/v1/auth/operator/login') {
+      return Response.json({
+        success: true,
+        data: {
+          accessToken: 'admin-token',
+          expiresIn: 900,
+          mfaVerified: true,
+          user: { id: 'admin-1', role: 'PLATFORM_ADMIN' },
+        },
+      });
+    }
+    if (path === '/api/v1/me') {
+      return Response.json({
+        success: true,
+        data: {
+          id: 'admin-1',
+          email: 'admin@guap-demo.ru',
+          fullName: 'Администратор Платформы ГУАП',
+          role: 'PLATFORM_ADMIN',
+          status: 'ACTIVE',
+          createdAt: '2026-01-01',
+          updatedAt: '2026-01-01',
+          orgMemberships: [],
+        },
+      });
+    }
+    return Response.json({ success: true, data: { unreadCount: 0 } });
+  });
+
+  const user = userEvent.setup();
+  renderAt('/operator/login');
+
+  expect(screen.getByRole('heading', { name: 'Вход для оператора' })).toBeVisible();
+  await user.type(screen.getByLabelText('Электронная почта'), 'admin@guap-demo.ru');
+  await user.type(screen.getByLabelText('Пароль'), 'DemoPass123!');
+  await user.click(screen.getByRole('button', { name: /^Войти$/ }));
+
+  expect(screen.getByText('Введите 6-значный код 2FA')).toBeVisible();
+  expect(backendFetch).not.toHaveBeenCalled();
+
+  await user.type(screen.getByLabelText('Код 2FA'), '123456');
+  await user.click(screen.getByRole('button', { name: /^Войти$/ }));
+
+  await waitFor(() => {
+    expect(screen.getByLabelText('Текущий URL').textContent).toBe('/admin');
   });
 });

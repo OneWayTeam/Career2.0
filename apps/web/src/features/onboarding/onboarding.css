@@ -95,17 +95,21 @@
 
 .onboarding-rail-btn {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--cn-space-8);
+  justify-content: center;
+  gap: 5px;
   inline-size: 100%;
-  padding: var(--cn-space-8) var(--cn-space-12);
+  min-inline-size: 0;
+  padding: var(--cn-space-8) 6px;
   border-radius: 0.9rem;
   border: 1px solid var(--cn-border);
   background: var(--cn-surface-subtle);
   color: var(--cn-text-secondary);
   font: var(--cn-type-caption-font);
   font-weight: 600;
-  text-align: start;
+  text-align: center;
+  overflow: hidden;
   cursor: default;
   transition:
     border-color 180ms ease,
@@ -584,6 +588,16 @@
 @keyframes onboardingSpin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (min-width: 40rem) {
+  .onboarding-rail-btn {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--cn-space-8);
+    padding: var(--cn-space-8) var(--cn-space-12);
+    text-align: start;
   }
 }
 

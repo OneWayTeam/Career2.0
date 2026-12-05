@@ -308,10 +308,10 @@
 .story-hero-counterweight-inner {
   display: grid;
   gap: var(--cn-space-16);
-  padding: clamp(1.125rem, 2.2vw, 1.5rem);
-  border-radius: var(--cn-radius-xl);
-  border: 1px solid rgba(238, 241, 246, 0.14);
-  background: rgba(7, 15, 31, 0.58);
+  padding: clamp(1.25rem, 2.4vw, 1.75rem);
+  border-radius: 1.5rem;
+  border: 1px solid rgba(238, 241, 246, 0.12);
+  background: rgba(7, 15, 31, 0.46);
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

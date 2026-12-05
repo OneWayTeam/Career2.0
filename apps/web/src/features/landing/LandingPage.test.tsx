@@ -49,9 +49,10 @@ afterEach(() => {
 test('повествование следует от Hero к проблеме, возможностям, результату, маршруту без номеров и финалу сайта', () => {
   renderLanding();
 
-  // No decorative grid and no numeric checkpoint indices
+  // No decorative grid, no numeric checkpoint indices, and no culmination photo plaque
   expect(document.querySelector('.story-atmosphere-grid')).toBeNull();
   expect(document.querySelector('.story-node-index')).toBeNull();
+  expect(document.querySelector('.story-culmination-portal')).toBeNull();
 
   // Opening -> Problem -> Capabilities -> Outcome -> Route -> Product CTA & Footer DOM order
   const opening = document.querySelector('#opening');

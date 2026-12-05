@@ -85,11 +85,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--cn-space-12);
+  gap: var(--cn-space-8);
   max-inline-size: 76rem;
-  min-block-size: 4.25rem;
+  min-block-size: 4rem;
   margin-inline: auto;
-  padding-inline: var(--cn-space-16);
+  padding-inline: var(--cn-space-12);
 }
 
 .auth-brand {
@@ -134,11 +134,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 2.15rem;
-  padding: 0 var(--cn-space-16);
+  min-block-size: 2rem;
+  padding: 0 0.65rem;
   border-radius: var(--cn-radius-full);
   color: var(--cn-text-secondary);
-  font: var(--cn-type-label-font);
+  font: var(--cn-type-caption-font);
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
   transition:
@@ -167,6 +168,14 @@
   align-items: center;
   gap: var(--cn-space-8);
   flex-shrink: 0;
+}
+
+.auth-topbar .ui-theme-select {
+  min-block-size: 2.2rem;
+  padding: 4px 8px;
+  font: var(--cn-type-caption-font);
+  font-weight: 600;
+  max-inline-size: 6.5rem;
 }
 
 .auth-home-pill {
@@ -1289,15 +1298,26 @@
 
 /* Tablet Breakpoint */
 @media (min-width: 48rem) {
-  .auth-brand-copy {
-    display: grid;
-  }
-
   .auth-home-pill {
     display: inline-flex;
   }
 
+  .auth-mode-tab {
+    min-block-size: 2.15rem;
+    padding: 0 var(--cn-space-16);
+    font: var(--cn-type-label-font);
+  }
+
+  .auth-topbar .ui-theme-select {
+    min-block-size: 2.45rem;
+    padding: var(--cn-space-8) var(--cn-space-12);
+    font: var(--cn-type-label-font);
+    max-inline-size: none;
+  }
+
   .auth-topbar-inner {
+    gap: var(--cn-space-12);
+    min-block-size: 4.25rem;
     padding-inline: var(--cn-space-24);
   }
 
@@ -1321,6 +1341,9 @@
 
 /* Desktop Breakpoint */
 @media (min-width: 62rem) {
+  .auth-brand-copy {
+    display: grid;
+  }
   .auth-login-layout {
     grid-template-columns: minmax(0, 1.05fr) minmax(25rem, 29.5rem);
     gap: clamp(2.25rem, 5vw, 4.5rem);
