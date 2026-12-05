@@ -20,6 +20,7 @@ interface WebSession {
   user: User;
   source: 'api' | 'mock';
   organizationVerification?: OrganizationVerification;
+  onboardingCompleted?: boolean;
 }
 
 interface AuthState {
@@ -34,6 +35,7 @@ interface AuthState {
   register: (input: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   switchDemoRole: (role: SignedInRole, subRole?: OrgSubRole) => void;
+  markOnboardingCompleted: () => void;
 }
 
 function resetSessionData() {
@@ -58,10 +60,15 @@ function clearSession() {
 
 function setSession(profile: Profile, source: WebSession['source']) {
   resetSessionData();
-  const { user, selectedChildId } = profile;
+  const { user, selectedChildId, organizationVerification, onboardingCompleted } = profile;
   useAppStore.getState().setSelectedChild(selectedChildId);
   useAuthStore.setState({
-    session: { user, source, organizationVerification: profile.organizationVerification },
+    session: {
+      user,
+      source,
+      organizationVerification,
+      onboardingCompleted: onboardingCompleted ?? true,
+    },
     user,
     activeOrgSubRole: user.activeOrgSubRole,
     status: 'authenticated',
@@ -149,6 +156,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       {
         selectedChildId: null,
         organizationVerification: activeOrgSubRole ? 'APPROVED' : undefined,
+        onboardingCompleted: true,
         user: {
           id: `demo-${activeOrgSubRole ?? role}`,
           email: 'demo@guap.example',
@@ -165,6 +173,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       },
       'mock',
     );
+  },
+  markOnboardingCompleted() {
+    const current = get().session;
+    if (!current) return;
+    set({ session: { ...current, onboardingCompleted: true } });
   },
 }));
 

@@ -1,12 +1,14 @@
+import { Eye, EyeOff } from 'lucide-react';
 import {
   type ButtonHTMLAttributes,
   type ComponentPropsWithRef,
   type ReactNode,
   useId,
+  useState,
 } from 'react';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'quiet';
+  variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
   iconOnly?: boolean;
 };
 
@@ -32,9 +34,10 @@ type InputProps = ComponentPropsWithRef<'input'> & {
   label: string;
   hint?: string;
   error?: string;
+  trailingAction?: ReactNode;
 };
 
-export function Input({ label, hint, error, id, ...props }: InputProps) {
+export function Input({ label, hint, error, id, trailingAction, ...props }: InputProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const describedBy = [
@@ -45,21 +48,117 @@ export function Input({ label, hint, error, id, ...props }: InputProps) {
     .filter(Boolean)
     .join(' ');
 
+  const control = (
+    <input
+      {...props}
+      id={inputId}
+      aria-invalid={error ? true : props['aria-invalid']}
+      aria-describedby={describedBy || undefined}
+    />
+  );
+
   return (
     <div className="ui-field">
       <label htmlFor={inputId}>{label}</label>
-      <input
-        {...props}
-        id={inputId}
-        aria-invalid={error ? true : props['aria-invalid']}
-        aria-describedby={describedBy || undefined}
-      />
+      {trailingAction ? (
+        <div className="ui-input-wrap">
+          {control}
+          <div className="ui-input-trailing">{trailingAction}</div>
+        </div>
+      ) : (
+        control
+      )}
       {hint && <p id={`${inputId}-hint`}>{hint}</p>}
       {error && (
         <p id={`${inputId}-error`} className="ui-field-error">
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+export function PasswordInput({
+  label,
+  hint,
+  error,
+  id,
+  ...props
+}: Omit<InputProps, 'type' | 'trailingAction'>) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <Input
+      {...props}
+      id={id}
+      label={label}
+      hint={hint}
+      error={error}
+      type={visible ? 'text' : 'password'}
+      trailingAction={
+        <Button
+          variant="quiet"
+          iconOnly
+          aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'}
+          aria-pressed={visible}
+          onClick={() => setVisible((prev) => !prev)}
+        >
+          {visible ? (
+            <EyeOff size={18} strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <Eye size={18} strokeWidth={1.75} aria-hidden="true" />
+          )}
+        </Button>
+      }
+    />
+  );
+}
+
+export function Switch({
+  label,
+  description,
+  checked,
+  onChange,
+  disabled = false,
+  id,
+}: {
+  label: string;
+  description?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  id?: string;
+}) {
+  const generatedId = useId();
+  const switchId = id ?? generatedId;
+  const labelId = `${switchId}-label`;
+  const descId = description ? `${switchId}-desc` : undefined;
+
+  return (
+    <div className="ui-switch-row">
+      <div className="ui-switch-copy">
+        <span id={labelId} className="ui-switch-label">
+          {label}
+        </span>
+        {description && (
+          <span id={descId} className="ui-switch-description">
+            {description}
+          </span>
+        )}
+      </div>
+      <button
+        id={switchId}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-labelledby={labelId}
+        aria-describedby={descId}
+        disabled={disabled}
+        className="ui-switch"
+        onClick={() => onChange(!checked)}
+      >
+        <span className="ui-switch-thumb" aria-hidden="true" />
+      </button>
     </div>
   );
 }

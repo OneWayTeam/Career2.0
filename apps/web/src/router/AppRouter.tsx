@@ -3,11 +3,14 @@ import { type ReactNode, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { App } from '@/App';
 import { env } from '@/config/env';
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
+import { LoginPage } from '@/features/auth/LoginPage';
+import { RegisterPage } from '@/features/auth/RegisterPage';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
 import { SessionEffects } from '@/store/SessionEffects';
 import { AppLayout, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
-import { DemoRolePicker, LoginForm, RegistrationForm } from './AuthPages';
+import { DemoRolePicker } from './AuthPages';
 import { homeFor, roleHomes, subRoleNames } from './roles';
 import { ThemeSelect } from './ThemeSelect';
 import './session.css';
@@ -25,12 +28,15 @@ function SessionLoading() {
   );
 }
 
-function AuthPage({ page }: { page: 'login' | 'register' | 'operator' }) {
-  const { status, user, activeOrgSubRole } = useAuthStore();
+function AuthPage({ page }: { page: 'login' | 'register' | 'operator' | 'forgot' }) {
+  const { status, user, session, activeOrgSubRole } = useAuthStore();
   const location = useLocation();
 
   if (status === 'idle' || status === 'loading') return <SessionLoading />;
   if (user) {
+    if (user.role === 'STUDENT' && session?.onboardingCompleted === false) {
+      return <Navigate to="/student/onboarding" replace />;
+    }
     const home = homeFor(user.role);
     const requested: unknown = location.state?.returnTo;
     if (typeof requested === 'string') {
@@ -51,18 +57,13 @@ function AuthPage({ page }: { page: 'login' | 'register' | 'operator' }) {
       navItems={[{ href: '/', label: 'На главную' }]}
       actions={<ThemeSelect />}
     >
-      <div className="session-panel">
-        {isDemoMode ? (
-          <Card>
-            <h1>Демо-вход</h1>
-            <DemoRolePicker />
-          </Card>
-        ) : page === 'register' ? (
-          <RegistrationForm />
-        ) : (
-          <LoginForm key={page} operator={page === 'operator'} />
-        )}
-      </div>
+      {page === 'register' ? (
+        <RegisterPage />
+      ) : page === 'forgot' ? (
+        <ForgotPasswordPage />
+      ) : (
+        <LoginPage key={page} operator={page === 'operator'} />
+      )}
     </AppLayout>
   );
 }
@@ -253,6 +254,7 @@ export function AppRouter() {
         <Route path="/" element={<App />} />
         <Route path="/login" element={<AuthPage page="login" />} />
         <Route path="/register" element={<AuthPage page="register" />} />
+        <Route path="/forgot-password" element={<AuthPage page="forgot" />} />
         <Route path="/operator/login" element={<AuthPage page="operator" />} />
         {workspaces.map((role) => (
           <Route
