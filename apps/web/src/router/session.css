@@ -1,0 +1,77 @@
+.session-panel {
+  display: grid;
+  gap: var(--cn-space-16);
+  max-inline-size: 34rem;
+  margin-inline: auto;
+}
+
+.session-panel > .ui-button {
+  justify-self: start;
+}
+
+.session-panel h1 {
+  margin: 0 0 var(--cn-space-8);
+  font: var(--cn-type-section-font);
+}
+
+.auth-form {
+  display: grid;
+  gap: var(--cn-space-16);
+}
+
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cn-space-12);
+}
+
+.auth-select,
+.auth-check {
+  display: grid;
+  gap: var(--cn-space-4);
+  font: var(--cn-type-label-font);
+}
+
+.auth-check {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  min-block-size: var(--cn-control-min-size);
+  gap: var(--cn-space-8);
+}
+
+.auth-check input {
+  inline-size: var(--cn-space-20);
+  block-size: var(--cn-space-20);
+  accent-color: var(--cn-primary);
+}
+
+.auth-error {
+  margin: 0;
+  color: color-mix(in srgb, var(--cn-error) 72%, var(--cn-text-primary));
+}
+
+.session-details {
+  display: grid;
+  gap: var(--cn-space-12);
+  margin: 0;
+}
+
+.session-details dt {
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-label-font);
+}
+
+.session-details dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.web-home-login {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--cn-control-min-size);
+  margin-block-start: var(--cn-space-8);
+  color: var(--cn-text-inverse);
+  font: var(--cn-type-action-font);
+  text-underline-offset: var(--cn-space-4);
+}

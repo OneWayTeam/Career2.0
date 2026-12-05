@@ -1,18 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { App } from './App';
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 60_000,
-      gcTime: 10 * 60_000,
-      retry: 1,
-    },
-  },
-});
+import { AppRouter } from './router/AppRouter';
+import { queryClient } from './services/queryClient';
+import { ThemeProvider } from './theme/ThemeProvider';
+import { ToastProvider } from './ui';
+import './ui/styles.css';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -23,7 +17,11 @@ createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <App />
+        <ThemeProvider>
+          <ToastProvider>
+            <AppRouter />
+          </ToastProvider>
+        </ThemeProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

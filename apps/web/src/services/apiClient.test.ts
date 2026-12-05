@@ -1,0 +1,212 @@
+import { expect, test, vi } from 'vitest';
+import { z } from 'zod';
+import { createApiClient } from './apiClient';
+
+const base = 'https://api.example/api/v1';
+const result = z.object({ saved: z.boolean() });
+const oldToken = { accessToken: 'old', expiresIn: 60, user: { id: 'student' } };
+const newToken = { ...oldToken, accessToken: 'new' };
+
+function success(data: unknown) {
+  return Response.json({ success: true, data });
+}
+
+function failure(status: number) {
+  return Response.json({ success: false, error: { message: 'Запрос отклонён' } }, { status });
+}
+
+test('Bearer прикрепляется к защищённому запросу и отсутствует в публичном', async () => {
+  const fetcher = vi.fn<typeof fetch>(async () => success({ saved: true }));
+  const api = createApiClient(base, fetcher);
+  api.acceptToken(oldToken);
+
+  await api.request('/me', result);
+  await api.request('/auth/login', result, { public: true, method: 'POST', body: {} });
+  expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe('Bearer old');
+  expect(new Headers(fetcher.mock.calls[1]?.[1]?.headers).has('Authorization')).toBe(false);
+});
+
+test('параллельные 401 и поздний ответ используют обновлённый токен и исходные параметры запроса', async () => {
+  let resolveLate: (response: Response) => void = () => {};
+  const late = new Promise<Response>((resolve) => {
+    resolveLate = resolve;
+  });
+  let resolveRefresh: (response: Response) => void = () => {};
+  const refreshResponse = new Promise<Response>((resolve) => {
+    resolveRefresh = resolve;
+  });
+  const fetcher = vi.fn<typeof fetch>(async (url, init) => {
+    const headers = new Headers(init?.headers);
+    if (url === `${base}/auth/refresh`) return refreshResponse;
+    if (headers.get('Authorization') === 'Bearer new') return success({ saved: true });
+    if (url === `${base}/slow`) return late;
+    return failure(401);
+  });
+  const api = createApiClient(base, fetcher);
+  api.acceptToken(oldToken);
+  const pending = api.request('/slow', result);
+  const writesInFlight = Promise.all([
+    api.request('/write', result, { method: 'POST', body: { value: 42 }, query: { active: true } }),
+    api.request('/second', result),
+  ]);
+  const refreshCalls = () => fetcher.mock.calls.filter(([url]) => url === `${base}/auth/refresh`);
+  await vi.waitFor(() => expect(refreshCalls().length).toBeGreaterThan(0));
+  resolveRefresh(success(newToken));
+  await writesInFlight;
+  resolveLate(failure(401));
+  await expect(pending).resolves.toEqual({ saved: true });
+
+  const writes = fetcher.mock.calls.filter(([url]) => url === `${base}/write?active=true`);
+  expect(writes).toHaveLength(2);
+  const first = new Headers(writes[0]?.[1]?.headers);
+  const retry = new Headers(writes[1]?.[1]?.headers);
+  expect(first.get('Authorization')).toBe('Bearer old');
+  expect(retry.get('Authorization')).toBe('Bearer new');
+  expect(retry.get('Idempotency-Key')).toBe(first.get('Idempotency-Key'));
+  expect(retry.get('X-Correlation-Id')).toBe(first.get('X-Correlation-Id'));
+  expect(writes[1]?.[1]?.body).toBe(writes[0]?.[1]?.body);
+  const refreshes = refreshCalls();
+  expect(refreshes).toHaveLength(1);
+  expect(refreshes[0]?.[1]).toMatchObject({ credentials: 'include', method: 'POST', body: '{}' });
+  expect(new Headers(refreshes[0]?.[1]?.headers).has('Authorization')).toBe(false);
+});
+
+test('отказ обновления завершает сессию один раз, ошибка сервера допускает повтор', async () => {
+  let refreshStatus = 503;
+  const fetcher = vi.fn<typeof fetch>(async (url) =>
+    failure(url === `${base}/auth/refresh` ? refreshStatus : 401),
+  );
+  const api = createApiClient(base, fetcher);
+  const expired = vi.fn();
+  api.setSessionExpiredHandler(expired);
+  api.acceptToken(oldToken);
+
+  await expect(api.request('/me', result)).rejects.toMatchObject({
+    statusCode: 503,
+    retryable: true,
+  });
+  expect(expired).not.toHaveBeenCalled();
+  refreshStatus = 401;
+  const responses = await Promise.allSettled([
+    api.request('/me', result),
+    api.request('/other', result),
+  ]);
+  expect(responses).toEqual([
+    expect.objectContaining({
+      status: 'rejected',
+      reason: expect.objectContaining({ code: 'SESSION_EXPIRED' }),
+    }),
+    expect.objectContaining({
+      status: 'rejected',
+      reason: expect.objectContaining({ code: 'SESSION_EXPIRED' }),
+    }),
+  ]);
+  expect(expired).toHaveBeenCalledTimes(1);
+});
+
+test('ошибка публичного запроса сохраняет код, поля и идентификатор без refresh', async () => {
+  const fetcher = vi.fn<typeof fetch>(async () =>
+    Response.json(
+      {
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Проверьте почту',
+          details: { email: ['Некорректный адрес'] },
+        },
+        correlationId: 'server-1234',
+      },
+      { status: 400 },
+    ),
+  );
+  const api = createApiClient(base, fetcher);
+  await expect(
+    api.request('/auth/login', result, { public: true, body: {}, method: 'POST' }),
+  ).rejects.toMatchObject({
+    code: 'VALIDATION_ERROR',
+    fieldErrors: [{ field: 'email', message: 'Некорректный адрес' }],
+    requestId: 'server-1234',
+  });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+test('таймаут применяется при чтении тела даже с внешним сигналом', async () => {
+  const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+    const stream = new ReadableStream({
+      start(controller) {
+        init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+      },
+    });
+    return new Response(stream, { status: 200 });
+  });
+  const api = createApiClient(base, fetcher);
+  const controller = new AbortController();
+  await expect(
+    api.request('/me', result, { timeoutMs: 10, signal: controller.signal }),
+  ).rejects.toMatchObject({ statusCode: 408, retryable: true });
+  expect(controller.signal.aborted).toBe(false);
+});
+
+test('cookie-only запрос со старым пользователем завершает локальную сессию без refresh', async () => {
+  const fetcher = vi.fn<typeof fetch>(async () =>
+    Response.json(
+      {
+        success: false,
+        error: { code: 'SESSION_EXPIRED', message: 'Session belongs to a different account' },
+      },
+      { status: 401 },
+    ),
+  );
+  const api = createApiClient(base, fetcher);
+  const expired = vi.fn();
+  api.setPrincipal('first-account');
+  api.setSessionExpiredHandler(expired);
+
+  await expect(api.request('/notifications', z.unknown())).rejects.toMatchObject({
+    code: 'SESSION_EXPIRED',
+  });
+  expect(expired).toHaveBeenCalledTimes(1);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const headers = new Headers(fetcher.mock.lastCall?.[1]?.headers);
+  expect(headers.get('X-Expected-User-Id')).toBe('first-account');
+  expect(headers.has('Authorization')).toBe(false);
+});
+
+test('две вкладки восстанавливают сессию с одним refresh и без лишней проверки первой вкладки', async () => {
+  const key = `career-nav:refresh:${base}`;
+  localStorage.removeItem(key);
+  let lock = Promise.resolve();
+  vi.stubGlobal('navigator', {
+    locks: {
+      request(_key: string, callback: () => Promise<void>) {
+        const acquired = lock.then(callback);
+        lock = acquired.catch(() => undefined);
+        return acquired;
+      },
+    },
+  });
+  let activeCookie = false;
+  const calls: string[] = [];
+  const fetcher = vi.fn<typeof fetch>(async (url) => {
+    const path = new URL(String(url)).pathname;
+    calls.push(path);
+    if (path.endsWith('/auth/refresh')) {
+      activeCookie = true;
+      return success(newToken);
+    }
+    return activeCookie ? success({ id: 'student' }) : failure(401);
+  });
+  try {
+    const first = createApiClient(base, fetcher);
+    const second = createApiClient(base, fetcher);
+    const me = z.object({ id: z.string() });
+    await expect(
+      Promise.all([first.request('/me', me), second.request('/me', me)]),
+    ).resolves.toEqual([{ id: 'student' }, { id: 'student' }]);
+    expect(calls.slice(0, 3)).toEqual(['/api/v1/me', '/api/v1/me', '/api/v1/auth/refresh']);
+    expect(calls.filter((path) => path.endsWith('/auth/refresh'))).toHaveLength(1);
+  } finally {
+    localStorage.removeItem(key);
+    vi.unstubAllGlobals();
+  }
+});

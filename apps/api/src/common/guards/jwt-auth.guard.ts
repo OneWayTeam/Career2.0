@@ -5,6 +5,7 @@ import type { UserRole } from '@prisma/client';
 import { getEnvConfig } from '../../config/env.config';
 import { PrismaService } from '../../database/prisma.service';
 import { IS_PUBLIC_KEY } from '../decorators/auth.decorators';
+import { assertSessionAccount } from '../utils/session-account';
 import { getCookieValue } from '../utils/tokens';
 import type {
   AuthenticatedUser,
@@ -58,6 +59,8 @@ export class JwtAuthGuard implements CanActivate {
     if (!payload.sub || !payload.email || !payload.role || !payload.sid) {
       throw new UnauthorizedException('Malformed authentication token');
     }
+
+    assertSessionAccount(request.headers['x-expected-user-id'], payload.sub);
 
     let memberships: AuthenticatedUserMembership[] = [];
     if (payload.role === 'ORG_MEMBER') {

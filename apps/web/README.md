@@ -1,7 +1,48 @@
-# Career Navigator 2.0 — Web Application (`apps/web`)
+# Карьерный навигатор ГУАП — веб-приложение
 
-## Status: Intentionally Deferred
+Веб-приложение использует Vite, React и React Router. Общие пакеты подключаются из
+корневого npm workspace. [WEB_ARCHITECTURE.md](../../docs/WEB_ARCHITECTURE.md)
+содержит более ранний проект архитектуры на Next.js.
 
-The Web application (Next.js App Router) is fully architected in [docs/WEB_ARCHITECTURE.md](../../docs/WEB_ARCHITECTURE.md) and shares the same domain foundation (`@career-nav/design-tokens`, `@career-nav/shared-types`, `@career-nav/shared-validation`, `@career-nav/api-contracts`, `@career-nav/domain`).
+Из корня репозитория:
 
-Implementation of `apps/web` is intentionally deferred until the Expo React Native mobile application (`apps/mobile`) is complete. All shared packages are kept strictly platform-independent (zero React Native / Expo / DOM imports) so `apps/web` can consume them directly when Phase 4 begins.
+```sh
+npm ci
+npm run web:dev
+npm run web:test
+npm exec --workspace=@career-nav/web -- playwright install chromium
+npm run web:e2e
+npm run web:build
+```
+
+Слой `src/ui` экспортирует раскладку, общие компоненты и `useToast`. Точка входа
+подключает `ThemeProvider`, `ToastProvider` и общие стили. Тема сохраняет в
+`localStorage` выбранный режим. Vite добавляет палитру и настройку темы в HTML
+перед запуском React. Логотип и фотографии используются из мобильного
+приложения и входят в веб-сборку.
+
+`npm run lint` проверяет весь `apps/web/src` на наличие эмодзи. Проверку можно
+запустить отдельно командой `npm run lint:emoji --workspace=@career-nav/web`.
+
+## Сетевой режим и вход
+
+В режиме `VITE_DATA_SOURCE=api` запустите `apps/api` и веб-приложение. В разработке
+веб-клиент по умолчанию использует порт `3000` на том же хосте. Для другого адреса
+задайте `VITE_API_URL` с префиксом `/api/v1`. При разных origin добавьте origin
+веб-приложения в `CORS_ORIGINS` API и сохраняйте оба адреса в пределах одного
+сайта для `SameSite=Lax`. Production-сборка по умолчанию обращается к `/api/v1`
+на текущем origin. В этой конфигурации проксируйте путь в `apps/api`.
+
+Вход и самостоятельная регистрация доступны через `/login` и `/register`. Для
+операторов используется `/operator/login` с кодом 2FA. Access token находится
+в памяти страницы и передаётся в Bearer. После перезагрузки браузер
+восстанавливает сессию через `/me` и HttpOnly cookies. При 401 клиент выполняет
+одно обновление для ожидающих запросов, сохраняет их идентификаторы при
+повторе и очищает сессию при отказе refresh. Запросы открытого кабинета
+передают `X-Expected-User-Id`. Если HttpOnly cookie принадлежит другому
+аккаунту, API отклоняет запрос до выполнения операции, а вкладка
+завершает свою локальную сессию.
+
+В режиме `VITE_DATA_SOURCE=mock` доступен выбор демо-роли и подроли. Демо-вход
+создаёт локальную сессию на время жизни страницы, а API-вход в этом режиме
+отключён.
