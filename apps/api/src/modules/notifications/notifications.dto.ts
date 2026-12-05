@@ -22,7 +22,11 @@ export type UpdateNotificationPreferencesDto = z.infer<typeof updateNotification
 
 export const registerPushSubscriptionSchema = z.object({
   token: z.string().trim().min(8).max(512),
-  platform: z.enum(['IOS', 'ANDROID', 'WEB']),
+  platform: z
+    .string()
+    .trim()
+    .transform((value) => value.toUpperCase())
+    .pipe(z.enum(['IOS', 'ANDROID', 'WEB'])),
 });
 
 export type RegisterPushSubscriptionDto = z.infer<typeof registerPushSubscriptionSchema>;

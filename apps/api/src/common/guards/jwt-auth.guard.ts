@@ -5,6 +5,7 @@ import type { UserRole } from '@prisma/client';
 import { getEnvConfig } from '../../config/env.config';
 import { PrismaService } from '../../database/prisma.service';
 import { IS_PUBLIC_KEY } from '../decorators/auth.decorators';
+import { getCookieValue } from '../utils/tokens';
 import type {
   AuthenticatedUser,
   AuthenticatedUserMembership,
@@ -98,8 +99,11 @@ export class JwtAuthGuard implements CanActivate {
     const raw = Array.isArray(authHeader) ? authHeader[0] : authHeader;
     if (raw && raw.startsWith('Bearer ')) {
       const token = raw.slice(7).trim();
-      return token.length > 0 ? token : null;
+      if (token.length > 0) {
+        return token;
+      }
     }
-    return null;
+
+    return getCookieValue(request.headers?.cookie, 'cn_access_token');
   }
 }

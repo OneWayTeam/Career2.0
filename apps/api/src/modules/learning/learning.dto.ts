@@ -84,6 +84,19 @@ export const upsertModuleSchema = z
 
 export type UpsertModuleDto = z.infer<typeof upsertModuleSchema>;
 
+export const lessonAttachmentSchema = z
+  .object({
+    id: z.string().min(1).max(128).optional(),
+    fileId: z.string().uuid().optional(),
+    name: z.string().trim().min(1).max(255),
+    url: z.string().trim().min(1).max(2048),
+    mimeType: z.string().trim().max(128).optional(),
+    sizeBytes: z.number().int().nonnegative().optional(),
+  })
+  .strict();
+
+export type LessonAttachmentDto = z.infer<typeof lessonAttachmentSchema>;
+
 export const createLessonSchema = z
   .object({
     moduleOrder: z.number().int().min(1).max(100).default(1),
@@ -92,6 +105,7 @@ export const createLessonSchema = z
     title: z.string().trim().min(2).max(255),
     type: z.enum(['THEORY', 'VIDEO', 'CHECKLIST', 'ASSIGNMENT']),
     durationMinutes: z.number().int().min(1).max(600),
+    description: z.string().max(20_000).nullable().optional(),
     theoryMarkdown: z.string().max(50_000).nullable().optional(),
     videoUrl: z.string().url().max(2048).nullable().optional(),
     videoTranscript: z.string().max(50_000).nullable().optional(),
@@ -104,6 +118,8 @@ export const createLessonSchema = z
       )
       .nullable()
       .optional(),
+    imageUrls: z.array(z.string().trim().min(1).max(2048)).max(20).optional().default([]),
+    attachments: z.array(lessonAttachmentSchema).max(20).nullable().optional(),
   })
   .strict();
 

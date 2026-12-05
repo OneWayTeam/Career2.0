@@ -30,20 +30,41 @@ export type RegisterDto = z.infer<typeof registerSchema>;
 export const loginSchema = z.object({
   email: z.string().trim().email().max(255),
   password: z.string().min(1).max(128),
+  totpCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'TOTP code must be 6 digits')
+    .optional(),
   deviceInfo: z.string().trim().max(255).optional(),
 });
 
 export type LoginDto = z.infer<typeof loginSchema>;
 
-export const refreshTokenSchema = z.object({
-  refreshToken: z.string().min(16).max(256),
+export const operatorLoginSchema = z.object({
+  email: z.string().trim().email().max(255),
+  password: z.string().min(1).max(128),
+  totpCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'TOTP code must be 6 digits'),
+  deviceInfo: z.string().trim().max(255).optional(),
 });
+
+export type OperatorLoginDto = z.infer<typeof operatorLoginSchema>;
+
+export const refreshTokenSchema = z
+  .object({
+    refreshToken: z.string().min(16).max(256).optional(),
+  })
+  .default({});
 
 export type RefreshTokenDto = z.infer<typeof refreshTokenSchema>;
 
-export const logoutSchema = z.object({
-  refreshToken: z.string().min(16).max(256).optional(),
-});
+export const logoutSchema = z
+  .object({
+    refreshToken: z.string().min(16).max(256).optional(),
+  })
+  .default({});
 
 export type LogoutDto = z.infer<typeof logoutSchema>;
 

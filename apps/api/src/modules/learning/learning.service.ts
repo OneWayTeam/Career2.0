@@ -539,9 +539,12 @@ export class LearningService {
       type: lesson.type,
       durationMinutes: lesson.durationMinutes,
       theoryMarkdown: lesson.theoryMarkdown,
+      description: lesson.description ?? null,
       videoUrl: lesson.videoUrl,
       videoTranscript: lesson.videoTranscript,
       checklistItems: lesson.checklistItems,
+      imageUrls: lesson.imageUrls ?? [],
+      attachments: Array.isArray(lesson.attachmentsJson) ? lesson.attachmentsJson : [],
       assignment: lesson.assignment
         ? {
             id: lesson.assignment.id,
@@ -1368,7 +1371,7 @@ export class LearningService {
       throw new NotFoundException('Course not found in this organization');
     }
 
-    return this.prisma.lesson.create({
+    const created = await this.prisma.lesson.create({
       data: {
         courseId: course.id,
         moduleOrder: dto.moduleOrder,
@@ -1377,6 +1380,7 @@ export class LearningService {
         title: dto.title,
         type: dto.type,
         durationMinutes: dto.durationMinutes,
+        description: dto.description ?? null,
         theoryMarkdown: dto.theoryMarkdown ?? null,
         videoUrl: dto.videoUrl ?? null,
         videoTranscript: dto.videoTranscript ?? null,
@@ -1384,8 +1388,18 @@ export class LearningService {
           dto.checklistItems !== undefined && dto.checklistItems !== null
             ? (dto.checklistItems as Prisma.InputJsonValue)
             : Prisma.JsonNull,
+        imageUrls: dto.imageUrls ?? [],
+        attachmentsJson:
+          dto.attachments !== undefined && dto.attachments !== null
+            ? (dto.attachments as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
       },
     });
+
+    return {
+      ...created,
+      attachments: Array.isArray(created.attachmentsJson) ? created.attachmentsJson : [],
+    };
   }
 
   async updateOrgLesson(orgId: string, lessonId: string, dto: UpdateLessonDto) {
@@ -1401,7 +1415,7 @@ export class LearningService {
       throw new NotFoundException('Lesson not found in this organization');
     }
 
-    return this.prisma.lesson.update({
+    const updated = await this.prisma.lesson.update({
       where: { id: lesson.id },
       data: {
         ...(dto.moduleOrder !== undefined ? { moduleOrder: dto.moduleOrder } : {}),
@@ -1410,6 +1424,7 @@ export class LearningService {
         ...(dto.title !== undefined ? { title: dto.title } : {}),
         ...(dto.type !== undefined ? { type: dto.type } : {}),
         ...(dto.durationMinutes !== undefined ? { durationMinutes: dto.durationMinutes } : {}),
+        ...(dto.description !== undefined ? { description: dto.description } : {}),
         ...(dto.theoryMarkdown !== undefined ? { theoryMarkdown: dto.theoryMarkdown } : {}),
         ...(dto.videoUrl !== undefined ? { videoUrl: dto.videoUrl } : {}),
         ...(dto.videoTranscript !== undefined ? { videoTranscript: dto.videoTranscript } : {}),
@@ -1421,8 +1436,22 @@ export class LearningService {
                   : (dto.checklistItems as Prisma.InputJsonValue),
             }
           : {}),
+        ...(dto.imageUrls !== undefined ? { imageUrls: dto.imageUrls } : {}),
+        ...(dto.attachments !== undefined
+          ? {
+              attachmentsJson:
+                dto.attachments === null
+                  ? Prisma.JsonNull
+                  : (dto.attachments as Prisma.InputJsonValue),
+            }
+          : {}),
       },
     });
+
+    return {
+      ...updated,
+      attachments: Array.isArray(updated.attachmentsJson) ? updated.attachmentsJson : [],
+    };
   }
 
   async deleteOrgLesson(orgId: string, lessonId: string) {

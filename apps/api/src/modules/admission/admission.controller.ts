@@ -25,6 +25,10 @@ import {
   admissionChanceQuerySchema,
   ConfirmEnrollmentDto,
   confirmEnrollmentSchema,
+  ListOrgAdmissionsQueryDto,
+  listOrgAdmissionsQuerySchema,
+  SubmitEnrollmentDto,
+  submitEnrollmentSchema,
 } from './admission.dto';
 import { AdmissionService } from './admission.service';
 
@@ -45,6 +49,39 @@ export class AdmissionController {
       ipAddress,
       correlationId: req.correlationId ?? null,
     });
+  }
+
+  @Post('admission/enrollment')
+  @UseGuards(RolesGuard)
+  @Roles('STUDENT')
+  async submitEnrollment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(submitEnrollmentSchema)) dto: SubmitEnrollmentDto,
+    @Req() req: RequestWithUser,
+  ) {
+    const ipAddress = req.ip ?? req.socket?.remoteAddress ?? null;
+    return this.admissionService.submitEnrollmentRequest(user.id, dto, {
+      ipAddress,
+      correlationId: req.correlationId ?? null,
+    });
+  }
+
+  @Get('admission/status')
+  @UseGuards(RolesGuard)
+  @Roles('STUDENT')
+  async getEnrollmentStatus(@CurrentUser() user: AuthenticatedUser) {
+    return this.admissionService.getStudentEnrollmentStatus(user.id);
+  }
+
+  @Get('org/:orgId/admissions')
+  @UseGuards(RolesGuard, OrgMembershipGuard)
+  @Roles('ORG_MEMBER', 'PLATFORM_ADMIN')
+  @OrgSubRoles('ADMISSIONS_CAREER', 'ORG_ADMIN')
+  async listOrgAdmissions(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Query(new ZodValidationPipe(listOrgAdmissionsQuerySchema)) query: ListOrgAdmissionsQueryDto,
+  ) {
+    return this.admissionService.listOrgAdmissions(orgId, query);
   }
 
   @Post('org/:orgId/admissions/confirm')

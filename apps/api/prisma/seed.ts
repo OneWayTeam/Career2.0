@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+import { encryptMfaSecret, sha256Hash } from '../src/common';
 import {
   buildDiagnosticQuestionBank,
   deterministicUuid,
@@ -152,25 +153,45 @@ async function seedOrganizationsAndUsers() {
 
   const studentUserId = userIds['user:student']!;
   const parentUserId = userIds['user:parent']!;
+  const adminUserId = userIds['user:platform-admin']!;
+
+  const adminMfaPayload = encryptMfaSecret('JBSWY3DPEHPK3PXP');
+  await prisma.userMfaSecret.upsert({
+    where: { userId: adminUserId },
+    update: {
+      isEnabled: true,
+    },
+    create: {
+      id: deterministicUuid('mfa:platform-admin'),
+      userId: adminUserId,
+      secretEncrypted: adminMfaPayload.secretEncrypted,
+      iv: adminMfaPayload.iv,
+      authTag: adminMfaPayload.authTag,
+      backupCodeHashes: [sha256Hash('GUAP-ADMIN-BACKUP-001'), sha256Hash('GUAP-ADMIN-BACKUP-002')],
+      isEnabled: true,
+      enabledAt: new Date('2026-01-15T10:00:00.000Z'),
+    },
+  });
 
   await prisma.studentProfile.upsert({
     where: { userId: studentUserId },
     update: {
-      educationStage: 'SCHOOL_10_11',
-      gradeOrCourse: '11 класс',
+      educationStage: 'SCHOOL_9',
+      gradeOrCourse: '9 класс',
       city: 'Санкт-Петербург',
       region: 'Санкт-Петербург',
+      gpaOrExamScore: new Prisma.Decimal('4.65'),
       onboardingCompleted: true,
     },
     create: {
       userId: studentUserId,
-      birthDate: new Date('2009-05-14'),
+      birthDate: new Date('2010-05-14'),
       isMinor: true,
-      educationStage: 'SCHOOL_10_11',
-      gradeOrCourse: '11 класс',
+      educationStage: 'SCHOOL_9',
+      gradeOrCourse: '9 класс',
       city: 'Санкт-Петербург',
       region: 'Санкт-Петербург',
-      gpaOrExamScore: new Prisma.Decimal('248.00'),
+      gpaOrExamScore: new Prisma.Decimal('4.65'),
       interests: ['Программирование', 'Кибербезопасность', 'Аэрокосмические системы'],
       onboardingCompleted: true,
       enrollmentStatus: 'NOT_APPLIED',
@@ -573,7 +594,7 @@ async function seedCoursesAndAssignments(
       organizationId: guapOrgId,
       title: 'Курс: Алгоритмы, архитектура ПО и основы кибербезопасности',
       shortDescription:
-        'Подготовительный курс для поступающих на 09.03.04 и 10.05.03: автотесты по алгоритмам и ручная проверка архитектурного проекта преподавателем.',
+        'Подготовительный курс для поступающих на 09.02.07 и 10.02.05: автотесты по алгоритмам и ручная проверка архитектурного проекта преподавателем.',
       level: 'SCHOOL_10_11',
       durationHours: new Prisma.Decimal('12.5'),
       skillTags: ['ALGO', 'PROG', 'CYBERSEC'],
@@ -587,10 +608,10 @@ async function seedCoursesAndAssignments(
 
   // Link courses to specialties
   const links: Array<{ courseId: string; specCode: string }> = [
-    { courseId: trialCourseId, specCode: '24.03.02' },
-    { courseId: trialCourseId, specCode: '09.03.01' },
-    { courseId: algoCourseId, specCode: '09.03.04' },
-    { courseId: algoCourseId, specCode: '10.05.03' },
+    { courseId: trialCourseId, specCode: '24.02.01' },
+    { courseId: trialCourseId, specCode: '09.02.06' },
+    { courseId: algoCourseId, specCode: '09.02.07' },
+    { courseId: algoCourseId, specCode: '10.02.05' },
   ];
   for (const link of links) {
     const specId = specialtyIdByCode[link.specCode];
@@ -898,14 +919,14 @@ async function seedRoadmapGamificationLegalAiAndMarket(
   await prisma.careerRoadmap.upsert({
     where: { studentId: studentUserId },
     update: {
-      currentGoalTitle: 'Поступление на Программную инженерию ГУАП (09.03.04)',
-      currentGoalSpecialtyId: specialtyIdByCode['09.03.04'] ?? null,
+      currentGoalTitle: 'Поступление в Колледж ГУАП (09.02.07)',
+      currentGoalSpecialtyId: specialtyIdByCode['09.02.07'] ?? null,
     },
     create: {
       id: roadmapId,
       studentId: studentUserId,
-      currentGoalTitle: 'Поступление на Программную инженерию ГУАП (09.03.04)',
-      currentGoalSpecialtyId: specialtyIdByCode['09.03.04'] ?? null,
+      currentGoalTitle: 'Поступление в Колледж ГУАП (09.02.07)',
+      currentGoalSpecialtyId: specialtyIdByCode['09.02.07'] ?? null,
       completionPercent: 17,
     },
   });
@@ -1260,7 +1281,7 @@ async function seedRoadmapGamificationLegalAiAndMarket(
       employmentType: 'INTERNSHIP' as const,
       salaryFromRub: 75000,
       salaryToRub: 105000,
-      specialtyCodes: ['09.03.04', '09.02.07'],
+      specialtyCodes: ['09.02.07', '09.02.06'],
       requiredSkills: ['PROG', 'ALGO', 'TEAMWORK'],
     },
     {
@@ -1273,7 +1294,7 @@ async function seedRoadmapGamificationLegalAiAndMarket(
       employmentType: 'PART_TIME' as const,
       salaryFromRub: 90000,
       salaryToRub: 130000,
-      specialtyCodes: ['10.05.03', '10.02.05'],
+      specialtyCodes: ['10.02.05'],
       requiredSkills: ['CYBERSEC', 'ANALYTICAL'],
     },
     {
@@ -1286,7 +1307,7 @@ async function seedRoadmapGamificationLegalAiAndMarket(
       employmentType: 'INTERNSHIP' as const,
       salaryFromRub: 85000,
       salaryToRub: 120000,
-      specialtyCodes: ['24.03.02', '09.03.01'],
+      specialtyCodes: ['24.02.01', '09.02.01'],
       requiredSkills: ['EMBEDDED', 'AERO_NAV', 'MATH_LOGIC'],
     },
   ];

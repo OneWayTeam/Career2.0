@@ -85,9 +85,9 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       baseGrade: 'GRADE_11',
       fundingType: 'BUDGET',
       studyForm: 'FULL_TIME',
-      passingScore: new Prisma.Decimal('242.00'),
+      passingScore: new Prisma.Decimal('4.55'),
       placesCount: 75,
-      tuitionPerYearRub: 295000,
+      tuitionPerYearRub: 182000,
     });
 
     prisma.courses.set(FLOW_IDS.trialCourse, {
@@ -379,7 +379,7 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
         specialtyId: FLOW_IDS.specialtySoftware,
         baseGrade: 'GRADE_11',
         fundingType: 'BUDGET',
-        examScore: 264,
+        gpa: 4.75,
         comment: 'Приказ о зачислении в ГУАП проверен',
       });
     expect([200, 201]).toContain(confirmRes.status);
@@ -429,7 +429,8 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       .set('Authorization', `Bearer ${studentToken}`)
       .send({
         conversationId: injectionRes.body.data.conversationId as string,
-        message: 'Подбери мне профпробы ГУАП и оцени мои шансы на поступление по баллам ЕГЭ',
+        message:
+          'Подбери мне профпробы ГУАП и оцени мои шансы на поступление по среднему баллу аттестата 4.65',
       });
     expect([200, 201]).toContain(validChatRes.status);
     expect(validChatRes.body.success).toBe(true);
@@ -444,5 +445,82 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     ).map((a) => a.type);
     expect(actionTypes).toContain('TRIAL_RECOMMENDATION');
     expect(actionTypes).toContain('ADMISSION_CHECK');
+  });
+
+  it('Flow 6: Cookie auth + CORS for localhost:3001 + Student enrollment submit/status + Operator TOTP login', async () => {
+    const server = ctx.app.getHttpServer();
+
+    // 1. CORS preflight for Web origin http://localhost:3001
+    const corsRes = await request(server)
+      .options('/api/v1/auth/login')
+      .set('Origin', 'http://localhost:3001')
+      .set('Access-Control-Request-Method', 'POST');
+    expect([200, 204]).toContain(corsRes.status);
+    expect(corsRes.headers['access-control-allow-origin']).toBe('http://localhost:3001');
+    expect(corsRes.headers['access-control-allow-credentials']).toBe('true');
+
+    // 2. Register sets HttpOnly cookies (cn_access_token, cn_refresh_token) and Cookie auth works on GET /me
+    const regRes = await request(server).post('/api/v1/auth/register').send({
+      email: 'web.cookie.student@guap.test',
+      password: 'WebCookiePass123!',
+      fullName: 'Веб Студент Cookie',
+      role: 'STUDENT',
+    });
+    expect(regRes.status).toBe(201);
+    const setCookies = regRes.headers['set-cookie'] as unknown as string[] | undefined;
+    expect(Array.isArray(setCookies)).toBe(true);
+    const cookieHeader = (setCookies ?? []).map((c) => c.split(';')[0]).join('; ');
+    expect(cookieHeader).toContain('cn_access_token=');
+    expect(cookieHeader).toContain('cn_refresh_token=');
+
+    const meCookieRes = await request(server).get('/api/v1/me').set('Cookie', cookieHeader);
+    expect(meCookieRes.status).toBe(200);
+    expect(meCookieRes.body.data.email).toBe('web.cookie.student@guap.test');
+
+    // 3. Student submits College GPA enrollment request & reads status
+    const enrollRes = await request(server)
+      .post('/api/v1/admission/enrollment')
+      .set('Cookie', cookieHeader)
+      .send({
+        specialtyId: FLOW_IDS.specialtySoftware,
+        baseGrade: 'GRADE_9',
+        fundingType: 'BUDGET',
+        gpa: 4.65,
+        honorsCertificate: true,
+      });
+    expect([200, 201]).toContain(enrollRes.status);
+    expect(enrollRes.body.data.gpa).toBe(4.7);
+
+    const statusRes = await request(server)
+      .get('/api/v1/admission/status')
+      .set('Cookie', cookieHeader);
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.data.enrollmentStatus).toBe('PENDING');
+
+    // 4. Operator TOTP login + extend-session
+    const adminPasswordHash = await hashPassword('OperatorPass123!');
+    await ctx.prisma.user.create({
+      data: {
+        id: 'a9000000-0000-4000-8000-000000000099',
+        email: 'operator.e2e@guap.test',
+        passwordHash: adminPasswordHash,
+        fullName: 'Оператор Платформы E2E',
+        role: 'PLATFORM_ADMIN',
+      },
+    });
+
+    const opLoginRes = await request(server).post('/api/v1/auth/operator/login').send({
+      email: 'operator.e2e@guap.test',
+      password: 'OperatorPass123!',
+      totpCode: '123456',
+    });
+    expect(opLoginRes.status).toBe(200);
+    expect(opLoginRes.body.data.mfaVerified).toBe(true);
+
+    const extendRes = await request(server)
+      .post('/api/v1/auth/operator/extend-session')
+      .set('Authorization', `Bearer ${opLoginRes.body.data.accessToken as string}`);
+    expect(extendRes.status).toBe(200);
+    expect(extendRes.body.data.extended).toBe(true);
   });
 });

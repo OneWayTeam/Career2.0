@@ -24,12 +24,20 @@ import {
   createLegalDocumentSchema,
   ImportDiagnosticQuestionsDto,
   importDiagnosticQuestionsSchema,
+  ListAdminAiRequestsQueryDto,
+  listAdminAiRequestsQuerySchema,
+  ListAdminConsentsQueryDto,
+  listAdminConsentsQuerySchema,
+  ListAdminOrganizationsQueryDto,
+  listAdminOrganizationsQuerySchema,
   ListAuditLogsQueryDto,
   listAuditLogsQuerySchema,
   ListDiagnosticQuestionsQueryDto,
   listDiagnosticQuestionsQuerySchema,
   UpdateDiagnosticQuestionDto,
   updateDiagnosticQuestionSchema,
+  UpdateFeatureFlagDto,
+  updateFeatureFlagSchema,
   UpdateLegalDocumentDto,
   updateLegalDocumentSchema,
   VerifyOrganizationDto,
@@ -49,6 +57,14 @@ function buildAdminContext(user: AuthenticatedUser, req: RequestWithUser): Admin
 @Roles('PLATFORM_ADMIN')
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
+
+  @Get('organizations')
+  async listOrganizations(
+    @Query(new ZodValidationPipe(listAdminOrganizationsQuerySchema))
+    query: ListAdminOrganizationsQueryDto,
+  ) {
+    return this.adminService.listOrganizations(query);
+  }
 
   @Get('organizations/pending')
   async listPendingOrganizations() {
@@ -156,5 +172,35 @@ export class AdminController {
   @Get('metrics/system')
   async getSystemMetrics() {
     return this.adminService.getSystemMetrics();
+  }
+
+  @Get('consents')
+  async listConsents(
+    @Query(new ZodValidationPipe(listAdminConsentsQuerySchema)) query: ListAdminConsentsQueryDto,
+  ) {
+    return this.adminService.listConsents(query);
+  }
+
+  @Get('ai/requests')
+  async listAiRequests(
+    @Query(new ZodValidationPipe(listAdminAiRequestsQuerySchema))
+    query: ListAdminAiRequestsQueryDto,
+  ) {
+    return this.adminService.listAiRequests(query);
+  }
+
+  @Get('feature-flags')
+  async listFeatureFlags() {
+    return this.adminService.listFeatureFlags();
+  }
+
+  @Patch('feature-flags/:key')
+  async updateFeatureFlag(
+    @Param('key') key: string,
+    @Body(new ZodValidationPipe(updateFeatureFlagSchema)) dto: UpdateFeatureFlagDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.updateFeatureFlag(key, dto, buildAdminContext(user, req));
   }
 }

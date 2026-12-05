@@ -14,3 +14,41 @@ export function sha256Hash(value: string): string {
 export function generateOpaqueToken(bytes = 48): string {
   return randomBytes(bytes).toString('base64url');
 }
+
+/**
+ * Lightweight zero-dependency HTTP Cookie header parser.
+ */
+export function parseCookies(cookieHeader: string | string[] | undefined): Record<string, string> {
+  const raw = Array.isArray(cookieHeader) ? cookieHeader.join('; ') : cookieHeader;
+  if (!raw) {
+    return {};
+  }
+
+  const cookies: Record<string, string> = {};
+  for (const part of raw.split(';')) {
+    const eqIndex = part.indexOf('=');
+    if (eqIndex <= 0) {
+      continue;
+    }
+    const name = part.slice(0, eqIndex).trim();
+    const value = part.slice(eqIndex + 1).trim();
+    if (!name) {
+      continue;
+    }
+    try {
+      cookies[name] = decodeURIComponent(value);
+    } catch {
+      cookies[name] = value;
+    }
+  }
+  return cookies;
+}
+
+export function getCookieValue(
+  cookieHeader: string | string[] | undefined,
+  cookieName: string,
+): string | null {
+  const cookies = parseCookies(cookieHeader);
+  const val = cookies[cookieName];
+  return val && val.length > 0 ? val : null;
+}

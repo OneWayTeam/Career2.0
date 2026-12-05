@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -14,6 +15,7 @@ import {
   CurrentUser,
   OrgMembershipGuard,
   OrgSubRoles,
+  RequestWithUser,
   Roles,
   RolesGuard,
   ZodValidationPipe,
@@ -198,5 +200,21 @@ export class OrganizationsController {
     @Body(new ZodValidationPipe(createCuratorNoteSchema)) dto: CreateCuratorNoteDto,
   ) {
     return this.organizationsService.addStudentCuratorNote(orgId, studentId, user.id, dto);
+  }
+}
+
+@Controller('org/invites')
+@UseGuards(RolesGuard)
+@Roles('STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN')
+export class OrgInvitesController {
+  constructor(private readonly organizationsService: OrganizationsService) {}
+
+  @Post(':token/accept')
+  async acceptInvite(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('token') token: string,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.organizationsService.acceptInvite(user.id, token, req.correlationId ?? null);
   }
 }

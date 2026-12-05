@@ -106,7 +106,7 @@ export const AI_TOOL_DEFINITIONS: LlmToolDefinition[] = [
         baseGrade: { type: 'string', enum: ['GRADE_9', 'GRADE_11'] },
         score: {
           type: 'number',
-          description: 'Средний балл аттестата (0-5) или сумма ЕГЭ (0-310)',
+          description: 'Средний балл аттестата (3.00–5.00)',
         },
         specialtyId: { type: 'string' },
       },
@@ -447,13 +447,7 @@ export class AiToolsService {
       const cutoff = Number(ps.passingScore);
       const diff = Number((studentScore - cutoff).toFixed(2));
       const chance =
-        studentScore <= 0
-          ? 'UNKNOWN'
-          : diff >= 0
-            ? 'HIGH'
-            : diff >= (baseGrade === 'GRADE_9' ? -0.3 : -15)
-              ? 'MEDIUM'
-              : 'LOW';
+        studentScore <= 0 ? 'UNKNOWN' : diff >= 0 ? 'HIGH' : diff >= -0.3 ? 'MEDIUM' : 'LOW';
       return {
         specialtyId: ps.specialty.id,
         code: ps.specialty.code,

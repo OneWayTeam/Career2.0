@@ -901,10 +901,13 @@ model Lesson {
   title           String     @db.VarChar(255)
   type            LessonType
   durationMinutes Int        @map("duration_minutes")
+  description     String?    @db.Text
   theoryMarkdown  String?    @map("theory_markdown") @db.Text
   videoUrl        String?    @map("video_url") @db.Text
   videoTranscript String?    @map("video_transcript") @db.Text
   checklistItems  Json?      @map("checklist_items")
+  imageUrls       String[]   @default([]) @map("image_urls")
+  attachmentsJson Json?      @map("attachments_json")
   deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz

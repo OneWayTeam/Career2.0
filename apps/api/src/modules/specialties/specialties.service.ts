@@ -3,7 +3,11 @@ import { Prisma } from '@prisma/client';
 import { buildPaginationMeta, parsePagination } from '../../common';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import type { ListSpecialtiesQueryDto, UpdatePassingScoresDto } from './specialties.dto';
+import type {
+  ListSpecialtiesQueryDto,
+  UpdatePassingScoresDto,
+  UpdateSpecialtyQuotaDto,
+} from './specialties.dto';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -256,14 +260,9 @@ export class SpecialtiesService {
     }
 
     for (const item of dto.passingScores) {
-      if (item.baseGrade === 'GRADE_9' && item.passingScore > 5) {
+      if (item.passingScore < 3 || item.passingScore > 5) {
         throw new BadRequestException(
-          `GRADE_9 GPA passing score cannot exceed 5.00 (got ${item.passingScore})`,
-        );
-      }
-      if (item.baseGrade === 'GRADE_11' && item.passingScore > 310) {
-        throw new BadRequestException(
-          `GRADE_11 EGE passing score cannot exceed 310 (got ${item.passingScore})`,
+          `Certificate GPA passing score must be between 3.00 and 5.00 (got ${item.passingScore})`,
         );
       }
     }
@@ -313,6 +312,167 @@ export class SpecialtiesService {
       metadata: {
         code: specialty.code,
         updatedRecordsCount: dto.passingScores.length,
+      },
+    });
+
+    const refreshed = await this.prisma.specialty.findUniqueOrThrow({
+      where: { id: specialty.id },
+      include: {
+        organization: {
+          select: { id: true, shortName: true, fullName: true, city: true },
+        },
+        passingScores: {
+          orderBy: { year: 'desc' },
+        },
+      },
+    });
+
+    return serializeSpecialty(refreshed);
+  }
+
+  async updateOrgSpecialtyQuota(
+    orgId: string,
+    specialtyId: string,
+    actorUserId: string,
+    actorRole: 'ORG_MEMBER' | 'PLATFORM_ADMIN',
+    dto: UpdateSpecialtyQuotaDto,
+    meta?: { ipAddress?: string | null; correlationId?: string | null },
+  ) {
+    const specialty = await this.prisma.specialty.findFirst({
+      where: {
+        id: specialtyId,
+        organizationId: orgId,
+        deletedAt: null,
+      },
+      include: {
+        passingScores: {
+          orderBy: { year: 'desc' },
+        },
+      },
+    });
+
+    if (!specialty) {
+      throw new NotFoundException('Specialty not found in this organization');
+    }
+
+    const targets: Array<{
+      fundingType: 'BUDGET' | 'PAID';
+      placesCount?: number;
+      passingScore?: number;
+      tuitionPerYearRub?: number | null;
+    }> = [];
+
+    const hasAggregateFields =
+      dto.budgetSeats !== undefined ||
+      dto.paidSeats !== undefined ||
+      dto.cutoffBudgetGpa !== undefined ||
+      dto.cutoffPaidGpa !== undefined;
+
+    if (hasAggregateFields) {
+      if (dto.budgetSeats !== undefined || dto.cutoffBudgetGpa !== undefined) {
+        targets.push({
+          fundingType: 'BUDGET',
+          placesCount: dto.budgetSeats,
+          passingScore: dto.cutoffBudgetGpa,
+          tuitionPerYearRub: null,
+        });
+      }
+      if (dto.paidSeats !== undefined || dto.cutoffPaidGpa !== undefined) {
+        targets.push({
+          fundingType: 'PAID',
+          placesCount: dto.paidSeats,
+          passingScore: dto.cutoffPaidGpa,
+          tuitionPerYearRub: dto.tuitionPerYearRub,
+        });
+      }
+    } else if (dto.placesCount !== undefined) {
+      targets.push({
+        fundingType: dto.fundingType,
+        placesCount: dto.placesCount,
+        passingScore: dto.passingScore,
+        tuitionPerYearRub: dto.tuitionPerYearRub,
+      });
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const target of targets) {
+        const existingRecord = specialty.passingScores.find(
+          (ps) =>
+            ps.year === dto.year &&
+            ps.baseGrade === dto.baseGrade &&
+            ps.fundingType === target.fundingType &&
+            ps.studyForm === dto.studyForm,
+        );
+
+        const fallbackScore =
+          existingRecord !== undefined
+            ? Number(existingRecord.passingScore)
+            : target.fundingType === 'BUDGET'
+              ? 4.5
+              : 3.9;
+        const effectivePassingScore = target.passingScore ?? fallbackScore;
+        if (effectivePassingScore < 3 || effectivePassingScore > 5) {
+          throw new BadRequestException(
+            `Certificate GPA passing score must be between 3.00 and 5.00 (got ${effectivePassingScore})`,
+          );
+        }
+
+        const effectivePlaces =
+          target.placesCount ?? (existingRecord !== undefined ? existingRecord.placesCount : 0);
+
+        await tx.specialtyPassingScore.upsert({
+          where: {
+            specialtyId_year_baseGrade_fundingType_studyForm: {
+              specialtyId: specialty.id,
+              year: dto.year,
+              baseGrade: dto.baseGrade,
+              fundingType: target.fundingType,
+              studyForm: dto.studyForm,
+            },
+          },
+          update: {
+            placesCount: effectivePlaces,
+            ...(target.passingScore !== undefined
+              ? { passingScore: new Prisma.Decimal(target.passingScore.toFixed(2)) }
+              : {}),
+            ...(target.tuitionPerYearRub !== undefined
+              ? { tuitionPerYearRub: target.tuitionPerYearRub }
+              : {}),
+            updatedByUserId: actorUserId,
+          },
+          create: {
+            specialtyId: specialty.id,
+            year: dto.year,
+            baseGrade: dto.baseGrade,
+            fundingType: target.fundingType,
+            studyForm: dto.studyForm,
+            passingScore: new Prisma.Decimal(effectivePassingScore.toFixed(2)),
+            placesCount: effectivePlaces,
+            tuitionPerYearRub: target.tuitionPerYearRub ?? null,
+            updatedByUserId: actorUserId,
+          },
+        });
+      }
+    });
+
+    await this.auditService.log({
+      actorUserId,
+      actorRole,
+      organizationId: orgId,
+      action: 'SPECIALTY_QUOTA_UPDATED',
+      entityType: 'Specialty',
+      entityId: specialty.id,
+      ipAddress: meta?.ipAddress ?? null,
+      correlationId: meta?.correlationId ?? null,
+      metadata: {
+        code: specialty.code,
+        year: dto.year,
+        baseGrade: dto.baseGrade,
+        targets: targets.map((item) => ({
+          fundingType: item.fundingType,
+          placesCount: item.placesCount,
+          passingScore: item.passingScore,
+        })),
       },
     });
 

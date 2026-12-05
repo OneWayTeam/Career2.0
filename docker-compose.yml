@@ -91,7 +91,7 @@ services:
       API_PREFIX: ${API_PREFIX:-api/v1}
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:8081}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:8081,http://localhost:19006}
       DATABASE_URL: postgresql://${POSTGRES_USER:-career_nav}:${POSTGRES_PASSWORD:-change_me_local_postgres_password}@postgres:5432/${POSTGRES_DB:-career_nav_dev}?schema=public
       REDIS_URL: redis://:${REDIS_PASSWORD:-change_me_local_redis_password}@redis:6379/0
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-replace_with_min_32_char_random_access_secret_hex}

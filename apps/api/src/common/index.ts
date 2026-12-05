@@ -31,6 +31,14 @@ export type { ApiErrorEnvelope } from './filters/global-exception.filter';
 export { ZodValidationPipe } from './pipes/zod-validation.pipe';
 
 export { hashPassword, verifyPassword } from './utils/password';
-export { generateOpaqueToken, sha256Hash } from './utils/tokens';
+export { generateOpaqueToken, getCookieValue, parseCookies, sha256Hash } from './utils/tokens';
+export {
+  decodeBase32,
+  decryptMfaSecret,
+  encryptMfaSecret,
+  generateBase32Secret,
+  generateTotpCode,
+  verifyTotpCode,
+} from './utils/totp';
 export { buildPaginationMeta, parsePagination } from './utils/pagination';
 export type { PaginationMeta, PaginationQuery, ParsedPagination } from './utils/pagination';

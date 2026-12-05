@@ -326,9 +326,12 @@ export interface LessonRecord {
   type: LessonType;
   durationMinutes: number;
   theoryMarkdown: string | null;
+  description?: string | null;
   videoUrl: string | null;
   videoTranscript: string | null;
   checklistItems: Prisma.JsonValue;
+  imageUrls?: string[];
+  attachmentsJson?: Prisma.JsonValue;
   deletedAt: Date | null;
 }
 
@@ -545,6 +548,32 @@ function isObjectRecord(val: unknown): val is Record<string, unknown> {
 export class InMemoryPrismaService {
   readonly users = new Map<string, UserRecord>();
   readonly sessions = new Map<string, SessionRecord>();
+  readonly userMfaSecrets = new Map<
+    string,
+    {
+      id: string;
+      userId: string;
+      secretEncrypted: string;
+      iv: string;
+      authTag: string;
+      backupCodeHashes: Prisma.JsonValue;
+      isEnabled: boolean;
+      enabledAt: Date | null;
+      updatedAt: Date;
+    }
+  >();
+  readonly featureFlags = new Map<
+    string,
+    {
+      id: string;
+      key: string;
+      description: string;
+      isEnabled: boolean;
+      rolloutJson: Prisma.JsonValue | null;
+      updatedByAdminId: string | null;
+      updatedAt: Date;
+    }
+  >();
   readonly verificationTokens = new Map<string, VerificationTokenRecord>();
   readonly studentProfiles = new Map<string, StudentProfileRecord>();
   readonly parentProfiles = new Map<string, ParentProfileRecord>();
@@ -784,6 +813,7 @@ export class InMemoryPrismaService {
         ...(args.data.revokeReason !== undefined
           ? { revokeReason: (args.data.revokeReason as string | null) ?? null }
           : {}),
+        ...(args.data.expiresAt !== undefined ? { expiresAt: args.data.expiresAt as Date } : {}),
       };
       this.sessions.set(updated.id, updated);
       return updated;
@@ -815,6 +845,47 @@ export class InMemoryPrismaService {
         count += 1;
       }
       return { count };
+    },
+  };
+
+  readonly userMfaSecret = {
+    findUnique: async (args: { where: { userId?: string; id?: string } }) => {
+      if (args.where.userId) {
+        return this.userMfaSecrets.get(args.where.userId) ?? null;
+      }
+      for (const item of this.userMfaSecrets.values()) {
+        if (item.id === args.where.id) return item;
+      }
+      return null;
+    },
+    upsert: async (args: {
+      where: { userId: string };
+      update: Record<string, unknown>;
+      create: Record<string, unknown>;
+    }) => {
+      const existing = this.userMfaSecrets.get(args.where.userId);
+      const record = {
+        id: existing?.id ?? randomUUID(),
+        userId: args.where.userId,
+        secretEncrypted: String(
+          (existing ? args.update.secretEncrypted : args.create.secretEncrypted) ??
+            existing?.secretEncrypted ??
+            '',
+        ),
+        iv: String((existing ? args.update.iv : args.create.iv) ?? existing?.iv ?? ''),
+        authTag: String(
+          (existing ? args.update.authTag : args.create.authTag) ?? existing?.authTag ?? '',
+        ),
+        backupCodeHashes:
+          (args.create.backupCodeHashes as Prisma.JsonValue | undefined) ??
+          existing?.backupCodeHashes ??
+          [],
+        isEnabled: Boolean((existing ? args.update.isEnabled : args.create.isEnabled) ?? true),
+        enabledAt: existing?.enabledAt ?? new Date(),
+        updatedAt: new Date(),
+      };
+      this.userMfaSecrets.set(args.where.userId, record);
+      return record;
     },
   };
 
@@ -1811,11 +1882,77 @@ export class InMemoryPrismaService {
         })
         .map((l) => ({
           ...l,
+          description: l.description ?? null,
+          imageUrls: l.imageUrls ?? [],
+          attachmentsJson: l.attachmentsJson ?? null,
           assignment:
             [...this.assignments.values()].find(
               (a) => a.lessonId === l.id && a.deletedAt === null,
             ) ?? null,
         }));
+    },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const l of this.lessons.values()) {
+        if (where.id !== undefined && l.id !== where.id) continue;
+        if (where.deletedAt === null && l.deletedAt !== null) continue;
+        const course = this.courses.get(l.courseId);
+        if (!course) continue;
+        return {
+          ...l,
+          description: l.description ?? null,
+          imageUrls: l.imageUrls ?? [],
+          attachmentsJson: l.attachmentsJson ?? null,
+          course,
+          assignment:
+            [...this.assignments.values()].find(
+              (a) => a.lessonId === l.id && a.deletedAt === null,
+            ) ?? null,
+        };
+      }
+      return null;
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: LessonRecord = {
+        id,
+        courseId: String(args.data.courseId),
+        moduleOrder: Number(args.data.moduleOrder ?? 1),
+        moduleTitle: (args.data.moduleTitle as string | null | undefined) ?? null,
+        orderIndex: Number(args.data.orderIndex ?? 1),
+        title: String(args.data.title),
+        type: (args.data.type as LessonType | undefined) ?? 'THEORY',
+        durationMinutes: Number(args.data.durationMinutes ?? 15),
+        description: (args.data.description as string | null | undefined) ?? null,
+        theoryMarkdown: (args.data.theoryMarkdown as string | null | undefined) ?? null,
+        videoUrl: (args.data.videoUrl as string | null | undefined) ?? null,
+        videoTranscript: (args.data.videoTranscript as string | null | undefined) ?? null,
+        checklistItems: (args.data.checklistItems as Prisma.JsonValue | undefined) ?? null,
+        imageUrls: (args.data.imageUrls as string[] | undefined) ?? [],
+        attachmentsJson: (args.data.attachmentsJson as Prisma.JsonValue | undefined) ?? null,
+        deletedAt: null,
+      };
+      this.lessons.set(id, record);
+      return record;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.lessons.get(args.where.id);
+      if (!existing) throw new Error('Lesson not found');
+      const updated: LessonRecord = {
+        ...existing,
+        ...(args.data.title !== undefined ? { title: String(args.data.title) } : {}),
+        ...(args.data.description !== undefined
+          ? { description: (args.data.description as string | null) ?? null }
+          : {}),
+        ...(args.data.imageUrls !== undefined
+          ? { imageUrls: args.data.imageUrls as string[] }
+          : {}),
+        ...(args.data.attachmentsJson !== undefined
+          ? { attachmentsJson: args.data.attachmentsJson as Prisma.JsonValue }
+          : {}),
+      };
+      this.lessons.set(updated.id, updated);
+      return updated;
     },
   };
 
@@ -2494,6 +2631,26 @@ export class InMemoryPrismaService {
       const existing = this.aiMemories.get(args.where.id);
       this.aiMemories.delete(args.where.id);
       return existing;
+    },
+  };
+
+  readonly featureFlag = {
+    findMany: async () => [...this.featureFlags.values()],
+    findUnique: async (args: { where: { key?: string } }) =>
+      args.where.key ? (this.featureFlags.get(args.where.key) ?? null) : null,
+    update: async (args: { where: { key: string }; data: Record<string, unknown> }) => {
+      const existing = this.featureFlags.get(args.where.key);
+      if (!existing) throw new Error('FeatureFlag not found');
+      const updated = {
+        ...existing,
+        ...(args.data.isEnabled !== undefined ? { isEnabled: Boolean(args.data.isEnabled) } : {}),
+        ...(args.data.description !== undefined
+          ? { description: String(args.data.description) }
+          : {}),
+        updatedAt: new Date(),
+      };
+      this.featureFlags.set(updated.key, updated);
+      return updated;
     },
   };
 

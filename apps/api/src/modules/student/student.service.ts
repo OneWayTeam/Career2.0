@@ -1,10 +1,21 @@
 import { randomInt } from 'node:crypto';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { sha256Hash } from '../../common';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { GamificationService } from '../gamification/gamification.service';
-import type { CreateParentInviteDto, UpdateStudentProfileDto } from './student.dto';
+import type {
+  CreateParentInviteDto,
+  JoinStudentGroupDto,
+  SignStudentConsentDto,
+  UpdateStudentProfileDto,
+} from './student.dto';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PARENT_INVITE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -247,5 +258,193 @@ export class StudentService {
       expiresAt: createdInvite.expiresAt,
       createdAt: createdInvite.createdAt,
     };
+  }
+
+  async joinGroupByInviteCode(
+    studentUserId: string,
+    dto: JoinStudentGroupDto,
+    ipAddress?: string | null,
+    correlationId?: string | null,
+  ) {
+    const normalizedCode = dto.inviteCode.trim().toUpperCase();
+    const group = await this.prisma.studentGroup.findFirst({
+      where: {
+        inviteCode: normalizedCode,
+        deletedAt: null,
+      },
+      include: {
+        organization: {
+          select: {
+            id: true,
+            shortName: true,
+            fullName: true,
+            verificationStatus: true,
+            deletedAt: true,
+          },
+        },
+      },
+    });
+
+    if (
+      !group ||
+      !group.organization ||
+      group.organization.deletedAt !== null ||
+      group.organization.verificationStatus !== 'APPROVED'
+    ) {
+      throw new NotFoundException('Student group with this invite code was not found');
+    }
+
+    await this.prisma.studentProfile.upsert({
+      where: { userId: studentUserId },
+      update: {},
+      create: { userId: studentUserId },
+    });
+
+    const membership = await this.prisma.groupMembership.upsert({
+      where: {
+        groupId_studentId: {
+          groupId: group.id,
+          studentId: studentUserId,
+        },
+      },
+      update: {},
+      create: {
+        groupId: group.id,
+        studentId: studentUserId,
+      },
+    });
+
+    await this.auditService.log({
+      actorUserId: studentUserId,
+      actorRole: 'STUDENT',
+      organizationId: group.organizationId,
+      action: 'STUDENT_GROUP_JOINED',
+      entityType: 'StudentGroup',
+      entityId: group.id,
+      ipAddress,
+      correlationId,
+      metadata: {
+        membershipId: membership.id,
+        inviteCode: normalizedCode,
+      },
+    });
+
+    return {
+      joined: true,
+      membershipId: membership.id,
+      group: {
+        id: group.id,
+        name: group.name,
+        organizationId: group.organizationId,
+        organizationShortName: group.organization.shortName,
+      },
+    };
+  }
+
+  async listConsents(studentUserId: string) {
+    const [documents, consents] = await Promise.all([
+      this.prisma.legalDocument.findMany({
+        where: { isCurrent: true },
+        orderBy: [{ type: 'asc' }, { effectiveFrom: 'desc' }],
+      }),
+      this.prisma.consent.findMany({
+        where: { subjectUserId: studentUserId },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          document: {
+            select: { id: true, type: true, version: true, title: true },
+          },
+        },
+      }),
+    ]);
+
+    const consentByDocId = new Map(consents.map((c) => [c.documentId, c]));
+
+    return {
+      documents: documents.map((doc) => {
+        const consent = consentByDocId.get(doc.id) ?? null;
+        return {
+          document: doc,
+          consent,
+          status: consent?.status ?? 'PENDING',
+        };
+      }),
+      consents,
+    };
+  }
+
+  async signConsent(
+    studentUserId: string,
+    dto: SignStudentConsentDto,
+    ctx: {
+      ipAddress?: string | null;
+      userAgent?: string | null;
+      correlationId?: string | null;
+    } = {},
+  ) {
+    const [doc, profile] = await Promise.all([
+      this.prisma.legalDocument.findUnique({ where: { id: dto.documentId } }),
+      this.prisma.studentProfile.findUnique({
+        where: { userId: studentUserId },
+        select: { isMinor: true },
+      }),
+    ]);
+
+    if (!doc) {
+      throw new NotFoundException('Legal document not found');
+    }
+
+    if (doc.type === 'MINOR_DATA_CONSENT' && profile?.isMinor) {
+      throw new ForbiddenException(
+        'Согласие на обработку данных несовершеннолетнего подписывает законный представитель (родитель)',
+      );
+    }
+
+    const now = new Date();
+    const consent = await this.prisma.consent.upsert({
+      where: {
+        documentId_subjectUserId_signerUserId: {
+          documentId: doc.id,
+          subjectUserId: studentUserId,
+          signerUserId: studentUserId,
+        },
+      },
+      update: {
+        status: 'SIGNED',
+        signedAt: now,
+        withdrawnAt: null,
+        withdrawalReason: null,
+        ipHash: ctx.ipAddress ? sha256Hash(ctx.ipAddress) : null,
+        userAgent: ctx.userAgent?.slice(0, 512) ?? null,
+      },
+      create: {
+        documentId: doc.id,
+        documentType: doc.type,
+        documentVersion: doc.version,
+        subjectUserId: studentUserId,
+        signerUserId: studentUserId,
+        status: 'SIGNED',
+        signedAt: now,
+        ipHash: ctx.ipAddress ? sha256Hash(ctx.ipAddress) : null,
+        userAgent: ctx.userAgent?.slice(0, 512) ?? null,
+      },
+    });
+
+    await this.auditService.log({
+      actorUserId: studentUserId,
+      actorRole: 'STUDENT',
+      action: 'STUDENT_CONSENT_SIGNED',
+      entityType: 'Consent',
+      entityId: consent.id,
+      ipAddress: ctx.ipAddress,
+      correlationId: ctx.correlationId,
+      metadata: {
+        documentId: doc.id,
+        documentType: doc.type,
+        documentVersion: doc.version,
+      },
+    });
+
+    return consent;
   }
 }

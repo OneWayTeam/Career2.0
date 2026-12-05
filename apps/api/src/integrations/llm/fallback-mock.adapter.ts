@@ -90,7 +90,7 @@ export class FallbackMockAdapter implements LlmProvider {
 
     if (
       (lower.includes('поступ') ||
-        lower.includes('егэ') ||
+        lower.includes('аттестат') ||
         lower.includes('балл') ||
         lower.includes('шанс')) &&
       availableTools.includes('check_admission_chances')
@@ -152,9 +152,9 @@ export class FallbackMockAdapter implements LlmProvider {
   private buildMockNaviReply(userMessage: string): string {
     const lower = userMessage.toLowerCase();
 
-    if (lower.includes('поступ') || lower.includes('егэ') || lower.includes('балл')) {
+    if (lower.includes('поступ') || lower.includes('аттестат') || lower.includes('балл')) {
       return (
-        'Я Нави — карьерный навигатор ГУАП. Чтобы точно оценить твои шансы на поступление (9 класс СПО или 11 класс ВО, бюджет и платное), я проверил актуальные проходные баллы ГУАП и сопоставил их с твоим профилем. ' +
+        'Я Нави — карьерный навигатор ГУАП. Чтобы точно оценить твои шансы на поступление в Колледж ГУАП (после 9 или 11 класса, по среднему баллу аттестата 3.00–5.00, бюджет и платное), я проверил актуальные проходные баллы и сопоставил их с твоим профилем. ' +
         'Открой калькулятор поступления или выбери интересующую специальность, чтобы сравнить проходные баллы по годам.'
       );
     }

@@ -7,9 +7,13 @@ import type {
   CreateDiagnosticQuestionDto,
   CreateLegalDocumentDto,
   ImportDiagnosticQuestionsDto,
+  ListAdminAiRequestsQueryDto,
+  ListAdminConsentsQueryDto,
+  ListAdminOrganizationsQueryDto,
   ListAuditLogsQueryDto,
   ListDiagnosticQuestionsQueryDto,
   UpdateDiagnosticQuestionDto,
+  UpdateFeatureFlagDto,
   UpdateLegalDocumentDto,
   VerifyOrganizationDto,
 } from './admin.dto';
@@ -26,6 +30,190 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
   ) {}
+
+  async listOrganizations(query: ListAdminOrganizationsQueryDto) {
+    const { page, limit, skip, take } = parsePagination(query);
+    const where: Prisma.OrganizationWhereInput = {
+      deletedAt: null,
+      ...(query.status ? { verificationStatus: query.status } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              { shortName: { contains: query.search, mode: 'insensitive' } },
+              { fullName: { contains: query.search, mode: 'insensitive' } },
+              { inn: { contains: query.search } },
+              { city: { contains: query.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [items, total] = await Promise.all([
+      this.prisma.organization.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+        include: {
+          verifications: {
+            orderBy: { submittedAt: 'desc' },
+            take: 1,
+          },
+          _count: {
+            select: {
+              members: { where: { status: 'ACTIVE' } },
+              courses: { where: { deletedAt: null } },
+              specialties: { where: { deletedAt: null } },
+              studentGroups: { where: { deletedAt: null } },
+            },
+          },
+        },
+      }),
+      this.prisma.organization.count({ where }),
+    ]);
+
+    return {
+      data: items,
+      meta: buildPaginationMeta(total, page, limit),
+    };
+  }
+
+  async listConsents(query: ListAdminConsentsQueryDto) {
+    const { page, limit, skip, take } = parsePagination(query);
+    const where: Prisma.ConsentWhereInput = {
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.documentType ? { documentType: query.documentType } : {}),
+    };
+
+    const [items, total] = await Promise.all([
+      this.prisma.consent.findMany({
+        where,
+        orderBy: { updatedAt: 'desc' },
+        skip,
+        take,
+        include: {
+          document: {
+            select: { id: true, type: true, version: true, title: true },
+          },
+          subjectUser: {
+            select: { id: true, email: true, fullName: true, role: true },
+          },
+          signerUser: {
+            select: { id: true, email: true, fullName: true, role: true },
+          },
+        },
+      }),
+      this.prisma.consent.count({ where }),
+    ]);
+
+    return {
+      data: items,
+      meta: buildPaginationMeta(total, page, limit),
+    };
+  }
+
+  async listAiRequests(query: ListAdminAiRequestsQueryDto) {
+    const { page, limit, skip, take } = parsePagination(query);
+    const where: Prisma.AiUsageLogWhereInput = {
+      ...(query.provider ? { provider: query.provider } : {}),
+    };
+
+    const [items, total, safetyEvents, aggregates] = await Promise.all([
+      this.prisma.aiUsageLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+        include: {
+          user: {
+            select: { id: true, email: true, fullName: true, role: true },
+          },
+        },
+      }),
+      this.prisma.aiUsageLog.count({ where }),
+      this.prisma.aiSafetyEvent.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
+      this.prisma.aiUsageLog.aggregate({
+        where,
+        _sum: {
+          promptTokens: true,
+          completionTokens: true,
+          totalTokens: true,
+        },
+        _avg: {
+          latencyMs: true,
+        },
+      }),
+    ]);
+
+    return {
+      data: {
+        requests: items.map((item) => ({
+          ...item,
+          estimatedCostUsd: Number(item.estimatedCostUsd),
+        })),
+        safetyEvents,
+        summary: {
+          totalRequests: total,
+          totalTokens: aggregates._sum.totalTokens ?? 0,
+          promptTokens: aggregates._sum.promptTokens ?? 0,
+          completionTokens: aggregates._sum.completionTokens ?? 0,
+          avgLatencyMs: Math.round(aggregates._avg.latencyMs ?? 0),
+          safetyEventsCount: safetyEvents.length,
+        },
+      },
+      meta: buildPaginationMeta(total, page, limit),
+    };
+  }
+
+  async listFeatureFlags() {
+    return this.prisma.featureFlag.findMany({
+      orderBy: { key: 'asc' },
+    });
+  }
+
+  async updateFeatureFlag(key: string, dto: UpdateFeatureFlagDto, ctx: AdminActorContext) {
+    const existing = await this.prisma.featureFlag.findUnique({
+      where: { key },
+    });
+
+    if (!existing) {
+      throw new NotFoundException(`Feature flag '${key}' not found`);
+    }
+
+    const updated = await this.prisma.featureFlag.update({
+      where: { key },
+      data: {
+        ...(dto.isEnabled !== undefined ? { isEnabled: dto.isEnabled } : {}),
+        ...(dto.description !== undefined ? { description: dto.description } : {}),
+        ...(dto.rolloutJson !== undefined
+          ? {
+              rolloutJson:
+                dto.rolloutJson === null ? undefined : (dto.rolloutJson as Prisma.InputJsonValue),
+            }
+          : {}),
+        updatedByAdminId: ctx.adminUserId,
+      },
+    });
+
+    await this.auditService.log({
+      actorUserId: ctx.adminUserId,
+      actorRole: 'PLATFORM_ADMIN',
+      action: 'ADMIN_FEATURE_FLAG_UPDATE',
+      entityType: 'FeatureFlag',
+      entityId: updated.id,
+      ipAddress: ctx.ipAddress,
+      correlationId: ctx.correlationId,
+      metadata: {
+        key: updated.key,
+        isEnabled: updated.isEnabled,
+      },
+    });
+
+    return updated;
+  }
 
   async listPendingOrganizations() {
     return this.prisma.organization.findMany({

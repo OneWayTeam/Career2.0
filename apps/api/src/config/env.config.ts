@@ -9,7 +9,11 @@ export const envSchema = z
     API_HOST: z.string().default('0.0.0.0'),
     API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     API_PREFIX: z.string().default('api/v1'),
-    CORS_ORIGINS: z.string().default(''),
+    CORS_ORIGINS: z
+      .string()
+      .default(
+        'http://localhost:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:8081,http://localhost:19006',
+      ),
     DATABASE_URL: z
       .string()
       .default('postgresql://postgres:postgres@localhost:5432/career_navigator'),

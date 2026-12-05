@@ -7,6 +7,7 @@ export const FILE_PURPOSES = [
   'ORG_AUTHORITY_DOCUMENT',
   'CERTIFICATE',
   'LEGAL_DOCUMENT',
+  'LESSON_MEDIA',
 ] as const;
 
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
