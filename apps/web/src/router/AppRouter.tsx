@@ -6,6 +6,8 @@ import { env } from '@/config/env';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
+import { OnboardingPage } from '@/features/onboarding/OnboardingPage';
+import { ProfileSetupPage } from '@/features/onboarding/ProfileSetupPage';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
 import { SessionEffects } from '@/store/SessionEffects';
@@ -178,6 +180,13 @@ function Workspace({ role }: { role: WorkspaceRole }) {
   if (!user) return null;
 
   const normalizedPath = pathname.replace(/\/$/, '');
+  if (role === 'STUDENT' && normalizedPath === '/student/onboarding') {
+    return <OnboardingPage />;
+  }
+  if (role === 'STUDENT' && normalizedPath === '/student/profile-setup') {
+    return <ProfileSetupPage />;
+  }
+
   const section =
     role === 'ORGANIZATION'
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)

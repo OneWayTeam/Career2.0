@@ -1,0 +1,128 @@
+.onboarding-shell {
+  display: grid;
+  gap: var(--cn-space-20);
+  max-inline-size: 36rem;
+  margin-inline: auto;
+}
+
+.onboarding-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+}
+
+.onboarding-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--cn-space-12);
+}
+
+.onboarding-counter {
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.onboarding-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cn-space-8);
+}
+
+.onboarding-step-icon {
+  color: var(--cn-primary);
+}
+
+.onboarding-header {
+  display: grid;
+  gap: var(--cn-space-8);
+}
+
+.onboarding-header h1 {
+  margin: 0;
+  font: var(--cn-type-section-font);
+}
+
+.onboarding-header p {
+  margin: 0;
+  color: var(--cn-text-secondary);
+}
+
+.onboarding-section {
+  display: grid;
+  gap: var(--cn-space-16);
+}
+
+.onboarding-row-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--cn-space-8);
+}
+
+.onboarding-row-header span {
+  font: var(--cn-type-label-font);
+}
+
+.onboarding-row-header output {
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.onboarding-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cn-space-8);
+}
+
+.onboarding-dot {
+  inline-size: var(--cn-space-8);
+  block-size: var(--cn-space-8);
+  border-radius: var(--cn-radius-full);
+  background: var(--cn-chart-track);
+}
+
+.onboarding-dot[data-active='true'] {
+  inline-size: var(--cn-space-24);
+  background: var(--cn-primary);
+}
+
+.onboarding-actions {
+  display: grid;
+  gap: var(--cn-space-8);
+}
+
+.onboarding-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cn-space-12);
+}
+
+.onboarding-note svg {
+  flex-shrink: 0;
+  color: var(--cn-primary);
+}
+
+.onboarding-note p {
+  margin: 0;
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-body-small-font);
+}
+
+.onboarding-gpa-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.onboarding-gpa-preview strong {
+  font: var(--cn-type-metric-font);
+}
