@@ -124,11 +124,12 @@ function buildInitialStudentRoadmap(studentId: string): CareerRoadmap {
         id: `${roadmapId}_s6`,
         roadmapId,
         order: 6,
-        title: 'Витрина стажировок партнёров ГУАП',
-        description: 'Откликнитесь на стажировку после подтверждения статуса поступления.',
-        category: 'CAREER',
+        title: 'Подача документов в Колледж ГУАП',
+        description:
+          'Соберите аттестат и документы и подайте заявление в приёмную комиссию Колледжа СПО ГУАП.',
+        category: 'ADMISSION',
         status: 'LOCKED',
-        targetRoute: 'Vacancies',
+        targetRoute: 'AdmissionCalculator',
         xpReward: 200,
       },
     ],
@@ -278,7 +279,6 @@ export const mockAuthRepository: AuthRepository = {
     db.studentProfiles[userId] = newProfile;
     db.roadmapsByStudentId[userId] = buildInitialStudentRoadmap(userId);
     db.trialProgressByStudent[userId] = {};
-    db.savedVacancyIdsByStudent[userId] = [];
     db.notificationPrefsByUserId[userId] = {
       learning: true,
       admission: true,

@@ -96,11 +96,6 @@ export const linking: LinkingOptions<RootStackParamList> = {
           MoreTab: {
             screens: {
               CareerAnalytics: 'student/career',
-              Vacancies: 'student/vacancies',
-              VacancyDetail: {
-                path: 'student/vacancies/:vacancyId',
-                parse: { vacancyId: sanitizeDeepLinkParam },
-              },
               Achievements: 'student/achievements',
               Notifications: 'student/notifications',
               Profile: 'student/profile',

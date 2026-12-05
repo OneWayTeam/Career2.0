@@ -74,8 +74,6 @@ export type StudentCatalogStackParamList = {
   AdmissionCalculator: { specialtyId?: string } | undefined;
   AdmissionAnalytics: { specialtyId?: string } | undefined;
   CareerAnalytics: undefined;
-  Vacancies: { onlySaved?: boolean } | undefined;
-  VacancyDetail: { vacancyId: string };
   EnrollmentFlow: { specialtyId?: string } | undefined;
 };
 
@@ -87,9 +85,6 @@ export type StudentAssistantStackParamList = {
 export type StudentMoreStackParamList = {
   MoreMenu: undefined;
   CareerAnalytics: undefined;
-  Vacancies: { onlySaved?: boolean } | undefined;
-  VacancyDetail: { vacancyId: string };
-  SavedVacancies: undefined;
   Achievements: undefined;
   Notifications: undefined;
   NotificationChannels: undefined;

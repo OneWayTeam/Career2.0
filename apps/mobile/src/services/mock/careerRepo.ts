@@ -4,13 +4,8 @@ import {
   type PaginatedResult,
   type SpecialtiesFilterParams,
   type SubmitEnrollmentRequestInput,
-  type VacanciesFilterParams,
 } from '@career-nav/api-contracts';
-import {
-  calculateAdmissionChance,
-  calculateSpecialtyMatches,
-  canAccessVacancies,
-} from '@career-nav/domain';
+import { calculateAdmissionChance, calculateSpecialtyMatches } from '@career-nav/domain';
 import type {
   AdmissionCalculation,
   CareerMarketOverview,
@@ -18,7 +13,6 @@ import type {
   SkillProfile,
   Specialty,
   SpecialtyMatch,
-  Vacancy,
 } from '@career-nav/shared-types';
 import {
   admissionCalculatorSchema,
@@ -189,75 +183,6 @@ export const mockCareerRepository: CareerRepository = {
     return {
       updatedAt: db.careerMarketOverview.updatedAt,
       topDemandTracks: db.careerMarketOverview.topDemandTracks.map((t) => ({ ...t })),
-    };
-  },
-
-  async listVacancies(params: VacanciesFilterParams): Promise<PaginatedResult<Vacancy>> {
-    const db = getMockDb();
-    const studentId = getActiveStudentId();
-    const profile = db.studentProfiles[studentId];
-
-    if (!profile || !canAccessVacancies(profile.enrollmentStatus)) {
-      throw new ApiError({
-        code: 'FORBIDDEN',
-        message:
-          'Каталог вакансий и стажировок доступен после подтверждения статуса поступления в вуз или колледж',
-        statusCode: 403,
-      });
-    }
-
-    const savedSet = new Set(db.savedVacancyIdsByStudent[studentId] ?? []);
-
-    const vacancies = db.vacancies
-      .map((vac) => ({
-        ...vac,
-        specialtyCodes: [...vac.specialtyCodes],
-        requiredSkills: [...vac.requiredSkills],
-        isSaved: savedSet.has(vac.id),
-      }))
-      .filter((vac) => (params.city ? vac.city.toLowerCase() === params.city.toLowerCase() : true))
-      .filter((vac) => (params.format ? vac.format === params.format : true))
-      .filter((vac) =>
-        params.employmentType ? vac.employmentType === params.employmentType : true,
-      )
-      .filter((vac) => (params.onlySaved ? vac.isSaved : true));
-
-    return paginateItems(
-      vacancies,
-      params,
-      (item, q) =>
-        item.title.toLowerCase().includes(q) ||
-        item.employerName.toLowerCase().includes(q) ||
-        item.requiredSkills.some((s) => s.toLowerCase().includes(q)),
-    );
-  },
-
-  async toggleSaveVacancy(vacancyId: string): Promise<Vacancy> {
-    const db = getMockDb();
-    const studentId = getActiveStudentId();
-    const vacancy = db.vacancies.find((v) => v.id === vacancyId);
-
-    if (!vacancy) {
-      throw new ApiError({
-        code: 'NOT_FOUND',
-        message: 'Вакансия не найдена',
-        statusCode: 404,
-      });
-    }
-
-    const currentSaved = db.savedVacancyIdsByStudent[studentId] ?? [];
-    const exists = currentSaved.includes(vacancyId);
-    const nextSaved = exists
-      ? currentSaved.filter((id) => id !== vacancyId)
-      : [...currentSaved, vacancyId];
-
-    db.savedVacancyIdsByStudent[studentId] = nextSaved;
-
-    return {
-      ...vacancy,
-      specialtyCodes: [...vacancy.specialtyCodes],
-      requiredSkills: [...vacancy.requiredSkills],
-      isSaved: !exists,
     };
   },
 };

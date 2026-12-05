@@ -448,7 +448,7 @@ export const mockOrganizationRepository: OrganizationRepository = {
       body:
         comment ??
         (decision === 'CONFIRMED'
-          ? `Открыт доступ к стажировкам по направлению ${req.specialtyCode}.`
+          ? `Заявка подтверждена приёмной комиссией Колледжа ГУАП по направлению ${req.specialtyCode}.`
           : 'Проверьте прикреплённые документы и подайте заявку повторно.'),
       status: 'UNREAD',
       createdAt: nowIso,

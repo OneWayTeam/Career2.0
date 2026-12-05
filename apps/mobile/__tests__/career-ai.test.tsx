@@ -17,8 +17,6 @@ import {
   SpecialtyDetailScreen,
   SpecialtyMatchingScreen,
   useCareerStore,
-  VacanciesListScreen,
-  VacancyDetailScreen,
 } from '@/features/career';
 import { repositories, resetRepositoriesToMock } from '@/services/api';
 import { resetMockDatabase } from '@/services/mock';
@@ -99,35 +97,7 @@ describe('Career, Admission & AI Assistant Screens', () => {
         careerAnalyticsRender.unmount();
       });
 
-      it('renders VacanciesListScreen, VacancyDetailScreen (with Apply + Toast), and AiAssistantScreen cleanly', async () => {
-        const vacanciesRender = renderWithProviders(<VacanciesListScreen />, themeMode);
-        await waitFor(() => {
-          expect(
-            vacanciesRender.getByText('Стажёр-разработчик TypeScript / Node.js (Инженерный центр)'),
-          ).toBeTruthy();
-        });
-        expect(vacanciesRender.getAllByText('Доступно с 10 класса').length).toBeGreaterThan(0);
-        expect(vacanciesRender.getAllByText('Стажировка ГУАП').length).toBeGreaterThan(0);
-        vacanciesRender.unmount();
-
-        const vacancyDetailRender = renderWithProviders(
-          <VacancyDetailScreen vacancyId="vac_3" />,
-          themeMode,
-        );
-        await waitFor(() => {
-          expect(
-            vacancyDetailRender.getByText('Стажёр-инженер алгоритмов навигации и БПЛА'),
-          ).toBeTruthy();
-        });
-        expect(vacancyDetailRender.getByText('Доступно с 10 класса')).toBeTruthy();
-
-        fireEvent.press(vacancyDetailRender.getByTestId('vacancy-detail-apply-btn'));
-        await waitFor(() => {
-          expect(vacancyDetailRender.getByTestId('toast-banner')).toBeTruthy();
-        });
-        expect(useCareerStore.getState().appliedVacancies['vac_3']).toBeDefined();
-        vacancyDetailRender.unmount();
-
+      it('renders AiAssistantScreen cleanly', async () => {
         const aiRender = renderWithProviders(<AiAssistantScreen />, themeMode);
         await waitFor(() => {
           expect(aiRender.getByTestId('navi-quick-prompts')).toBeTruthy();
@@ -291,7 +261,7 @@ describe('Career, Admission & AI Assistant Screens', () => {
     expect(
       matchLocalNavigationScript('Открой карьерный маршрут', 1)?.structuredPlan[0]?.actionRoute,
     ).toBe('Roadmap');
-    expect(matchLocalNavigationScript('Какие есть стажировки и вакансии', 1)).toBeNull();
+    expect(matchLocalNavigationScript('Какие есть зарплаты на рынке труда?', 1)).toBeNull();
     expect(
       matchLocalNavigationScript('Где настройки и смена темы', 1)?.structuredPlan[0]?.actionRoute,
     ).toBe('Settings');

@@ -35,7 +35,6 @@ import type {
   TrialEnrollmentStatus,
   User,
   UserRole,
-  Vacancy,
 } from '@career-nav/shared-types';
 
 export interface StudentTrialProgressState {
@@ -75,8 +74,6 @@ export interface MockDatabase {
   courseFormatByCourseId: Record<string, 'ONLINE' | 'OFFLINE'>;
   enrollmentRequests: EnrollmentRequest[];
   careerMarketOverview: CareerMarketOverview;
-  vacancies: Vacancy[];
-  savedVacancyIdsByStudent: Record<string, string[]>;
   achievements: Achievement[];
   notifications: AppNotification[];
   notificationPrefsByUserId: Record<string, NotificationChannelPreferences>;
@@ -2265,98 +2262,6 @@ export function createSeedDatabase(): MockDatabase {
     },
   ];
 
-  const vacancies: Vacancy[] = [
-    {
-      id: 'vac_1',
-      title: 'Стажёр-разработчик TypeScript / Node.js (Инженерный центр)',
-      employerName: 'АО «Геоскан»',
-      city: 'Санкт-Петербург',
-      format: 'HYBRID',
-      employmentType: 'INTERNSHIP',
-      salaryFromRub: 55000,
-      salaryToRub: 75000,
-      specialtyCodes: ['09.03.04', '09.03.01'],
-      requiredSkills: ['Алгоритмы и программирование', 'Системное проектирование'],
-      isSaved: true,
-      publishedAt: '2026-02-10T10:00:00.000Z',
-    },
-    {
-      id: 'vac_2',
-      title: 'Младший аналитик центра мониторинга кибербезопасности (Junior SOC)',
-      employerName: 'Positive Technologies × Партнёрский трек ГУАП',
-      city: 'Санкт-Петербург',
-      format: 'HYBRID',
-      employmentType: 'INTERNSHIP',
-      salaryFromRub: 60000,
-      salaryToRub: 85000,
-      specialtyCodes: ['10.03.01', '11.03.02'],
-      requiredSkills: ['Информационная безопасность', 'Телекоммуникации и сети'],
-      isSaved: false,
-      publishedAt: '2026-02-11T12:00:00.000Z',
-    },
-    {
-      id: 'vac_3',
-      title: 'Стажёр-инженер алгоритмов навигации и БПЛА',
-      employerName: 'НПП «Радар ммс»',
-      city: 'Санкт-Петербург',
-      format: 'OFFICE',
-      employmentType: 'PART_TIME',
-      salaryFromRub: 58000,
-      salaryToRub: 78000,
-      specialtyCodes: ['24.03.02', '27.03.04'],
-      requiredSkills: ['Электроника и навигация', 'Системное проектирование'],
-      isSaved: true,
-      publishedAt: '2026-02-12T09:30:00.000Z',
-    },
-    {
-      id: 'vac_4',
-      title: 'Junior Data / ML Engineer (Речевые и мультимодальные технологии)',
-      employerName: 'Группа ЦРТ',
-      city: 'Санкт-Петербург',
-      format: 'HYBRID',
-      employmentType: 'PART_TIME',
-      salaryFromRub: 70000,
-      salaryToRub: 95000,
-      specialtyCodes: ['09.03.01', '09.03.04'],
-      requiredSkills: ['Анализ данных и ИИ', 'Алгоритмы и программирование'],
-      isSaved: false,
-      publishedAt: '2026-02-13T11:15:00.000Z',
-    },
-    {
-      id: 'vac_5',
-      title: 'Инженер-стажёр встраиваемых систем и телеметрии IoT',
-      employerName: 'Газпром нефть — Цифровые решения',
-      city: 'Санкт-Петербург',
-      format: 'REMOTE',
-      employmentType: 'INTERNSHIP',
-      salaryFromRub: 65000,
-      salaryToRub: 85000,
-      specialtyCodes: ['27.03.04', '11.03.02'],
-      requiredSkills: ['Электроника и навигация', 'Телекоммуникации и сети'],
-      isSaved: false,
-      publishedAt: '2026-02-14T14:00:00.000Z',
-    },
-    {
-      id: 'vac_6',
-      title: 'Junior Frontend / React Native разработчик цифровых сервисов',
-      employerName: 'Яндекс (Образовательные и облачные сервисы)',
-      city: 'Санкт-Петербург',
-      format: 'HYBRID',
-      employmentType: 'FULL_TIME',
-      salaryFromRub: 95000,
-      salaryToRub: 130000,
-      specialtyCodes: ['09.03.04', '09.03.01'],
-      requiredSkills: ['Алгоритмы и программирование', 'Командная работа'],
-      isSaved: false,
-      publishedAt: '2026-02-15T10:30:00.000Z',
-    },
-  ];
-
-  const savedVacancyIdsByStudent: Record<string, string[]> = {
-    [DEMO_IDS.STUDENT_ARTEM]: ['vac_1', 'vac_3'],
-    [DEMO_IDS.STUDENT_DARYA]: [],
-  };
-
   const careerMarketOverview: CareerMarketOverview = {
     updatedAt: '2026-02-15T00:00:00.000Z',
     topDemandTracks: [
@@ -2474,7 +2379,7 @@ export function createSeedDatabase(): MockDatabase {
       userId: DEMO_IDS.STUDENT_ARTEM,
       category: 'ADMISSION',
       title: 'Статус абитуриента ГУАП подтверждён',
-      body: 'Приёмная комиссия ГУАП подтвердила вашу заявку по направлению 09.03.04. Открыт каталог стажировок!',
+      body: 'Приёмная комиссия ГУАП подтвердила вашу заявку по направлению 09.03.04.',
       status: 'UNREAD',
       deepLink: 'careernav://student/specialties/spec_09_03_04',
       createdAt: '2026-02-15T16:40:00.000Z',
@@ -2989,8 +2894,6 @@ export function createSeedDatabase(): MockDatabase {
     courseFormatByCourseId,
     enrollmentRequests,
     careerMarketOverview,
-    vacancies,
-    savedVacancyIdsByStudent,
     achievements,
     notifications,
     notificationPrefsByUserId,

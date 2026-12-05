@@ -14,8 +14,6 @@ import {
   SpecialtiesListScreen,
   SpecialtyDetailScreen,
   SpecialtyMatchingScreen,
-  VacanciesListScreen,
-  VacancyDetailScreen,
 } from '@/features/career';
 import {
   DiagnosticResultsScreen,
@@ -104,16 +102,6 @@ function CatalogSpecialtyMatchingRoute(): React.ReactElement {
 
 function CatalogCareerAnalyticsRoute(): React.ReactElement {
   return <CareerAnalyticsScreen />;
-}
-
-function CatalogVacanciesRoute(): React.ReactElement {
-  return <VacanciesListScreen />;
-}
-
-function CatalogVacancyDetailRoute(
-  props: NativeStackScreenProps<StudentCatalogStackParamList, 'VacancyDetail'>,
-): React.ReactElement {
-  return <VacancyDetailScreen vacancyId={props.route.params?.vacancyId} />;
 }
 
 function TrialsListRoute(
@@ -254,12 +242,6 @@ function StudentCatalogStackNavigator(): React.ReactElement {
         component={CatalogCareerAnalyticsRoute}
         options={hubOptions}
       />
-      <CatalogStack.Screen
-        name="Vacancies"
-        component={CatalogVacanciesRoute}
-        options={hubOptions}
-      />
-      <CatalogStack.Screen name="VacancyDetail" component={CatalogVacancyDetailRoute} />
     </CatalogStack.Navigator>
   );
 }
@@ -289,8 +271,6 @@ function StudentMoreStackNavigator(): React.ReactElement {
     <MoreStack.Navigator initialRouteName="MoreMenu" screenOptions={options}>
       <MoreStack.Screen name="MoreMenu" component={MoreScreen} />
       <MoreStack.Screen name="CareerAnalytics" component={CareerAnalyticsScreen} />
-      <MoreStack.Screen name="Vacancies" component={VacanciesListScreen} />
-      <MoreStack.Screen name="VacancyDetail" component={VacancyDetailScreen} />
       <MoreStack.Screen name="Achievements" component={AchievementsScreen} />
       <MoreStack.Screen name="Notifications" component={NotificationsScreen} />
       <MoreStack.Screen name="Profile" component={ProfileScreen} />

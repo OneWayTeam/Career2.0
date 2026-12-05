@@ -22,7 +22,6 @@ import {
   type StudentRepository,
   type SubmitEnrollmentRequestInput,
   type TrialsFilterParams,
-  type VacanciesFilterParams,
 } from '@career-nav/api-contracts';
 import type {
   AccessCode,
@@ -60,7 +59,6 @@ import type {
   StudentGroup,
   StudentProfile,
   SubmissionMessage,
-  Vacancy,
 } from '@career-nav/shared-types';
 import type {
   AdmissionCalculatorInput,
@@ -469,19 +467,6 @@ export const httpCareerRepository: CareerRepository = {
 
   getCareerMarketOverview(): Promise<CareerMarketOverview> {
     return apiClient.get<CareerMarketOverview>('/market/career-outlook');
-  },
-
-  listVacancies(params: VacanciesFilterParams): Promise<PaginatedResult<Vacancy>> {
-    return getPaginated<Vacancy>('/career/vacancies', params, {
-      city: params.city,
-      format: params.format,
-      employmentType: params.employmentType,
-      onlySaved: params.onlySaved,
-    });
-  },
-
-  toggleSaveVacancy(vacancyId: string): Promise<Vacancy> {
-    return apiClient.post<Vacancy>(`/career/vacancies/${encodeURIComponent(vacancyId)}/save`);
   },
 };
 

@@ -71,7 +71,7 @@ describe('Career Navigator 2.0 — Stateful Mock Repositories & Mobile Infra', (
     expect(sanitizeDeepLinkParam('bad/../../script')).toBe('');
   });
 
-  it('seeds all required GUAP entities (12 specialties [6 SPO + 6 VO], 20 adaptive questions, 4 trials, 5 courses, 6 vacancies, 6 achievements, 8 notifications, 6 roadmap stages)', async () => {
+  it('seeds all required GUAP entities (12 specialties [6 SPO + 6 VO], 20 adaptive questions, 4 trials, 5 courses, 6 achievements, 8 notifications, 6 roadmap stages)', async () => {
     const specialties = await repositories.career.listSpecialties({ page: 1, pageSize: 20 });
     expect(specialties.totalItems).toBe(12);
     expect(specialties.items.map((m) => m.specialty.code).sort()).toEqual([
@@ -112,9 +112,6 @@ describe('Career Navigator 2.0 — Stateful Mock Repositories & Mobile Infra', (
 
     const orgCourses = await repositories.organization.listCourses({ page: 1, pageSize: 20 });
     expect(orgCourses.totalItems).toBe(5);
-
-    const vacancies = await repositories.career.listVacancies({ page: 1, pageSize: 20 });
-    expect(vacancies.totalItems).toBe(6);
 
     const achievements = await repositories.student.getAchievements();
     expect(achievements).toHaveLength(6);

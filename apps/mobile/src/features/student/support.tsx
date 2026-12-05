@@ -128,9 +128,6 @@ export function openRoadmapTarget(nav: StudentNav, route: string): void {
     case 'AdmissionCalculator':
       nav.navigate('CatalogTab', { screen: 'AdmissionCalculator' });
       return;
-    case 'Vacancies':
-      nav.navigate('CatalogTab', { screen: 'Vacancies' });
-      return;
     case 'Trials':
     case 'TrialDetail':
       nav.navigate('TrialsTab', { screen: 'Trials' });

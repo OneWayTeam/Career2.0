@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Briefcase } from 'lucide-react-native';
 import type { CareerMarketOverview, Specialty } from '@career-nav/shared-types';
 import {
   AnimatedScreen,
@@ -8,7 +7,6 @@ import {
   AppHeader,
   Badge,
   BarChart,
-  Button,
   Card,
   Divider,
   ErrorState,
@@ -34,34 +32,34 @@ export type CareerAnalyticsScreenProps = Partial<StudentMoreScreenProps<'CareerA
 interface SkillDemandItem {
   skill: string;
   sharePercent: number;
-  vacanciesHint: string;
+  demandHint: string;
 }
 
 const SKILL_DEMAND_BREAKDOWN: readonly SkillDemandItem[] = [
   {
     skill: 'Алгоритмы, TypeScript и Python',
     sharePercent: 86,
-    vacanciesHint: 'Востребовано в 86% стажировок ИТ-партнёров ГУАП',
+    demandHint: 'Востребовано у 86% ИТ-партнёров ГУАП',
   },
   {
     skill: 'Системное проектирование и REST API',
     sharePercent: 74,
-    vacanciesHint: 'Базовое требование для инженерных центров СПб',
+    demandHint: 'Базовое требование для инженерных центров СПб',
   },
   {
     skill: 'Анализ данных и прикладной ML',
     sharePercent: 68,
-    vacanciesHint: 'Быстрорастущий сегмент R&D-лабораторий',
+    demandHint: 'Быстрорастущий сегмент R&D-лабораторий',
   },
   {
     skill: 'Информационная безопасность (SOC / AppSec)',
     sharePercent: 62,
-    vacanciesHint: 'Высокий дефицит кадров в защищённых системах',
+    demandHint: 'Высокий дефицит кадров в защищённых системах',
   },
   {
     skill: 'Бортовая навигация, телеметрия и IoT',
     sharePercent: 54,
-    vacanciesHint: 'Профильная специализация АО «Геоскан» и НПП «Радар ммс»',
+    demandHint: 'Профильная специализация АО «Геоскан» и НПП «Радар ммс»',
   },
 ];
 
@@ -161,7 +159,7 @@ export function CareerAnalyticsScreen({
     );
   }
 
-  const totalOpenVacancies = overview.topDemandTracks.reduce(
+  const totalMarketDemandCount = overview.topDemandTracks.reduce(
     (sum, track) => sum + track.openVacanciesCount,
     0,
   );
@@ -203,12 +201,12 @@ export function CareerAnalyticsScreen({
             />
             <View style={[styles.tilesRow, { gap: theme.spacing[12] }]}>
               <StatTile
-                label="Открытых вакансий СПб"
-                value={totalOpenVacancies}
+                label="Спрос в отрасли (СПб)"
+                value={totalMarketDemandCount}
                 delta="инженерный и ИТ-сектор"
                 deltaTone="neutral"
                 style={styles.tileHalf}
-                testID="market-vacancies-tile"
+                testID="market-demand-tile"
               />
               <StatTile
                 label="Рост спроса за год"
@@ -324,23 +322,10 @@ export function CareerAnalyticsScreen({
                       tone={item.sharePercent >= 75 ? 'success' : 'brand'}
                     />
                     <Text variant="caption" color="textSecondary">
-                      {item.vacanciesHint}
+                      {item.demandHint}
                     </Text>
                   </View>
                 ))}
-              </View>
-
-              <View style={{ marginTop: theme.spacing[20] }}>
-                <Button
-                  variant="primary"
-                  fullWidth
-                  label="Перейти к витрине стажировок ГУАП"
-                  leftIcon={
-                    <Briefcase size={18} color={theme.colors.textInverse} strokeWidth={1.5} />
-                  }
-                  onPress={() => nav.navigate('Vacancies')}
-                  testID="career-open-vacancies-btn"
-                />
               </View>
             </Card>
           </AnimatedStaggerItem>
