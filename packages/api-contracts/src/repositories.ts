@@ -6,6 +6,7 @@ import type {
   AiChatThread,
   AppNotification,
   Assignment,
+  AssignmentCheckMode,
   AssignmentSubmission,
   AuditLogEntry,
   CareerMarketOverview,
@@ -14,6 +15,7 @@ import type {
   ChildVisibilityScope,
   Consent,
   Course,
+  CourseStatus,
   Diagnostic,
   DiagnosticAttempt,
   DiagnosticQuestion,
@@ -22,12 +24,15 @@ import type {
   EnrollmentRequest,
   LegalDocument,
   Lesson,
+  LessonAttachment,
+  LessonType,
   NotificationChannelPreferences,
   Organization,
   OrganizationVerificationStatus,
   OrgMember,
   OrgSubRole,
   ProfessionalTrial,
+  RubricCriterion,
   Session,
   SkillProfile,
   Specialty,
@@ -62,6 +67,7 @@ export interface AuthRepository {
   registerParent(input: ParentRegisterInput): Promise<Session>;
   registerOrganization(input: OrganizationRegisterInput): Promise<Session>;
   refreshSession(refreshToken: string): Promise<Session>;
+  extendOperatorSession?(): Promise<Session>;
   requestPasswordReset(email: string): Promise<{ sent: boolean }>;
   verifyEmail(token: string): Promise<{ verified: boolean }>;
   logout(): Promise<void>;
@@ -132,16 +138,21 @@ export interface VacanciesFilterParams extends PaginationParams {
   onlySaved?: boolean;
 }
 
+export interface SubmitEnrollmentRequestInput {
+  organizationId: string;
+  specialtyId: string;
+  examScore: number;
+  certificateGpa?: number;
+  baseGrade?: 9 | 11;
+  fundingType?: 'BUDGET' | 'PAID';
+  documentUrl?: string;
+}
+
 export interface CareerRepository {
   listSpecialties(params: SpecialtiesFilterParams): Promise<PaginatedResult<SpecialtyMatch>>;
   getSpecialtyDetail(specialtyId: string): Promise<Specialty>;
   calculateAdmission(input: AdmissionCalculatorInput): Promise<AdmissionCalculation>;
-  submitEnrollmentRequest(input: {
-    organizationId: string;
-    specialtyId: string;
-    examScore: number;
-    documentUrl?: string;
-  }): Promise<EnrollmentRequest>;
+  submitEnrollmentRequest(input: SubmitEnrollmentRequestInput): Promise<EnrollmentRequest>;
   getEnrollmentStatus(): Promise<EnrollmentRequest | null>;
   getCareerMarketOverview(): Promise<CareerMarketOverview>;
   listVacancies(params: VacanciesFilterParams): Promise<PaginatedResult<Vacancy>>;
@@ -165,6 +176,64 @@ export interface ParentRepository {
   withdrawConsent(consentId: string, reason: string): Promise<Consent>;
 }
 
+export type CourseTargetGrades = '8-9' | '10-11';
+export type CourseDeliveryFormat = 'ONLINE' | 'OFFLINE';
+
+export interface CourseConstructorLessonInput {
+  id?: string;
+  title: string;
+  type: LessonType;
+  durationMinutes?: number;
+  description?: string;
+  theoryMarkdown?: string;
+  videoUrl?: string;
+  imageUrls?: string[];
+  attachments?: LessonAttachment[];
+}
+
+export interface CourseConstructorAssignmentInput {
+  id?: string;
+  title: string;
+  instructions?: string;
+  checkMode: AssignmentCheckMode;
+  passingScore: number;
+  rubric: RubricCriterion[];
+}
+
+export interface CourseConstructorInput {
+  courseId?: string;
+  title: string;
+  shortDescription: string;
+  specialtyId: string;
+  targetGrades: CourseTargetGrades;
+  deliveryFormat?: CourseDeliveryFormat;
+  durationHours: number;
+  status?: CourseStatus;
+  lessons: CourseConstructorLessonInput[];
+  assignments: CourseConstructorAssignmentInput[];
+}
+
+export interface CourseEditorBundle {
+  course: Course;
+  targetGrades: CourseTargetGrades;
+  deliveryFormat: CourseDeliveryFormat;
+  lessons: Lesson[];
+  assignments: Assignment[];
+}
+
+export interface SpecialtyAdmissionQuotaInput {
+  specialtyId: string;
+  cutoffBudgetGpa: number;
+  cutoffPaidGpa: number;
+  budgetSeats: number;
+  paidSeats: number;
+}
+
+export interface SpecialtyQuotaUpdateResult {
+  specialty: Specialty;
+  paidSeats: number;
+}
+
 export interface OrgDashboardMetrics {
   organization: Organization;
   activeStaffCount: number;
@@ -181,18 +250,22 @@ export interface OrganizationRepository {
   createInviteLink(subRoles: OrgSubRole[]): Promise<{ inviteUrl: string; expiresAt: string }>;
   listCourses(params: PaginationParams): Promise<PaginatedResult<Course>>;
   upsertCourse(course: Partial<Course> & { title: string }): Promise<Course>;
+  getCourseEditorBundle?(courseId: string): Promise<CourseEditorBundle | null>;
+  saveCourseConstructor?(input: CourseConstructorInput): Promise<Course>;
   publishCourse(courseId: string): Promise<Course>;
   listReviewQueue(params: PaginationParams): Promise<PaginatedResult<AssignmentSubmission>>;
   submitReviewDecision(input: OrgReviewInput): Promise<AssignmentSubmission>;
   listGroups(params: PaginationParams): Promise<PaginatedResult<StudentGroup>>;
   regenerateGroupInviteCode(groupId: string): Promise<StudentGroup>;
   listEnrollmentRequests(params: PaginationParams): Promise<PaginatedResult<EnrollmentRequest>>;
+  getOrgAdmissions?(params: PaginationParams): Promise<PaginatedResult<EnrollmentRequest>>;
   decideEnrollmentRequest(
     requestId: string,
     decision: 'CONFIRMED' | 'REJECTED',
     comment?: string,
   ): Promise<EnrollmentRequest>;
   updateSpecialtyCutoff(specialtyId: string, cutoffScoreLastYear: number): Promise<Specialty>;
+  updateSpecialtyQuota?(input: SpecialtyAdmissionQuotaInput): Promise<SpecialtyQuotaUpdateResult>;
 }
 
 export interface PlatformDashboardMetrics {

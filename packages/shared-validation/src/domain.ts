@@ -16,9 +16,9 @@ export const onboardingSchema = z.object({
   city: z.string().trim().min(2, 'Укажите город').max(100),
   region: z.string().trim().min(2, 'Укажите регион').max(100),
   gpaOrExamScore: z
-    .number({ invalid_type_error: 'Введите числовое значение балла' })
-    .min(0, 'Балл не может быть отрицательным')
-    .max(310, 'Максимальный балл — 310'),
+    .number({ invalid_type_error: 'Введите средний балл аттестата (2.00–5.00)' })
+    .min(2.0, 'Средний балл не может быть ниже 2.00')
+    .max(5.0, 'Максимальный средний балл аттестата — 5.00'),
   interests: z
     .array(z.string().trim().min(1))
     .min(1, 'Выберите хотя бы одно направление интересов')
@@ -35,31 +35,22 @@ export const profileUpdateSchema = z.object({
   city: z.string().trim().min(2, 'Укажите город').max(100).optional(),
   region: z.string().trim().min(2, 'Укажите регион').max(100).optional(),
   gradeOrCourse: z.string().trim().min(1).max(40).optional(),
-  gpaOrExamScore: z.number().min(0).max(310).optional(),
+  gpaOrExamScore: z
+    .number({ invalid_type_error: 'Введите средний балл аттестата (2.00–5.00)' })
+    .min(2.0, 'Средний балл не может быть ниже 2.00')
+    .max(5.0, 'Максимальный средний балл аттестата — 5.00')
+    .optional(),
   interests: z.array(z.string().trim().min(1)).max(10).optional(),
 });
 
 export const admissionCalculatorSchema = z.object({
   specialtyId: z.string().trim().min(1, 'Выберите специальность'),
-  egeScores: z
-    .array(
-      z.object({
-        subject: z.string().trim().min(1, 'Укажите предмет'),
-        score: z
-          .number({ invalid_type_error: 'Введите балл от 0 до 100' })
-          .int('Балл ЕГЭ должен быть целым числом')
-          .min(0, 'Минимум 0 баллов')
-          .max(100, 'Максимум 100 баллов'),
-      }),
-    )
-    .min(1, 'Добавьте хотя бы один предмет')
-    .max(5, 'Не более 5 предметов'),
-  extraPoints: z
-    .number({ invalid_type_error: 'Введите число от 0 до 10' })
-    .int('Индивидуальные достижения — целое число')
-    .min(0, 'Минимум 0 баллов ИД')
-    .max(10, 'Максимум 10 баллов за индивидуальные достижения')
-    .default(0),
+  certificateGpa: z
+    .number({ invalid_type_error: 'Введите средний балл аттестата от 3.00 до 5.00' })
+    .min(3.0, 'Минимальный средний балл аттестата — 3.00')
+    .max(5.0, 'Максимальный средний балл аттестата — 5.00'),
+  baseGrade: z.union([z.literal(9), z.literal(11)]).default(9),
+  honorsCertificate: z.boolean().default(false),
 });
 
 export const assignmentSubmissionSchema = z
