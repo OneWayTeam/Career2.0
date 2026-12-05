@@ -41,9 +41,6 @@ import type {
   StudentGroup,
   StudentProfile,
   SubmissionMessage,
-  Vacancy,
-  VacancyEmploymentType,
-  VacancyFormat,
 } from '@career-nav/shared-types';
 import type {
   AdmissionCalculatorInput,
@@ -131,13 +128,6 @@ export interface SpecialtiesFilterParams extends PaginationParams {
   maxCutoffScore?: number;
 }
 
-export interface VacanciesFilterParams extends PaginationParams {
-  city?: string;
-  format?: VacancyFormat;
-  employmentType?: VacancyEmploymentType;
-  onlySaved?: boolean;
-}
-
 export interface SubmitEnrollmentRequestInput {
   organizationId: string;
   specialtyId: string;
@@ -155,8 +145,6 @@ export interface CareerRepository {
   submitEnrollmentRequest(input: SubmitEnrollmentRequestInput): Promise<EnrollmentRequest>;
   getEnrollmentStatus(): Promise<EnrollmentRequest | null>;
   getCareerMarketOverview(): Promise<CareerMarketOverview>;
-  listVacancies(params: VacanciesFilterParams): Promise<PaginatedResult<Vacancy>>;
-  toggleSaveVacancy(vacancyId: string): Promise<Vacancy>;
 }
 
 export interface ParentRepository {

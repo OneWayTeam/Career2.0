@@ -12,7 +12,6 @@ import {
   calculateEarnedRoadmapXp,
   calculateRoadmapProgress,
   canAccessRoute,
-  canAccessVacancies,
   evaluateAdaptiveStep,
   generateAccessCode,
   getNextActiveRoadmapStep,
@@ -47,7 +46,7 @@ const MOCK_SPECIALTY: Specialty = {
 describe('RBAC permission matrix', () => {
   it('enforces least privilege across base roles', () => {
     expect(hasPermission('GUEST', undefined, 'catalog:read')).toBe(true);
-    expect(hasPermission('GUEST', undefined, 'vacancies:read')).toBe(false);
+    expect(hasPermission('GUEST', undefined, 'ai_navigator:use')).toBe(false);
     expect(hasPermission('STUDENT', undefined, 'ai_navigator:use')).toBe(true);
     expect(hasPermission('STUDENT', undefined, 'admin:verify_organizations')).toBe(false);
     expect(hasPermission('PARENT', undefined, 'parent:manage_consents')).toBe(true);
@@ -74,11 +73,7 @@ describe('RBAC permission matrix', () => {
     expect(getRolePermissions('ORGANIZATION', undefined)).toEqual(['catalog:read']);
   });
 
-  it('checks vacancy enrollment gate and minor age gate (152-FZ)', () => {
-    expect(canAccessVacancies('CONFIRMED')).toBe(true);
-    expect(canAccessVacancies('PENDING')).toBe(false);
-    expect(canAccessVacancies('NOT_APPLIED')).toBe(false);
-
+  it('checks minor age gate', () => {
     const refDate = new Date('2026-09-01T00:00:00Z');
     expect(isMinorAtDate('2010-05-15', refDate)).toBe(true);
     expect(isMinorAtDate('2008-09-01', refDate)).toBe(false);
@@ -91,6 +86,8 @@ describe('RBAC permission matrix', () => {
     expect(canAccessRoute('GUEST', undefined, '/trajectory')).toBe(false);
 
     expect(canAccessRoute('STUDENT', undefined, '/trajectory')).toBe(true);
+    expect(canAccessRoute('STUDENT', undefined, '/career')).toBe(true);
+    expect(canAccessRoute('STUDENT', undefined, '/career/vacancies')).toBe(false);
     expect(canAccessRoute('STUDENT', undefined, '/parent/overview')).toBe(false);
 
     expect(canAccessRoute('PARENT', undefined, '/parent/overview')).toBe(true);

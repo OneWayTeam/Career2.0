@@ -1,4 +1,4 @@
-import type { EnrollmentStatus, OrgSubRole, Permission, UserRole } from '@career-nav/shared-types';
+import type { OrgSubRole, Permission, UserRole } from '@career-nav/shared-types';
 
 const BASE_ROLE_PERMISSIONS: Record<Exclude<UserRole, 'ORGANIZATION'>, readonly Permission[]> = {
   GUEST: ['catalog:read', 'diagnostic:demo', 'admission:calculate_basic'],
@@ -13,7 +13,6 @@ const BASE_ROLE_PERMISSIONS: Record<Exclude<UserRole, 'ORGANIZATION'>, readonly 
     'admission:calculate_basic',
     'admission:calculate_full',
     'admission:apply',
-    'vacancies:read',
     'ai_navigator:use',
     'parent_code:manage',
     'consents:sign_own',
@@ -82,10 +81,6 @@ export function hasPermission(
 ): boolean {
   const permissions = getRolePermissions(role, subRole);
   return permissions.includes(permission);
-}
-
-export function canAccessVacancies(enrollmentStatus: EnrollmentStatus): boolean {
-  return enrollmentStatus === 'CONFIRMED';
 }
 
 export function isMinorAtDate(birthDateIso: string, referenceDate: Date = new Date()): boolean {
@@ -163,6 +158,10 @@ export function canAccessRoute(
     matchesPrefix(normalized, AUTH_PREFIX_ROUTES)
   ) {
     return true;
+  }
+
+  if (matchesPrefix(normalized, ['/career/vacancies', '/student/vacancies'])) {
+    return false;
   }
 
   if (matchesPrefix(normalized, STUDENT_PREFIX_ROUTES)) {
