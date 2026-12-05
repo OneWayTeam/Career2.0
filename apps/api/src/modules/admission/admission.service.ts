@@ -605,7 +605,6 @@ export class AdmissionService {
           xp: gamification.totalXp,
           level: gamification.level,
         },
-        vacanciesUnlocked: updatedProfile.enrollmentStatus === 'ENROLLED',
       };
     });
 

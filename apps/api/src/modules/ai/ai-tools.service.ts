@@ -36,7 +36,6 @@ const ALLOWED_APP_ROUTES: ReadonlyMap<string, string> = new Map([
   ['/admission/enrollment', 'Заявка на поступление'],
   ['/roadmap', 'Карьерная траектория'],
   ['/career/market', 'Аналитика рынка труда'],
-  ['/career/vacancies', 'Стажировки и вакансии'],
   ['/profile', 'Профиль студента'],
   ['/achievements', 'Достижения и сертификаты'],
   ['/ai', 'Чат с Нави'],
@@ -483,7 +482,7 @@ export class AiToolsService {
     const specialtyCode =
       typeof args.specialtyCode === 'string' ? args.specialtyCode.trim() : undefined;
 
-    const [snapshot, specialties, vacancyStats] = await Promise.all([
+    const [snapshot, specialties] = await Promise.all([
       this.prisma.marketAnalyticsSnapshot.findFirst({
         orderBy: { snapshotDate: 'desc' },
       }),
@@ -502,11 +501,6 @@ export class AiToolsService {
           averageJuniorSalaryRub: true,
         },
       }),
-      this.prisma.vacancyCache.aggregate({
-        where: { isActive: true },
-        _count: { id: true },
-        _avg: { salaryFromRub: true, salaryToRub: true },
-      }),
     ]);
 
     const data = {
@@ -514,15 +508,6 @@ export class AiToolsService {
       snapshotDate: snapshot?.snapshotDate.toISOString().slice(0, 10) ?? null,
       topDemandTracks: snapshot?.topDemandTracks ?? [],
       specialtiesSalaryRub: specialties,
-      marketVacancyStats: {
-        activeVacanciesCount: vacancyStats._count.id,
-        avgSalaryFromRub: vacancyStats._avg.salaryFromRub
-          ? Math.round(vacancyStats._avg.salaryFromRub)
-          : null,
-        avgSalaryToRub: vacancyStats._avg.salaryToRub
-          ? Math.round(vacancyStats._avg.salaryToRub)
-          : null,
-      },
     };
 
     return {

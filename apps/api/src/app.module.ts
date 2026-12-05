@@ -18,7 +18,6 @@ import { AdmissionModule } from './modules/admission/admission.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
-import { CareerModule } from './modules/career/career.module';
 import { DiagnosticsModule } from './modules/diagnostics/diagnostics.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
 import { LaborMarketModule } from './modules/labor-market/labor-market.module';
@@ -68,7 +67,6 @@ import { StorageModule } from './storage/storage.module';
     LearningModule,
     OrganizationsModule,
     LaborMarketModule,
-    CareerModule,
     NotificationsModule,
     AiModule,
   ],

@@ -5,7 +5,6 @@ import {
   AuthenticatedUser,
   decryptMfaSecret,
   encryptMfaSecret,
-  EnrolledStudentGuard,
   generateBase32Secret,
   generateTotpCode,
   getCookieValue,
@@ -347,48 +346,6 @@ describe('Auth & RBAC Security Suite', () => {
         sessionId: 'sess-p1',
       };
       const ctx = createMockExecutionContext(parent, { studentId: 'linked-student-id' });
-
-      await expect(guard.canActivate(ctx)).resolves.toBe(true);
-    });
-  });
-
-  describe('EnrolledStudentGuard — ENROLLED vacancy gate', () => {
-    let guard: EnrolledStudentGuard;
-    let mockPrisma: { studentProfile: { findUnique: jest.Mock } };
-
-    beforeEach(() => {
-      mockPrisma = { studentProfile: { findUnique: jest.fn() } };
-      guard = new EnrolledStudentGuard(mockPrisma as unknown as PrismaService);
-    });
-
-    it('returns 403 Forbidden when student enrollmentStatus is not ENROLLED', async () => {
-      mockPrisma.studentProfile.findUnique.mockResolvedValue({
-        enrollmentStatus: 'PENDING',
-      });
-
-      const student: AuthenticatedUser = {
-        id: 'student-1',
-        email: 'student@guap-demo.ru',
-        role: 'STUDENT',
-        sessionId: 'sess-s1',
-      };
-      const ctx = createMockExecutionContext(student);
-
-      await expect(guard.canActivate(ctx)).rejects.toThrow(ForbiddenException);
-    });
-
-    it('allows access when student enrollmentStatus is ENROLLED', async () => {
-      mockPrisma.studentProfile.findUnique.mockResolvedValue({
-        enrollmentStatus: 'ENROLLED',
-      });
-
-      const student: AuthenticatedUser = {
-        id: 'student-1',
-        email: 'student@guap-demo.ru',
-        role: 'STUDENT',
-        sessionId: 'sess-s1',
-      };
-      const ctx = createMockExecutionContext(student);
 
       await expect(guard.canActivate(ctx)).resolves.toBe(true);
     });

@@ -10,11 +10,10 @@ const FLOW_IDS = {
   specialtySoftware: 'a3000000-0000-4000-8000-000000000003',
   passingScore2026: 'a4000000-0000-4000-8000-000000000004',
   trialCourse: 'a5000000-0000-4000-8000-000000000005',
-  vacancyInternship: 'a6000000-0000-4000-8000-000000000006',
   marketSnapshot: 'a7000000-0000-4000-8000-000000000007',
 } as const;
 
-describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollment Unlock, AI Safety)', () => {
+describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollment, AI Safety)', () => {
   let ctx: BootstrappedE2eContext;
   let admissionsOfficerToken: string;
 
@@ -58,7 +57,7 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       },
     });
 
-    // Seed specialty + passing score + trial course + market snapshot + partner vacancy
+    // Seed specialty + passing score + trial course + market snapshot
     prisma.specialties.set(FLOW_IDS.specialtySoftware, {
       id: FLOW_IDS.specialtySoftware,
       organizationId: FLOW_IDS.orgGuap,
@@ -123,25 +122,6 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       ],
       source: 'HH_RU_AGGREGATE',
       createdAt: new Date(),
-    });
-
-    prisma.vacancies.set(FLOW_IDS.vacancyInternship, {
-      id: FLOW_IDS.vacancyInternship,
-      source: 'HH_RU',
-      externalId: 'hh-spb-guap-intern-42',
-      title: 'Junior TypeScript / Node.js Стажёр (Партнёр ГУАП)',
-      employerName: 'АэроТех Софт Санкт-Петербург',
-      city: 'Санкт-Петербург',
-      format: 'HYBRID',
-      employmentType: 'INTERNSHIP',
-      salaryFromRub: 85000,
-      salaryToRub: 120000,
-      specialtyCodes: ['09.03.04'],
-      requiredSkills: ['TypeScript', 'Node.js', 'SQL'],
-      externalUrl: 'https://spb.hh.ru/vacancy/4200001',
-      isActive: true,
-      publishedAt: new Date(),
-      syncedAt: new Date(),
     });
 
     admissionsOfficerToken = await signAccessToken({
@@ -233,7 +213,6 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       '/api/v1/submissions/',
       '/api/v1/org/{orgId}',
       '/api/v1/market/',
-      '/api/v1/career/',
       '/api/v1/notifications',
       '/api/v1/storage/',
       '/api/v1/ai/',
@@ -336,7 +315,7 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     expect(logoutRes.body.data).toEqual({ loggedOut: true });
   });
 
-  it('Flow 4: Pre-enrollment career outlook (200) vs gated vacancies (403) -> ADMISSIONS_CAREER confirms enrollment -> vacancies unlock (200)', async () => {
+  it('Flow 4: Open labor market career outlook (200) -> ADMISSIONS_CAREER confirms enrollment (ENROLLED)', async () => {
     const server = ctx.app.getHttpServer();
 
     // Register new pre-enrolled student
@@ -363,12 +342,11 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       averageJuniorSalaryRub: 135000,
     });
 
-    // 2. Pre-enrollment gated vacancies -> 403 FORBIDDEN
-    const gatedVacanciesRes = await request(server)
+    // 2. Removed employer vacancy endpoints -> 404 NOT FOUND
+    const removedVacanciesRes = await request(server)
       .get('/api/v1/career/vacancies')
       .set('Authorization', `Bearer ${studentToken}`);
-    expect(gatedVacanciesRes.status).toBe(403);
-    expect(gatedVacanciesRes.body.error.code).toBe('FORBIDDEN');
+    expect(removedVacanciesRes.status).toBe(404);
 
     // 3. ADMISSIONS_CAREER staff confirms enrollment in GUAP
     const confirmRes = await request(server)
@@ -384,17 +362,7 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       });
     expect([200, 201]).toContain(confirmRes.status);
     expect(confirmRes.body.success).toBe(true);
-    expect(confirmRes.body.data.vacanciesUnlocked).toBe(true);
     expect(confirmRes.body.data.studentProfile.enrollmentStatus).toBe('ENROLLED');
-
-    // 4. Student retries GET /api/v1/career/vacancies -> now 200 OK!
-    const unlockedVacanciesRes = await request(server)
-      .get('/api/v1/career/vacancies')
-      .set('Authorization', `Bearer ${studentToken}`);
-    expect(unlockedVacanciesRes.status).toBe(200);
-    expect(unlockedVacanciesRes.body.success).toBe(true);
-    expect(unlockedVacanciesRes.body.data.items).toHaveLength(1);
-    expect(unlockedVacanciesRes.body.data.items[0].id).toBe(FLOW_IDS.vacancyInternship);
   });
 
   it('Flow 5: AI chat POST /api/v1/ai/chat blocks prompt injection and answers valid career questions with structured actions', async () => {

@@ -10,8 +10,6 @@ export {
   ORG_SUB_ROLES_KEY,
   OrgSubRoles,
   Public,
-  REQUIRE_ENROLLED_KEY,
-  RequireEnrolled,
   ROLES_KEY,
   Roles,
 } from './decorators/auth.decorators';
@@ -21,7 +19,6 @@ export type { JwtAccessPayload } from './guards/jwt-auth.guard';
 export { RolesGuard } from './guards/roles.guard';
 export { OrgMembershipGuard } from './guards/org-membership.guard';
 export { ParentChildGuard } from './guards/parent-child.guard';
-export { EnrolledStudentGuard } from './guards/enrolled-student.guard';
 
 export { CorrelationIdInterceptor } from './interceptors/correlation-id.interceptor';
 export { TransformResponseInterceptor } from './interceptors/transform-response.interceptor';

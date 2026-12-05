@@ -23,7 +23,7 @@ export interface CareerOutlookResponse {
 export interface LaborMarketSyncResult {
   region: string;
   specialtyCode: string | null;
-  syncedVacanciesCount: number;
+  sampledOffersCount: number;
   isFallback: boolean;
   source: 'HH_RU_LIVE' | 'POSTGRES_SNAPSHOT_FALLBACK';
   durationMs: number;
@@ -50,7 +50,7 @@ export class LaborMarketService {
     return this.cache.getOrSet<CareerOutlookResponse>(
       cacheKey,
       async () => {
-        const [snapshot, specialty, activeVacancies] = await Promise.all([
+        const [snapshot, specialty] = await Promise.all([
           this.prisma.marketAnalyticsSnapshot.findFirst({
             where: { region },
             orderBy: { snapshotDate: 'desc' },
@@ -66,16 +66,6 @@ export class LaborMarketService {
                 },
               })
             : Promise.resolve(null),
-          this.prisma.vacancyCache.findMany({
-            where: { isActive: true, city: region },
-            select: {
-              specialtyCodes: true,
-              requiredSkills: true,
-              salaryFromRub: true,
-              salaryToRub: true,
-            },
-            take: 50,
-          }),
         ]);
 
         const tracks = this.extractTracks(snapshot?.topDemandTracks);
@@ -92,20 +82,6 @@ export class LaborMarketService {
           for (const skill of specialty.keySkills) {
             if (typeof skill === 'string') {
               skillCounts.set(skill, (skillCounts.get(skill) ?? 0) + 3);
-            }
-          }
-        }
-
-        for (const vac of activeVacancies) {
-          const codes = Array.isArray(vac.specialtyCodes) ? vac.specialtyCodes : [];
-          if (specialtyCode && !codes.includes(specialtyCode)) {
-            continue;
-          }
-          if (Array.isArray(vac.requiredSkills)) {
-            for (const skill of vac.requiredSkills) {
-              if (typeof skill === 'string') {
-                skillCounts.set(skill, (skillCounts.get(skill) ?? 0) + 1);
-              }
             }
           }
         }
@@ -163,7 +139,7 @@ export class LaborMarketService {
       specialtyCode,
     });
 
-    let syncedVacanciesCount = 0;
+    const sampledOffersCount = result.sampledOffersCount;
 
     if (!result.isFallback) {
       const todayDate = new Date();
@@ -188,52 +164,7 @@ export class LaborMarketService {
         },
       });
 
-      for (const vacancy of result.vacancies) {
-        await this.prisma.vacancyCache.upsert({
-          where: {
-            source_externalId: {
-              source: vacancy.source,
-              externalId: vacancy.externalId,
-            },
-          },
-          update: {
-            title: vacancy.title,
-            employerName: vacancy.employerName,
-            city: vacancy.city,
-            format: vacancy.format,
-            employmentType: vacancy.employmentType,
-            salaryFromRub: vacancy.salaryFromRub,
-            salaryToRub: vacancy.salaryToRub,
-            specialtyCodes: vacancy.specialtyCodes as unknown as Prisma.InputJsonValue,
-            requiredSkills: vacancy.requiredSkills as unknown as Prisma.InputJsonValue,
-            externalUrl: vacancy.externalUrl,
-            isActive: true,
-            syncedAt: new Date(),
-          },
-          create: {
-            source: vacancy.source,
-            externalId: vacancy.externalId,
-            title: vacancy.title,
-            employerName: vacancy.employerName,
-            city: vacancy.city,
-            format: vacancy.format,
-            employmentType: vacancy.employmentType,
-            salaryFromRub: vacancy.salaryFromRub,
-            salaryToRub: vacancy.salaryToRub,
-            specialtyCodes: vacancy.specialtyCodes as unknown as Prisma.InputJsonValue,
-            requiredSkills: vacancy.requiredSkills as unknown as Prisma.InputJsonValue,
-            externalUrl: vacancy.externalUrl,
-            isActive: true,
-            publishedAt: vacancy.publishedAt,
-            syncedAt: new Date(),
-          },
-        });
-        syncedVacanciesCount += 1;
-      }
-
       await this.cache.delByPrefix(`market:outlook:${region.toLowerCase()}:`);
-    } else {
-      syncedVacanciesCount = result.vacancies.length;
     }
 
     const durationMs = Date.now() - startedAt;
@@ -249,7 +180,7 @@ export class LaborMarketService {
         metadata: {
           region,
           specialtyCode: specialtyCode ?? null,
-          syncedVacanciesCount,
+          sampledOffersCount,
           isFallback: result.isFallback,
           fallbackReason: result.fallbackReason ?? null,
           durationMs,
@@ -262,7 +193,7 @@ export class LaborMarketService {
     return {
       region,
       specialtyCode: specialtyCode ?? null,
-      syncedVacanciesCount,
+      sampledOffersCount,
       isFallback: result.isFallback,
       source: result.source,
       durationMs,

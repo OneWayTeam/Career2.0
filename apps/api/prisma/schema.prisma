@@ -277,22 +277,6 @@ enum AiJobStatus {
   @@map("ai_job_status_enum")
 }
 
-enum VacancyFormat {
-  OFFICE
-  HYBRID
-  REMOTE
-
-  @@map("vacancy_format_enum")
-}
-
-enum VacancyEmployment {
-  INTERNSHIP
-  PART_TIME
-  FULL_TIME
-
-  @@map("vacancy_employment_enum")
-}
-
 enum NotificationCategory {
   LEARNING
   ADMISSION
@@ -500,7 +484,6 @@ model StudentProfile {
   achievements         StudentAchievement[]
   aiConversations      AiConversation[]
   aiMemories           AiUserMemory[]
-  savedVacancies       SavedVacancy[]
   groupMemberships     GroupMembership[]
   curatorNotes         CuratorNote[]
 
@@ -1338,46 +1321,8 @@ model AiSafetyEvent {
 }
 
 // =============================================================================
-// GROUP H: Labor Market hh.ru & VacancyCache (3 tables)
+// GROUP H: Labor Market Analytics Snapshots (1 table)
 // =============================================================================
-
-model VacancyCache {
-  id             String            @id @default(uuid()) @db.Uuid
-  source         String            @db.VarChar(24)
-  externalId     String            @map("external_id") @db.VarChar(80)
-  title          String            @db.VarChar(255)
-  employerName   String            @map("employer_name") @db.VarChar(255)
-  city           String            @db.VarChar(120)
-  format         VacancyFormat
-  employmentType VacancyEmployment @map("employment_type")
-  salaryFromRub  Int?              @map("salary_from_rub")
-  salaryToRub    Int?              @map("salary_to_rub")
-  specialtyCodes Json              @map("specialty_codes")
-  requiredSkills Json              @map("required_skills")
-  externalUrl    String?           @map("external_url") @db.Text
-  isActive       Boolean           @default(true) @map("is_active")
-  publishedAt    DateTime          @map("published_at") @db.Timestamptz
-  syncedAt       DateTime          @default(now()) @map("synced_at") @db.Timestamptz
-
-  savedBy SavedVacancy[]
-
-  @@unique([source, externalId])
-  @@index([isActive, city, employmentType, publishedAt(sort: Desc)])
-  @@map("vacancy_cache")
-}
-
-model SavedVacancy {
-  id        String   @id @default(uuid()) @db.Uuid
-  studentId String   @map("student_id") @db.Uuid
-  vacancyId String   @map("vacancy_id") @db.Uuid
-  savedAt   DateTime @default(now()) @map("saved_at") @db.Timestamptz
-
-  student StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
-  vacancy VacancyCache   @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
-
-  @@unique([studentId, vacancyId])
-  @@map("saved_vacancies")
-}
 
 model MarketAnalyticsSnapshot {
   id              String   @id @default(uuid()) @db.Uuid

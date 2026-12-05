@@ -719,7 +719,6 @@ describe('Core Business Backend Modules', () => {
 
       expect(confirmationResult.confirmation.status).toBe('CONFIRMED');
       expect(confirmationResult.studentProfile.enrollmentStatus).toBe('ENROLLED');
-      expect(confirmationResult.vacanciesUnlocked).toBe(true);
       expect(updatedEnrollmentStatus).toBe('ENROLLED');
       expect(auditEntries).toHaveLength(1);
       expect(auditEntries[0]?.action).toBe('ADMISSION_ENROLLMENT_CONFIRMED');

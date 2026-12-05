@@ -991,11 +991,11 @@ async function seedRoadmapGamificationLegalAiAndMarket(
       unitOrder: 3,
       unitTitle: 'Этап 3. Поступление и карьера',
       orderIndex: 6,
-      title: 'Открыть витрину стажировок и вакансий',
-      description: 'Подобрать первую стажировку от партнёров ГУАП.',
+      title: 'Изучить аналитику рынка труда',
+      description: 'Сравнить спрос, востребованные навыки и стартовые зарплаты выпускников.',
       category: 'CAREER' as const,
       status: 'LOCKED' as const,
-      targetRoute: '/career/vacancies',
+      targetRoute: '/career/market',
       xpReward: 200,
     },
   ];
@@ -1204,7 +1204,7 @@ async function seedRoadmapGamificationLegalAiAndMarket(
     });
   }
 
-  // Labor Market Snapshots & Sample Vacancies
+  // Labor Market Analytics Snapshots
   const snapshots = [
     {
       region: 'Санкт-Петербург',
@@ -1270,70 +1270,6 @@ async function seedRoadmapGamificationLegalAiAndMarket(
     });
   }
 
-  const vacancies = [
-    {
-      source: 'PARTNER',
-      externalId: 'guap-partner-001',
-      title: 'Стажёр-разработчик TypeScript / NestJS',
-      employerName: 'Технологический партнёр ГУАП «АэроСофт»',
-      city: 'Санкт-Петербург',
-      format: 'HYBRID' as const,
-      employmentType: 'INTERNSHIP' as const,
-      salaryFromRub: 75000,
-      salaryToRub: 105000,
-      specialtyCodes: ['09.02.07', '09.02.06'],
-      requiredSkills: ['PROG', 'ALGO', 'TEAMWORK'],
-    },
-    {
-      source: 'PARTNER',
-      externalId: 'guap-partner-002',
-      title: 'Младший аналитик SOC (Информационная безопасность)',
-      employerName: 'Центр киберзащиты «Север»',
-      city: 'Санкт-Петербург',
-      format: 'OFFICE' as const,
-      employmentType: 'PART_TIME' as const,
-      salaryFromRub: 90000,
-      salaryToRub: 130000,
-      specialtyCodes: ['10.02.05'],
-      requiredSkills: ['CYBERSEC', 'ANALYTICAL'],
-    },
-    {
-      source: 'HH_RU',
-      externalId: 'hh-demo-900003',
-      title: 'Инженер-стажёр встраиваемых систем (C/C++, STM32)',
-      employerName: 'КБ Навигационных систем',
-      city: 'Санкт-Петербург',
-      format: 'OFFICE' as const,
-      employmentType: 'INTERNSHIP' as const,
-      salaryFromRub: 85000,
-      salaryToRub: 120000,
-      specialtyCodes: ['24.02.01', '09.02.01'],
-      requiredSkills: ['EMBEDDED', 'AERO_NAV', 'MATH_LOGIC'],
-    },
-  ];
-  for (const v of vacancies) {
-    await prisma.vacancyCache.upsert({
-      where: { source_externalId: { source: v.source, externalId: v.externalId } },
-      update: { title: v.title, isActive: true },
-      create: {
-        id: deterministicUuid(`vacancy:${v.source}:${v.externalId}`),
-        source: v.source,
-        externalId: v.externalId,
-        title: v.title,
-        employerName: v.employerName,
-        city: v.city,
-        format: v.format,
-        employmentType: v.employmentType,
-        salaryFromRub: v.salaryFromRub,
-        salaryToRub: v.salaryToRub,
-        specialtyCodes: v.specialtyCodes,
-        requiredSkills: v.requiredSkills,
-        isActive: true,
-        publishedAt: new Date('2026-12-01T09:00:00.000Z'),
-      },
-    });
-  }
-
   // Feature Flags & System Settings
   const featureFlags = [
     {
@@ -1348,7 +1284,7 @@ async function seedRoadmapGamificationLegalAiAndMarket(
     },
     {
       key: 'labor_market.hh_sync.enabled',
-      description: 'Фоновая синхронизация вакансий hh.ru',
+      description: 'Фоновая синхронизация рыночной аналитики hh.ru',
       isEnabled: true,
     },
   ];

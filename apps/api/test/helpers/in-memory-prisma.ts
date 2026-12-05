@@ -31,8 +31,6 @@ import {
   type TrialEnrollmentStatus,
   type UserRole,
   type UserStatus,
-  type VacancyEmployment,
-  type VacancyFormat,
   type VerificationTokenType,
   type XpSourceType,
 } from '@prisma/client';
@@ -424,32 +422,6 @@ export interface MarketSnapshotRecord {
   createdAt: Date;
 }
 
-export interface VacancyCacheRecord {
-  id: string;
-  source: string;
-  externalId: string;
-  title: string;
-  employerName: string;
-  city: string;
-  format: VacancyFormat;
-  employmentType: VacancyEmployment;
-  salaryFromRub: number | null;
-  salaryToRub: number | null;
-  specialtyCodes: Prisma.JsonValue;
-  requiredSkills: Prisma.JsonValue;
-  externalUrl: string;
-  isActive: boolean;
-  publishedAt: Date;
-  syncedAt: Date;
-}
-
-export interface SavedVacancyRecord {
-  id: string;
-  studentId: string;
-  vacancyId: string;
-  savedAt: Date;
-}
-
 export interface AiConversationRecord {
   id: string;
   studentId: string;
@@ -601,8 +573,6 @@ export class InMemoryPrismaService {
   readonly certificates = new Map<string, CertificateRecord>();
   readonly fileAssets = new Map<string, FileAssetRecord>();
   readonly marketSnapshots = new Map<string, MarketSnapshotRecord>();
-  readonly vacancies = new Map<string, VacancyCacheRecord>();
-  readonly savedVacancies = new Map<string, SavedVacancyRecord>();
   readonly aiConversations = new Map<string, AiConversationRecord>();
   readonly aiMessages = new Map<string, AiMessageRecord>();
   readonly aiToolCalls = new Map<string, AiToolCallRecord>();
@@ -2299,91 +2269,6 @@ export class InMemoryPrismaService {
     },
   };
 
-  readonly vacancyCache = {
-    findMany: async (args?: { where?: Record<string, unknown> }) => {
-      const where = args?.where ?? {};
-      return [...this.vacancies.values()].filter((v) => {
-        if (where.isActive !== undefined && v.isActive !== where.isActive) return false;
-        if (where.city !== undefined && v.city !== where.city) return false;
-        return true;
-      });
-    },
-    findFirst: async (args?: { where?: Record<string, unknown> }) => {
-      const where = args?.where ?? {};
-      for (const v of this.vacancies.values()) {
-        if (where.id !== undefined && v.id !== where.id) continue;
-        if (where.isActive !== undefined && v.isActive !== where.isActive) continue;
-        return v;
-      }
-      return null;
-    },
-    count: async (args?: { where?: Record<string, unknown> }) => {
-      const list = await this.vacancyCache.findMany(args);
-      return list.length;
-    },
-    aggregate: async () => {
-      const active = [...this.vacancies.values()].filter((v) => v.isActive);
-      const fromVals = active
-        .map((v) => v.salaryFromRub)
-        .filter((n): n is number => typeof n === 'number');
-      const toVals = active
-        .map((v) => v.salaryToRub)
-        .filter((n): n is number => typeof n === 'number');
-      return {
-        _count: { id: active.length },
-        _avg: {
-          salaryFromRub:
-            fromVals.length > 0 ? fromVals.reduce((a, b) => a + b, 0) / fromVals.length : null,
-          salaryToRub: toVals.length > 0 ? toVals.reduce((a, b) => a + b, 0) / toVals.length : null,
-        },
-      };
-    },
-  };
-
-  readonly savedVacancy = {
-    findMany: async (args?: { where?: Record<string, unknown> }) => {
-      const where = args?.where ?? {};
-      return [...this.savedVacancies.values()].filter((sv) => {
-        if (where.studentId !== undefined && sv.studentId !== where.studentId) return false;
-        return true;
-      });
-    },
-    findUnique: async (args: {
-      where: { studentId_vacancyId: { studentId: string; vacancyId: string } };
-    }) => {
-      const { studentId, vacancyId } = args.where.studentId_vacancyId;
-      for (const sv of this.savedVacancies.values()) {
-        if (sv.studentId === studentId && sv.vacancyId === vacancyId) return sv;
-      }
-      return null;
-    },
-    upsert: async (args: {
-      where: { studentId_vacancyId: { studentId: string; vacancyId: string } };
-      create: Record<string, unknown>;
-    }) => {
-      const existing = await this.savedVacancy.findUnique({ where: args.where });
-      if (existing) return existing;
-      const record: SavedVacancyRecord = {
-        id: randomUUID(),
-        studentId: String(args.create.studentId),
-        vacancyId: String(args.create.vacancyId),
-        savedAt: new Date(),
-      };
-      this.savedVacancies.set(record.id, record);
-      return record;
-    },
-    deleteMany: async (args: { where: { studentId: string; vacancyId: string } }) => {
-      let count = 0;
-      for (const [key, sv] of this.savedVacancies.entries()) {
-        if (sv.studentId === args.where.studentId && sv.vacancyId === args.where.vacancyId) {
-          this.savedVacancies.delete(key);
-          count += 1;
-        }
-      }
-      return { count };
-    },
-  };
-
   readonly aiConversation = {
     findMany: async (args?: { where?: Record<string, unknown> }) => {
       const where = args?.where ?? {};
@@ -2695,7 +2580,7 @@ export interface BootstrappedE2eContext {
 /**
  * Boots the real NestJS AppModule + configureApp() HTTP pipeline (Helmet, CORS,
  * ValidationPipe, Swagger OpenAPI, ThrottlerGuard, JwtAuthGuard, RolesGuard,
- * OrgMembershipGuard, ParentChildGuard, EnrolledStudentGuard,
+ * OrgMembershipGuard, ParentChildGuard,
  * CorrelationIdInterceptor, TransformResponseInterceptor, GlobalExceptionFilter)
  * backed by a deterministic stateful Prisma test double when Docker PostgreSQL is offline.
  */
