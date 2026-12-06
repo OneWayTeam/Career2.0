@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '@/services/apiClient';
 import {
   type ParentChildReport,
   type ParentChildSummary,
@@ -29,7 +30,7 @@ vi.mock('@/config/env', () => ({
 }));
 
 const INITIAL_AUTH_STATE = useAuthStore.getState();
-const FORBIDDEN_LEGAL_RE = /152-ФЗ|ФЗ-152|Федеральный закон|Ст\.\s*9/i;
+const FORBIDDEN_LEGAL_RE = /152-?\s*фз|фз-?\s*152|федеральн\w*\s+закон|ст\.\s*9/i;
 
 function installNativeDialogMethods() {
   const panel = HTMLDialogElement.prototype;
@@ -290,12 +291,50 @@ describe('ParentReportsPage', () => {
     });
 
     expect(container.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+    expect(document.body.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
     expect(JSON.stringify(parentDemoData.getReport('demo-student-alexey'))).not.toMatch(
       FORBIDDEN_LEGAL_RE,
     );
     expect(JSON.stringify(parentDemoData.getReport('demo-student-maria'))).not.toMatch(
       FORBIDDEN_LEGAL_RE,
     );
+  });
+
+  it('switches between 2 linked children and updates GPA, budget/paid cutoffs, and recommendations', async () => {
+    authenticateParent('api');
+    const child1 = makeChildFixture();
+    const child2 = structuredClone(parentDemoData.linkByCode('GUAP26'));
+    const report1 = makeReportFixture();
+    const report2 = structuredClone(parentDemoData.getReport(child2.studentId));
+
+    vi.spyOn(parentRepository, 'listChildren').mockResolvedValue([child1, child2]);
+    vi.spyOn(parentRepository, 'setActiveChild').mockResolvedValue(undefined);
+    const reportSpy = vi
+      .spyOn(parentRepository, 'getChildReport')
+      .mockImplementation(async (studentId) =>
+        studentId === child2.studentId ? report2 : report1,
+      );
+
+    renderReportsPage();
+
+    expect(await screen.findByText('4.55')).toBeInTheDocument();
+    expect(screen.getByText('3.95')).toBeInTheDocument();
+    expect(
+      screen.getByText('Удержать запас среднего балла аттестата для 09.02.07'),
+    ).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Мария Соколова/i }));
+
+    await waitFor(() => {
+      expect(reportSpy).toHaveBeenCalledWith(child2.studentId, expect.anything());
+    });
+    expect(await screen.findByText('4.62')).toBeInTheDocument();
+    expect(screen.getByText('4.10')).toBeInTheDocument();
+    expect(
+      screen.getByText('Сверить комплект документов к подаче оригинала аттестата'),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
   });
 });
 
@@ -331,11 +370,18 @@ describe('ParentConsentsPage', () => {
       screen.queryByText('Персональные рекомендации по специальностям'),
     ).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole('tab', { name: /Подписаны\s*\(1\)/ }));
+    expect(screen.getByText('Правила обработки данных профиля абитуриента')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Персональные рекомендации по специальностям'),
+    ).not.toBeInTheDocument();
+
     await user.click(screen.getByRole('tab', { name: /Отозваны\s*\(1\)/ }));
     expect(screen.getByText('Персональные рекомендации по специальностям')).toBeInTheDocument();
     expect(screen.getByText('Мария Соколова')).toBeInTheDocument();
 
     expect(container.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+    expect(document.body.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
   });
 
   it('opens read-only document preview modal and shows zero forbidden legal citations', async () => {
@@ -545,5 +591,71 @@ describe('ParentConsentsPage', () => {
 
     const alerts = await screen.findAllByText('Не удалось подписать согласие. Попробуйте ещё раз.');
     expect(alerts.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('sanitizes dirty server strings (152-ФЗ, ФЗ-152, Федеральный закон, Ст. 9) across view, sign, and withdraw modals', async () => {
+    authenticateParent('api');
+    vi.spyOn(apiClient, 'request').mockResolvedValue({
+      consents: [
+        {
+          id: 'dirty-pending-1',
+          documentId: 'doc-dirty-1',
+          documentType: 'MINOR_DATA_CONSENT',
+          subjectUserId: '11111111-1111-4111-8111-111111111111',
+          subjectName: 'Алексей Соколов',
+          status: 'PENDING',
+          friendlyTitle: 'Согласие на участие в профпробах (152-ФЗ)',
+          purpose: 'Обработка анкеты согласно Федеральный закон № 152-ФЗ и Ст. 9.',
+          isRequired: true,
+          documentVersion: '2.1',
+          documentBody:
+            '# Согласие по ФЗ-152\n\nНастоящим подтверждаю согласие (Федеральный закон о персональных данных, Ст. 9) на участие в профпробах Колледжа ГУАП.',
+          signedAt: null,
+          revokedAt: null,
+          withdrawalReason: null,
+          updatedAt: '2026-09-20T10:00:00.000Z',
+        },
+        {
+          id: 'dirty-signed-1',
+          documentId: 'doc-dirty-2',
+          documentType: 'PRIVACY_POLICY',
+          subjectUserId: '11111111-1111-4111-8111-111111111111',
+          subjectName: 'Алексей Соколов',
+          status: 'SIGNED',
+          friendlyTitle: 'Правила обработки данных ФЗ-152',
+          purpose: 'Хранение профиля без нарушений Ст. 9.',
+          isRequired: true,
+          documentVersion: '1.3',
+          documentBody: 'Условия хранения профиля абитуриента (152-ФЗ, Ст. 9).',
+          signedAt: '2026-09-01T10:00:00.000Z',
+          revokedAt: null,
+          withdrawalReason: null,
+          updatedAt: '2026-09-01T10:00:00.000Z',
+        },
+      ],
+    });
+
+    const { container } = renderReportsPage(<ParentConsentsPage />);
+    expect(await screen.findByText(/Согласие на участие в профпробах/)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+    expect(document.body.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+
+    const user = userEvent.setup();
+    const viewButtons = screen.getAllByRole('button', { name: 'Текст документа' });
+    await user.click(viewButtons[0]!);
+    expect(
+      await screen.findByText(/Настоящим подтверждаю согласие.*на участие в профпробах/i),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+    await user.click(screen.getAllByRole('button', { name: 'Закрыть' })[0]!);
+
+    await user.click(screen.getByRole('button', { name: 'Подписать' }));
+    expect(screen.getByRole('button', { name: 'Подписать согласие' })).toBeDisabled();
+    expect(document.body.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+    await user.click(screen.getByRole('button', { name: 'Отмена' }));
+
+    await user.click(screen.getByRole('button', { name: 'Отозвать' }));
+    expect(screen.getByText('Последствия отзыва согласия')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
   });
 });
