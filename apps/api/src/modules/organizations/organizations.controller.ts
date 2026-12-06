@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -23,6 +24,8 @@ import {
 } from '../../common';
 import {
   addressedInviteSchema,
+  orgAnalyticsQuerySchema,
+  type OrgAnalyticsPeriod,
   acceptAddressedInviteSchema,
   AddressedInviteDto,
   CreateCuratorNoteDto,
@@ -139,6 +142,16 @@ export class OrganizationsController {
     @Body(new ZodValidationPipe(setActiveSubRoleSchema)) dto: SetActiveSubRoleDto,
   ) {
     return this.organizationsService.setActiveSubRole(orgId, user.id, dto.activeSubRole);
+  }
+
+  @Get('analytics')
+  @OrgSubRoles('ORG_ADMIN', 'ADMISSIONS_CAREER')
+  async getSchoolAnalytics(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Query(new ZodValidationPipe(orgAnalyticsQuerySchema))
+    query: { period: OrgAnalyticsPeriod },
+  ) {
+    return this.organizationsService.getSchoolAnalytics(orgId, query.period);
   }
 
   @Get('analytics/overview')

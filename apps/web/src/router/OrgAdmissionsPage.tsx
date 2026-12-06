@@ -6,6 +6,7 @@ import {
   type AdmissionParameters,
   type AdmissionSpecialty,
 } from '@/services/orgAdmissionsRepository';
+import { trialSpecialtyCatalog } from '@/services/orgTrialsRepository';
 import { useAuthStore } from '@/store/authStore';
 import {
   Badge,
@@ -193,7 +194,10 @@ function AdmissionWorkspace({ orgId, userId }: { orgId: string; userId: string }
       />
     );
 
-  const specialties = query.data.filter(({ level, isActive }) => level === 'SPO' && isActive);
+  const specialties = query.data.filter(
+    ({ level, isActive, code }) =>
+      level === 'SPO' && isActive && trialSpecialtyCatalog.some((item) => item.code === code),
+  );
   if (!specialties.length)
     return (
       <EmptyState
