@@ -1,9 +1,12 @@
 import type { OrgSubRole, User, UserRole } from '@career-nav/shared-types';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { OrganizationVerification } from '@/services/authRepository';
+import { orgDashboardRepository } from '@/services/orgDashboardRepository';
+import { orgStaffRepository } from '@/services/orgStaffRepository';
+import { notificationsRepository } from '@/services/notificationsRepository';
 import { queryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
@@ -54,6 +57,13 @@ function authenticate(
   });
 }
 
+function useApiSession() {
+  const { session } = useAuthStore.getState();
+  if (!session) throw new Error('В тесте нужна сессия организации');
+  useAuthStore.setState({ session: { ...session, source: 'api' } });
+  vi.spyOn(notificationsRepository, 'getUnreadCount').mockResolvedValue(0);
+}
+
 function CurrentPath() {
   const { pathname, search, hash } = useLocation();
   return <output aria-label="Текущий URL">{pathname + search + hash}</output>;
@@ -85,6 +95,7 @@ afterEach(() => {
   useAppStore.setState(useAppStore.getInitialState());
   localStorage.clear();
   delete document.documentElement.dataset.theme;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -175,29 +186,28 @@ test.each(workspaces)(
 
 test('организация на проверке не открывает защищённый раздел', () => {
   authenticate('ORGANIZATION', 'ORG_ADMIN', 'PENDING');
-  open('/org/team');
+  useApiSession();
+  const dashboard = vi.spyOn(orgDashboardRepository, 'get');
+  open('/org/dashboard');
+  expect(dashboard).not.toHaveBeenCalled();
+  expect(screen.queryByRole('region', { name: 'Показатели организации' })).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Организация на проверке' })).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'Сотрудники' })).not.toBeInTheDocument();
 });
 
-test.each([
-  ['ORG_ADMIN', true],
-  ['METHODIST', false],
-  ['TEACHER_REVIEWER', false],
-  ['CURATOR', false],
-  ['ADMISSIONS_CAREER', true],
-] as const)('аналитика в боковом меню для %s: %s', (role, allowed) => {
+test.each(subRoles)('боковое меню %s содержит только разрешённые ссылки', (role) => {
   authenticate('ORGANIZATION', role);
   open('/org');
-  const reports = screen
-    .getByRole('navigation', { name: 'Основная навигация' })
-    .querySelector('a[href="/org/reports"]');
-  if (allowed) expect(reports).toHaveAttribute('href', '/org/reports');
-  else expect(reports).not.toBeInTheDocument();
-  expect(screen.getAllByRole('link', { name: 'Настройки аккаунта' })[0]).toHaveAttribute(
-    'href',
-    '/org/profile',
-  );
+  const sidebar = screen.getByRole('navigation', { name: 'Основная навигация' });
+  const hrefs = within(sidebar)
+    .getAllByRole('link')
+    .map((link) => link.getAttribute('href'));
+  const expected = [
+    '/org/dashboard',
+    ...authorizedSections[role].map((section) => `/org/${section}`),
+  ];
+  if (role !== 'ORG_ADMIN') expected.push('/org/profile');
+  expect(hrefs.sort()).toEqual(expected.sort());
 });
 
 test('выбор подроли действует только внутри назначенного членства', () => {
@@ -216,12 +226,181 @@ test('дашборд показывает четыре показателя, а 
   authenticate('ORGANIZATION', 'TEACHER_REVIEWER');
   open('/org/dashboard');
 
-  expect(
-    screen.getByRole('region', { name: 'Показатели организации' }).querySelectorAll('dt'),
-  ).toHaveLength(4);
+  const metrics = within(screen.getByRole('region', { name: 'Показатели организации' }));
+  expect(metrics.getAllByRole('term').map((term) => term.textContent)).toEqual([
+    'Активные школьники в профпробах',
+    'Работы на проверке',
+    'Опубликованные профпробы',
+    'Заявки на поступление',
+  ]);
+  for (const value of ['37', '8', '5', '12'])
+    expect(metrics.getByText(value, { exact: true })).toBeVisible();
   expect(screen.getByRole('link', { name: /Проверить работы/ })).toHaveAttribute(
     'href',
     '/org/reviews',
   );
   expect(screen.queryByRole('link', { name: /Рассмотреть заявки/ })).not.toBeInTheDocument();
+});
+
+function installNativeDialogMethods() {
+  const panel = HTMLDialogElement.prototype;
+  const show = Object.getOwnPropertyDescriptor(panel, 'showModal');
+  const close = Object.getOwnPropertyDescriptor(panel, 'close');
+  Object.defineProperties(panel, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    },
+  });
+  return () => {
+    cleanup();
+    if (show) Object.defineProperty(panel, 'showModal', show);
+    else Reflect.deleteProperty(panel, 'showModal');
+    if (close) Object.defineProperty(panel, 'close', close);
+    else Reflect.deleteProperty(panel, 'close');
+  };
+}
+
+test('реестр ищет по имени и email, применяет фильтр и сбрасывает пустой результат', () => {
+  authenticate('ORGANIZATION', 'ORG_ADMIN');
+  open('/org/team');
+
+  const list = within(screen.getByRole('list', { name: 'Реестр сотрудников' }));
+  const search = screen.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'ОРЛОВ' } });
+  expect(list.getAllByRole('listitem')).toHaveLength(1);
+  expect(list.getByText('Дмитрий Орлов')).toBeVisible();
+
+  fireEvent.change(search, { target: { value: 'OLGA@' } });
+  expect(list.getByText('Ольга Соколова')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /^Методист$/ }));
+  expect(screen.getByRole('heading', { name: 'Сотрудники не найдены' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Сбросить поиск и фильтры' }));
+  expect(search).toHaveValue('');
+  expect(
+    within(screen.getByRole('list', { name: 'Реестр сотрудников' })).getAllByRole('listitem'),
+  ).toHaveLength(4);
+});
+
+test('приглашение передаёт имя, адрес и подроли, пустой набор не отправляется', async () => {
+  const restore = installNativeDialogMethods();
+  authenticate('ORGANIZATION', 'ORG_ADMIN');
+  useApiSession();
+  vi.spyOn(orgStaffRepository, 'list').mockResolvedValue([]);
+  const invite = vi
+    .spyOn(orgStaffRepository, 'invite')
+    .mockResolvedValue({ inviteToken: 'test-addressed-invite' });
+
+  try {
+    open('/org/team');
+    fireEvent.click(screen.getByRole('button', { name: 'Пригласить сотрудника' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText('Имя и фамилия'), {
+      target: { value: 'Новый сотрудник' },
+    });
+    fireEvent.change(dialog.getByLabelText('Электронная почта'), {
+      target: { value: 'NEW@EXAMPLE.TEST' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Создать приглашение' }));
+    expect(dialog.getByText('Выберите хотя бы одну подроль')).toBeVisible();
+    expect(invite).not.toHaveBeenCalled();
+
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Методист' }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Куратор' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Создать приглашение' }));
+    await waitFor(() =>
+      expect(dialog.getByLabelText('Ссылка на приглашение')).toHaveAttribute(
+        'value',
+        expect.stringMatching(/#test-addressed-invite$/),
+      ),
+    );
+    expect(invite).toHaveBeenCalledWith('guap', {
+      fullName: 'Новый сотрудник',
+      email: 'new@example.test',
+      subRoles: ['METHODIST', 'CURATOR'],
+    });
+  } finally {
+    restore();
+  }
+});
+
+test('редактирование запрещает снять все подроли и обновляет строку после сохранения', () => {
+  const restore = installNativeDialogMethods();
+  try {
+    authenticate('ORGANIZATION', 'ORG_ADMIN');
+    open('/org/team');
+    const row = screen.getByText('Дмитрий Орлов').closest('li');
+    if (!row) throw new Error('В тесте нужна строка сотрудника');
+    fireEvent.click(within(row).getByRole('button', { name: 'Изменить подроли' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Методист' }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Преподаватель-рецензент' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Сохранить' }));
+    expect(dialog.getByText('Выберите хотя бы одну подроль')).toBeVisible();
+
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Куратор' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Сохранить' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(row).getByText('Куратор')).toBeVisible();
+    expect(within(row).queryByText('Методист')).not.toBeInTheDocument();
+  } finally {
+    restore();
+  }
+});
+
+test('дашборд отображает показатели из API и учитывает права приёмной кампании', async () => {
+  authenticate('ORGANIZATION', 'ADMISSIONS_CAREER');
+  useApiSession();
+  const fetchDashboard = vi.spyOn(orgDashboardRepository, 'get').mockResolvedValue({
+    organization: { fullName: 'Колледж ГУАП', verificationStatus: 'APPROVED' },
+    activeStudents: 31,
+    pendingReviews: 6,
+    publishedTrials: 4,
+    admissionApplications: 10,
+  });
+  open('/org/dashboard');
+
+  expect(await screen.findByRole('heading', { name: 'Колледж ГУАП' })).toBeVisible();
+  expect(fetchDashboard).toHaveBeenCalledWith('guap', expect.any(AbortSignal));
+  const metrics = within(screen.getByRole('region', { name: 'Показатели организации' }));
+  for (const value of ['31', '6', '4', '10'])
+    expect(metrics.getByText(value, { exact: true })).toBeVisible();
+  expect(screen.getByRole('link', { name: /Рассмотреть заявки на поступление/ })).toHaveAttribute(
+    'href',
+    '/org/admissions',
+  );
+  expect(screen.queryByRole('link', { name: /Проверить работы/ })).not.toBeInTheDocument();
+});
+
+test('отключение требует подтверждения и защищает последнего администратора', () => {
+  const restore = installNativeDialogMethods();
+  try {
+    authenticate('ORGANIZATION', 'ORG_ADMIN');
+    open('/org/team');
+    const list = within(screen.getByRole('list', { name: 'Реестр сотрудников' }));
+    const byName = (name: string) => {
+      const row = list.getByText(name, { exact: true }).closest('li');
+      if (!row) throw new Error('В тесте нужна строка сотрудника');
+      return within(row);
+    };
+    fireEvent.click(byName('Марина Волкова').getByRole('button', { name: 'Отключить доступ' }));
+    expect(screen.getByRole('button', { name: 'Подтвердить отключение' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /^Закрыть$/ }));
+
+    const methodist = byName('Дмитрий Орлов');
+    fireEvent.click(methodist.getByRole('button', { name: 'Отключить доступ' }));
+    expect(methodist.getByText('Активен')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить отключение' }));
+    expect(methodist.getByText('Отключён')).toBeVisible();
+  } finally {
+    restore();
+  }
 });
