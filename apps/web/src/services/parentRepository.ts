@@ -9,6 +9,7 @@ export const parentQueryKeys = {
   overview: (studentId: string | null) => ['parent-overview', studentId] as const,
   reportAll: ['parent-report'] as const,
   report: (studentId: string | null) => ['parent-report', studentId] as const,
+  consents: ['parent-consents'] as const,
   moreSummary: ['parent-more-summary'] as const,
 };
 
@@ -259,6 +260,38 @@ export interface ParentChildReport {
   recommendations: ParentReportRecommendation[];
 }
 
+export type ParentConsentStatus = 'PENDING' | 'SIGNED' | 'REVOKED';
+
+export interface ParentConsentItem {
+  id: string;
+  documentId: string;
+  documentType: string;
+  subjectUserId: string;
+  subjectName: string;
+  status: ParentConsentStatus;
+  friendlyTitle: string;
+  purpose: string;
+  isRequired: boolean;
+  documentVersion: string;
+  documentBody: string;
+  signedAt: string | null;
+  revokedAt: string | null;
+  withdrawalReason: string | null;
+  updatedAt: string;
+}
+
+export interface ParentConsentsCounts {
+  all: number;
+  pending: number;
+  signed: number;
+  revoked: number;
+}
+
+export interface ParentConsentsBundle {
+  consents: ParentConsentItem[];
+  counts: ParentConsentsCounts;
+}
+
 const visibilityScopeSchema = z.object({
   canViewDiagnostics: z.boolean().optional(),
   canViewTrials: z.boolean().optional(),
@@ -433,6 +466,50 @@ const rawConsentsSchema = z.object({
         subjectUserId: z.string().optional(),
       }),
     )
+    .optional(),
+});
+
+const rawEnrichedConsentSchema = z.object({
+  id: z.string(),
+  documentId: z.string(),
+  documentType: z.string(),
+  subjectUserId: z.string(),
+  subjectName: z.string().nullable().optional(),
+  status: z.string(),
+  friendlyTitle: z.string().nullable().optional(),
+  purpose: z.string().nullable().optional(),
+  isRequired: z.boolean().optional(),
+  documentVersion: z.string().nullable().optional(),
+  documentBody: z.string().nullable().optional(),
+  signedAt: z.string().nullable().optional(),
+  revokedAt: z.string().nullable().optional(),
+  withdrawalReason: z.string().nullable().optional(),
+  updatedAt: z.string().optional(),
+  document: z
+    .object({
+      title: z.string().nullable().optional(),
+      version: z.string().nullable().optional(),
+      contentMarkdown: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+  subjectUser: z
+    .object({
+      fullName: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+});
+
+const rawConsentsBundleSchema = z.object({
+  consents: z.array(rawEnrichedConsentSchema).optional(),
+  counts: z
+    .object({
+      all: z.number().int().nonnegative(),
+      pending: z.number().int().nonnegative(),
+      signed: z.number().int().nonnegative(),
+      revoked: z.number().int().nonnegative(),
+    })
     .optional(),
 });
 
@@ -1300,6 +1377,128 @@ function mapChildReport(raw: z.infer<typeof rawChildReportSchema>): ParentChildR
   };
 }
 
+const LEGAL_CITATION_RE =
+  /(?:\(\s*)?(?:№\s*)?(?:\d{3}-ФЗ|ФЗ-\d{3}|Федеральн[а-яё]+\s+закон[а-яё]*[^.,;)\n]*|Ст\.\s*\d+[^.,;)\n]*)(?:\s*\))?/gi;
+
+function sanitizeConsentText(raw: string | null | undefined, multiline = false): string {
+  if (!raw) return '';
+  const cleaned = raw
+    .replace(/\r\n/g, '\n')
+    .replace(LEGAL_CITATION_RE, '')
+    .replace(/[ \t]+([.,;:])/g, '$1');
+
+  if (!multiline) {
+    return cleaned.replace(/\s+/g, ' ').trim();
+  }
+
+  return cleaned
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/^\s{0,3}#{1,6}\s+/, '')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/__([^_]+)__/g, '$1')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim(),
+    )
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function mapConsentStatus(raw: string): ParentConsentStatus {
+  if (raw === 'SIGNED') return 'SIGNED';
+  if (raw === 'REVOKED' || raw === 'WITHDRAWN') return 'REVOKED';
+  return 'PENDING';
+}
+
+function fallbackConsentMeta(documentType: string): {
+  title: string;
+  purpose: string;
+  isRequired: boolean;
+} {
+  switch (documentType) {
+    case 'MINOR_DATA_CONSENT':
+      return {
+        title: 'Участие в профпробах и сохранение прогресса',
+        purpose:
+          'Позволяет ребёнку участвовать в профориентационных профпробах Колледжа ГУАП и сохранять результаты в портфолио.',
+        isRequired: true,
+      };
+    case 'PRIVACY_POLICY':
+      return {
+        title: 'Правила обработки данных профиля',
+        purpose:
+          'Определяет порядок хранения анкеты абитуриента, результатов диагностики и учебных достижений.',
+        isRequired: true,
+      };
+    case 'TERMS_OF_USE':
+      return {
+        title: 'Правила пользования платформой',
+        purpose:
+          'Закрепляет условия доступа к личному кабинету, маршруту поступления и материалам ГУАП.',
+        isRequired: true,
+      };
+    case 'AI_PROCESSING_NOTICE':
+      return {
+        title: 'Персональные рекомендации по специальностям',
+        purpose:
+          'Позволяет подбирать подходящие направления СПО и ВО на основе интересов и навыков школьника.',
+        isRequired: false,
+      };
+    default:
+      return {
+        title: 'Согласие родителя',
+        purpose: 'Подтверждение участия школьника в профориентационных сервисах платформы.',
+        isRequired: false,
+      };
+  }
+}
+
+function mapConsentsBundle(raw: z.infer<typeof rawConsentsBundleSchema>): ParentConsentsBundle {
+  const consents: ParentConsentItem[] = (raw.consents ?? []).map((item) => {
+    const fallback = fallbackConsentMeta(item.documentType);
+    const titleCandidate = sanitizeConsentText(item.friendlyTitle ?? item.document?.title);
+    const purposeCandidate = sanitizeConsentText(item.purpose);
+    const bodyCandidate = sanitizeConsentText(
+      item.documentBody ?? item.document?.contentMarkdown,
+      true,
+    );
+    const reasonCandidate = sanitizeConsentText(item.withdrawalReason);
+
+    return {
+      id: item.id,
+      documentId: item.documentId,
+      documentType: item.documentType,
+      subjectUserId: item.subjectUserId,
+      subjectName:
+        item.subjectName?.trim() || item.subjectUser?.fullName?.trim() || 'Профиль ребёнка',
+      status: mapConsentStatus(item.status),
+      friendlyTitle: titleCandidate || fallback.title,
+      purpose: purposeCandidate || fallback.purpose,
+      isRequired: item.isRequired ?? fallback.isRequired,
+      documentVersion: item.documentVersion?.trim() || item.document?.version?.trim() || '1.0',
+      documentBody: bodyCandidate || fallback.purpose,
+      signedAt: item.signedAt ?? null,
+      revokedAt: item.revokedAt ?? null,
+      withdrawalReason: reasonCandidate || null,
+      updatedAt: item.updatedAt ?? item.signedAt ?? item.revokedAt ?? new Date().toISOString(),
+    };
+  });
+
+  const computedCounts: ParentConsentsCounts = {
+    all: consents.length,
+    pending: consents.filter((c) => c.status === 'PENDING').length,
+    signed: consents.filter((c) => c.status === 'SIGNED').length,
+    revoked: consents.filter((c) => c.status === 'REVOKED').length,
+  };
+
+  return {
+    consents,
+    counts: raw.counts ?? computedCounts,
+  };
+}
+
 let demoChildrenState: ParentChildSummary[] = [INITIAL_DEMO_CHILD_1];
 
 export function resetDemoParentState(): void {
@@ -1748,12 +1947,84 @@ const DEMO_REPORTS: Record<string, ParentChildReport> = {
   },
 };
 
+const DEMO_CONSENTS: ParentConsentItem[] = [
+  {
+    id: 'demo-consent-alexey-minor',
+    documentId: 'doc-minor-data-v2',
+    documentType: 'MINOR_DATA_CONSENT',
+    subjectUserId: 'demo-student-alexey',
+    subjectName: 'Алексей Соколов',
+    status: 'PENDING',
+    friendlyTitle: 'Участие в профпробах и передача анкеты в приёмную комиссию',
+    purpose:
+      'Позволяет ребёнку участвовать в профориентационных профпробах Колледжа ГУАП и сохранять результаты в портфолио.',
+    isRequired: true,
+    documentVersion: '2.0',
+    documentBody:
+      'Настоящим подтверждаю согласие на участие ребёнка в онлайн- и очных профориентационных пробах, сохранение выполненных заданий, сертификатов и передачу анкеты абитуриента в приёмную комиссию при подаче заявки.',
+    signedAt: null,
+    revokedAt: null,
+    withdrawalReason: null,
+    updatedAt: '2026-09-16T09:00:00.000Z',
+  },
+  {
+    id: 'demo-consent-alexey-privacy',
+    documentId: 'doc-privacy-v1',
+    documentType: 'PRIVACY_POLICY',
+    subjectUserId: 'demo-student-alexey',
+    subjectName: 'Алексей Соколов',
+    status: 'SIGNED',
+    friendlyTitle: 'Правила обработки данных профиля абитуриента',
+    purpose:
+      'Определяет порядок хранения анкеты школьника, среднего балла аттестата и этапов маршрута поступления.',
+    isRequired: true,
+    documentVersion: '1.2',
+    documentBody:
+      'Данные профиля используются исключительно для сопровождения профориентации, расчёта готовности к поступлению и отображения прогресса в кабинете родителя и школьника.',
+    signedAt: '2026-09-01T10:15:00.000Z',
+    revokedAt: null,
+    withdrawalReason: null,
+    updatedAt: '2026-09-01T10:15:00.000Z',
+  },
+  {
+    id: 'demo-consent-maria-ai',
+    documentId: 'doc-ai-notice-v1',
+    documentType: 'AI_PROCESSING_NOTICE',
+    subjectUserId: 'demo-student-maria',
+    subjectName: 'Мария Соколова',
+    status: 'REVOKED',
+    friendlyTitle: 'Персональные рекомендации по специальностям',
+    purpose:
+      'Позволяет подбирать подходящие направления СПО и ВО на основе интересов и результатов диагностики.',
+    isRequired: false,
+    documentVersion: '1.0',
+    documentBody:
+      'Дополнительное согласие на автоматический подбор рекомендованных специальностей и образовательных маршрутов по результатам профориентационной диагностики.',
+    signedAt: '2026-09-02T11:00:00.000Z',
+    revokedAt: '2026-09-12T15:30:00.000Z',
+    withdrawalReason: 'Временно отключено до завершения выбора основного направления',
+    updatedAt: '2026-09-12T15:30:00.000Z',
+  },
+];
+
 export const parentDemoData = {
   getChildren: (): ParentChildSummary[] => [...demoChildrenState],
   getOverview: (studentId: string): ParentChildOverview =>
     DEMO_OVERVIEWS[studentId] ?? DEMO_OVERVIEWS['demo-student-alexey']!,
   getReport: (studentId: string): ParentChildReport =>
     DEMO_REPORTS[studentId] ?? DEMO_REPORTS['demo-student-alexey']!,
+  getConsents: (): ParentConsentsBundle => {
+    const consents = DEMO_CONSENTS.map((item) => ({ ...item }));
+    return {
+      consents,
+      counts: {
+        all: consents.length,
+        pending: consents.filter((c) => c.status === 'PENDING').length,
+        signed: consents.filter((c) => c.status === 'SIGNED').length,
+        revoked: consents.filter((c) => c.status === 'REVOKED').length,
+      },
+    };
+  },
   linkByCode: (rawCode: string): ParentChildSummary => {
     const normalized = normalizeAccessCode(rawCode);
     if (normalized !== 'GUAP26') {
@@ -1912,6 +2183,11 @@ export const parentRepository = {
       { signal },
     );
     return mapChildReport(raw);
+  },
+
+  async listConsents(signal?: AbortSignal): Promise<ParentConsentsBundle> {
+    const raw = await apiClient.request('/parent/consents', rawConsentsBundleSchema, { signal });
+    return mapConsentsBundle(raw);
   },
 
   async getMoreSummary(

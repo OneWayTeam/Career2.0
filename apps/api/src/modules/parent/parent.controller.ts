@@ -109,7 +109,7 @@ export class ParentController {
   @Roles('PARENT')
   async signConsent(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id') id: string,
     @Body(new ZodValidationPipe(signParentConsentSchema)) dto: SignParentConsentDto,
     @Req() req: RequestWithUser,
   ) {

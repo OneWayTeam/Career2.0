@@ -2985,6 +2985,7 @@ export class InMemoryPrismaService {
                       type: doc.type,
                       version: doc.version,
                       title: doc.title,
+                      contentMarkdown: doc.contentMarkdown,
                       effectiveFrom: doc.effectiveFrom,
                     }
                   : null,
@@ -3037,6 +3038,41 @@ export class InMemoryPrismaService {
       };
       this.consents.set(updated.id, updated);
       return updated;
+    },
+    upsert: async (args: {
+      where: {
+        id?: string;
+        documentId_subjectUserId_signerUserId?: {
+          documentId: string;
+          subjectUserId: string;
+          signerUserId: string;
+        };
+      };
+      update: Record<string, unknown>;
+      create: Record<string, unknown>;
+    }) => {
+      let existing: ConsentRecord | undefined;
+      if (args.where.id) {
+        existing = this.consents.get(args.where.id);
+      } else if (args.where.documentId_subjectUserId_signerUserId) {
+        const key = args.where.documentId_subjectUserId_signerUserId;
+        existing = [...this.consents.values()].find(
+          (c) =>
+            c.documentId === key.documentId &&
+            c.subjectUserId === key.subjectUserId &&
+            c.signerUserId === key.signerUserId,
+        );
+      }
+      if (existing) {
+        const updated: ConsentRecord = {
+          ...existing,
+          ...(args.update as Partial<ConsentRecord>),
+          updatedAt: new Date(),
+        };
+        this.consents.set(updated.id, updated);
+        return updated;
+      }
+      return this.consent.create({ data: args.create });
     },
   };
 }

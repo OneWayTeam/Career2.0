@@ -156,30 +156,58 @@ function extractTopSkills(raw: unknown, limit = 5): Array<{ name: string; score:
   return results.sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
-function fallbackLegalTitleByType(docType: LegalDocType): string {
+function getLegalDocMetadata(docType: LegalDocType): {
+  friendlyTitle: string;
+  purpose: string;
+  isRequired: boolean;
+} {
   switch (docType) {
-    case 'PRIVACY_POLICY':
-      return 'Политика обработки персональных данных';
-    case 'TERMS_OF_USE':
-      return 'Пользовательское соглашение платформы';
     case 'MINOR_DATA_CONSENT':
-      return 'Согласие законного представителя на обработку данных несовершеннолетнего';
+      return {
+        friendlyTitle: 'Согласие родителя на участие и обработку данных ребёнка',
+        purpose: 'Участие в профориентационных профпробах Колледжа ГУАП и сохранение прогресса.',
+        isRequired: true,
+      };
+    case 'PRIVACY_POLICY':
+      return {
+        friendlyTitle: 'Политика обработки персональных данных',
+        purpose: 'Хранение профиля, результатов диагностики и истории обучения на платформе.',
+        isRequired: true,
+      };
+    case 'TERMS_OF_USE':
+      return {
+        friendlyTitle: 'Пользовательское соглашение платформы',
+        purpose: 'Правила доступа к личному кабинету, курсам, отчётам и сервисам навигатора.',
+        isRequired: true,
+      };
     case 'AI_PROCESSING_NOTICE':
-      return 'Уведомление об использовании ИИ-ассистента';
+      return {
+        friendlyTitle: 'Уведомление об использовании ИИ-ассистента «Нави»',
+        purpose: 'Персональные подсказки по выбору специальности и разбор практических заданий.',
+        isRequired: false,
+      };
     default:
-      return 'Документ согласия на обработку данных';
+      return {
+        friendlyTitle: 'Согласие на обработку данных',
+        purpose: 'Оформление разрешений для работы в личном кабинете платформы.',
+        isRequired: true,
+      };
   }
+}
+
+function fallbackLegalTitleByType(docType: LegalDocType): string {
+  return getLegalDocMetadata(docType).friendlyTitle;
 }
 
 function sanitizeLegalTitle(rawTitle: string, fallbackType?: LegalDocType): string {
   const cleaned = rawTitle
     .replace(
-      /\s*\([^)]*(?:152[\s-]*фз|фз[\s-]*152|федеральн\w*\s+закон\w*|ст\.?\s*9)[^)]*\)/giu,
+      /\s*\([^)]*(?:152[\s-]*фз|фз[\s-]*152|федеральн[а-яё]*\s+закон[а-яё]*|ст\.?\s*9)[^)]*\)/giu,
       '',
     )
     .replace(/(?:№\s*)?152[\s-]*фз/giu, '')
     .replace(/фз[\s-]*152/giu, '')
-    .replace(/федеральн\w*\s+закон\w*/giu, '')
+    .replace(/федеральн[а-яё]*\s+закон[а-яё]*/giu, '')
     .replace(/ст\.?\s*9/giu, '')
     .replace(/\(\s*\)/g, '')
     .replace(/\s{2,}/g, ' ')
@@ -191,6 +219,59 @@ function sanitizeLegalTitle(rawTitle: string, fallbackType?: LegalDocType): stri
   }
   return fallbackType ? fallbackLegalTitleByType(fallbackType) : 'Документ согласия';
 }
+
+function sanitizeLegalBody(
+  rawBody: string | null | undefined,
+  fallbackType?: LegalDocType,
+): string {
+  if (!rawBody) {
+    return fallbackType
+      ? getLegalDocMetadata(fallbackType).purpose
+      : 'Документ согласия на обработку данных платформы.';
+  }
+  const cleaned = rawBody
+    .replace(
+      /в\s+соответствии\s+с(?:о)?\s+(?:федеральн[а-яё]*\s+закон[а-яё]*\s*)?(?:№\s*)?(?:ст\.?\s*9\s*)?(?:152[\s-]*фз|фз[\s-]*152)(?:\s+и\s+(?:152[\s-]*фз|фз[\s-]*152))?/giu,
+      'в соответствии с правилами платформы',
+    )
+    .replace(
+      /в\s+соответствии\s+с(?:о)?\s+федеральн[а-яё]*\s+закон[а-яё]*/giu,
+      'в соответствии с правилами платформы',
+    )
+    .replace(
+      /в\s+соответствии\s+с(?:о)?\s+ст\.?\s*9(?:\s*(?:152[\s-]*фз|фз[\s-]*152))?/giu,
+      'для несовершеннолетних пользователей',
+    )
+    .replace(
+      /\s*\([^)]*(?:152[\s-]*фз|фз[\s-]*152|федеральн[а-яё]*\s+закон[а-яё]*|ст\.?\s*9)[^)]*\)/giu,
+      '',
+    )
+    .replace(/(?:№\s*)?152[\s-]*фз/giu, '')
+    .replace(/фз[\s-]*152/giu, '')
+    .replace(/федеральн[а-яё]*\s+закон[а-яё]*/giu, '')
+    .replace(/ст\.?\s*9/giu, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+([.,;:])/g, '$1')
+    .trim();
+
+  if (cleaned.length > 0) {
+    return cleaned;
+  }
+  return fallbackType
+    ? getLegalDocMetadata(fallbackType).purpose
+    : 'Документ согласия на обработку данных платформы.';
+}
+
+function normalizeConsentApiStatus(status: string): 'PENDING' | 'SIGNED' | 'REVOKED' {
+  if (status === 'SIGNED') return 'SIGNED';
+  if (status === 'WITHDRAWN' || status === 'REVOKED') return 'REVOKED';
+  return 'PENDING';
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SYNTHETIC_PENDING_CONSENT_PATTERN =
+  /^pending:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 function selectPassingScoreForSpecialty(
   passingScores: ReadonlyArray<PassingScoreCandidate>,
@@ -1677,15 +1758,29 @@ export class ParentService {
   }
 
   async listConsents(parentUserId: string) {
-    const activeLinks = await this.prisma.parentChildLink.findMany({
-      where: { parentId: parentUserId, status: 'ACTIVE' },
-      select: { studentId: true },
-    });
+    const [activeLinks, parentUser] = await Promise.all([
+      this.prisma.parentChildLink.findMany({
+        where: { parentId: parentUserId, status: 'ACTIVE' },
+        include: {
+          student: {
+            include: {
+              user: {
+                select: { id: true, fullName: true, role: true },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: parentUserId },
+        select: { id: true, fullName: true, role: true },
+      }),
+    ]);
 
     const linkedStudentIds = activeLinks.map((l) => l.studentId);
     const subjectIds = [parentUserId, ...linkedStudentIds];
 
-    const [consents, activeDocuments] = await Promise.all([
+    const [rawConsents, rawActiveDocuments] = await Promise.all([
       this.prisma.consent.findMany({
         where: {
           OR: [{ signerUserId: parentUserId }, { subjectUserId: { in: subjectIds } }],
@@ -1697,6 +1792,7 @@ export class ParentService {
               type: true,
               version: true,
               title: true,
+              contentMarkdown: true,
               effectiveFrom: true,
             },
           },
@@ -1714,15 +1810,180 @@ export class ParentService {
           type: true,
           version: true,
           title: true,
+          contentMarkdown: true,
           effectiveFrom: true,
         },
       }),
     ]);
 
+    const activeDocuments = rawActiveDocuments.map((doc) => {
+      const meta = getLegalDocMetadata(doc.type);
+      const sanitizedTitle = sanitizeLegalTitle(doc.title, doc.type);
+      const sanitizedBody = sanitizeLegalBody(doc.contentMarkdown, doc.type);
+      return {
+        id: doc.id,
+        type: doc.type,
+        version: doc.version,
+        title: sanitizedTitle,
+        contentMarkdown: sanitizedBody,
+        effectiveFrom: doc.effectiveFrom,
+        friendlyTitle: meta.friendlyTitle,
+        purpose: meta.purpose,
+        isRequired: meta.isRequired,
+        documentBody: sanitizedBody,
+      };
+    });
+
+    const activeDocById = new Map(activeDocuments.map((doc) => [doc.id, doc]));
+
+    const consents = rawConsents.map((consent) => {
+      const meta = getLegalDocMetadata(consent.documentType);
+      const docRecord = consent.document;
+      const fallbackActiveDoc = activeDocById.get(consent.documentId);
+      const sanitizedTitle = sanitizeLegalTitle(
+        docRecord?.title ?? fallbackActiveDoc?.title ?? meta.friendlyTitle,
+        consent.documentType,
+      );
+      const sanitizedBody = sanitizeLegalBody(
+        docRecord?.contentMarkdown ?? fallbackActiveDoc?.documentBody,
+        consent.documentType,
+      );
+      const normalizedStatus = normalizeConsentApiStatus(consent.status);
+      const subjectName = consent.subjectUser?.fullName ?? parentUser?.fullName ?? 'Ребёнок';
+
+      return {
+        id: consent.id,
+        documentId: consent.documentId,
+        documentType: consent.documentType,
+        documentVersion: consent.documentVersion,
+        subjectUserId: consent.subjectUserId,
+        signerUserId: consent.signerUserId,
+        status: normalizedStatus,
+        signedAt: consent.signedAt,
+        revokedAt: consent.withdrawnAt ?? null,
+        withdrawnAt: consent.withdrawnAt ?? null,
+        withdrawalReason: consent.withdrawalReason
+          ? sanitizeLegalBody(consent.withdrawalReason, consent.documentType)
+          : null,
+        updatedAt: consent.updatedAt,
+        friendlyTitle: meta.friendlyTitle,
+        purpose: meta.purpose,
+        isRequired: meta.isRequired,
+        documentBody: sanitizedBody,
+        subjectName,
+        document: docRecord
+          ? {
+              id: docRecord.id,
+              type: docRecord.type,
+              version: docRecord.version,
+              title: sanitizedTitle,
+              contentMarkdown: sanitizedBody,
+              effectiveFrom: docRecord.effectiveFrom,
+            }
+          : null,
+        subjectUser: consent.subjectUser ?? null,
+      };
+    });
+
+    // Synthesize pending items for active documents not yet signed/created for linked children or parent
+    for (const doc of activeDocuments) {
+      if (doc.type === 'MINOR_DATA_CONSENT') {
+        for (const link of activeLinks) {
+          if (link.student && link.student.isMinor === false) {
+            continue;
+          }
+          const alreadyExists = consents.some(
+            (c) =>
+              c.subjectUserId === link.studentId &&
+              (c.documentId === doc.id || c.documentType === doc.type),
+          );
+          if (!alreadyExists) {
+            const childUser = link.student?.user ?? null;
+            const childName = childUser?.fullName ?? 'Ребёнок';
+            consents.push({
+              id: `pending:${doc.id}:${link.studentId}`,
+              documentId: doc.id,
+              documentType: doc.type,
+              documentVersion: doc.version,
+              subjectUserId: link.studentId,
+              signerUserId: parentUserId,
+              status: 'PENDING',
+              signedAt: null,
+              revokedAt: null,
+              withdrawnAt: null,
+              withdrawalReason: null,
+              updatedAt: doc.effectiveFrom,
+              friendlyTitle: doc.friendlyTitle,
+              purpose: doc.purpose,
+              isRequired: doc.isRequired,
+              documentBody: doc.documentBody,
+              subjectName: childName,
+              document: {
+                id: doc.id,
+                type: doc.type,
+                version: doc.version,
+                title: doc.title,
+                contentMarkdown: doc.contentMarkdown,
+                effectiveFrom: doc.effectiveFrom,
+              },
+              subjectUser: childUser
+                ? { id: childUser.id, fullName: childUser.fullName, role: childUser.role }
+                : { id: link.studentId, fullName: childName, role: 'STUDENT' as UserRole },
+            });
+          }
+        }
+      } else {
+        const alreadyExists = consents.some(
+          (c) => c.documentId === doc.id || c.documentType === doc.type,
+        );
+        if (!alreadyExists) {
+          const subjectUser = parentUser ?? null;
+          consents.push({
+            id: `pending:${doc.id}:${parentUserId}`,
+            documentId: doc.id,
+            documentType: doc.type,
+            documentVersion: doc.version,
+            subjectUserId: parentUserId,
+            signerUserId: parentUserId,
+            status: 'PENDING',
+            signedAt: null,
+            revokedAt: null,
+            withdrawnAt: null,
+            withdrawalReason: null,
+            updatedAt: doc.effectiveFrom,
+            friendlyTitle: doc.friendlyTitle,
+            purpose: doc.purpose,
+            isRequired: doc.isRequired,
+            documentBody: doc.documentBody,
+            subjectName: subjectUser?.fullName ?? 'Родитель',
+            document: {
+              id: doc.id,
+              type: doc.type,
+              version: doc.version,
+              title: doc.title,
+              contentMarkdown: doc.contentMarkdown,
+              effectiveFrom: doc.effectiveFrom,
+            },
+            subjectUser: subjectUser
+              ? { id: subjectUser.id, fullName: subjectUser.fullName, role: subjectUser.role }
+              : { id: parentUserId, fullName: 'Родитель', role: 'PARENT' as UserRole },
+          });
+        }
+      }
+    }
+
+    const counts = {
+      all: consents.length,
+      pending: consents.filter((c) => c.status === 'PENDING').length,
+      signed: consents.filter((c) => c.status === 'SIGNED').length,
+      revoked: consents.filter((c) => c.status === 'REVOKED').length,
+    };
+
     return {
       consents,
       activeDocuments,
       linkedStudentIds,
+      counts,
     };
   }
 
@@ -1736,9 +1997,24 @@ export class ParentService {
     const ipHash = meta.ipAddress ? sha256Hash(meta.ipAddress) : null;
     const userAgent = meta.userAgent ? meta.userAgent.slice(0, 512) : null;
 
-    const existingConsent = await this.prisma.consent.findUnique({
-      where: { id: consentOrDocumentId },
-    });
+    const syntheticMatch = SYNTHETIC_PENDING_CONSENT_PATTERN.exec(consentOrDocumentId);
+    let resolvedTargetId: string;
+    let syntheticSubjectUserId: string | null = null;
+
+    if (syntheticMatch) {
+      resolvedTargetId = syntheticMatch[1]!;
+      syntheticSubjectUserId = syntheticMatch[2]!;
+    } else if (UUID_PATTERN.test(consentOrDocumentId)) {
+      resolvedTargetId = consentOrDocumentId;
+    } else {
+      throw new BadRequestException('Invalid consent or legal document identifier');
+    }
+
+    const existingConsent = syntheticSubjectUserId
+      ? null
+      : await this.prisma.consent.findUnique({
+          where: { id: resolvedTargetId },
+        });
 
     let signedConsent;
 
@@ -1759,15 +2035,15 @@ export class ParentService {
       });
     } else {
       const legalDoc = await this.prisma.legalDocument.findUnique({
-        where: { id: consentOrDocumentId },
+        where: { id: resolvedTargetId },
       });
 
       if (!legalDoc) {
         throw new NotFoundException('Consent or legal document not found');
       }
 
-      let subjectUserId = dto.studentId ?? parentUserId;
-      if (!dto.studentId && legalDoc.type === 'MINOR_DATA_CONSENT') {
+      let subjectUserId = dto.studentId ?? syntheticSubjectUserId ?? parentUserId;
+      if (!dto.studentId && !syntheticSubjectUserId && legalDoc.type === 'MINOR_DATA_CONSENT') {
         const parentProfile = await this.prisma.parentProfile.findUnique({
           where: { userId: parentUserId },
           select: { activeChildId: true },

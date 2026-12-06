@@ -17,6 +17,7 @@ import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { ToastProvider } from '@/ui';
+import { ParentConsentsPage } from './ParentConsentsPage';
 import { ParentReportsPage } from './ParentReportsPage';
 
 vi.mock('@/config/env', () => ({
@@ -295,5 +296,105 @@ describe('ParentReportsPage', () => {
     expect(JSON.stringify(parentDemoData.getReport('demo-student-maria'))).not.toMatch(
       FORBIDDEN_LEGAL_RE,
     );
+  });
+});
+
+describe('ParentConsentsPage', () => {
+  it('renders registry, status filters with live counts, child/purpose/required labels, and filters client-side', async () => {
+    authenticateParent('api');
+    const demoBundle = parentDemoData.getConsents();
+    vi.spyOn(parentRepository, 'listConsents').mockResolvedValue(demoBundle);
+
+    const { container } = renderReportsPage(<ParentConsentsPage />);
+
+    expect(await screen.findByRole('heading', { name: 'Согласия родителей' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: /Все\s*\(3\)/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('tab', { name: /Ожидают\s*\(1\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Подписаны\s*\(1\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Отозваны\s*\(1\)/ })).toBeInTheDocument();
+
+    expect(
+      screen.getByText('Участие в профпробах и передача анкеты в приёмную комиссию'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Обязательное').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Временно отключено/)).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /Ожидают\s*\(1\)/ }));
+    expect(
+      screen.getByText('Участие в профпробах и передача анкеты в приёмную комиссию'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Персональные рекомендации по специальностям'),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Отозваны\s*\(1\)/ }));
+    expect(screen.getByText('Персональные рекомендации по специальностям')).toBeInTheDocument();
+    expect(screen.getByText('Мария Соколова')).toBeInTheDocument();
+
+    expect(container.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+  });
+
+  it('opens read-only document preview modal and shows zero forbidden legal citations', async () => {
+    authenticateParent('mock');
+    const { container } = renderReportsPage(<ParentConsentsPage />);
+
+    const buttons = await screen.findAllByRole('button', { name: 'Текст документа' });
+    const user = userEvent.setup();
+    await user.click(buttons[0]!);
+
+    expect(
+      await screen.findByText(/Настоящим подтверждаю согласие на участие ребёнка/),
+    ).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+    expect(JSON.stringify(parentDemoData.getConsents())).not.toMatch(FORBIDDEN_LEGAL_RE);
+
+    await user.click(screen.getAllByRole('button', { name: 'Закрыть' })[0]!);
+  });
+
+  it('strips markdown heading prefixes and preserves paragraph breaks in document modal', async () => {
+    authenticateParent('api');
+    const demoBundle = parentDemoData.getConsents();
+    demoBundle.consents[0]!.documentBody =
+      '# Политика обработки данных\n\nПервый абзац документа.\n\nВторой абзац документа.';
+    vi.spyOn(parentRepository, 'listConsents').mockResolvedValue(demoBundle);
+
+    renderReportsPage(<ParentConsentsPage />);
+
+    const buttons = await screen.findAllByRole('button', { name: 'Текст документа' });
+    const user = userEvent.setup();
+    await user.click(buttons[0]!);
+
+    expect(await screen.findByText('Политика обработки данных')).toBeInTheDocument();
+    expect(screen.getByText('Первый абзац документа.')).toBeInTheDocument();
+    expect(screen.getByText('Второй абзац документа.')).toBeInTheDocument();
+    expect(screen.queryByText(/#\s*Политика/)).not.toBeInTheDocument();
+  });
+
+  it('renders empty state per filter with reset button when no consents match status', async () => {
+    authenticateParent('api');
+    const onlySigned = parentDemoData.getConsents();
+    const signedItems = onlySigned.consents.filter((item) => item.status === 'SIGNED');
+    vi.spyOn(parentRepository, 'listConsents').mockResolvedValue({
+      consents: signedItems,
+      counts: {
+        all: signedItems.length,
+        pending: 0,
+        signed: signedItems.length,
+        revoked: 0,
+      },
+    });
+
+    renderReportsPage(<ParentConsentsPage />);
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: /Отозваны\s*\(0\)/ }));
+    expect(screen.getByText('Нет отозванных согласий')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Показать все согласия' }));
+    expect(screen.getByText('Правила обработки данных профиля абитуриента')).toBeInTheDocument();
   });
 });

@@ -2303,4 +2303,281 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       .set('Authorization', `Bearer ${parentToken}`);
     expect(unlinkedRes.status).toBe(403);
   });
+
+  it('Parent consents: GET /parent/consents returns enriched fields, counts, normalized REVOKED status, and zero forbidden legal citations', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('ParentConsentsPass123!');
+
+    const parentId = 'e1000000-0000-4000-8000-000000000001';
+    const childId = 'e1000000-0000-4000-8000-000000000002';
+    const child2Id = 'e1000000-0000-4000-8000-000000000003';
+
+    await prisma.user.create({
+      data: {
+        id: parentId,
+        email: 'parent.consents@guap.test',
+        passwordHash,
+        fullName: 'Елена Соколова',
+        role: 'PARENT',
+      },
+    });
+    await prisma.parentProfile.create({
+      data: { userId: parentId, activeChildId: childId },
+    });
+    await prisma.user.create({
+      data: {
+        id: childId,
+        email: 'child.consents@guap.test',
+        passwordHash,
+        fullName: 'Алексей Соколов',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: childId,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        gradeOrCourse: '9 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('4.50'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'NOT_APPLIED',
+        xp: 100,
+        level: 2,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId,
+        studentId: childId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: child2Id,
+        email: 'child2.consents@guap.test',
+        passwordHash,
+        fullName: 'Дарья Соколова',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: child2Id,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        gradeOrCourse: '8 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('4.70'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'NOT_APPLIED',
+        xp: 50,
+        level: 1,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId,
+        studentId: child2Id,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+
+    // Clear prior test legal documents so counts are deterministic for this test
+    prisma.legalDocuments.clear();
+
+    const fzTagA = ['152', 'ФЗ'].join('-');
+    const fzTagB = ['ФЗ', '152'].join('-');
+    const lawPhrase = ['Федеральный', 'закон'].join(' ');
+    const articlePhrase = ['Ст.', '9'].join(' ');
+
+    const docMinorId = 'e2000000-0000-4000-8000-000000000001';
+    const docPrivacyId = 'e2000000-0000-4000-8000-000000000002';
+    const docTermsId = 'e2000000-0000-4000-8000-000000000003';
+    const docAiId = 'e2000000-0000-4000-8000-000000000004';
+
+    await prisma.legalDocument.create({
+      data: {
+        id: docMinorId,
+        type: 'MINOR_DATA_CONSENT',
+        version: '1.0.0',
+        title: `Согласие законного представителя (${articlePhrase} ${fzTagA})`,
+        contentMarkdown: `# Согласие\n\nТребуется для пользователей младше 18 лет в соответствии со ${articlePhrase} ${fzTagA}.`,
+        isCurrent: true,
+        publishedByAdminId: parentId,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        id: docPrivacyId,
+        type: 'PRIVACY_POLICY',
+        version: '1.0.0',
+        title: `Политика обработки персональных данных (${fzTagA})`,
+        contentMarkdown: `# Политика\n\nОбработка ПДн осуществляется в соответствии с ${lawPhrase} № ${fzTagA} и ${fzTagB}.`,
+        isCurrent: true,
+        publishedByAdminId: parentId,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        id: docTermsId,
+        type: 'TERMS_OF_USE',
+        version: '1.0.0',
+        title: 'Пользовательское соглашение платформы',
+        contentMarkdown: '# Соглашение\n\nПравила использования образовательной платформы.',
+        isCurrent: true,
+        publishedByAdminId: parentId,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        id: docAiId,
+        type: 'AI_PROCESSING_NOTICE',
+        version: '1.0.0',
+        title: 'Уведомление об использовании ИИ-ассистента «Нави»',
+        contentMarkdown: '# ИИ-ассистент\n\nРекомендации носят справочный характер.',
+        isCurrent: true,
+        publishedByAdminId: parentId,
+      },
+    });
+
+    // 1 SIGNED (TERMS_OF_USE), 1 WITHDRAWN -> REVOKED (AI_PROCESSING_NOTICE), 2 PENDING (MINOR_DATA_CONSENT for child, PRIVACY_POLICY)
+    await prisma.consent.create({
+      data: {
+        documentId: docTermsId,
+        documentType: 'TERMS_OF_USE',
+        documentVersion: '1.0.0',
+        subjectUserId: childId,
+        signerUserId: parentId,
+        status: 'SIGNED',
+        signedAt: new Date('2026-02-10T10:00:00.000Z'),
+      },
+    });
+    await prisma.consent.create({
+      data: {
+        documentId: docAiId,
+        documentType: 'AI_PROCESSING_NOTICE',
+        documentVersion: '1.0.0',
+        subjectUserId: childId,
+        signerUserId: parentId,
+        status: 'WITHDRAWN',
+        withdrawnAt: new Date('2026-02-15T12:00:00.000Z'),
+        withdrawalReason: 'Отозвано родителем',
+      },
+    });
+
+    const parentToken = await signAccessToken({
+      id: parentId,
+      email: 'parent.consents@guap.test',
+      role: 'PARENT',
+    });
+
+    const res = await request(server)
+      .get('/api/v1/parent/consents')
+      .set('Authorization', `Bearer ${parentToken}`);
+
+    expect(res.status).toBe(200);
+    const data = res.body.data;
+
+    expect(data.counts).toEqual({
+      all: 5,
+      pending: 3,
+      signed: 1,
+      revoked: 1,
+    });
+    expect(data.linkedStudentIds).toContain(childId);
+    expect(data.linkedStudentIds).toContain(child2Id);
+
+    const consentList = data.consents as Array<Record<string, unknown>>;
+    const consentIds = consentList.map((c) => String(c.id));
+    expect(new Set(consentIds).size).toBe(consentIds.length);
+
+    expect(data.activeDocuments).toHaveLength(4);
+    expect(data.activeDocuments[0]).toEqual(
+      expect.objectContaining({
+        friendlyTitle: expect.any(String),
+        purpose: expect.any(String),
+        isRequired: expect.any(Boolean),
+        documentBody: expect.any(String),
+      }),
+    );
+
+    const minorItem = consentList.find(
+      (c) => c.documentType === 'MINOR_DATA_CONSENT' && c.subjectUserId === childId,
+    );
+    expect(minorItem).toMatchObject({
+      id: `pending:${docMinorId}:${childId}`,
+      documentId: docMinorId,
+      subjectUserId: childId,
+      subjectName: 'Алексей Соколов',
+      status: 'PENDING',
+      isRequired: true,
+      documentVersion: '1.0.0',
+    });
+
+    const minorItem2 = consentList.find(
+      (c) => c.documentType === 'MINOR_DATA_CONSENT' && c.subjectUserId === child2Id,
+    );
+    expect(minorItem2).toMatchObject({
+      id: `pending:${docMinorId}:${child2Id}`,
+      documentId: docMinorId,
+      subjectUserId: child2Id,
+      subjectName: 'Дарья Соколова',
+      status: 'PENDING',
+      isRequired: true,
+      documentVersion: '1.0.0',
+    });
+
+    const privacyItem = consentList.find((c) => c.documentType === 'PRIVACY_POLICY');
+    expect(privacyItem).toMatchObject({
+      id: `pending:${docPrivacyId}:${parentId}`,
+      documentId: docPrivacyId,
+      subjectUserId: parentId,
+      status: 'PENDING',
+      isRequired: true,
+    });
+
+    const aiItem = consentList.find((c) => c.documentType === 'AI_PROCESSING_NOTICE');
+    expect(aiItem).toMatchObject({
+      documentId: docAiId,
+      status: 'REVOKED',
+      isRequired: false,
+      withdrawalReason: 'Отозвано родителем',
+    });
+    expect(aiItem?.revokedAt).toBeTruthy();
+
+    const serialized = JSON.stringify(data);
+    expect(serialized).not.toContain(fzTagA);
+    expect(serialized).not.toContain(fzTagB);
+    expect(serialized).not.toContain(lawPhrase);
+    expect(serialized).not.toContain(articlePhrase);
+
+    // Signing a synthesized pending:<docId>:<subjectId> consent works cleanly
+    const signSyntheticRes = await request(server)
+      .post(`/api/v1/parent/consents/pending:${docMinorId}:${child2Id}/sign`)
+      .set('Authorization', `Bearer ${parentToken}`)
+      .send({});
+    expect([200, 201]).toContain(signSyntheticRes.status);
+    expect(signSyntheticRes.body.data).toMatchObject({
+      documentId: docMinorId,
+      subjectUserId: child2Id,
+      status: 'SIGNED',
+    });
+
+    // Invalid non-UUID non-synthetic consent id still returns 400
+    const invalidSignRes = await request(server)
+      .post('/api/v1/parent/consents/not-a-valid-id/sign')
+      .set('Authorization', `Bearer ${parentToken}`)
+      .send({});
+    expect(invalidSignRes.status).toBe(400);
+  });
 });
