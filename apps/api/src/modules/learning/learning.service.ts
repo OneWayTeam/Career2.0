@@ -18,6 +18,7 @@ import type {
   CreateCourseDto,
   CreateLessonDto,
   EvaluateSubmissionDto,
+  ListOrgReviewsQueryDto,
   ListOrgSubmissionsQueryDto,
   ListTrialsQueryDto,
   SubmissionCommentDto,
@@ -1732,6 +1733,208 @@ export class LearningService {
           passingScore: Number(s.assignment.passingScore),
         },
       })),
+      meta: buildPaginationMeta(total, pagination.page, pagination.limit) as unknown as Record<
+        string,
+        unknown
+      >,
+    };
+  }
+
+  private getReviewQueueStatusFilter(
+    group: 'all' | 'reviewing' | 'appeals' | 'ai' | 'accepted' | 'revision',
+  ): Prisma.AssignmentSubmissionWhereInput['status'] {
+    const statusFilters: Record<
+      'all' | 'reviewing' | 'appeals' | 'ai' | 'accepted' | 'revision',
+      Prisma.AssignmentSubmissionWhereInput['status']
+    > = {
+      all: { not: 'DRAFT' },
+      reviewing: { in: ['SUBMITTED', 'MANUAL_PENDING'] },
+      appeals: 'APPEALED',
+      ai: { in: ['AI_PENDING', 'AI_SCORED'] },
+      accepted: 'ACCEPTED',
+      revision: 'REVISION_REQUIRED',
+    };
+    return statusFilters[group] ?? { not: 'DRAFT' };
+  }
+
+  private getServerLocalDayRange(): { start: Date; end: Date } {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return { start, end };
+  }
+
+  private resolvePreliminaryAiScore(submission: {
+    status: string;
+    totalScore: Prisma.Decimal | null;
+    reviewerUserId: string | null;
+    reviewedAt: Date | null;
+    rubricScores: Array<{ scoredByType: string; score: Prisma.Decimal }>;
+    aiGradingJob: { completedAt: Date | null } | null;
+  }): number | null {
+    if (
+      (submission.status === 'AI_SCORED' || submission.status === 'APPEALED') &&
+      submission.totalScore !== null
+    ) {
+      return Number(submission.totalScore);
+    }
+
+    const aiRubricScores = submission.rubricScores.filter(
+      (item) => item.scoredByType.toUpperCase() === 'AI',
+    );
+    if (aiRubricScores.length > 0) {
+      const total = aiRubricScores.reduce((sum, item) => sum + Number(item.score), 0);
+      return Number(total.toFixed(2));
+    }
+
+    if (
+      submission.status === 'MANUAL_PENDING' &&
+      submission.totalScore !== null &&
+      submission.reviewedAt === null &&
+      submission.reviewerUserId === null &&
+      submission.aiGradingJob?.completedAt != null
+    ) {
+      return Number(submission.totalScore);
+    }
+
+    return null;
+  }
+
+  async listOrgReviews(orgId: string, query: ListOrgReviewsQueryDto) {
+    const pagination = parsePagination(query, 20, 100);
+    const group = query.group ?? 'all';
+    const search = query.search?.trim() || undefined;
+    const { start: todayStart, end: todayEnd } = this.getServerLocalDayRange();
+
+    const where: Prisma.AssignmentSubmissionWhereInput = {
+      organizationId: orgId,
+      status: this.getReviewQueueStatusFilter(group),
+      ...(query.courseId ? { assignment: { courseId: query.courseId } } : {}),
+      ...(search
+        ? {
+            student: {
+              user: {
+                OR: [
+                  { fullName: { contains: search, mode: 'insensitive' } },
+                  { email: { contains: search, mode: 'insensitive' } },
+                ],
+              },
+            },
+          }
+        : {}),
+    };
+
+    const [total, submissions, manualPending, appeals, checkedToday, courses] = await Promise.all([
+      this.prisma.assignmentSubmission.count({ where }),
+      this.prisma.assignmentSubmission.findMany({
+        where,
+        orderBy: [{ status: 'asc' }, { submittedAt: 'asc' }],
+        skip: pagination.skip,
+        take: pagination.take,
+        include: {
+          student: {
+            include: {
+              user: { select: { id: true, fullName: true, email: true } },
+            },
+          },
+          assignment: {
+            select: {
+              id: true,
+              courseId: true,
+              title: true,
+              evaluationMode: true,
+              maxScore: true,
+              passingScore: true,
+              course: {
+                select: {
+                  id: true,
+                  title: true,
+                },
+              },
+            },
+          },
+          rubricScores: {
+            select: {
+              scoredByType: true,
+              score: true,
+            },
+          },
+          aiGradingJob: {
+            select: {
+              completedAt: true,
+            },
+          },
+        },
+      }),
+      this.prisma.assignmentSubmission.count({
+        where: {
+          organizationId: orgId,
+          status: { in: ['SUBMITTED', 'MANUAL_PENDING'] },
+        },
+      }),
+      this.prisma.assignmentSubmission.count({
+        where: {
+          organizationId: orgId,
+          status: 'APPEALED',
+        },
+      }),
+      this.prisma.assignmentSubmission.count({
+        where: {
+          organizationId: orgId,
+          status: { in: ['ACCEPTED', 'REVISION_REQUIRED'] },
+          reviewedAt: {
+            gte: todayStart,
+            lt: todayEnd,
+          },
+        },
+      }),
+      this.prisma.course.findMany({
+        where: {
+          organizationId: orgId,
+          isProTrial: true,
+          deletedAt: null,
+          assignments: {
+            some: {
+              submissions: {
+                some: { organizationId: orgId, status: { not: 'DRAFT' } },
+              },
+            },
+          },
+        },
+        select: { id: true, title: true },
+        orderBy: { title: 'asc' },
+      }),
+    ]);
+
+    return {
+      data: {
+        items: submissions.map(({ rubricScores, aiGradingJob, ...submission }) => ({
+          ...submission,
+          totalScore:
+            submission.totalScore !== null ? Number(submission.totalScore) : null,
+          preliminaryAiScore: this.resolvePreliminaryAiScore({
+            status: submission.status,
+            totalScore: submission.totalScore,
+            reviewerUserId: submission.reviewerUserId,
+            reviewedAt: submission.reviewedAt,
+            rubricScores,
+            aiGradingJob,
+          }),
+          assignment: {
+            ...submission.assignment,
+            maxScore: Number(submission.assignment.maxScore),
+            passingScore: Number(submission.assignment.passingScore),
+          },
+        })),
+        stats: {
+          manualPending,
+          appeals,
+          checkedToday,
+        },
+        courses,
+        total,
+      },
       meta: buildPaginationMeta(total, pagination.page, pagination.limit) as unknown as Record<
         string,
         unknown
