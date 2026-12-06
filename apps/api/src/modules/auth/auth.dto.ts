@@ -23,6 +23,7 @@ export const registerSchema = z.object({
   role: z.enum(['STUDENT', 'PARENT', 'ORG_MEMBER']).default('STUDENT'),
   childLinkCode: z.string().trim().min(4).max(32).optional(),
   organization: registerOrganizationSchema.optional(),
+  inviteToken: z.string().trim().min(16).max(256).optional(),
 });
 
 export type RegisterDto = z.infer<typeof registerSchema>;

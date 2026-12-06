@@ -15,6 +15,7 @@ import {
   CurrentUser,
   OrgMembershipGuard,
   OrgSubRoles,
+  Public,
   RequestWithUser,
   Roles,
   RolesGuard,
@@ -30,6 +31,8 @@ import {
   createOrgInviteSchema,
   CreateStudentGroupDto,
   createStudentGroupSchema,
+  SetActiveSubRoleDto,
+  setActiveSubRoleSchema,
   UpdateMemberRolesDto,
   updateMemberRolesSchema,
   UpdateOrganizationDto,
@@ -128,6 +131,16 @@ export class OrganizationsController {
     return this.organizationsService.getDashboard(orgId);
   }
 
+  @Patch('me/active-role')
+  @OrgSubRoles('ORG_ADMIN', 'METHODIST', 'CURATOR', 'ADMISSIONS_CAREER', 'TEACHER_REVIEWER')
+  async setActiveSubRole(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Body(new ZodValidationPipe(setActiveSubRoleSchema)) dto: SetActiveSubRoleDto,
+  ) {
+    return this.organizationsService.setActiveSubRole(orgId, user.id, dto.activeSubRole);
+  }
+
   @Get('analytics/overview')
   @OrgSubRoles('ORG_ADMIN', 'METHODIST', 'CURATOR', 'ADMISSIONS_CAREER', 'TEACHER_REVIEWER')
   async getAnalyticsOverview(@Param('orgId', ParseUUIDPipe) orgId: string) {
@@ -224,11 +237,19 @@ export class OrganizationsController {
 
 @Controller('org/invites')
 @UseGuards(RolesGuard)
-@Roles('STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN')
 export class OrgInvitesController {
   constructor(private readonly organizationsService: OrganizationsService) {}
 
+  @Public()
+  @Post('preview')
+  async previewInvite(
+    @Body(new ZodValidationPipe(acceptAddressedInviteSchema)) dto: { token: string },
+  ) {
+    return this.organizationsService.previewInvite(dto.token);
+  }
+
   @Post('accept')
+  @Roles('STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN')
   async acceptAddressedInvite(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(acceptAddressedInviteSchema)) dto: { token: string },
@@ -238,6 +259,7 @@ export class OrgInvitesController {
   }
 
   @Post(':token/accept')
+  @Roles('STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN')
   async acceptInvite(
     @CurrentUser() user: AuthenticatedUser,
     @Param('token') token: string,

@@ -109,13 +109,66 @@ export class AuthService {
     const tokenFamilyId = randomUUID();
 
     const created = await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      let validatedInvite: {
+        id: string;
+        organizationId: string;
+        subRoles: (
+          'ORG_ADMIN' | 'METHODIST' | 'TEACHER_REVIEWER' | 'CURATOR' | 'ADMISSIONS_CAREER'
+        )[];
+      } | null = null;
+
+      if (dto.inviteToken) {
+        const tokenHash = sha256Hash(dto.inviteToken.trim());
+        const invite = await tx.orgInvite.findUnique({
+          where: { tokenHash },
+          include: {
+            organization: {
+              select: {
+                id: true,
+                verificationStatus: true,
+                deletedAt: true,
+              },
+            },
+          },
+        });
+        if (
+          !invite ||
+          invite.revokedAt !== null ||
+          invite.acceptedAt !== null ||
+          invite.expiresAt <= now
+        ) {
+          throw new BadRequestException('Invalid, used, or expired organization invite');
+        }
+        if (
+          !invite.organization ||
+          invite.organization.deletedAt !== null ||
+          invite.organization.verificationStatus !== 'APPROVED'
+        ) {
+          throw new ForbiddenException('Organization is not eligible for invites');
+        }
+        if (
+          invite.recipientEmail &&
+          normalizedEmail !== invite.recipientEmail.trim().toLowerCase()
+        ) {
+          throw new ForbiddenException('Invitation belongs to a different email address');
+        }
+        validatedInvite = {
+          id: invite.id,
+          organizationId: invite.organizationId,
+          subRoles: Array.from(new Set(invite.subRoles)),
+        };
+      }
+
+      const effectiveRole: UserRole = validatedInvite ? 'ORG_MEMBER' : dto.role;
+
       const user = await tx.user.create({
         data: {
           email: normalizedEmail,
           passwordHash,
           fullName: dto.fullName.trim(),
           phone: dto.phone?.trim() ?? null,
-          role: dto.role,
+          role: effectiveRole,
           status: 'ACTIVE',
         },
         select: {
@@ -126,7 +179,32 @@ export class AuthService {
         },
       });
 
-      if (dto.role === 'STUDENT') {
+      if (validatedInvite) {
+        const accepted = await tx.orgInvite.updateMany({
+          where: {
+            id: validatedInvite.id,
+            acceptedAt: null,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+          data: {
+            acceptedAt: now,
+            acceptedByUserId: user.id,
+          },
+        });
+        if (accepted.count !== 1) {
+          throw new BadRequestException('Organization invite is no longer available');
+        }
+        await tx.orgMember.create({
+          data: {
+            userId: user.id,
+            organizationId: validatedInvite.organizationId,
+            subRoles: validatedInvite.subRoles,
+            activeSubRole: validatedInvite.subRoles[0] ?? 'ORG_ADMIN',
+            status: 'ACTIVE',
+          },
+        });
+      } else if (dto.role === 'STUDENT') {
         await tx.studentProfile.create({
           data: {
             userId: user.id,

@@ -169,8 +169,24 @@ export interface OrgMemberRecord {
   subRoles: OrgSubRole[];
   activeSubRole: OrgSubRole | null;
   status: OrgMemberStatus;
+  invitedAt: Date;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface OrgInviteRecord {
+  id: string;
+  organizationId: string;
+  createdByUserId: string;
+  tokenHash: string;
+  subRoles: OrgSubRole[];
+  recipientEmail: string | null;
+  recipientName: string | null;
+  expiresAt: Date;
+  acceptedAt: Date | null;
+  acceptedByUserId: string | null;
+  revokedAt: Date | null;
+  createdAt: Date;
 }
 
 export interface SpecialtyRecord {
@@ -554,6 +570,7 @@ export class InMemoryPrismaService {
   readonly organizations = new Map<string, OrganizationRecord>();
   readonly orgVerifications = new Map<string, OrgVerificationRecord>();
   readonly orgMembers = new Map<string, OrgMemberRecord>();
+  readonly orgInvites = new Map<string, OrgInviteRecord>();
   readonly specialties = new Map<string, SpecialtyRecord>();
   readonly specialtyPassingScores = new Map<string, SpecialtyPassingScoreRecord>();
   readonly enrollmentRequests = new Map<string, EnrollmentRequestRecord>();
@@ -671,6 +688,11 @@ export class InMemoryPrismaService {
         }
       }
       return null;
+    },
+    findUniqueOrThrow: async (args: { where: { id?: string; email?: string } }) => {
+      const found = await this.user.findUnique(args);
+      if (!found) throw new Error('User not found');
+      return found;
     },
     create: async (args: { data: Record<string, unknown> }) => {
       const now = new Date();
@@ -1292,6 +1314,7 @@ export class InMemoryPrismaService {
         subRoles: (args.data.subRoles as OrgSubRole[]) ?? [],
         activeSubRole: (args.data.activeSubRole as OrgSubRole | null | undefined) ?? null,
         status: (args.data.status as OrgMemberStatus | undefined) ?? 'ACTIVE',
+        invitedAt: (args.data.invitedAt as Date | undefined) ?? now,
         createdAt: now,
         updatedAt: now,
       };
@@ -1367,6 +1390,147 @@ export class InMemoryPrismaService {
         count += 1;
       }
       return count;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.orgMembers.get(args.where.id);
+      if (!existing) throw new Error('OrgMember not found');
+      const updated: OrgMemberRecord = {
+        ...existing,
+        ...(args.data.subRoles !== undefined
+          ? { subRoles: args.data.subRoles as OrgSubRole[] }
+          : {}),
+        ...(args.data.activeSubRole !== undefined
+          ? { activeSubRole: args.data.activeSubRole as OrgSubRole | null }
+          : {}),
+        ...(args.data.status !== undefined ? { status: args.data.status as OrgMemberStatus } : {}),
+        updatedAt: new Date(),
+      };
+      this.orgMembers.set(updated.id, updated);
+      return {
+        ...updated,
+        organization: this.organizations.get(updated.organizationId) ?? null,
+        user: this.users.get(updated.userId) ?? null,
+      };
+    },
+    upsert: async (args: {
+      where: { userId_organizationId: { userId: string; organizationId: string } };
+      update: Record<string, unknown>;
+      create: Record<string, unknown>;
+    }) => {
+      const { userId, organizationId } = args.where.userId_organizationId;
+      let existing: OrgMemberRecord | undefined;
+      for (const m of this.orgMembers.values()) {
+        if (m.userId === userId && m.organizationId === organizationId) {
+          existing = m;
+          break;
+        }
+      }
+      if (existing) {
+        return this.orgMember.update({ where: { id: existing.id }, data: args.update });
+      }
+      const created = await this.orgMember.create({ data: args.create });
+      return {
+        ...created,
+        organization: this.organizations.get(created.organizationId) ?? null,
+        user: this.users.get(created.userId) ?? null,
+      };
+    },
+  };
+
+  readonly orgInvite = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: OrgInviteRecord = {
+        id,
+        organizationId: String(args.data.organizationId),
+        createdByUserId: String(args.data.createdByUserId),
+        tokenHash: String(args.data.tokenHash),
+        subRoles: (args.data.subRoles as OrgSubRole[]) ?? [],
+        recipientEmail: (args.data.recipientEmail as string | null | undefined) ?? null,
+        recipientName: (args.data.recipientName as string | null | undefined) ?? null,
+        expiresAt: (args.data.expiresAt as Date) ?? new Date(Date.now() + 72 * 3600 * 1000),
+        acceptedAt: (args.data.acceptedAt as Date | null | undefined) ?? null,
+        acceptedByUserId: (args.data.acceptedByUserId as string | null | undefined) ?? null,
+        revokedAt: (args.data.revokedAt as Date | null | undefined) ?? null,
+        createdAt: now,
+      };
+      this.orgInvites.set(id, record);
+      return record;
+    },
+    findUnique: async (args: { where: { id?: string; tokenHash?: string } }) => {
+      let found: OrgInviteRecord | undefined;
+      if (args.where.id) {
+        found = this.orgInvites.get(args.where.id);
+      } else if (args.where.tokenHash) {
+        for (const inv of this.orgInvites.values()) {
+          if (inv.tokenHash === args.where.tokenHash) {
+            found = inv;
+            break;
+          }
+        }
+      }
+      if (!found) return null;
+      return {
+        ...found,
+        organization: this.organizations.get(found.organizationId) ?? null,
+      };
+    },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const matches = await this.orgInvite.findMany(args);
+      return matches[0] ?? null;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.orgInvites.values()]
+        .filter((inv) => {
+          if (where.id !== undefined && inv.id !== where.id) return false;
+          if (where.organizationId !== undefined && inv.organizationId !== where.organizationId)
+            return false;
+          if (where.recipientEmail !== undefined && inv.recipientEmail !== where.recipientEmail)
+            return false;
+          if (where.acceptedAt === null && inv.acceptedAt !== null) return false;
+          if (where.revokedAt === null && inv.revokedAt !== null) return false;
+          if (isObjectRecord(where.expiresAt) && where.expiresAt.gt instanceof Date) {
+            if (!(inv.expiresAt > where.expiresAt.gt)) return false;
+          }
+          return true;
+        })
+        .map((inv) => ({
+          ...inv,
+          organization: this.organizations.get(inv.organizationId) ?? null,
+        }));
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.orgInvites.get(args.where.id);
+      if (!existing) throw new Error('OrgInvite not found');
+      const updated: OrgInviteRecord = {
+        ...existing,
+        ...(args.data.subRoles !== undefined
+          ? { subRoles: args.data.subRoles as OrgSubRole[] }
+          : {}),
+        ...(args.data.acceptedAt !== undefined
+          ? { acceptedAt: args.data.acceptedAt as Date | null }
+          : {}),
+        ...(args.data.acceptedByUserId !== undefined
+          ? { acceptedByUserId: args.data.acceptedByUserId as string | null }
+          : {}),
+        ...(args.data.revokedAt !== undefined
+          ? { revokedAt: args.data.revokedAt as Date | null }
+          : {}),
+      };
+      this.orgInvites.set(updated.id, updated);
+      return updated;
+    },
+    updateMany: async (args: {
+      where?: Record<string, unknown>;
+      data: Record<string, unknown>;
+    }) => {
+      const matches = await this.orgInvite.findMany({ where: args.where });
+      for (const inv of matches) {
+        await this.orgInvite.update({ where: { id: inv.id }, data: args.data });
+      }
+      return { count: matches.length };
     },
   };
 

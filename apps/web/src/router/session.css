@@ -131,24 +131,31 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--cn-space-8);
 }
 
-.org-layout-actions select {
-  max-inline-size: 15rem;
+.org-layout-actions .org-subrole-select {
+  max-inline-size: 14rem;
 }
 
-.org-layout-actions a {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--cn-control-min-size);
-  gap: var(--cn-space-4);
-}
+@media (max-width: 48rem) {
+  .org-subrole-badge {
+    display: none;
+  }
 
-.org-layout-bell {
-  justify-content: center;
-  min-inline-size: var(--cn-control-min-size);
+  .org-layout-actions {
+    gap: var(--cn-space-4);
+  }
+
+  .org-layout-actions .org-subrole-select {
+    max-inline-size: 9.5rem;
+    padding-inline: var(--cn-space-8);
+  }
+
+  .org-layout-actions .ui-button {
+    padding-inline: var(--cn-space-12);
+  }
 }
 
 .org-dashboard {
@@ -158,10 +165,20 @@
   margin-inline: auto;
 }
 
+.org-section-title {
+  margin: 0 0 var(--cn-space-12);
+  font: var(--cn-type-section-font);
+}
+
+.org-section-muted {
+  margin: 0;
+  color: var(--cn-text-secondary);
+}
+
 .org-dashboard-kpi,
 .org-dashboard-links {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: var(--cn-space-12);
 }
 
@@ -171,11 +188,29 @@
   margin: 0;
 }
 
-.org-dashboard-links a,
-.org-dashboard-hero-actions a {
-  display: inline-flex;
+.org-dashboard-links a {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-8);
   min-block-size: var(--cn-control-min-size);
+  padding: var(--cn-space-12) var(--cn-space-16);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: 0.5rem;
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-primary);
+  font: var(--cn-type-label-font);
+  text-decoration: none;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.org-dashboard-links a:hover {
+  border-color: var(--cn-primary);
+  background: var(--cn-secondary-hover);
+  color: var(--cn-primary);
 }
 
 .org-dashboard-hero-actions {
@@ -185,9 +220,22 @@
   gap: var(--cn-space-12);
 }
 
-.org-dashboard-hero-actions a,
 .org-dashboard-hero-actions .ui-badge {
   color: var(--cn-text-inverse);
+}
+
+.org-staff-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--cn-space-12);
+  margin-block-end: var(--cn-space-16);
+}
+
+.org-staff-header h1 {
+  margin: 0;
+  font: var(--cn-type-section-font);
 }
 
 .org-staff-controls,
@@ -240,4 +288,168 @@
   flex-wrap: wrap;
   gap: var(--cn-space-8);
   margin-block-start: var(--cn-space-12);
+}
+
+.org-role-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: var(--cn-space-8);
+}
+
+.org-role-legend {
+  padding: 0;
+  margin-block-end: var(--cn-space-4);
+  color: var(--cn-text-primary);
+  font: var(--cn-type-label-font);
+}
+
+.org-role-list {
+  display: grid;
+  gap: var(--cn-space-8);
+}
+
+.org-role-option {
+  display: grid;
+  gap: var(--cn-space-4);
+  padding: var(--cn-space-12);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: 0.5rem;
+  background: var(--cn-surface);
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.org-role-option[data-checked='true'] {
+  border-color: var(--cn-primary);
+  background: color-mix(in srgb, var(--cn-primary) 7%, var(--cn-surface));
+}
+
+.org-role-option[data-disabled='true'] {
+  opacity: 0.72;
+}
+
+.org-role-label {
+  display: flex;
+  align-items: center;
+  gap: var(--cn-space-8);
+  color: var(--cn-text-primary);
+  font: var(--cn-type-label-font);
+  cursor: pointer;
+}
+
+.org-role-label input {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--cn-primary);
+  flex-shrink: 0;
+}
+
+.org-role-detail {
+  margin: 0;
+  padding-inline-start: 1.625rem;
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-body-small-font);
+}
+
+.org-dialog-copy,
+.org-dialog-note {
+  margin: 0;
+}
+
+.org-dialog-note {
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-body-small-font);
+}
+
+.org-invite-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cn-space-8);
+}
+
+.org-invite-mailto,
+.org-invite-secondary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cn-space-8);
+  min-block-size: var(--cn-control-button-height);
+  padding: var(--cn-space-8) var(--cn-space-16);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: 0.5rem;
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  font: var(--cn-type-action-font);
+  text-decoration: none;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.org-invite-mailto:hover,
+.org-invite-secondary-link:hover {
+  border-color: var(--cn-primary);
+  background: var(--cn-secondary-hover);
+}
+
+.org-invitation-page {
+  min-block-size: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--cn-background);
+}
+
+.org-invitation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+  padding: var(--cn-space-12) var(--cn-space-20);
+  border-block-end: 1px solid var(--cn-border);
+  background: var(--cn-surface);
+}
+
+.org-invitation-main {
+  display: grid;
+  align-content: start;
+  padding: var(--cn-space-32) var(--cn-space-16);
+}
+
+.org-invitation-main > .ui-card {
+  inline-size: 100%;
+  max-inline-size: 32rem;
+  margin-inline: auto;
+}
+
+.org-invitation-main h1 {
+  margin: 0 0 var(--cn-space-8);
+  font: var(--cn-type-section-font);
+}
+
+.org-invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cn-space-8);
+}
+
+.org-invite-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--cn-space-8);
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-body-small-font);
+}
+
+.org-invite-footer a {
+  color: var(--cn-primary);
+  font: var(--cn-type-label-font);
+  text-decoration: none;
+}
+
+.org-invite-footer a:hover {
+  text-decoration: underline;
 }

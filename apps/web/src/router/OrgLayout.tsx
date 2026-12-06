@@ -1,5 +1,15 @@
 import { getVisibleWebNav } from '@career-nav/domain';
-import { Bell } from 'lucide-react';
+import {
+  Bell,
+  BookOpen,
+  ChartNoAxesColumn,
+  ClipboardCheck,
+  GraduationCap,
+  LayoutDashboard,
+  Settings,
+  UserCog,
+  Users,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { env } from '@/config/env';
@@ -7,6 +17,18 @@ import { useAppStore } from '@/store/appStore';
 import { isDemoMode, useAuthStore } from '@/store/authStore';
 import { AppLayout, Badge, Button, useToast } from '@/ui';
 import { subRoleNames } from './roles';
+import { ThemeSelect } from './ThemeSelect';
+
+const navIcons: Record<string, ReactNode> = {
+  LayoutDashboard: <LayoutDashboard size={20} strokeWidth={1.75} />,
+  UserCog: <UserCog size={20} strokeWidth={1.75} />,
+  BookOpen: <BookOpen size={20} strokeWidth={1.75} />,
+  ClipboardCheck: <ClipboardCheck size={20} strokeWidth={1.75} />,
+  Users: <Users size={20} strokeWidth={1.75} />,
+  GraduationCap: <GraduationCap size={20} strokeWidth={1.75} />,
+  ChartNoAxesColumn: <ChartNoAxesColumn size={20} strokeWidth={1.75} />,
+  Settings: <Settings size={20} strokeWidth={1.75} />,
+};
 
 export function OrgLayout({ children }: { children: ReactNode }) {
   const { user, session, activeOrgSubRole, selectOrgSubRole, logout, isBusy } = useAuthStore();
@@ -15,7 +37,7 @@ export function OrgLayout({ children }: { children: ReactNode }) {
   const { showToast } = useToast();
   const approved = session?.organizationVerification === 'APPROVED' && Boolean(activeOrgSubRole);
   const nav = approved ? getVisibleWebNav('ORGANIZATION', activeOrgSubRole) : [];
-  const settings = { href: '/org/profile', label: 'Настройки' };
+  const settings = { id: 'profile', href: '/org/profile', label: 'Настройки', icon: 'Settings' };
   const navItems = nav.some((item) => item.id === 'settings')
     ? nav
     : approved
@@ -29,9 +51,10 @@ export function OrgLayout({ children }: { children: ReactNode }) {
   return (
     <AppLayout
       appName={env.appName}
-      navItems={navItems.map(({ href, label }) => ({
+      navItems={navItems.map(({ href, label, icon }) => ({
         href,
         label,
+        icon: navIcons[icon],
         current:
           pathname === href || (href === '/org/dashboard' && pathname === '/org')
             ? 'page'
@@ -41,10 +64,9 @@ export function OrgLayout({ children }: { children: ReactNode }) {
         <div className="org-layout-actions">
           {approved && activeOrgSubRole && (
             <>
-              <Badge>{subRoleNames[activeOrgSubRole]}</Badge>
-              {choices.length > 1 && (
+              {choices.length > 1 ? (
                 <select
-                  className="ui-theme-select"
+                  className="ui-theme-select org-subrole-select"
                   aria-label="Активная подроль"
                   value={activeOrgSubRole}
                   disabled={isBusy}
@@ -59,18 +81,26 @@ export function OrgLayout({ children }: { children: ReactNode }) {
                     </option>
                   ))}
                 </select>
+              ) : (
+                <span className="org-subrole-badge">
+                  <Badge>{subRoleNames[activeOrgSubRole]}</Badge>
+                </span>
               )}
               <Link
-                className="org-layout-bell"
+                className="session-bell-link"
                 to="/org/notifications"
                 aria-label={`Уведомления, непрочитанных: ${unread}`}
               >
-                <Bell size={20} aria-hidden="true" />
-                {unread > 0 && <span aria-hidden="true">{unread}</span>}
+                <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
+                {unread > 0 && (
+                  <span className="session-bell-badge" aria-hidden="true">
+                    {unread}
+                  </span>
+                )}
               </Link>
-              <Link to="/org/profile">Настройки аккаунта</Link>
             </>
           )}
+          <ThemeSelect />
           <Button
             variant="secondary"
             disabled={isBusy}

@@ -108,3 +108,20 @@ export const staffInvitationSchema = z.object({
   email: emailSchema.max(255).toLowerCase(),
   subRoles: staffSubRolesSchema,
 });
+
+export const invitedStaffRegisterSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Введите имя и фамилию').max(160),
+    email: emailSchema.max(255).toLowerCase(),
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, 'Подтвердите пароль'),
+    privacyAccepted: z.literal(true, {
+      errorMap: () => ({ message: 'Необходимо согласие на обработку персональных данных' }),
+    }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Пароли не совпадают',
+  });
+
+export type InvitedStaffRegisterInput = z.infer<typeof invitedStaffRegisterSchema>;

@@ -9,6 +9,7 @@ import {
   type OrganizationVerification,
   type RegisterPayload,
 } from '@/services/authRepository';
+import { orgStaffRepository } from '@/services/orgStaffRepository';
 import { queryClient } from '@/services/queryClient';
 import { useAppStore } from './appStore';
 
@@ -33,8 +34,16 @@ interface AuthState {
   login: (input: LoginInput) => Promise<void>;
   operatorLogin: (input: OperatorLoginInput) => Promise<void>;
   register: (input: RegisterPayload) => Promise<void>;
+  registerInvitedStaff: (input: {
+    fullName: string;
+    email: string;
+    password: string;
+    inviteToken: string;
+  }) => Promise<void>;
+  refreshSession: () => Promise<void>;
   logout: () => Promise<void>;
   selectOrgSubRole: (subRole: OrgSubRole) => void;
+  syncOwnOrgRoles: (subRoles: OrgSubRole[]) => void;
   clearLocalSession: () => void;
   switchDemoRole: (role: SignedInRole, subRole?: OrgSubRole) => void;
   markOnboardingCompleted: () => void;
@@ -135,6 +144,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   login: (input) => startSession(() => authRepository.login(input)),
   operatorLogin: (input) => startSession(() => authRepository.operatorLogin(input)),
   register: (input) => startSession(() => authRepository.register(input)),
+  registerInvitedStaff: (input) => startSession(() => authRepository.registerInvitedStaff(input)),
+  async refreshSession() {
+    const state = get();
+    if (isDemoMode || !state.session || state.session.source !== 'api') return;
+    const profile = await authRepository.refreshSession();
+    setSession(profile, 'api');
+  },
   async logout() {
     const { isBusy, session } = get();
     if (isBusy || !session) return;
@@ -165,11 +181,32 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return;
     }
     if (!user.orgSubRoles.includes(subRole)) return;
-    resetSessionData();
+    queryClient.removeQueries({
+      predicate: (query) => String(query.queryKey[0] ?? '').startsWith('org-'),
+    });
     const updatedUser = { ...user, activeOrgSubRole: subRole };
     set({
       user: updatedUser,
       activeOrgSubRole: subRole,
+      session: { ...session, user: updatedUser },
+    });
+    if (user.organizationId) {
+      void orgStaffRepository.setActiveSubRole(user.organizationId, subRole).catch(() => undefined);
+    }
+  },
+  syncOwnOrgRoles(subRoles) {
+    const { user, session, activeOrgSubRole } = get();
+    if (!user || !session || user.role !== 'ORGANIZATION') return;
+    const nextActive =
+      activeOrgSubRole && subRoles.includes(activeOrgSubRole) ? activeOrgSubRole : subRoles[0];
+    const updatedUser = {
+      ...user,
+      orgSubRoles: subRoles,
+      activeOrgSubRole: nextActive,
+    };
+    set({
+      user: updatedUser,
+      activeOrgSubRole: nextActive,
       session: { ...session, user: updatedUser },
     });
   },

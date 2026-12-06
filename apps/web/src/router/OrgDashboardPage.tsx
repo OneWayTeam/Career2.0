@@ -1,5 +1,6 @@
 import { getVisibleWebNav, hasPermission } from '@career-nav/domain';
 import { useQuery } from '@tanstack/react-query';
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { demoDashboard, orgDashboardRepository } from '@/services/orgDashboardRepository';
 import { useAuthStore } from '@/store/authStore';
@@ -61,7 +62,6 @@ export function OrgDashboardPage() {
         <div className="org-dashboard-hero-actions">
           <Badge tone="success">Организация подтверждена</Badge>
           {demo && <span>Демо-данные</span>}
-          <Link to="/org/profile">Настройки аккаунта</Link>
         </div>
       </HeroBanner>
       {(!orgId || query.isError) && !demo && (
@@ -89,30 +89,36 @@ export function OrgDashboardPage() {
         </section>
       )}
       <Card>
-        <h2>Быстрые переходы</h2>
+        <h2 className="org-section-title">Быстрые переходы</h2>
         <ul className="org-dashboard-links">
           {nav.map(({ href, label }) => (
             <li key={href}>
-              <Link to={href}>{label}</Link>
+              <Link to={href}>
+                <span>{label}</span>
+                <ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
+              </Link>
             </li>
           ))}
         </ul>
       </Card>
       {data && (
         <Card>
-          <h2>Приоритетные действия</h2>
+          <h2 className="org-section-title">Приоритетные действия</h2>
           {priorities.length ? (
             <ul className="org-dashboard-links">
               {priorities.map(({ href, label, count }) => (
                 <li key={href}>
                   <Link to={href}>
-                    {label} · {count}
+                    <span>
+                      {label} · {count}
+                    </span>
+                    <ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
                   </Link>
                 </li>
               ))}
             </ul>
           ) : (
-            <p>Для вашей подроли сейчас нет срочных действий</p>
+            <p className="org-section-muted">Для вашей подроли сейчас нет срочных действий</p>
           )}
         </Card>
       )}

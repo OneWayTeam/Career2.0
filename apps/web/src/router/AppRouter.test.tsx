@@ -404,3 +404,98 @@ test('отключение требует подтверждения и защи
     restore();
   }
 });
+
+test('созданное приглашение сразу появляется в реестре со статусом Ожидает и его можно отозвать', () => {
+  const restore = installNativeDialogMethods();
+  try {
+    authenticate('ORGANIZATION', 'ORG_ADMIN');
+    open('/org/team');
+    fireEvent.click(screen.getByRole('button', { name: 'Пригласить сотрудника' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText('Имя и фамилия'), {
+      target: { value: 'Елена Новикова' },
+    });
+    fireEvent.change(dialog.getByLabelText('Электронная почта'), {
+      target: { value: 'elena@example.test' },
+    });
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Куратор' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Создать приглашение' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Готово' }));
+
+    const list = within(screen.getByRole('list', { name: 'Реестр сотрудников' }));
+    const invitedRow = list.getByText('Елена Новикова').closest('li');
+    if (!invitedRow) throw new Error('Ожидалась строка нового приглашённого сотрудника');
+    expect(within(invitedRow).getByText('Ожидает')).toBeVisible();
+
+    fireEvent.click(within(invitedRow).getByRole('button', { name: 'Отозвать приглашение' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить отзыв' }));
+    expect(list.queryByText('Елена Новикова')).not.toBeInTheDocument();
+  } finally {
+    restore();
+  }
+});
+
+test('переключение подроли отправляет PATCH на сервер и не сбрасывает счётчик уведомлений', () => {
+  authenticate('ORGANIZATION', 'METHODIST');
+  const { session } = useAuthStore.getState();
+  if (!session) throw new Error('В тесте нужна сессия организации');
+  const user = { ...session.user, orgSubRoles: ['METHODIST', 'CURATOR'] as OrgSubRole[] };
+  useAuthStore.setState({ user, session: { ...session, source: 'api', user } });
+  useAppStore.setState({ unreadNotificationsCount: 5, hasSyncedUnreadCount: true });
+  const persistSpy = vi
+    .spyOn(orgStaffRepository, 'setActiveSubRole')
+    .mockResolvedValue({ activeSubRole: 'CURATOR' });
+
+  useAuthStore.getState().selectOrgSubRole('CURATOR');
+
+  expect(persistSpy).toHaveBeenCalledWith('guap', 'CURATOR');
+  expect(useAppStore.getState().unreadNotificationsCount).toBe(5);
+});
+
+test('страница приглашения показывает смену аккаунта при несовпадении email и форму регистрации для гостя', async () => {
+  const token = 'abcdefghijklmnop123456';
+  vi.spyOn(orgStaffRepository, 'preview').mockResolvedValue({
+    organizationName: 'Колледж ГУАП',
+    recipientEmail: 'invited@guap.example',
+    recipientName: 'Иван Петров',
+    subRoles: ['CURATOR'],
+  });
+
+  authenticate('STUDENT');
+  useApiSession();
+  open(`/org-invitation#${token}`);
+
+  expect(await screen.findByText(/Приглашение адресовано на invited@guap\.example/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Принять приглашение' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Выйти и сменить аккаунт' })).toBeEnabled();
+
+  cleanup();
+  useAuthStore.setState({
+    ...useAuthStore.getInitialState(),
+    status: 'guest',
+  });
+  open(`/org-invitation#${token}`);
+
+  expect(
+    await screen.findByRole('button', { name: 'Создать аккаунт и принять приглашение' }),
+  ).toBeVisible();
+  expect(screen.getByLabelText('Электронная почта')).toHaveValue('invited@guap.example');
+  expect(screen.getByRole('link', { name: 'Войти' })).toHaveAttribute('href', '/login');
+});
+
+test('разделы /org/settings, /org/profile и /org/notifications открывают реальные страницы вместо заглушек', () => {
+  authenticate('ORGANIZATION', 'ORG_ADMIN');
+  open('/org/settings');
+  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /Настройки/ })).toBeVisible();
+
+  cleanup();
+  authenticate('ORGANIZATION', 'METHODIST');
+  open('/org/profile');
+  expect(screen.getByRole('heading', { name: /Настройки/ })).toBeVisible();
+
+  cleanup();
+  authenticate('ORGANIZATION', 'METHODIST');
+  open('/org/notifications');
+  expect(screen.getByRole('heading', { name: /Уведомления/ })).toBeVisible();
+});
