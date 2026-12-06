@@ -1,7 +1,7 @@
 import { ApiError } from '@career-nav/api-contracts';
-import type { ThemeMode } from '@career-nav/design-tokens';
-import { Eye, LogOut, Monitor, Moon, Sun } from 'lucide-react';
+import { ChevronRight, LogOut, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Link } from 'react-router-dom';
 import { subRoleNames } from '@/router/roles';
 import {
   notificationsRepository,
@@ -9,18 +9,7 @@ import {
 } from '@/services/notificationsRepository';
 import { roleNames, useAuthStore } from '@/store/authStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import {
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  ErrorState,
-  Modal,
-  SegmentedTabs,
-  Skeleton,
-  Switch,
-  useToast,
-} from '@/ui';
+import { Avatar, Button, ErrorState, Modal, SegmentedTabs, Skeleton, Switch, useToast } from '@/ui';
 import './settings.css';
 
 const THEME_TABS = [
@@ -28,15 +17,6 @@ const THEME_TABS = [
   { value: 'light', label: 'Светлая' },
   { value: 'dark', label: 'Тёмная' },
 ] as const;
-
-const PREVIEW_OPTIONS: ReadonlyArray<{
-  mode: ThemeMode;
-  shortLabel: string;
-}> = [
-  { mode: 'system', shortLabel: 'Авто' },
-  { mode: 'light', shortLabel: 'Дневная' },
-  { mode: 'dark', shortLabel: 'Ночная' },
-];
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -113,178 +93,172 @@ export function SettingsPage() {
 
   return (
     <div className="settings-shell">
-      <div className="settings-header">
+      <header className="settings-header">
         <h1>Настройки аккаунта</h1>
-      </div>
+        <p>Управление профилем, темой оформления и каналами оповещений</p>
+      </header>
 
-      <section className="settings-section" aria-labelledby="settings-account-heading">
-        <h2 id="settings-account-heading" className="settings-section-title">
-          Аккаунт
-        </h2>
-        <Card variant="goal">
-          <div className="settings-account-row">
-            <Avatar name={displayName} src={user?.avatarUrl} size="md" />
-            <div className="settings-account-info">
-              <strong>{displayName}</strong>
-              <span>{displayEmail}</span>
-              {user && user.role !== 'GUEST' && (
-                <div className="settings-badges">
-                  <Badge tone="brand">{roleNames[user.role]}</Badge>
-                  {activeOrgSubRole && <Badge tone="info">{subRoleNames[activeOrgSubRole]}</Badge>}
+      <div className="settings-layout">
+        <aside className="settings-profile-col" aria-labelledby="settings-account-heading">
+          <div className="settings-panel">
+            <h2 id="settings-account-heading" className="settings-panel-eyebrow">
+              Аккаунт
+            </h2>
+
+            <div className="settings-account-row">
+              <Avatar name={displayName} src={user?.avatarUrl} size="md" />
+              <div className="settings-account-info">
+                <strong>{displayName}</strong>
+                <span>{displayEmail}</span>
+              </div>
+            </div>
+
+            {user && user.role !== 'GUEST' && (
+              <div className="settings-role-tags">
+                <span className="settings-role-tag">{roleNames[user.role]}</span>
+                {activeOrgSubRole && (
+                  <span className="settings-role-tag settings-role-tag-muted">
+                    {subRoleNames[activeOrgSubRole]}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {user?.role === 'STUDENT' && (
+              <Link to="/student/profile-setup" className="settings-shortcut-link">
+                <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>Анкета и направления обучения</span>
+                <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            )}
+
+            <div className="settings-account-footer">
+              <Button
+                variant="danger"
+                className="settings-logout-btn"
+                onClick={() => setLogoutOpen(true)}
+              >
+                <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>Выйти из аккаунта</span>
+              </Button>
+            </div>
+          </div>
+        </aside>
+
+        <div className="settings-main-col">
+          <section className="settings-panel" aria-labelledby="settings-theme-heading">
+            <div className="settings-panel-block">
+              <div className="settings-row-split">
+                <div>
+                  <h2 id="settings-theme-heading" className="settings-block-title">
+                    Тема оформления
+                  </h2>
+                  <p className="settings-block-hint">
+                    {resolvedMode === 'dark'
+                      ? 'Сейчас активна тёмная тема'
+                      : 'Сейчас активна светлая тема'}
+                  </p>
                 </div>
-              )}
+
+                <SegmentedTabs
+                  label="Выбор темы оформления"
+                  tabs={THEME_TABS}
+                  value={mode}
+                  onChange={(next) => {
+                    if (next === 'system' || next === 'light' || next === 'dark') setMode(next);
+                  }}
+                />
+              </div>
             </div>
-          </div>
-          <div className="settings-account-actions">
-            <Button variant="danger" onClick={() => setLogoutOpen(true)}>
-              <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
-              Выйти из аккаунта
-            </Button>
-          </div>
-        </Card>
-      </section>
 
-      <section className="settings-section" aria-labelledby="settings-theme-heading">
-        <h2 id="settings-theme-heading" className="settings-section-title">
-          Тема оформления
-        </h2>
-        <p className="settings-section-hint">Выбор сохраняется в браузере и применяется сразу</p>
-
-        <SegmentedTabs
-          label="Выбор темы оформления"
-          tabs={THEME_TABS}
-          value={mode}
-          onChange={(next) => {
-            if (next === 'system' || next === 'light' || next === 'dark') setMode(next);
-          }}
-        />
-
-        <Card>
-          <div className="settings-preview-header">
-            <strong>Предпросмотр палитры</strong>
-            <Badge tone="brand">
-              {resolvedMode === 'dark' ? 'Активна тёмная' : 'Активна светлая'}
-            </Badge>
-          </div>
-          <div className="settings-preview-grid" role="radiogroup" aria-label="Быстрый режим темы">
-            {PREVIEW_OPTIONS.map((item) => {
-              const selected = mode === item.mode;
-              return (
-                <button
-                  key={item.mode}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  aria-label={`Режим: ${item.shortLabel}`}
-                  className="settings-preview-chip"
-                  onClick={() => setMode(item.mode)}
+            <div className="settings-panel-block settings-panel-divider">
+              <div className="settings-row-split">
+                <div>
+                  <strong className="settings-block-title">Уменьшение анимаций</strong>
+                  <p className="settings-block-hint">
+                    Автоматически следует системной настройке уменьшения движения
+                  </p>
+                </div>
+                <span
+                  className="settings-status-tag"
+                  data-active={reduceMotion ? 'true' : undefined}
                 >
-                  {item.mode === 'system' ? (
-                    <Monitor size={16} strokeWidth={1.75} aria-hidden="true" />
-                  ) : item.mode === 'light' ? (
-                    <Sun size={16} strokeWidth={1.75} aria-hidden="true" />
-                  ) : (
-                    <Moon size={16} strokeWidth={1.75} aria-hidden="true" />
-                  )}
-                  <span>{item.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-        </Card>
-      </section>
-
-      <section className="settings-section" aria-labelledby="settings-notif-heading">
-        <h2 id="settings-notif-heading" className="settings-section-title">
-          Уведомления
-        </h2>
-
-        {prefsStatus === 'loading' && (
-          <Card>
-            <div className="settings-section">
-              <Skeleton />
-              <Skeleton />
-              <Skeleton />
+                  {reduceMotion ? 'Включено' : 'Стандартно'}
+                </span>
+              </div>
             </div>
-          </Card>
-        )}
+          </section>
 
-        {prefsStatus === 'error' && (
-          <Card>
-            <ErrorState
-              title="Не удалось загрузить каналы уведомлений"
-              description={prefsError}
-              onRetry={() => void loadPreferences()}
-            />
-          </Card>
-        )}
+          <section
+            className="settings-panel settings-panel-flush"
+            aria-labelledby="settings-notif-heading"
+          >
+            <div className="settings-flush-head">
+              <h2 id="settings-notif-heading" className="settings-block-title">
+                Уведомления
+              </h2>
+              <p className="settings-block-hint">Изменения сохраняются автоматически</p>
+            </div>
 
-        {prefsStatus === 'ready' && prefs && (
-          <Card className="settings-prefs-card">
-            <div className="settings-pref-row">
-              <Switch
-                label="Push-уведомления"
-                description="Оперативные оповещения в браузере"
-                checked={prefs.pushEnabled}
-                onChange={(next) => void handleToggleChannel('pushEnabled', next)}
-              />
-            </div>
-            <div className="settings-pref-row">
-              <Switch
-                label="Письма на электронную почту"
-                description="Сводки прогресса и сертификаты профпроб"
-                checked={prefs.emailEnabled}
-                onChange={(next) => void handleToggleChannel('emailEnabled', next)}
-              />
-            </div>
-            <div className="settings-pref-row">
-              <Switch
-                label="Профпробы и проверка заданий"
-                description="Ответы преподавателей ГУАП и новые уроки"
-                checked={prefs.learning}
-                onChange={(next) => void handleToggleChannel('learning', next)}
-              />
-            </div>
-            <div className="settings-pref-row">
-              <Switch
-                label="Приёмная кампания ГУАП"
-                description="Сроки подачи документов и обновление проходных баллов"
-                checked={prefs.admission}
-                onChange={(next) => void handleToggleChannel('admission', next)}
-              />
-            </div>
-          </Card>
-        )}
-      </section>
+            {prefsStatus === 'loading' && (
+              <div className="settings-flush-pad">
+                <Skeleton />
+                <Skeleton />
+                <Skeleton />
+              </div>
+            )}
 
-      <section className="settings-section" aria-labelledby="settings-comfort-heading">
-        <h2 id="settings-comfort-heading" className="settings-section-title">
-          Анимации и комфорт
-        </h2>
-        <Card>
-          <div className="settings-motion-row">
-            <span className="settings-motion-icon" aria-hidden="true">
-              <Eye size={18} strokeWidth={1.75} />
-            </span>
-            <div className="settings-motion-copy">
-              <strong>Уменьшение анимаций</strong>
-              <p>
-                Если в настройках системы включён режим уменьшения движения, интерфейс автоматически
-                отключает плавные переходы и эффекты
-              </p>
-            </div>
-            <Badge tone={reduceMotion ? 'info' : 'neutral'}>
-              {reduceMotion ? 'Включено' : 'Стандартно'}
-            </Badge>
-          </div>
-        </Card>
-      </section>
+            {prefsStatus === 'error' && (
+              <div className="settings-flush-pad">
+                <ErrorState
+                  title="Не удалось загрузить каналы уведомлений"
+                  description={prefsError}
+                  onRetry={() => void loadPreferences()}
+                />
+              </div>
+            )}
 
-      <div>
-        <Button variant="danger" onClick={() => setLogoutOpen(true)}>
-          <LogOut size={18} strokeWidth={1.75} aria-hidden="true" />
-          Выйти из аккаунта
-        </Button>
+            {prefsStatus === 'ready' && prefs && (
+              <div className="settings-prefs-groups">
+                <div className="settings-pref-group-label">Каналы доставки</div>
+                <div className="settings-pref-row">
+                  <Switch
+                    label="Push-уведомления"
+                    description="Оперативные оповещения в браузере"
+                    checked={prefs.pushEnabled}
+                    onChange={(next) => void handleToggleChannel('pushEnabled', next)}
+                  />
+                </div>
+                <div className="settings-pref-row">
+                  <Switch
+                    label="Письма на электронную почту"
+                    description="Сводки прогресса и сертификаты профпроб"
+                    checked={prefs.emailEnabled}
+                    onChange={(next) => void handleToggleChannel('emailEnabled', next)}
+                  />
+                </div>
+
+                <div className="settings-pref-group-label">События платформы</div>
+                <div className="settings-pref-row">
+                  <Switch
+                    label="Профпробы и проверка заданий"
+                    description="Ответы преподавателей ГУАП и новые уроки"
+                    checked={prefs.learning}
+                    onChange={(next) => void handleToggleChannel('learning', next)}
+                  />
+                </div>
+                <div className="settings-pref-row">
+                  <Switch
+                    label="Приёмная кампания ГУАП"
+                    description="Сроки подачи документов и обновление проходных баллов"
+                    checked={prefs.admission}
+                    onChange={(next) => void handleToggleChannel('admission', next)}
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
       </div>
 
       <Modal

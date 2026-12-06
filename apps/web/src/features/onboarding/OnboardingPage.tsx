@@ -6,10 +6,8 @@ import {
   Calculator,
   Calendar,
   Check,
-  Compass,
   Loader2,
   MapPin,
-  Sparkles,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -19,7 +17,7 @@ import {
   studentRepository,
 } from '@/services/studentRepository';
 import { useAuthStore } from '@/store/authStore';
-import { Button, FilterChips, Input, ProgressBar, useToast } from '@/ui';
+import { Button, Input, ProgressBar, useToast } from '@/ui';
 import { OnboardingPreviewCard } from './OnboardingPreviewCard';
 import {
   INTEREST_OPTIONS,
@@ -47,7 +45,7 @@ const CITY_PRESETS = [
   { city: 'Великий Новгород', region: 'Новгородская область' },
 ] as const;
 
-const STEP_SHORT_TITLES = ['Маршрут', 'Аттестат', 'Интересы'] as const;
+const STEP_SHORT_TITLES = ['Данные', 'Аттестат', 'Направления'] as const;
 
 export function OnboardingPage() {
   const navigate = useNavigate();
@@ -63,7 +61,6 @@ export function OnboardingPage() {
 
   const currentStep = ONBOARDING_STEPS[stepIndex] ?? ONBOARDING_STEPS[0];
   if (!currentStep) return null;
-  const StepIcon = currentStep.Icon;
   const isLastStep = stepIndex === ONBOARDING_STEPS.length - 1;
   const parsedGpa = parseCertificateGpa(values.gpaText);
   const sliderGpa = parsedGpa !== null && parsedGpa >= 3 && parsedGpa <= 5 ? parsedGpa : 4.5;
@@ -74,6 +71,14 @@ export function OnboardingPage() {
   ) {
     setValues((prev) => ({ ...prev, [key]: next }));
     setErrors((prev) => ({ ...prev, [key]: undefined, root: undefined }));
+  }
+
+  function toggleInterest(value: string) {
+    const exists = values.interests.includes(value);
+    updateField(
+      'interests',
+      exists ? values.interests.filter((item) => item !== value) : [...values.interests, value],
+    );
   }
 
   function validateStep(index: number): boolean {
@@ -141,7 +146,7 @@ export function OnboardingPage() {
         educationStage: mapGradeToBackendStage(values.gradeOrCourse),
       });
       markOnboardingCompleted();
-      showToast({ tone: 'success', message: 'Анкета сохранена. Начислено +100 XP' });
+      showToast({ tone: 'success', message: 'Анкета сохранена' });
       navigate('/student', { replace: true });
     } catch (error) {
       const message =
@@ -159,12 +164,9 @@ export function OnboardingPage() {
         <section className="onboarding-panel">
           <div className="onboarding-section">
             <div className="onboarding-top">
-              <div className="onboarding-step-pill">
-                <StepIcon size={16} strokeWidth={1.9} aria-hidden="true" />
-                <span>
-                  Шаг {stepIndex + 1} из {ONBOARDING_STEPS.length}
-                </span>
-              </div>
+              <span className="onboarding-step-label">
+                Шаг {stepIndex + 1} из {ONBOARDING_STEPS.length}
+              </span>
 
               {!isLastStep && (
                 <button
@@ -193,7 +195,7 @@ export function OnboardingPage() {
                       }}
                     >
                       <span className="onboarding-rail-dot" aria-hidden="true">
-                        {state === 'done' ? <Check size={13} strokeWidth={2.5} /> : idx + 1}
+                        {state === 'done' ? <Check size={13} strokeWidth={2.4} /> : idx + 1}
                       </span>
                       <span>{STEP_SHORT_TITLES[idx] ?? item.title}</span>
                     </button>
@@ -276,15 +278,22 @@ export function OnboardingPage() {
                     <span>Класс</span>
                     <output>{values.gradeOrCourse}</output>
                   </div>
-                  <FilterChips
-                    label="Выбор класса"
-                    options={ONBOARDING_GRADE_OPTIONS}
-                    value={[values.gradeOrCourse]}
-                    onChange={(next) => {
-                      const chosen = next.at(-1);
-                      if (chosen) updateField('gradeOrCourse', chosen);
-                    }}
-                  />
+                  <div role="group" aria-label="Выбор класса" className="onboarding-grade-grid">
+                    {ONBOARDING_GRADE_OPTIONS.map((option) => {
+                      const active = values.gradeOrCourse === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          className="onboarding-grade-btn"
+                          aria-pressed={active}
+                          onClick={() => updateField('gradeOrCourse', option.value)}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                   {errors.gradeOrCourse && (
                     <p className="ui-field-error" role="alert">
                       {errors.gradeOrCourse}
@@ -294,7 +303,7 @@ export function OnboardingPage() {
 
                 <div className="onboarding-gpa-panel">
                   <Input
-                    label="Средний балл аттестата (3.00–5.00)"
+                    label="Средний балл аттестата"
                     inputMode="decimal"
                     placeholder="4,75"
                     leadingIcon={<Calculator size={18} strokeWidth={1.75} />}
@@ -318,9 +327,9 @@ export function OnboardingPage() {
                       }
                     />
                     <div className="onboarding-slider-ticks" aria-hidden="true">
-                      <span>3.00</span>
-                      <span>4.00</span>
-                      <span>5.00</span>
+                      <span>3</span>
+                      <span>4</span>
+                      <span>5</span>
                     </div>
                   </div>
                 </div>
@@ -332,27 +341,52 @@ export function OnboardingPage() {
                 <div className="onboarding-block">
                   <div className="onboarding-row-header">
                     <span>Интересующие направления</span>
-                    <output>Выбрано: {values.interests.length}</output>
+                    <div className="onboarding-row-tools">
+                      <output>Выбрано: {values.interests.length}</output>
+                      {values.interests.length > 0 && (
+                        <button
+                          type="button"
+                          className="onboarding-clear-btn"
+                          onClick={() => updateField('interests', [])}
+                        >
+                          Очистить
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <FilterChips
-                    label="Интересующие направления СПО"
-                    options={INTEREST_OPTIONS}
-                    value={values.interests}
-                    onChange={(next) => updateField('interests', next)}
-                  />
+
+                  <div
+                    role="group"
+                    aria-label="Интересующие направления СПО"
+                    className="onboarding-directions-grid"
+                  >
+                    {INTEREST_OPTIONS.map((option) => {
+                      const selected = values.interests.includes(option.value);
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          className="onboarding-direction-tile"
+                          aria-pressed={selected}
+                          onClick={() => toggleInterest(option.value)}
+                        >
+                          <span className="onboarding-direction-check" aria-hidden="true">
+                            <Check size={13} strokeWidth={2.5} />
+                          </span>
+                          <span className="onboarding-direction-copy">
+                            <strong>{option.label}</strong>
+                            <span>{option.meta}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   {errors.interests && (
                     <p className="ui-field-error" role="alert">
                       {errors.interests}
                     </p>
                   )}
-                </div>
-
-                <div className="onboarding-guidance">
-                  <Compass size={18} strokeWidth={1.85} aria-hidden="true" />
-                  <p>
-                    Выбранные интересы влияют на ранжирование специальностей Колледжа ГУАП и подбор
-                    первых профессиональных проб.
-                  </p>
                 </div>
               </div>
             )}
@@ -376,10 +410,7 @@ export function OnboardingPage() {
                   <span>Назад</span>
                 </Button>
               ) : (
-                <span className="onboarding-reward-hint">
-                  <Sparkles size={15} strokeWidth={1.85} aria-hidden="true" />
-                  <span>+100 XP за завершение</span>
-                </span>
+                <span />
               )}
 
               {isLastStep ? (

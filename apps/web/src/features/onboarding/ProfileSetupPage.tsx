@@ -4,7 +4,7 @@ import {
   ArrowRight,
   Calculator,
   Calendar,
-  Compass,
+  Check,
   Loader2,
   MapPin,
 } from 'lucide-react';
@@ -16,12 +16,12 @@ import {
   studentRepository,
 } from '@/services/studentRepository';
 import { useAuthStore } from '@/store/authStore';
-import { Button, ErrorState, FilterChips, Input, Skeleton, useToast } from '@/ui';
+import { Button, ErrorState, Input, Skeleton, useToast } from '@/ui';
 import { OnboardingPreviewCard } from './OnboardingPreviewCard';
 import {
   INTEREST_OPTIONS,
-  PROFILE_SETUP_GRADE_OPTIONS,
   type OnboardingFormFields,
+  PROFILE_SETUP_GRADE_OPTIONS,
   validateCertificateGpaField,
   validateFullOnboarding,
 } from './onboardingConstants';
@@ -80,6 +80,14 @@ export function ProfileSetupPage() {
   ) {
     setValues((prev) => ({ ...prev, [key]: next }));
     setErrors((prev) => ({ ...prev, [key]: undefined, root: undefined }));
+  }
+
+  function toggleInterest(value: string) {
+    const exists = values.interests.includes(value);
+    updateField(
+      'interests',
+      exists ? values.interests.filter((item) => item !== value) : [...values.interests, value],
+    );
   }
 
   async function handleSave() {
@@ -151,8 +159,8 @@ export function ProfileSetupPage() {
             <header className="onboarding-header">
               <h1>Настройка профиля</h1>
               <p>
-                Укажите класс, средний балл аттестата (3.00–5.00) и интересующие направления для
-                точного подбора траектории Колледжа ГУАП.
+                Укажите класс, средний балл аттестата и интересующие направления для точного подбора
+                траектории Колледжа ГУАП.
               </p>
             </header>
 
@@ -193,7 +201,7 @@ export function ProfileSetupPage() {
 
               <div className="onboarding-gpa-panel">
                 <Input
-                  label="Средний балл аттестата (3.00–5.00)"
+                  label="Средний балл аттестата"
                   inputMode="decimal"
                   leadingIcon={<Calculator size={18} strokeWidth={1.75} />}
                   hint={`Текущее значение: ${parsedGpa !== null ? parsedGpa.toFixed(2) : '—'}`}
@@ -216,9 +224,9 @@ export function ProfileSetupPage() {
                     }
                   />
                   <div className="onboarding-slider-ticks" aria-hidden="true">
-                    <span>3.00</span>
-                    <span>4.00</span>
-                    <span>5.00</span>
+                    <span>3</span>
+                    <span>4</span>
+                    <span>5</span>
                   </div>
                 </div>
               </div>
@@ -250,25 +258,39 @@ export function ProfileSetupPage() {
                   <span>Интересующие направления</span>
                   <output>Выбрано: {values.interests.length}</output>
                 </div>
-                <FilterChips
-                  label="Интересующие направления"
-                  options={INTEREST_OPTIONS}
-                  value={values.interests}
-                  onChange={(next) => updateField('interests', next)}
-                />
+
+                <div
+                  role="group"
+                  aria-label="Интересующие направления"
+                  className="onboarding-directions-grid"
+                >
+                  {INTEREST_OPTIONS.map((option) => {
+                    const selected = values.interests.includes(option.value);
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className="onboarding-direction-tile"
+                        aria-pressed={selected}
+                        onClick={() => toggleInterest(option.value)}
+                      >
+                        <span className="onboarding-direction-check" aria-hidden="true">
+                          <Check size={13} strokeWidth={2.5} />
+                        </span>
+                        <span className="onboarding-direction-copy">
+                          <strong>{option.label}</strong>
+                          <span>{option.meta}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
                 {errors.interests && (
                   <p className="ui-field-error" role="alert">
                     {errors.interests}
                   </p>
                 )}
-              </div>
-
-              <div className="onboarding-guidance">
-                <Compass size={18} strokeWidth={1.85} aria-hidden="true" />
-                <p>
-                  Выбранные интересы и балл аттестата влияют на ранжирование специальностей Колледжа
-                  ГУАП.
-                </p>
               </div>
             </div>
 

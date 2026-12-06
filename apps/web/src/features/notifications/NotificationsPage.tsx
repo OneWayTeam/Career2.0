@@ -1,5 +1,5 @@
 import { ApiError } from '@career-nav/api-contracts';
-import { BookOpen, GraduationCap, Info, Users } from 'lucide-react';
+import { BookOpen, CheckCheck, GraduationCap, Info, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   notificationsRepository,
@@ -9,10 +9,11 @@ import {
 import { queryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
-import { Button, Card, EmptyState, ErrorState, FilterChips, Skeleton, useToast } from '@/ui';
+import { Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
 import './notifications.css';
 
 type FilterKind = 'all' | 'unread';
+type CategoryFilter = 'ALL' | WebNotificationCategory;
 
 const CATEGORY_LABELS: Record<WebNotificationCategory, string> = {
   LEARNING: 'Обучение',
@@ -21,11 +22,19 @@ const CATEGORY_LABELS: Record<WebNotificationCategory, string> = {
   SYSTEM: 'Система',
 };
 
+const CATEGORY_FILTERS: ReadonlyArray<{ value: CategoryFilter; label: string }> = [
+  { value: 'ALL', label: 'Все разделы' },
+  { value: 'LEARNING', label: 'Обучение' },
+  { value: 'ADMISSION', label: 'Поступление' },
+  { value: 'PARENT_CONSENT', label: 'Родители' },
+  { value: 'SYSTEM', label: 'Система' },
+];
+
 function CategoryIcon({ category }: { category: WebNotificationCategory }) {
-  if (category === 'LEARNING') return <BookOpen size={18} strokeWidth={1.75} />;
-  if (category === 'ADMISSION') return <GraduationCap size={18} strokeWidth={1.75} />;
-  if (category === 'PARENT_CONSENT') return <Users size={18} strokeWidth={1.75} />;
-  return <Info size={18} strokeWidth={1.75} />;
+  if (category === 'LEARNING') return <BookOpen size={17} strokeWidth={1.75} />;
+  if (category === 'ADMISSION') return <GraduationCap size={17} strokeWidth={1.75} />;
+  if (category === 'PARENT_CONSENT') return <Users size={17} strokeWidth={1.75} />;
+  return <Info size={17} strokeWidth={1.75} />;
 }
 
 function formatDate(iso: string): string {
@@ -44,6 +53,7 @@ export function NotificationsPage() {
   const { showToast } = useToast();
   const [items, setItems] = useState<WebNotificationItem[]>([]);
   const [filter, setFilter] = useState<FilterKind>('all');
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL');
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [busy, setBusy] = useState(false);
@@ -82,7 +92,11 @@ export function NotificationsPage() {
   }, [load]);
 
   const unreadCount = items.filter((item) => item.status !== 'READ').length;
-  const visibleItems = filter === 'unread' ? items.filter((item) => item.status !== 'READ') : items;
+  const visibleItems = items.filter((item) => {
+    if (filter === 'unread' && item.status === 'READ') return false;
+    if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
+    return true;
+  });
 
   async function handleMarkAsRead(item: WebNotificationItem) {
     if (item.status === 'READ' || busy) return;
@@ -116,18 +130,32 @@ export function NotificationsPage() {
     }
   }
 
+  const hasActiveFilter = filter !== 'all' || categoryFilter !== 'ALL';
+
   return (
     <div className="notifications-shell">
-      <div className="notifications-header">
+      <header className="notifications-header">
         <div>
           <h1>Уведомления</h1>
           <p>{unreadCount > 0 ? `Непрочитанных: ${unreadCount}` : 'Все прочитано'}</p>
         </div>
-      </div>
+
+        {status === 'ready' && (
+          <Button
+            variant="secondary"
+            className="notifications-read-all-btn"
+            disabled={unreadCount === 0 || busy}
+            onClick={() => void handleReadAll()}
+          >
+            <CheckCheck size={16} strokeWidth={1.85} aria-hidden="true" />
+            <span>Прочитать все</span>
+          </Button>
+        )}
+      </header>
 
       {status === 'loading' && (
         <Card>
-          <div className="notifications-shell">
+          <div className="notifications-skeleton-stack">
             <Skeleton />
             <Skeleton variant="block" />
             <Skeleton />
@@ -148,26 +176,39 @@ export function NotificationsPage() {
       {status === 'ready' && (
         <>
           <div className="notifications-toolbar">
-            <FilterChips
-              label="Фильтр уведомлений"
-              options={[
-                { value: 'all', label: `Все (${items.length})` },
-                { value: 'unread', label: `Непрочитанные (${unreadCount})` },
-              ]}
-              value={[filter]}
-              onChange={(next) => {
-                const chosen = next.at(-1);
-                if (chosen === 'all' || chosen === 'unread') setFilter(chosen);
-              }}
-            />
+            <div role="group" aria-label="Фильтр уведомлений" className="notifications-status-tabs">
+              <button
+                type="button"
+                aria-pressed={filter === 'all'}
+                onClick={() => setFilter('all')}
+              >
+                Все ({items.length})
+              </button>
+              <button
+                type="button"
+                aria-pressed={filter === 'unread'}
+                onClick={() => setFilter('unread')}
+              >
+                Непрочитанные ({unreadCount})
+              </button>
+            </div>
 
-            <Button
-              variant="secondary"
-              disabled={unreadCount === 0 || busy}
-              onClick={() => void handleReadAll()}
+            <div
+              role="group"
+              aria-label="Категории уведомлений"
+              className="notifications-category-bar"
             >
-              Прочитать все
-            </Button>
+              {CATEGORY_FILTERS.map((entry) => (
+                <button
+                  key={entry.value}
+                  type="button"
+                  aria-pressed={categoryFilter === entry.value}
+                  onClick={() => setCategoryFilter(entry.value)}
+                >
+                  {entry.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {visibleItems.length === 0 ? (
@@ -176,16 +217,22 @@ export function NotificationsPage() {
                 title={filter === 'unread' ? 'Непрочитанных нет' : 'Уведомлений пока нет'}
                 description="Новые сообщения о проверках, поступлении и обучении появятся здесь"
                 action={
-                  filter === 'unread' ? (
-                    <Button variant="secondary" onClick={() => setFilter('all')}>
-                      Показать все
+                  hasActiveFilter ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setFilter('all');
+                        setCategoryFilter('ALL');
+                      }}
+                    >
+                      Сбросить фильтры
                     </Button>
                   ) : undefined
                 }
               />
             </Card>
           ) : (
-            <Card className="notifications-list-card">
+            <div className="notifications-feed">
               <ul className="notifications-list">
                 {visibleItems.map((item) => {
                   const unread = item.status !== 'READ';
@@ -203,21 +250,24 @@ export function NotificationsPage() {
                           <CategoryIcon category={item.category} />
                         </span>
                         <span className="notifications-content">
+                          <span className="notifications-meta-top">
+                            <span className="notifications-category-tag">
+                              {CATEGORY_LABELS[item.category]}
+                            </span>
+                            <time className="notifications-time">{formatDate(item.createdAt)}</time>
+                          </span>
                           <span className="notifications-title-row">
                             <strong>{item.title}</strong>
                             {unread && <span className="notifications-dot" aria-hidden="true" />}
                           </span>
                           <span className="notifications-body">{item.body}</span>
-                          <span className="notifications-meta">
-                            {CATEGORY_LABELS[item.category]} · {formatDate(item.createdAt)}
-                          </span>
                         </span>
                       </button>
                     </li>
                   );
                 })}
               </ul>
-            </Card>
+            </div>
           )}
         </>
       )}
