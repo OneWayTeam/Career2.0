@@ -1,12 +1,12 @@
 import { ApiError } from '@career-nav/api-contracts';
 import { isValidAccessCode, normalizeAccessCode } from '@career-nav/domain';
-import { useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import {
   type ParentChildSummary,
   parentDemoData,
   parentRepository,
 } from '@/services/parentRepository';
+import { queryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
 import { Button, Input, Modal, useToast } from '@/ui';
 
@@ -22,34 +22,39 @@ function mapLinkError(error: unknown): string {
     if (error.statusCode === 404) {
       return 'Код доступа не найден. Проверьте код в профиле школьника';
     }
-    if (error.statusCode === 400) {
-      return 'Срок действия кода истёк или формат неверен. Попросите ребёнка выпустить новый код';
-    }
     if (error.statusCode === 409) {
       return 'Код уже использован или профиль ребёнка уже привязан к вашему аккаунту';
     }
+    if (error.statusCode === 400) {
+      return 'Срок действия кода истёк или формат неверен. Попросите ребёнка выпустить новый код';
+    }
+    if (error.message.trim().length > 0) {
+      return error.message;
+    }
+  }
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message;
   }
   return 'Не удалось привязать профиль ребёнка. Попробуйте ещё раз';
 }
 
 export function LinkChildModal({ open, onClose, demo, onLinked }: LinkChildModalProps) {
+  const { showToast } = useToast();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const errorId = useId();
-  const queryClient = useQueryClient();
-  const { showToast } = useToast();
 
   function handleClose() {
     if (isSubmitting) return;
-    setCode('');
     setError(null);
     onClose();
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const normalized = normalizeAccessCode(code.replace(/\s+/g, ''));
+    const normalized = normalizeAccessCode(code);
+    setCode(normalized);
 
     if (!isValidAccessCode(normalized)) {
       setError('Код должен содержать от 6 до 8 латинских букв и цифр');
@@ -87,13 +92,27 @@ export function LinkChildModal({ open, onClose, demo, onLinked }: LinkChildModal
   return (
     <Modal open={open} onClose={handleClose} title="Привязать профиль ребёнка">
       <form className="parent-link-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
+        <ol className="parent-link-steps" aria-label="Как получить код доступа">
+          <li>
+            <span>1</span>
+            <span>Профиль школьника</span>
+          </li>
+          <li>
+            <span>2</span>
+            <span>Код 6–8 символов</span>
+          </li>
+          <li>
+            <span>3</span>
+            <span>Сводка и маршрут</span>
+          </li>
+        </ol>
         <p className="parent-link-hint">
-          Попросите ребёнка открыть профиль ученика и продиктовать код доступа из 6–8 символов.
+          Попросите ребёнка открыть профиль ученика и продиктовать персональный код доступа.
         </p>
         <Input
           className="parent-code-input"
           label="Код доступа из профиля ученика"
-          placeholder="Например, GUAP26…"
+          placeholder="GUAP26"
           maxLength={8}
           spellCheck={false}
           autoComplete="off"

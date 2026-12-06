@@ -17,7 +17,7 @@ export function ChildSwitcherBar({
 }: ChildSwitcherBarProps) {
   return (
     <section aria-label="Выбор ребёнка" className="parent-switcher-bar">
-      <div className="parent-switcher-list">
+      <div className="parent-switcher-dock">
         {childrenList.map((child) => {
           const isSelected = child.studentId === selectedStudentId;
           const stageLabel = formatEducationStage(

@@ -1,6 +1,6 @@
 import { ApiError } from '@career-nav/api-contracts';
 import { useQuery } from '@tanstack/react-query';
-import { Award, BookOpen, Calendar, CheckCircle2, Clock, Lock, UserPlus } from 'lucide-react';
+import { Award, BookOpen, Calendar, Check, Clock, Lock, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -22,13 +22,12 @@ import {
   EmptyState,
   ErrorState,
   FilterChips,
-  ProgressBar,
   SegmentedTabs,
   Skeleton,
-  StatTile,
 } from '@/ui';
 import { ChildSwitcherBar } from './ChildSwitcherBar';
 import { LinkChildModal } from './LinkChildModal';
+import { ParentGpaScale, ParentProgressRing, ParentProgressTrack } from './ParentVisuals';
 import './parent.css';
 
 type ProgressTab = 'roadmap' | 'diagnostics' | 'trials';
@@ -62,12 +61,12 @@ function formatErrorMessage(cause: unknown, fallback: string): string {
 
 function StepStatusIcon({ status }: { status: ParentRoadmapStep['status'] }) {
   if (status === 'COMPLETED') {
-    return <CheckCircle2 size={20} strokeWidth={1.75} aria-hidden="true" />;
+    return <Check size={15} strokeWidth={2.5} aria-hidden="true" />;
   }
   if (status === 'ACTIVE') {
-    return <Clock size={20} strokeWidth={1.75} aria-hidden="true" />;
+    return <Clock size={15} strokeWidth={2} aria-hidden="true" />;
   }
-  return <Lock size={20} strokeWidth={1.75} aria-hidden="true" />;
+  return <Lock size={14} strokeWidth={1.85} aria-hidden="true" />;
 }
 
 function StepStatusBadge({ status }: { status: ParentRoadmapStep['status'] }) {
@@ -122,60 +121,98 @@ function RoadmapTabPanel({ overview }: { overview: ParentChildOverview }) {
   );
 
   return (
-    <div className="parent-diagnostics-stack">
-      <Card className="parent-roadmap-summary">
-        <div className="parent-roadmap-summary-head">
-          <div>
-            <h2>{roadmap.currentGoalTitle}</h2>
-            <div className="parent-roadmap-summary-meta">
+    <div className="parent-roadmap-layout">
+      <div className="parent-roadmap-main">
+        {roadmap.steps.length === 0 ? (
+          <Card>
+            <EmptyState
+              title="Этапы маршрута пока не добавлены"
+              description="Этапы подготовки до подачи документов в Колледж ГУАП появятся после активации плана."
+            />
+          </Card>
+        ) : (
+          <ol className="parent-timeline">
+            {roadmap.steps.map((step) => (
+              <li key={step.id} className="parent-timeline-item" data-status={step.status}>
+                <div className="parent-timeline-rail" aria-hidden="true">
+                  <span className="parent-timeline-node" data-status={step.status}>
+                    <StepStatusIcon status={step.status} />
+                  </span>
+                  <span className="parent-timeline-line" data-status={step.status} />
+                </div>
+                <div className="parent-timeline-card" data-status={step.status}>
+                  <div className="parent-timeline-head">
+                    <span className="parent-roadmap-step-order">Этап {step.order}</span>
+                    <StepStatusBadge status={step.status} />
+                  </div>
+                  <h3>{step.title}</h3>
+                  {step.description && <p>{step.description}</p>}
+                  <div className="parent-step-meta">
+                    <span className="parent-xp-pill">+{step.xpReward} XP</span>
+                    {step.completedAt && (
+                      <span>Завершено {formatParentDate(step.completedAt)}</span>
+                    )}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+
+      <aside className="parent-roadmap-aside">
+        <div className="parent-panel parent-roadmap-summary">
+          <div className="parent-roadmap-summary-top">
+            <ParentProgressRing
+              value={roadmap.completionPercent}
+              size={84}
+              strokeWidth={7}
+              label={`Выполнение маршрута: ${roadmap.completionPercent}%`}
+              tone={roadmap.completionPercent >= 100 ? 'success' : 'brand'}
+            />
+            <div className="parent-roadmap-summary-copy">
+              <h2>{roadmap.currentGoalTitle}</h2>
               <span>
                 Выполнено {completedSteps} из {totalSteps} этапов
               </span>
-              <span className="parent-step-meta">
-                <Award size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>Набрано {earnedXp} XP</span>
-              </span>
             </div>
           </div>
-          <span className="parent-roadmap-percent">{roadmap.completionPercent}%</span>
-        </div>
-        <ProgressBar
-          label={`Выполнение маршрута: ${roadmap.completionPercent}%`}
-          value={roadmap.completionPercent}
-          max={100}
-        />
-      </Card>
 
-      {roadmap.steps.length === 0 ? (
-        <Card>
-          <EmptyState
-            title="Этапы маршрута пока не добавлены"
-            description="Этапы подготовки до подачи документов в Колледж ГУАП появятся после активации плана."
-          />
-        </Card>
-      ) : (
-        <ol className="parent-roadmap-list">
-          {roadmap.steps.map((step) => (
-            <li key={step.id} className="parent-roadmap-step" data-status={step.status}>
-              <span className="parent-roadmap-step-icon" data-status={step.status}>
-                <StepStatusIcon status={step.status} />
-              </span>
-              <div className="parent-roadmap-step-body">
-                <div className="parent-roadmap-step-head">
-                  <span className="parent-roadmap-step-order">Этап {step.order}</span>
-                  <StepStatusBadge status={step.status} />
-                </div>
-                <h3>{step.title}</h3>
-                {step.description && <p>{step.description}</p>}
-                <div className="parent-step-meta">
-                  <span>+{step.xpReward} XP</span>
-                  {step.completedAt && <span>Завершено {formatParentDate(step.completedAt)}</span>}
-                </div>
+          <div className="parent-telemetry-divider" />
+
+          <div className="parent-roadmap-kpi-list">
+            <div className="parent-roadmap-kpi-row">
+              <span>Накоплено опыта</span>
+              <strong>
+                <Award size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>Набрано {earnedXp} XP</span>
+              </strong>
+            </div>
+            {overview.goalSpecialty && (
+              <div className="parent-roadmap-kpi-row">
+                <span>Ориентир СПО</span>
+                <strong>{overview.goalSpecialty.code}</strong>
               </div>
-            </li>
-          ))}
-        </ol>
-      )}
+            )}
+          </div>
+
+          {overview.student.gpa !== null && (
+            <>
+              <div className="parent-telemetry-divider" />
+              <div className="parent-roadmap-gpa">
+                <div className="parent-telemetry-head">
+                  <span className="parent-telemetry-label">Аттестат</span>
+                  <strong className="parent-skill-score">{overview.student.gpa.toFixed(2)}</strong>
+                </div>
+                <ParentGpaScale
+                  gpa={overview.student.gpa}
+                  passingGpa={overview.goalSpecialty?.passingGpa ?? null}
+                />
+              </div>
+            </>
+          )}
+        </div>
+      </aside>
     </div>
   );
 }
@@ -217,11 +254,11 @@ function DiagnosticsTabPanel({
 
   return (
     <div className="parent-diagnostics-stack">
-      <Card className="parent-section-card">
+      <div className="parent-panel parent-diagnostics-hero">
         <div className="parent-section-head">
           <h2>Итоги диагностики</h2>
           <span className="parent-step-meta">
-            <Calendar size={16} strokeWidth={1.75} aria-hidden="true" />
+            <Calendar size={15} strokeWidth={1.75} aria-hidden="true" />
             <span>{formatParentDate(diagnostics.calculatedAt)}</span>
           </span>
         </div>
@@ -238,80 +275,81 @@ function DiagnosticsTabPanel({
             </div>
           </div>
         )}
-      </Card>
+      </div>
 
-      {diagnostics.hardSkills.length > 0 && (
-        <Card className="parent-section-card">
-          <div className="parent-section-head">
-            <h3>Профильные навыки</h3>
-          </div>
-          <div className="parent-skill-bars">
-            {diagnostics.hardSkills.map((skill) => (
-              <div key={skill.id} className="parent-skill-row">
-                <div className="parent-skill-head">
-                  <span>{skill.name}</span>
-                  <span className="parent-skill-score">{skill.score}%</span>
-                </div>
-                <div
-                  className="parent-skill-track"
-                  role="progressbar"
-                  aria-label={skill.name}
-                  aria-valuenow={skill.score}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div className="parent-skill-fill" style={{ width: `${skill.score}%` }} />
-                </div>
+      <div className="parent-diagnostics-grid">
+        <div className="parent-diagnostics-col">
+          {diagnostics.hardSkills.length > 0 && (
+            <section className="parent-panel parent-section-panel">
+              <div className="parent-section-head">
+                <h3>Профильные навыки</h3>
               </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {diagnostics.softSkills.length > 0 && (
-        <Card className="parent-section-card">
-          <div className="parent-section-head">
-            <h3>Гибкие компетенции</h3>
-          </div>
-          <div className="parent-soft-grid">
-            {diagnostics.softSkills.map((skill) => (
-              <div key={skill.id} className="parent-soft-card">
-                <div className="parent-soft-head">
-                  <strong>{skill.name}</strong>
-                  <span className="parent-skill-score">{skill.score}%</span>
-                </div>
-                {skill.levelLabel && <Badge tone="info">{skill.levelLabel}</Badge>}
-                {skill.description && <p>{skill.description}</p>}
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {diagnostics.recommendedSpecialties.length > 0 && (
-        <Card className="parent-section-card">
-          <div className="parent-section-head">
-            <h3>Рекомендованные специальности СПО ГУАП</h3>
-          </div>
-          <ul className="parent-specialty-list">
-            {diagnostics.recommendedSpecialties.map((specialty) => (
-              <li key={specialty.id} className="parent-specialty-item">
-                <div className="parent-specialty-info">
-                  <div className="parent-specialty-title">
-                    <span className="parent-specialty-code">{specialty.code}</span>
-                    <span aria-hidden="true"> · </span>
-                    <strong>{specialty.title}</strong>
+              <div className="parent-skill-bars">
+                {diagnostics.hardSkills.map((skill) => (
+                  <div key={skill.id} className="parent-skill-row">
+                    <div className="parent-skill-head">
+                      <span>{skill.name}</span>
+                      <span className="parent-skill-score">{skill.score}%</span>
+                    </div>
+                    <ParentProgressTrack
+                      label={skill.name}
+                      value={skill.score}
+                      tone={skill.score >= 80 ? 'success' : 'brand'}
+                    />
                   </div>
-                  <span className="parent-specialty-inst">{specialty.instituteName}</span>
-                </div>
-                <span className="parent-specialty-gpa">
-                  Проходной балл {specialty.passingGpa.toFixed(2)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+                ))}
+              </div>
+            </section>
+          )}
+
+          {diagnostics.softSkills.length > 0 && (
+            <section className="parent-panel parent-section-panel">
+              <div className="parent-section-head">
+                <h3>Гибкие компетенции</h3>
+              </div>
+              <ul className="parent-soft-list">
+                {diagnostics.softSkills.map((skill) => (
+                  <li key={skill.id} className="parent-soft-row">
+                    <div className="parent-soft-head">
+                      <strong>{skill.name}</strong>
+                      <div className="parent-soft-trailing">
+                        {skill.levelLabel && <Badge tone="info">{skill.levelLabel}</Badge>}
+                        <span className="parent-skill-score">{skill.score}%</span>
+                      </div>
+                    </div>
+                    <ParentProgressTrack label={skill.name} value={skill.score} tone="brand" />
+                    {skill.description && <p>{skill.description}</p>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        {diagnostics.recommendedSpecialties.length > 0 && (
+          <aside className="parent-diagnostics-col">
+            <section className="parent-panel parent-section-panel">
+              <div className="parent-section-head">
+                <h3>Рекомендованные специальности СПО ГУАП</h3>
+              </div>
+              <ul className="parent-specialty-list">
+                {diagnostics.recommendedSpecialties.map((specialty) => (
+                  <li key={specialty.id} className="parent-specialty-item">
+                    <div className="parent-specialty-top">
+                      <span className="parent-specialty-code">{specialty.code}</span>
+                      <span className="parent-specialty-gpa">
+                        Проходной балл {specialty.passingGpa.toFixed(2)}
+                      </span>
+                    </div>
+                    <strong className="parent-specialty-name">{specialty.title}</strong>
+                    <span className="parent-specialty-inst">{specialty.instituteName}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </aside>
+        )}
+      </div>
     </div>
   );
 }
@@ -346,32 +384,36 @@ function TrialsTabPanel({
 
   return (
     <div className="parent-trials-stack">
-      <div className="parent-trials-stats">
-        <StatTile
-          label="Завершено проб"
-          value={completedCount}
-          detail="Практические занятия с итоговой проверкой"
-        />
-        <StatTile
-          label="В процессе"
-          value={inProgressCount}
-          detail="Текущие онлайн-модули и очные лаборатории"
+      <div className="parent-trials-toolbar">
+        <div className="parent-kpi-bar">
+          <div className="parent-kpi-cell">
+            <span>Завершено проб</span>
+            <strong>{completedCount}</strong>
+          </div>
+          <div className="parent-kpi-cell">
+            <span>В процессе</span>
+            <strong>{inProgressCount}</strong>
+          </div>
+          <div className="parent-kpi-cell">
+            <span>Всего программ</span>
+            <strong>{trials.length}</strong>
+          </div>
+        </div>
+
+        <FilterChips
+          label="Фильтр профессиональных проб"
+          options={TRIAL_FILTER_OPTIONS}
+          value={[filter]}
+          onChange={(nextValues) => {
+            const added = nextValues.find((item) => item !== filter);
+            if (added === 'all' || added === 'enrolled') {
+              onFilterChange(added);
+            } else if (nextValues.length === 0 && filter === 'enrolled') {
+              onFilterChange('all');
+            }
+          }}
         />
       </div>
-
-      <FilterChips
-        label="Фильтр профессиональных проб"
-        options={TRIAL_FILTER_OPTIONS}
-        value={[filter]}
-        onChange={(nextValues) => {
-          const added = nextValues.find((item) => item !== filter);
-          if (added === 'all' || added === 'enrolled') {
-            onFilterChange(added);
-          } else if (nextValues.length === 0 && filter === 'enrolled') {
-            onFilterChange('all');
-          }
-        }}
-      />
 
       {visibleTrials.length === 0 ? (
         <Card>
@@ -394,7 +436,7 @@ function TrialsTabPanel({
       ) : (
         <div className="parent-trials-grid">
           {visibleTrials.map((trial) => (
-            <Card key={trial.id} className="parent-trial-item">
+            <article key={trial.id} className="parent-panel parent-trial-card">
               <div className="parent-trial-head">
                 <span className="parent-trial-org">{trial.organizationName}</span>
                 <div className="parent-trial-badges">
@@ -415,34 +457,36 @@ function TrialsTabPanel({
                   <span>Прогресс прохождения</span>
                   <span className="parent-skill-score">{trial.progressPercent}%</span>
                 </div>
-                <ProgressBar
+                <ParentProgressTrack
                   label={`Прогресс профпробы «${trial.title}»`}
                   value={trial.progressPercent}
-                  max={100}
+                  tone={trial.status === 'COMPLETED' ? 'success' : 'brand'}
                 />
               </div>
 
-              <div className="parent-step-meta">
-                <span>
-                  <Clock size={15} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{trial.durationHours} ч</span>
-                </span>
-                <span>
-                  <BookOpen size={15} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{formatLessonsCount(trial.lessonsCount)}</span>
-                </span>
-              </div>
-
-              {trial.skillTags.length > 0 && (
-                <div className="parent-trial-tags">
-                  {trial.skillTags.map((tag) => (
-                    <span key={tag} className="parent-trial-tag">
-                      {tag}
-                    </span>
-                  ))}
+              <div className="parent-trial-footer">
+                <div className="parent-step-meta">
+                  <span>
+                    <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{trial.durationHours} ч</span>
+                  </span>
+                  <span>
+                    <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{formatLessonsCount(trial.lessonsCount)}</span>
+                  </span>
                 </div>
-              )}
-            </Card>
+
+                {trial.skillTags.length > 0 && (
+                  <div className="parent-trial-tags">
+                    {trial.skillTags.map((tag) => (
+                      <span key={tag} className="parent-trial-tag">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </article>
           ))}
         </div>
       )}

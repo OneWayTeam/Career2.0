@@ -3,8 +3,11 @@ import type { RoadmapStep } from '@career-nav/shared-types';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
+  ArrowUpRight,
   Bell,
+  Compass,
   FileText,
+  GraduationCap,
   ShieldCheck,
   TrendingUp,
   UserPlus,
@@ -22,9 +25,11 @@ import {
 } from '@/services/parentRepository';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
-import { Avatar, Badge, Button, Card, EmptyState, ErrorState, ProgressBar, Skeleton } from '@/ui';
+import { Avatar, Badge, Button, Card, ErrorState, Skeleton } from '@/ui';
+import collegeHero from '../../../../mobile/assets/images/hero-college.jpg';
 import { ChildSwitcherBar } from './ChildSwitcherBar';
 import { LinkChildModal } from './LinkChildModal';
+import { ParentGpaScale, ParentProgressRing, ParentProgressTrack } from './ParentVisuals';
 
 function toDomainRoadmapSteps(
   roadmapId: string,
@@ -50,20 +55,19 @@ function DashboardSkeleton() {
       <div className="parent-switcher-bar">
         <Skeleton variant="line" />
       </div>
-      <div className="ui-card parent-hero-card">
-        <Skeleton variant="block" />
-        <div className="parent-hero-metrics">
+      <div className="parent-hero-stage">
+        <div className="parent-panel">
           <Skeleton variant="block" />
+          <Skeleton variant="line" />
+        </div>
+        <div className="parent-panel">
           <Skeleton variant="block" />
+          <Skeleton variant="line" />
         </div>
       </div>
       <div className="parent-quick-grid">
         <Skeleton variant="block" />
         <Skeleton variant="block" />
-        <Skeleton variant="block" />
-        <Skeleton variant="block" />
-      </div>
-      <div className="parent-detail-grid">
         <Skeleton variant="block" />
         <Skeleton variant="block" />
       </div>
@@ -148,37 +152,45 @@ export function ParentDashboardPage() {
     !demo && (childrenQuery.isPending || (Boolean(activeStudentId) && overviewQuery.isPending));
   const isError = !demo && (childrenQuery.isError || overviewQuery.isError);
 
-  const nextRoadmapStep =
-    overview?.roadmap && overview.roadmap.steps.length > 0
-      ? getNextActiveRoadmapStep(toDomainRoadmapSteps(overview.roadmap.id, overview.roadmap.steps))
-      : null;
-
-  const activeTrials =
-    overview?.trials.filter(
-      (trial) => trial.status === 'IN_PROGRESS' || trial.status === 'COMPLETED',
-    ) ?? [];
-
-  const totalSteps = overview?.roadmap?.steps.length ?? 0;
-  const completedSteps =
-    overview?.roadmap?.steps.filter((step) => step.status === 'COMPLETED').length ?? 0;
+  const roadmapSteps = overview?.roadmap?.steps ?? [];
+  const totalSteps = roadmapSteps.length;
+  const completedSteps = roadmapSteps.filter((step) => step.status === 'COMPLETED').length;
   const roadmapPercent = overview?.roadmap?.completionPercent ?? 0;
 
+  const nextDomainStep = overview?.roadmap
+    ? getNextActiveRoadmapStep(toDomainRoadmapSteps(overview.roadmap.id, roadmapSteps))
+    : undefined;
+  const nextRoadmapStep = nextDomainStep
+    ? (roadmapSteps.find((step) => step.id === nextDomainStep.id) ?? null)
+    : null;
+
+  const activeTrials = overview
+    ? overview.trials.filter(
+        (trial) => trial.status === 'IN_PROGRESS' || trial.status === 'COMPLETED',
+      )
+    : [];
+
+  const gpaAboveCutoff =
+    overview?.student.gpa !== null &&
+    overview?.student.gpa !== undefined &&
+    overview?.goalSpecialty !== null &&
+    overview?.goalSpecialty !== undefined &&
+    overview.student.gpa >= overview.goalSpecialty.passingGpa;
+
   return (
-    <div className="parent-workspace">
-      <header className="parent-page-head">
+    <div className="parent-page">
+      <header className="parent-page-header">
         <div>
           <h1>Кабинет родителя</h1>
-          <p>Прогресс поступления в Колледж ГУАП, профпробы и ключевые этапы ребёнка</p>
+          <p>Траектория поступления в Колледж ГУАП, профпробы и ключевые ориентиры</p>
         </div>
       </header>
 
       {isOffline && (
-        <Card variant="subtle" role="status">
-          <div className="parent-step-meta">
-            <WifiOff size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span>Нет подключения к сети. Отображаются последние доступные данные</span>
-          </div>
-        </Card>
+        <div className="parent-offline-banner" role="status">
+          <WifiOff size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span>Нет подключения к сети. Показаны последние загруженные данные</span>
+        </div>
       )}
 
       {isLoading ? (
@@ -186,30 +198,54 @@ export function ParentDashboardPage() {
       ) : isError ? (
         <Card>
           <ErrorState
-            title="Не удалось загрузить данные кабинета"
-            description="Проверьте подключение к сети и попробуйте повторить загрузку сводки"
+            title="Не удалось загрузить кабинет родителя"
+            description="Проверьте подключение к серверу и повторите попытку"
             onRetry={() => {
-              if (childrenQuery.isError) {
-                void childrenQuery.refetch();
-              } else {
+              void childrenQuery.refetch();
+              if (activeStudentId) {
                 void overviewQuery.refetch();
               }
             }}
           />
         </Card>
       ) : childrenList.length === 0 ? (
-        <Card>
-          <EmptyState
-            title="Профиль ребёнка ещё не привязан"
-            description="Попросите ребёнка открыть свой профиль и продиктовать код доступа формата GUAP26. После привязки здесь появятся средний балл аттестата, маршрут поступления в Колледж ГУАП и профпробы."
-            action={
+        <section className="parent-empty-stage" aria-labelledby="parent-empty-heading">
+          <div className="parent-empty-visual" aria-hidden="true">
+            <img src={collegeHero} alt="" decoding="async" />
+            <div className="parent-empty-visual-caption">
+              <GraduationCap size={20} strokeWidth={1.75} />
+              <span>Колледж СПО ГУАП</span>
+            </div>
+          </div>
+          <div className="parent-empty-body">
+            <h2 id="parent-empty-heading">Профиль ребёнка ещё не привязан</h2>
+            <p>
+              Попросите ребёнка открыть свой профиль и продиктовать код доступа формата GUAP26.
+              После привязки здесь появятся средний балл аттестата, маршрут поступления в Колледж
+              ГУАП и профпробы.
+            </p>
+            <ol className="parent-link-steps">
+              <li>
+                <span>1</span>
+                <span>Откройте профиль школьника</span>
+              </li>
+              <li>
+                <span>2</span>
+                <span>Скопируйте код 6–8 символов</span>
+              </li>
+              <li>
+                <span>3</span>
+                <span>Подключите профиль в один клик</span>
+              </li>
+            </ol>
+            <div className="parent-empty-actions">
               <Button onClick={() => setLinkModalOpen(true)}>
                 <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
                 <span>Привязать профиль ребёнка</span>
               </Button>
-            }
-          />
-        </Card>
+            </div>
+          </div>
+        </section>
       ) : (
         overview && (
           <>
@@ -220,76 +256,114 @@ export function ParentDashboardPage() {
               onOpenLinkModal={() => setLinkModalOpen(true)}
             />
 
-            <section aria-label="Сводка по ребёнку" className="ui-card parent-hero-card">
-              <div className="parent-hero-header">
-                <div className="parent-hero-identity">
-                  <Avatar name={overview.student.fullName} size="lg" />
-                  <div>
-                    <h2>{overview.student.fullName}</h2>
-                    <p>
-                      {[
-                        formatEducationStage(
-                          overview.student.educationStage,
-                          overview.student.gradeOrCourse,
-                        ),
-                        overview.student.city,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
+            <section aria-label="Сводка по ребёнку" className="parent-hero-stage">
+              <div className="parent-hero-media">
+                <img
+                  className="parent-hero-photo"
+                  src={collegeHero}
+                  alt=""
+                  width={1372}
+                  height={764}
+                  decoding="async"
+                />
+                <div className="parent-hero-media-inner">
+                  <div className="parent-hero-identity">
+                    <Avatar name={overview.student.fullName} size="lg" />
+                    <div className="parent-hero-identity-copy">
+                      <h2>{overview.student.fullName}</h2>
+                      <p>
+                        {[
+                          formatEducationStage(
+                            overview.student.educationStage,
+                            overview.student.gradeOrCourse,
+                          ),
+                          overview.student.city,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="parent-hero-specialty">
-                  <span>Целевая специальность СПО</span>
-                  {overview.goalSpecialty ? (
-                    <>
-                      <strong>
-                        {overview.goalSpecialty.code} · {overview.goalSpecialty.title}
-                      </strong>
-                      <span>{overview.goalSpecialty.instituteName}</span>
-                    </>
-                  ) : (
-                    <>
-                      <strong>Специальность ещё не выбрана</strong>
-                      <span>Колледж (ФПТИ) СПО ГУАП</span>
-                    </>
-                  )}
+                  <div className="parent-hero-goal">
+                    <span className="parent-hero-goal-label">Целевая специальность СПО</span>
+                    {overview.goalSpecialty ? (
+                      <>
+                        <strong>
+                          {overview.goalSpecialty.code} · {overview.goalSpecialty.title}
+                        </strong>
+                        <span className="parent-hero-goal-inst">
+                          {overview.goalSpecialty.instituteName}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <strong>Специальность ещё не выбрана</strong>
+                        <span className="parent-hero-goal-inst">Колледж (ФПТИ) СПО ГУАП</span>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="parent-hero-cta-row">
+                    <Link to="/parent/progress" className="parent-hero-cta-primary">
+                      <span>Детали прогресса</span>
+                      <ArrowUpRight size={16} strokeWidth={1.8} aria-hidden="true" />
+                    </Link>
+                    <Link to="/parent/reports" className="parent-hero-cta-ghost">
+                      <FileText size={15} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Сводный отчёт</span>
+                    </Link>
+                  </div>
                 </div>
               </div>
 
-              <div className="parent-hero-metrics">
-                <div className="parent-metric-box">
-                  <div className="parent-metric-head">
-                    <span>Средний балл аттестата</span>
-                    <span>Готовность: {overview.gpaReadinessPercent}%</span>
+              <div className="parent-hero-telemetry">
+                <div className="parent-telemetry-block">
+                  <div className="parent-telemetry-head">
+                    <span className="parent-telemetry-label">Средний балл аттестата</span>
+                    <Badge tone={gpaAboveCutoff ? 'success' : 'brand'}>
+                      Готовность: {overview.gpaReadinessPercent}%
+                    </Badge>
                   </div>
-                  <div className="parent-metric-value">
-                    {overview.student.gpa !== null ? overview.student.gpa.toFixed(2) : 'Не указан'}
+                  <div className="parent-telemetry-score-row">
+                    <span className="parent-telemetry-figure">
+                      {overview.student.gpa !== null
+                        ? overview.student.gpa.toFixed(2)
+                        : 'Не указан'}
+                    </span>
+                    <span className="parent-telemetry-caption">
+                      {overview.goalSpecialty
+                        ? `Проходной ориентир: ${overview.goalSpecialty.passingGpa.toFixed(2)}`
+                        : 'Ориентир появится после выбора специальности'}
+                    </span>
                   </div>
-                  <ProgressBar
-                    label="Готовность по среднему баллу аттестата"
-                    value={overview.gpaReadinessPercent}
+                  <ParentGpaScale
+                    gpa={overview.student.gpa}
+                    passingGpa={overview.goalSpecialty?.passingGpa ?? null}
                   />
-                  <span className="parent-trial-org">
-                    {overview.goalSpecialty
-                      ? `Проходной ориентир: ${overview.goalSpecialty.passingGpa.toFixed(2)}`
-                      : 'Ориентир появится после выбора специальности'}
-                  </span>
                 </div>
 
-                <div className="parent-metric-box">
-                  <div className="parent-metric-head">
-                    <span>Прогресс маршрута</span>
-                    <span>{roadmapPercent}%</span>
+                <div className="parent-telemetry-divider" />
+
+                <div className="parent-telemetry-roadmap">
+                  <ParentProgressRing
+                    value={roadmapPercent}
+                    size={76}
+                    strokeWidth={6}
+                    label="Прогресс маршрута"
+                    tone={roadmapPercent >= 100 ? 'success' : 'brand'}
+                  />
+                  <div className="parent-telemetry-roadmap-copy">
+                    <span className="parent-telemetry-label">Прогресс маршрута</span>
+                    <strong>
+                      {totalSteps > 0
+                        ? `Выполнено ${completedSteps} из ${totalSteps} этапов`
+                        : 'Этапы сформируются после диагностики'}
+                    </strong>
+                    <span className="parent-telemetry-caption">
+                      {overview.roadmap?.currentGoalTitle ?? 'Индивидуальный план подготовки ГУАП'}
+                    </span>
                   </div>
-                  <div className="parent-metric-value">{roadmapPercent}%</div>
-                  <ProgressBar label="Прогресс маршрута" value={roadmapPercent} />
-                  <span className="parent-trial-org">
-                    {totalSteps > 0
-                      ? `Выполнено ${completedSteps} из ${totalSteps} этапов`
-                      : 'Этапы маршрута сформируются после диагностики'}
-                  </span>
                 </div>
               </div>
             </section>
@@ -297,8 +371,15 @@ export function ParentDashboardPage() {
             <nav aria-label="Быстрые переходы" className="parent-quick-grid">
               <Link to="/parent/progress" className="parent-quick-tile">
                 <div className="parent-quick-tile-head">
-                  <TrendingUp size={20} strokeWidth={1.75} aria-hidden="true" />
-                  <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="parent-quick-icon" data-tone="brand">
+                    <TrendingUp size={18} strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <ArrowRight
+                    className="parent-quick-arrow"
+                    size={16}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                 </div>
                 <strong>Прогресс</strong>
                 <span>Маршрут, диагностика и профпробы</span>
@@ -306,8 +387,15 @@ export function ParentDashboardPage() {
 
               <Link to="/parent/reports" className="parent-quick-tile">
                 <div className="parent-quick-tile-head">
-                  <FileText size={20} strokeWidth={1.75} aria-hidden="true" />
-                  <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="parent-quick-icon" data-tone="info">
+                    <FileText size={18} strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <ArrowRight
+                    className="parent-quick-arrow"
+                    size={16}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                 </div>
                 <strong>Отчёты</strong>
                 <span>Навыки и рекомендации по специальностям</span>
@@ -315,11 +403,18 @@ export function ParentDashboardPage() {
 
               <Link to="/parent/consents" className="parent-quick-tile">
                 <div className="parent-quick-tile-head">
-                  <ShieldCheck size={20} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="parent-quick-icon" data-tone="success">
+                    <ShieldCheck size={18} strokeWidth={1.75} aria-hidden="true" />
+                  </span>
                   {overview.pendingConsentsCount > 0 ? (
                     <span className="parent-quick-badge">{overview.pendingConsentsCount}</span>
                   ) : (
-                    <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <ArrowRight
+                      className="parent-quick-arrow"
+                      size={16}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                   )}
                 </div>
                 <strong>Согласия</strong>
@@ -328,11 +423,18 @@ export function ParentDashboardPage() {
 
               <Link to="/parent/notifications" className="parent-quick-tile">
                 <div className="parent-quick-tile-head">
-                  <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="parent-quick-icon" data-tone="warning">
+                    <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
+                  </span>
                   {unreadNotificationsCount > 0 ? (
                     <span className="parent-quick-badge">{unreadNotificationsCount}</span>
                   ) : (
-                    <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <ArrowRight
+                      className="parent-quick-arrow"
+                      size={16}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                   )}
                 </div>
                 <strong>Уведомления</strong>
@@ -342,30 +444,33 @@ export function ParentDashboardPage() {
 
             <div className="parent-detail-grid">
               <section
-                className="ui-card parent-section-card"
+                className="parent-panel parent-section-panel"
                 aria-labelledby="parent-next-step-heading"
               >
                 <div className="parent-section-head">
                   <h2 id="parent-next-step-heading">Ближайший этап маршрута</h2>
                   <Link to="/parent/progress" className="parent-section-link">
                     <span>Весь маршрут</span>
-                    <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
                   </Link>
                 </div>
 
                 {nextRoadmapStep ? (
-                  <div className="parent-next-step">
+                  <div className="parent-next-step-spotlight">
                     <div className="parent-step-meta">
                       <Badge tone={nextRoadmapStep.status === 'ACTIVE' ? 'brand' : 'neutral'}>
                         Этап {nextRoadmapStep.order}
                       </Badge>
-                      <span>+{nextRoadmapStep.xpReward} XP</span>
+                      <span className="parent-xp-pill">+{nextRoadmapStep.xpReward} XP</span>
                     </div>
                     <h3>{nextRoadmapStep.title}</h3>
                     <p>{nextRoadmapStep.description}</p>
                   </div>
                 ) : (
-                  <div className="parent-next-step">
+                  <div className="parent-inline-empty">
+                    <span className="parent-inline-empty-icon" aria-hidden="true">
+                      <Compass size={18} strokeWidth={1.75} />
+                    </span>
                     <p>
                       {totalSteps > 0
                         ? 'Все этапы текущего маршрута выполнены.'
@@ -376,25 +481,25 @@ export function ParentDashboardPage() {
               </section>
 
               <section
-                className="ui-card parent-section-card"
+                className="parent-panel parent-section-panel"
                 aria-labelledby="parent-trials-heading"
               >
                 <div className="parent-section-head">
                   <h2 id="parent-trials-heading">Активные профпробы</h2>
                   <Link to="/parent/progress?tab=trials" className="parent-section-link">
                     <span>Все профпробы</span>
-                    <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
                   </Link>
                 </div>
 
                 {activeTrials.length > 0 ? (
-                  <ul className="parent-trial-list">
+                  <ul className="parent-trial-feed">
                     {activeTrials.map((trial) => (
-                      <li key={trial.id} className="parent-trial-item">
-                        <div className="parent-trial-head">
+                      <li key={trial.id} className="parent-trial-row">
+                        <div className="parent-trial-row-top">
                           <h3>{trial.title}</h3>
                           <div className="parent-trial-badges">
-                            <Badge tone={trial.format === 'ONLINE' ? 'info' : 'neutral'}>
+                            <Badge tone={trial.format === 'ONLINE' ? 'info' : 'warning'}>
                               {trial.format === 'ONLINE' ? 'Онлайн' : 'Офлайн'}
                             </Badge>
                             <Badge tone={trial.status === 'COMPLETED' ? 'success' : 'brand'}>
@@ -405,21 +510,27 @@ export function ParentDashboardPage() {
                         <div className="parent-trial-progress">
                           <div className="parent-trial-progress-head">
                             <span>Прогресс</span>
-                            <span>{trial.progressPercent}%</span>
+                            <span className="parent-skill-score">{trial.progressPercent}%</span>
                           </div>
-                          <ProgressBar
+                          <ParentProgressTrack
                             label={`Прогресс профпробы «${trial.title}»`}
                             value={trial.progressPercent}
+                            tone={trial.status === 'COMPLETED' ? 'success' : 'brand'}
                           />
                         </div>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="parent-trial-desc">
-                    Пока нет активных или завершённых профпроб. Когда ребёнок запишется на курс,
-                    прогресс появится здесь.
-                  </p>
+                  <div className="parent-inline-empty">
+                    <span className="parent-inline-empty-icon" aria-hidden="true">
+                      <GraduationCap size={18} strokeWidth={1.75} />
+                    </span>
+                    <p>
+                      Пока нет активных или завершённых профпроб. Когда ребёнок запишется на курс,
+                      прогресс появится здесь.
+                    </p>
+                  </div>
                 )}
               </section>
             </div>
