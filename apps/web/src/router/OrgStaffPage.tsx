@@ -59,7 +59,7 @@ function StaffRow({
             Изменить подроли
           </Button>
           <Button variant="quiet" onClick={() => onAction({ kind: 'deactivate', member })}>
-            Отключить доступ
+            {member.status === 'INVITED' ? 'Отозвать приглашение' : 'Отключить доступ'}
           </Button>
         </div>
       )}
@@ -101,14 +101,65 @@ export function OrgStaffPage() {
     setRoles([]);
   }
 
+  function applySaved(saved: OrgStaffMember | undefined, removedId?: string) {
+    if (demo) {
+      setMockStaff((current) => {
+        if (removedId) return current.filter((item) => item.id !== removedId);
+        if (!saved) return current;
+        const exists = current.some((item) => item.id === saved.id);
+        if (exists) return current.map((item) => (item.id === saved.id ? saved : item));
+        const withoutSamePending = current.filter(
+          (item) =>
+            !(
+              item.status === 'INVITED' &&
+              item.user.email.toLowerCase() === saved.user.email.toLowerCase()
+            ),
+        );
+        return [...withoutSamePending, saved];
+      });
+      return;
+    }
+
+    if (removedId) {
+      queryClient.setQueryData<OrgStaffMember[]>(queryKey, (current) =>
+        current?.filter((item) => item.id !== removedId),
+      );
+    } else if (saved) {
+      queryClient.setQueryData<OrgStaffMember[]>(queryKey, (current) => {
+        if (!current) return [saved];
+        const exists = current.some((item) => item.id === saved.id);
+        if (exists) return current.map((item) => (item.id === saved.id ? saved : item));
+        const withoutSamePending = current.filter(
+          (item) =>
+            !(
+              item.status === 'INVITED' &&
+              item.user.email.toLowerCase() === saved.user.email.toLowerCase()
+            ),
+        );
+        return [...withoutSamePending, saved];
+      });
+    }
+    void queryClient.invalidateQueries({ queryKey });
+  }
+
+  const isSelf =
+    action !== null &&
+    action.kind !== 'invite' &&
+    (Boolean(action.member.user.id && action.member.user.id === session?.user.id) ||
+      action.member.user.email.toLowerCase() === session?.user.email.toLowerCase());
+
   return (
     <div className="org-dashboard org-staff">
       <Card>
-        <h1>Сотрудники</h1>
-        {orgId && (
-          <Button onClick={() => setAction({ kind: 'invite' })}>Пригласить сотрудника</Button>
-        )}
-        {demo && <p>Демо-данные</p>}
+        <div className="org-staff-header">
+          <div>
+            <h1>Сотрудники</h1>
+            {demo && <p className="org-section-muted">Демо-данные</p>}
+          </div>
+          {orgId && (
+            <Button onClick={() => setAction({ kind: 'invite' })}>Пригласить сотрудника</Button>
+          )}
+        </div>
         <div className="org-staff-controls">
           <Input
             label="Поиск по имени или email"
@@ -166,6 +217,7 @@ export function OrgStaffPage() {
           action={action}
           orgId={orgId}
           demo={demo}
+          isSelf={isSelf}
           onlyAdmin={
             action.kind !== 'invite' &&
             action.member.status === 'ACTIVE' &&
@@ -175,19 +227,7 @@ export function OrgStaffPage() {
             ).length === 1
           }
           onClose={() => setAction(null)}
-          onSaved={(member) => {
-            if (demo)
-              setMockStaff((current) =>
-                current.map((item) => (item.id === member?.id ? member : item)),
-              );
-            else {
-              if (member)
-                queryClient.setQueryData<OrgStaffMember[]>(queryKey, (current) =>
-                  current?.map((item) => (item.id === member.id ? member : item)),
-                );
-              void queryClient.invalidateQueries({ queryKey });
-            }
-          }}
+          onSaved={applySaved}
         />
       )}
     </div>

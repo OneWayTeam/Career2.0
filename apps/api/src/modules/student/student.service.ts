@@ -152,7 +152,23 @@ export class StudentService {
         data,
       });
 
-      if (!existing.onboardingCompleted && dto.onboardingCompleted === true) {
+      const nextBirthDate = birthDateUpdate !== undefined ? birthDateUpdate : existing.birthDate;
+      const nextGradeOrCourse =
+        dto.gradeOrCourse !== undefined ? dto.gradeOrCourse : existing.gradeOrCourse;
+      const nextCity = dto.city !== undefined ? dto.city : existing.city;
+      const nextGpa =
+        dto.gpaOrExamScore !== undefined ? dto.gpaOrExamScore : Number(existing.gpaOrExamScore);
+      const nextInterests =
+        dto.interests !== undefined
+          ? dto.interests
+          : Array.isArray(existing.interests)
+            ? existing.interests
+            : [];
+      const hasCompletedProfileData = Boolean(
+        nextBirthDate && nextGradeOrCourse && nextCity && nextGpa >= 3 && nextInterests.length > 0,
+      );
+
+      if (dto.onboardingCompleted === true && hasCompletedProfileData) {
         await this.gamificationService.awardXpInTransaction(tx, {
           studentId: studentUserId,
           amount: 100,

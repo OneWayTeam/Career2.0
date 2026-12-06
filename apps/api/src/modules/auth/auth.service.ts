@@ -4,6 +4,8 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -20,6 +22,7 @@ import type { AuthenticatedUser, JwtAccessPayload } from '../../common';
 import { assertSessionAccount } from '../../common/utils/session-account';
 import { getEnvConfig } from '../../config/env.config';
 import { PrismaService } from '../../database/prisma.service';
+import { EmailAdapter } from '../../integrations/email/email.adapter';
 import { AuditService } from '../audit/audit.service';
 import type {
   ForgotPasswordDto,
@@ -34,6 +37,7 @@ import type {
 export interface AuthRequestContext {
   ipAddress?: string;
   userAgent?: string;
+  origin?: string;
   correlationId?: string;
   expectedUserId?: string | string[];
 }
@@ -72,6 +76,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly auditService: AuditService,
+    @Optional() private readonly emailAdapter?: EmailAdapter,
   ) {}
 
   async register(dto: RegisterDto, ctx: AuthRequestContext = {}): Promise<AuthTokensResponse> {
@@ -104,13 +109,66 @@ export class AuthService {
     const tokenFamilyId = randomUUID();
 
     const created = await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      let validatedInvite: {
+        id: string;
+        organizationId: string;
+        subRoles: (
+          'ORG_ADMIN' | 'METHODIST' | 'TEACHER_REVIEWER' | 'CURATOR' | 'ADMISSIONS_CAREER'
+        )[];
+      } | null = null;
+
+      if (dto.inviteToken) {
+        const tokenHash = sha256Hash(dto.inviteToken.trim());
+        const invite = await tx.orgInvite.findUnique({
+          where: { tokenHash },
+          include: {
+            organization: {
+              select: {
+                id: true,
+                verificationStatus: true,
+                deletedAt: true,
+              },
+            },
+          },
+        });
+        if (
+          !invite ||
+          invite.revokedAt !== null ||
+          invite.acceptedAt !== null ||
+          invite.expiresAt <= now
+        ) {
+          throw new BadRequestException('Invalid, used, or expired organization invite');
+        }
+        if (
+          !invite.organization ||
+          invite.organization.deletedAt !== null ||
+          invite.organization.verificationStatus !== 'APPROVED'
+        ) {
+          throw new ForbiddenException('Organization is not eligible for invites');
+        }
+        if (
+          invite.recipientEmail &&
+          normalizedEmail !== invite.recipientEmail.trim().toLowerCase()
+        ) {
+          throw new ForbiddenException('Invitation belongs to a different email address');
+        }
+        validatedInvite = {
+          id: invite.id,
+          organizationId: invite.organizationId,
+          subRoles: Array.from(new Set(invite.subRoles)),
+        };
+      }
+
+      const effectiveRole: UserRole = validatedInvite ? 'ORG_MEMBER' : dto.role;
+
       const user = await tx.user.create({
         data: {
           email: normalizedEmail,
           passwordHash,
           fullName: dto.fullName.trim(),
           phone: dto.phone?.trim() ?? null,
-          role: dto.role,
+          role: effectiveRole,
           status: 'ACTIVE',
         },
         select: {
@@ -121,7 +179,32 @@ export class AuthService {
         },
       });
 
-      if (dto.role === 'STUDENT') {
+      if (validatedInvite) {
+        const accepted = await tx.orgInvite.updateMany({
+          where: {
+            id: validatedInvite.id,
+            acceptedAt: null,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+          data: {
+            acceptedAt: now,
+            acceptedByUserId: user.id,
+          },
+        });
+        if (accepted.count !== 1) {
+          throw new BadRequestException('Organization invite is no longer available');
+        }
+        await tx.orgMember.create({
+          data: {
+            userId: user.id,
+            organizationId: validatedInvite.organizationId,
+            subRoles: validatedInvite.subRoles,
+            activeSubRole: validatedInvite.subRoles[0] ?? 'ORG_ADMIN',
+            status: 'ACTIVE',
+          },
+        });
+      } else if (dto.role === 'STUDENT') {
         await tx.studentProfile.create({
           data: {
             userId: user.id,
@@ -731,25 +814,84 @@ export class AuthService {
     return { revokedSessions: result.count };
   }
 
-  async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {
+  async forgotPassword(
+    dto: ForgotPasswordDto,
+    ctx: AuthRequestContext = {},
+  ): Promise<{ message: string }> {
+    const env = getEnvConfig();
     const normalizedEmail = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findFirst({
       where: { email: normalizedEmail, deletedAt: null },
-      select: { id: true },
+      select: { id: true, email: true, fullName: true },
     });
 
     if (user) {
+      const now = new Date();
       const token = generateOpaqueToken(32);
       const tokenHash = sha256Hash(token);
-      const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+      const expiresAt = new Date(now.getTime() + 60 * 60 * 1000);
 
-      await this.prisma.verificationToken.create({
+      await this.prisma.verificationToken.updateMany({
+        where: {
+          userId: user.id,
+          type: 'PASSWORD_RESET',
+          consumedAt: null,
+        },
+        data: { consumedAt: now },
+      });
+
+      const createdToken = await this.prisma.verificationToken.create({
         data: {
           userId: user.id,
           type: 'PASSWORD_RESET',
           tokenHash,
           expiresAt,
         },
+        select: { id: true },
+      });
+
+      const allowedOrigins = env.CORS_ORIGINS.split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+      const rawBaseUrl =
+        ctx.origin && allowedOrigins.includes(ctx.origin) ? ctx.origin : env.WEB_APP_URL;
+      const baseWebUrl = rawBaseUrl.replace(/\/+$/, '');
+      const resetUrl = `${baseWebUrl}/reset-password?token=${encodeURIComponent(token)}`;
+
+      if (this.emailAdapter) {
+        const delivery = await this.emailAdapter.sendEmail({
+          to: user.email,
+          subject: 'Восстановление пароля — Карьерный навигатор ГУАП',
+          textBody: [
+            `Здравствуйте, ${user.fullName}!`,
+            '',
+            'Вы запросили восстановление пароля в «Карьерном навигаторе ГУАП».',
+            'Перейдите по ссылке ниже, чтобы задать новый пароль (ссылка действует 60 минут):',
+            resetUrl,
+            '',
+            'Если вы не запрашивали смену пароля, просто проигнорируйте это письмо.',
+          ].join('\n'),
+        });
+
+        if (
+          !delivery.delivered ||
+          (env.NODE_ENV === 'production' && delivery.provider !== 'smtp')
+        ) {
+          await this.prisma.verificationToken.update({
+            where: { id: createdToken.id },
+            data: { consumedAt: new Date() },
+          });
+          throw new ServiceUnavailableException('Email delivery service is unavailable');
+        }
+      }
+
+      await this.auditService.log({
+        actorUserId: user.id,
+        action: 'AUTH_PASSWORD_RESET_REQUESTED',
+        entityType: 'User',
+        entityId: user.id,
+        ipAddress: ctx.ipAddress,
+        correlationId: ctx.correlationId,
       });
     }
 

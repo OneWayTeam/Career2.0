@@ -14,6 +14,17 @@ const memberSchema = z.object({
 
 export type OrgStaffMember = z.infer<typeof memberSchema>;
 
+const invitePreviewSchema = z.object({
+  organizationName: z.string(),
+  shortName: z.string().optional(),
+  recipientEmail: z.string().nullable().optional(),
+  recipientName: z.string().nullable().optional(),
+  subRoles: z.array(organizationSubRole),
+  expiresAt: z.string().optional(),
+});
+
+export type OrgInvitePreview = z.infer<typeof invitePreviewSchema>;
+
 export const orgStaffRepository = {
   list(orgId: string, signal: AbortSignal) {
     return apiClient.request(`/org/${encodeURIComponent(orgId)}/members`, z.array(memberSchema), {
@@ -23,7 +34,11 @@ export const orgStaffRepository = {
   invite(orgId: string, body: z.infer<typeof staffInvitationSchema>) {
     return apiClient.request(
       `/org/${encodeURIComponent(orgId)}/members/invitations`,
-      z.object({ inviteToken: z.string() }),
+      z.object({
+        id: z.string().optional(),
+        inviteToken: z.string(),
+        createdAt: z.string().optional(),
+      }),
       {
         method: 'POST',
         body,
@@ -47,11 +62,28 @@ export const orgStaffRepository = {
       { method: 'DELETE' },
     );
   },
+  preview(token: string) {
+    return apiClient.request('/org/invites/preview', invitePreviewSchema, {
+      method: 'POST',
+      public: true,
+      body: { token },
+    });
+  },
   accept(token: string) {
     return apiClient.request('/org/invites/accept', z.unknown(), {
       method: 'POST',
       body: { token },
     });
+  },
+  setActiveSubRole(orgId: string, activeSubRole: OrgSubRole) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/me/active-role`,
+      z.object({ activeSubRole: organizationSubRole }),
+      {
+        method: 'PATCH',
+        body: { activeSubRole },
+      },
+    );
   },
 };
 

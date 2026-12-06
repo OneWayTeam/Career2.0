@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, type UserRole } from '@prisma/client';
+import { type OrgSubRole, Prisma, type UserRole } from '@prisma/client';
 import { generateOpaqueToken, sha256Hash } from '../../common';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -104,23 +104,67 @@ export class OrganizationsService {
   }
 
   async listMembers(orgId: string) {
-    return this.prisma.orgMember.findMany({
-      where: { organizationId: orgId },
-      orderBy: { invitedAt: 'asc' },
-      include: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            fullName: true,
-            phone: true,
-            avatarFileId: true,
-            status: true,
-            lastLoginAt: true,
+    const now = new Date();
+    const [members, pendingInvites] = await Promise.all([
+      this.prisma.orgMember.findMany({
+        where: { organizationId: orgId },
+        orderBy: { invitedAt: 'asc' },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              fullName: true,
+              phone: true,
+              avatarFileId: true,
+              status: true,
+              lastLoginAt: true,
+            },
           },
         },
-      },
-    });
+      }),
+      this.prisma.orgInvite.findMany({
+        where: {
+          organizationId: orgId,
+          acceptedAt: null,
+          revokedAt: null,
+          expiresAt: { gt: now },
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
+
+    const activeEmails = new Set(
+      members
+        .filter((member) => member.status === 'ACTIVE' && member.user?.email)
+        .map((member) => member.user.email.trim().toLowerCase()),
+    );
+
+    const mappedInvites = pendingInvites
+      .filter((invite) => {
+        const email = invite.recipientEmail?.trim().toLowerCase();
+        return Boolean(email) && !activeEmails.has(email!);
+      })
+      .map((invite) => ({
+        id: invite.id,
+        organizationId: invite.organizationId,
+        status: 'INVITED' as const,
+        subRoles: invite.subRoles,
+        activeSubRole: invite.subRoles[0] ?? null,
+        invitedAt: invite.createdAt,
+        joinedAt: null,
+        user: {
+          id: undefined,
+          email: invite.recipientEmail!,
+          fullName: invite.recipientName ?? invite.recipientEmail!,
+          phone: null,
+          avatarFileId: null,
+          status: 'ACTIVE' as const,
+          lastLoginAt: null,
+        },
+      }));
+
+    return [...members, ...mappedInvites];
   }
 
   async createInvite(
@@ -133,14 +177,44 @@ export class OrganizationsService {
     const tokenHash = sha256Hash(rawToken);
     const expiresAt = new Date(Date.now() + dto.expiresInHours * 60 * 60 * 1000);
     const uniqueSubRoles = Array.from(new Set(dto.subRoles));
+    const normalizedEmail = dto.email?.trim().toLowerCase();
+    const normalizedName = dto.fullName?.trim();
+
+    if (normalizedEmail) {
+      const activeMembers = await this.prisma.orgMember.findMany({
+        where: { organizationId: orgId, status: 'ACTIVE' },
+        include: {
+          user: {
+            select: { email: true },
+          },
+        },
+      });
+      if (
+        activeMembers.some((member) => member.user?.email?.trim().toLowerCase() === normalizedEmail)
+      ) {
+        throw new ConflictException(
+          'Active member with this email already exists in the organization',
+        );
+      }
+
+      await this.prisma.orgInvite.updateMany({
+        where: {
+          organizationId: orgId,
+          recipientEmail: normalizedEmail,
+          acceptedAt: null,
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      });
+    }
 
     const invite = await this.prisma.orgInvite.create({
       data: {
         organizationId: orgId,
         createdByUserId: actorUserId,
         tokenHash,
-        recipientEmail: dto.email,
-        recipientName: dto.fullName,
+        recipientEmail: normalizedEmail,
+        recipientName: normalizedName,
         subRoles: uniqueSubRoles,
         expiresAt,
       },
@@ -214,17 +288,48 @@ export class OrganizationsService {
     actorRole: UserRole,
     dto: UpdateMemberRolesDto,
   ) {
-    const { member, updated } = await this.prisma.$transaction(
+    const uniqueSubRoles = Array.from(new Set(dto.subRoles));
+
+    const outcome = await this.prisma.$transaction(
       async (tx) => {
         const member = await tx.orgMember.findFirst({
           where: { id: memberId, organizationId: orgId },
         });
 
         if (!member) {
-          throw new NotFoundException('Organization member not found');
+          const invite = await tx.orgInvite.findFirst({
+            where: {
+              id: memberId,
+              organizationId: orgId,
+              acceptedAt: null,
+              revokedAt: null,
+            },
+          });
+          if (!invite || !invite.recipientEmail || invite.expiresAt <= new Date()) {
+            throw new NotFoundException('Organization member not found');
+          }
+          const updatedInvite = await tx.orgInvite.update({
+            where: { id: invite.id },
+            data: { subRoles: uniqueSubRoles },
+          });
+          return {
+            kind: 'invite' as const,
+            previousSubRoles: invite.subRoles,
+            updated: {
+              id: updatedInvite.id,
+              organizationId: updatedInvite.organizationId,
+              status: 'INVITED' as const,
+              invitedAt: updatedInvite.createdAt,
+              subRoles: updatedInvite.subRoles,
+              activeSubRole: updatedInvite.subRoles[0] ?? null,
+              user: {
+                id: undefined,
+                email: updatedInvite.recipientEmail!,
+                fullName: updatedInvite.recipientName ?? updatedInvite.recipientEmail!,
+              },
+            },
+          };
         }
-
-        const uniqueSubRoles = Array.from(new Set(dto.subRoles));
 
         if (
           member.status === 'ACTIVE' &&
@@ -248,7 +353,9 @@ export class OrganizationsService {
         const activeSubRole =
           dto.activeSubRole && uniqueSubRoles.includes(dto.activeSubRole)
             ? dto.activeSubRole
-            : (uniqueSubRoles[0] ?? null);
+            : member.activeSubRole && uniqueSubRoles.includes(member.activeSubRole)
+              ? member.activeSubRole
+              : (uniqueSubRoles[0] ?? null);
 
         const updated = await tx.orgMember.update({
           where: { id: member.id },
@@ -262,10 +369,26 @@ export class OrganizationsService {
             },
           },
         });
-        return { member, updated };
+        return { kind: 'member' as const, member, updated };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+
+    if (outcome.kind === 'invite') {
+      await this.auditService.log({
+        actorUserId,
+        actorRole,
+        organizationId: orgId,
+        action: 'ORG_INVITE_ROLES_UPDATED',
+        entityType: 'OrgInvite',
+        entityId: outcome.updated.id,
+        metadata: {
+          previousSubRoles: outcome.previousSubRoles,
+          newSubRoles: outcome.updated.subRoles,
+        },
+      });
+      return outcome.updated;
+    }
 
     await this.auditService.log({
       actorUserId,
@@ -273,26 +396,41 @@ export class OrganizationsService {
       organizationId: orgId,
       action: 'ORG_MEMBER_ROLES_UPDATED',
       entityType: 'OrgMember',
-      entityId: updated.id,
+      entityId: outcome.updated.id,
       metadata: {
-        targetUserId: updated.userId,
-        previousSubRoles: member.subRoles,
-        newSubRoles: updated.subRoles,
+        targetUserId: outcome.updated.userId,
+        previousSubRoles: outcome.member.subRoles,
+        newSubRoles: outcome.updated.subRoles,
       },
     });
 
-    return updated;
+    return outcome.updated;
   }
 
   async removeMember(orgId: string, memberId: string, actorUserId: string, actorRole: UserRole) {
-    const updated = await this.prisma.$transaction(
+    const outcome = await this.prisma.$transaction(
       async (tx) => {
         const member = await tx.orgMember.findFirst({
           where: { id: memberId, organizationId: orgId },
         });
 
         if (!member) {
-          throw new NotFoundException('Organization member not found');
+          const invite = await tx.orgInvite.findFirst({
+            where: {
+              id: memberId,
+              organizationId: orgId,
+              acceptedAt: null,
+              revokedAt: null,
+            },
+          });
+          if (!invite) {
+            throw new NotFoundException('Organization member not found');
+          }
+          await tx.orgInvite.update({
+            where: { id: invite.id },
+            data: { revokedAt: new Date() },
+          });
+          return { kind: 'invite' as const, id: invite.id };
         }
 
         if (member.status === 'ACTIVE' && member.subRoles.includes('ORG_ADMIN')) {
@@ -328,10 +466,26 @@ export class OrganizationsService {
           where: { id: member.id },
           data: { status: 'DEACTIVATED' },
         });
-        return updated;
+        return { kind: 'member' as const, updated };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+
+    if (outcome.kind === 'invite') {
+      await this.auditService.log({
+        actorUserId,
+        actorRole,
+        organizationId: orgId,
+        action: 'ORG_INVITE_REVOKED',
+        entityType: 'OrgInvite',
+        entityId: outcome.id,
+        severity: 'WARNING',
+      });
+      return {
+        id: outcome.id,
+        status: 'DEACTIVATED' as const,
+      };
+    }
 
     await this.auditService.log({
       actorUserId,
@@ -339,16 +493,46 @@ export class OrganizationsService {
       organizationId: orgId,
       action: 'ORG_MEMBER_DEACTIVATED',
       entityType: 'OrgMember',
-      entityId: updated.id,
+      entityId: outcome.updated.id,
       severity: 'WARNING',
       metadata: {
-        targetUserId: updated.userId,
+        targetUserId: outcome.updated.userId,
       },
     });
 
     return {
-      id: updated.id,
-      status: updated.status,
+      id: outcome.updated.id,
+      status: outcome.updated.status,
+    };
+  }
+
+  async setActiveSubRole(orgId: string, userId: string, activeSubRole: OrgSubRole) {
+    const member = await this.prisma.orgMember.findUnique({
+      where: {
+        userId_organizationId: {
+          userId,
+          organizationId: orgId,
+        },
+      },
+    });
+
+    if (!member || member.status !== 'ACTIVE') {
+      throw new ForbiddenException('Active organization membership is required');
+    }
+
+    if (!member.subRoles.includes(activeSubRole)) {
+      throw new ForbiddenException('Sub-role is not assigned to this member');
+    }
+
+    const updated = await this.prisma.orgMember.update({
+      where: { id: member.id },
+      data: { activeSubRole },
+    });
+
+    return {
+      organizationId: orgId,
+      activeSubRole: updated.activeSubRole,
+      subRoles: updated.subRoles,
     };
   }
 
@@ -771,6 +955,57 @@ export class OrganizationsService {
     });
   }
 
+  async previewInvite(token: string) {
+    const trimmed = token.trim();
+    if (!trimmed) {
+      throw new BadRequestException('Invite token is required');
+    }
+
+    const tokenHash = sha256Hash(trimmed);
+    const now = new Date();
+
+    const invite = await this.prisma.orgInvite.findUnique({
+      where: { tokenHash },
+      include: {
+        organization: {
+          select: {
+            id: true,
+            shortName: true,
+            fullName: true,
+            verificationStatus: true,
+            deletedAt: true,
+          },
+        },
+      },
+    });
+
+    if (
+      !invite ||
+      invite.revokedAt !== null ||
+      invite.acceptedAt !== null ||
+      invite.expiresAt <= now
+    ) {
+      throw new BadRequestException('Invalid, used, or expired organization invite');
+    }
+
+    if (
+      !invite.organization ||
+      invite.organization.deletedAt !== null ||
+      invite.organization.verificationStatus !== 'APPROVED'
+    ) {
+      throw new ForbiddenException('Organization is not eligible for invites');
+    }
+
+    return {
+      organizationName: invite.organization.fullName,
+      shortName: invite.organization.shortName,
+      recipientEmail: invite.recipientEmail,
+      recipientName: invite.recipientName,
+      subRoles: invite.subRoles,
+      expiresAt: invite.expiresAt,
+    };
+  }
+
   async acceptInvite(userId: string, token: string, correlationId?: string | null) {
     const trimmed = token.trim();
     if (!trimmed) {
@@ -807,7 +1042,7 @@ export class OrganizationsService {
     if (
       !invite.organization ||
       invite.organization.deletedAt !== null ||
-      invite.organization.verificationStatus === 'REJECTED'
+      invite.organization.verificationStatus !== 'APPROVED'
     ) {
       throw new ForbiddenException('Organization is not eligible for invites');
     }
@@ -817,7 +1052,10 @@ export class OrganizationsService {
         where: { id: userId },
         select: { id: true, role: true, email: true },
       });
-      if (invite.recipientEmail && user.email.toLowerCase() !== invite.recipientEmail) {
+      if (
+        invite.recipientEmail &&
+        user.email.trim().toLowerCase() !== invite.recipientEmail.trim().toLowerCase()
+      ) {
         throw new ForbiddenException('Invitation belongs to a different email address');
       }
       const accepted = await tx.orgInvite.updateMany({
@@ -836,9 +1074,16 @@ export class OrganizationsService {
         },
       });
 
-      const mergedSubRoles = Array.from(
-        new Set([...(existingMembership?.subRoles ?? []), ...invite.subRoles]),
-      );
+      const isActiveExisting = existingMembership?.status === 'ACTIVE';
+      const nextSubRoles = isActiveExisting
+        ? Array.from(new Set([...existingMembership.subRoles, ...invite.subRoles]))
+        : Array.from(new Set(invite.subRoles));
+      const nextActiveSubRole =
+        isActiveExisting &&
+        existingMembership.activeSubRole &&
+        nextSubRoles.includes(existingMembership.activeSubRole)
+          ? existingMembership.activeSubRole
+          : (nextSubRoles[0] ?? 'ORG_ADMIN');
 
       const membership = await tx.orgMember.upsert({
         where: {
@@ -848,15 +1093,15 @@ export class OrganizationsService {
           },
         },
         update: {
-          subRoles: mergedSubRoles,
-          activeSubRole: existingMembership?.activeSubRole ?? invite.subRoles[0] ?? 'ORG_ADMIN',
+          subRoles: nextSubRoles,
+          activeSubRole: nextActiveSubRole,
           status: 'ACTIVE',
         },
         create: {
           userId,
           organizationId: invite.organizationId,
-          subRoles: mergedSubRoles,
-          activeSubRole: invite.subRoles[0] ?? 'ORG_ADMIN',
+          subRoles: nextSubRoles,
+          activeSubRole: nextActiveSubRole,
           status: 'ACTIVE',
         },
       });

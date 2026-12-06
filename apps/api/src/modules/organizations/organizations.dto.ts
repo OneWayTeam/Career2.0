@@ -48,6 +48,14 @@ export const updateMemberRolesSchema = z
 
 export type UpdateMemberRolesDto = z.infer<typeof updateMemberRolesSchema>;
 
+export const setActiveSubRoleSchema = z
+  .object({
+    activeSubRole: orgSubRoleEnum,
+  })
+  .strict();
+
+export type SetActiveSubRoleDto = z.infer<typeof setActiveSubRoleSchema>;
+
 export const createStudentGroupSchema = z
   .object({
     name: z.string().trim().min(2).max(160),

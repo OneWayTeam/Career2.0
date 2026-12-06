@@ -5,10 +5,11 @@ import { BrandLogo } from './brand';
 import { Button } from './controls';
 import { Drawer } from './Dialog';
 
-interface NavItem {
+export interface NavItem {
   href: string;
   label: string;
   icon?: ReactNode;
+  badge?: number | string;
   current?: 'page' | 'location';
 }
 
@@ -42,10 +43,13 @@ export function AppLayout({ appName, navItems, actions, children }: AppLayoutPro
 
   const navigation = (
     <nav aria-label="Основная навигация" className="ui-nav">
-      {navItems.map(({ href, label, icon, current }) => (
+      {navItems.map(({ href, label, icon, badge, current }) => (
         <LayoutLink key={href} href={href} aria-current={current} onClick={() => setNavOpen(false)}>
           {icon && <span aria-hidden="true">{icon}</span>}
-          {label}
+          <span className="ui-nav-label">{label}</span>
+          {badge !== undefined && badge !== 0 && badge !== '' && (
+            <span className="ui-nav-badge">{badge}</span>
+          )}
         </LayoutLink>
       ))}
     </nav>

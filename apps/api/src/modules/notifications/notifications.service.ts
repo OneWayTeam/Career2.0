@@ -39,7 +39,9 @@ export class NotificationsService {
         take: pagination.take,
       }),
       this.prisma.notification.count({ where }),
-      this.prisma.notification.count({ where: { userId, status: 'UNREAD' } }),
+      this.prisma.notification.count({
+        where: { userId, status: { in: ['UNREAD', 'ACTION_REQUIRED'] } },
+      }),
     ]);
 
     return {

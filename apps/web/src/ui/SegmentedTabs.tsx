@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useId } from 'react';
 
-type Tab = { value: string; label: string; content: ReactNode; disabled?: boolean };
+type Tab = { value: string; label: string; content?: ReactNode; disabled?: boolean };
 
 export function SegmentedTabs({
   label,
@@ -14,6 +14,7 @@ export function SegmentedTabs({
   onChange: (value: string) => void;
 }) {
   const id = useId();
+  const hasPanels = tabs.some((tab) => tab.content !== undefined);
   const active =
     tabs.find((tab) => tab.value === value && !tab.disabled) ?? tabs.find((tab) => !tab.disabled);
   const tabId = (tab: Tab) => `${id}-tab-${encodeURIComponent(tab.value)}`;
@@ -57,7 +58,7 @@ export function SegmentedTabs({
             type="button"
             role="tab"
             aria-selected={tab === active}
-            aria-controls={panelId(tab)}
+            aria-controls={hasPanels ? panelId(tab) : undefined}
             disabled={tab.disabled}
             tabIndex={tab === active ? 0 : -1}
             onClick={() => onChange(tab.value)}
@@ -67,19 +68,20 @@ export function SegmentedTabs({
           </button>
         ))}
       </div>
-      {tabs.map((tab) => (
-        <div
-          key={tab.value}
-          id={panelId(tab)}
-          role="tabpanel"
-          aria-labelledby={tabId(tab)}
-          hidden={tab !== active}
-          tabIndex={0}
-          className="ui-tab-panel"
-        >
-          {tab.content}
-        </div>
-      ))}
+      {hasPanels &&
+        tabs.map((tab) => (
+          <div
+            key={tab.value}
+            id={panelId(tab)}
+            role="tabpanel"
+            aria-labelledby={tabId(tab)}
+            hidden={tab !== active}
+            tabIndex={0}
+            className="ui-tab-panel"
+          >
+            {tab.content}
+          </div>
+        ))}
     </>
   );
 }
