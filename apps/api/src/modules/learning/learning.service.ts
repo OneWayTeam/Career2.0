@@ -2196,6 +2196,19 @@ export class LearningService {
     const now = new Date();
 
     const evaluated = await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.assignmentSubmission.updateMany({
+        where: { id: submission.id, status: submission.status },
+        data: {
+          status: dto.decision,
+          totalScore: new Prisma.Decimal(computedTotalScore.toFixed(2)),
+          feedbackComment: dto.feedbackComment,
+          reviewerUserId,
+          reviewedAt: now,
+        },
+      });
+
+      if (!changed.count) throw new ConflictException('Submission status has changed');
+
       if (dto.rubricScores && dto.rubricScores.length > 0) {
         for (const item of dto.rubricScores) {
           await tx.submissionRubricScore.upsert({
@@ -2221,18 +2234,6 @@ export class LearningService {
         }
       }
 
-      const changed = await tx.assignmentSubmission.updateMany({
-        where: { id: submission.id, status: submission.status },
-        data: {
-          status: dto.decision,
-          totalScore: new Prisma.Decimal(computedTotalScore.toFixed(2)),
-          feedbackComment: dto.feedbackComment,
-          reviewerUserId,
-          reviewedAt: now,
-        },
-      });
-
-      if (!changed.count) throw new ConflictException('Submission status has changed');
       const updatedSub = await tx.assignmentSubmission.findUniqueOrThrow({
         where: { id: submission.id },
         include: { rubricScores: true },

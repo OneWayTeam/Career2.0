@@ -194,9 +194,7 @@ function GroupStudents({
         onRetry={() => void query.refetch()}
       />
     );
-  const students = query.data.students.filter(
-    ({ educationStage }) => educationStage === 'SCHOOL_9' || educationStage === 'SCHOOL_10_11',
-  );
+  const { students } = query.data;
   if (!students.length)
     return (
       <EmptyState
