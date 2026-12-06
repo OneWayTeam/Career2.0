@@ -133,37 +133,39 @@ export function OrgReviewsPage() {
         </div>
       </header>
 
-      <div className="org-reviews-stats" aria-label="Сводка очереди">
-        {query.isLoading ? (
-          <>
-            {[1, 2, 3].map((item) => (
-              <Skeleton key={item} variant="block" />
-            ))}
-          </>
-        ) : (
-          <>
-            <div className="org-reviews-stat">
-              <StatTile label="Ожидают проверки" value={query.data?.stats.manualPending ?? 0} />
-            </div>
-            <div
-              className={
-                (query.data?.stats.appeals ?? 0) > 0
-                  ? 'org-reviews-stat org-reviews-stat--appeal'
-                  : 'org-reviews-stat'
-              }
-            >
-              <StatTile
-                label="Апелляции"
-                value={query.data?.stats.appeals ?? 0}
-                detail="Приоритетная проверка"
-              />
-            </div>
-            <div className="org-reviews-stat">
-              <StatTile label="Проверено сегодня" value={query.data?.stats.checkedToday ?? 0} />
-            </div>
-          </>
-        )}
-      </div>
+      {(query.isLoading || query.data) && (
+        <div className="org-reviews-stats" aria-label="Сводка очереди">
+          {query.isLoading ? (
+            <>
+              {[1, 2, 3].map((item) => (
+                <Skeleton key={item} variant="block" />
+              ))}
+            </>
+          ) : query.data ? (
+            <>
+              <div className="org-reviews-stat">
+                <StatTile label="Ожидают проверки" value={query.data.stats.manualPending} />
+              </div>
+              <div
+                className={
+                  query.data.stats.appeals > 0
+                    ? 'org-reviews-stat org-reviews-stat--appeal'
+                    : 'org-reviews-stat'
+                }
+              >
+                <StatTile
+                  label="Апелляции"
+                  value={query.data.stats.appeals}
+                  detail="Приоритетная проверка"
+                />
+              </div>
+              <div className="org-reviews-stat">
+                <StatTile label="Проверено сегодня" value={query.data.stats.checkedToday} />
+              </div>
+            </>
+          ) : null}
+        </div>
+      )}
 
       <Card className="org-reviews-filters">
         <div className="org-reviews-tabs">
@@ -187,25 +189,27 @@ export function OrgReviewsPage() {
             onChange={(event) => setSearch(event.currentTarget.value)}
             placeholder="Имя или электронная почта"
           />
-          <label className="org-reviews-course-label" htmlFor="org-reviews-course">
-            Профпроба
-          </label>
-          <select
-            id="org-reviews-course"
-            className="org-reviews-course-select"
-            value={courseId}
-            onChange={(event) => {
-              setCourseId(event.currentTarget.value);
-              setPage(1);
-            }}
-          >
-            <option value="">Все профпробы в очереди</option>
-            {courses.map((course) => (
-              <option key={course.id} value={course.id}>
-                {course.title}
-              </option>
-            ))}
-          </select>
+          <div className="ui-field">
+            <label className="org-reviews-course-label" htmlFor="org-reviews-course">
+              Профпроба
+            </label>
+            <select
+              id="org-reviews-course"
+              className="org-reviews-course-select"
+              value={courseId}
+              onChange={(event) => {
+                setCourseId(event.currentTarget.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Все профпробы в очереди</option>
+              {courses.map((course) => (
+                <option key={course.id} value={course.id}>
+                  {course.title}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </Card>
 

@@ -770,6 +770,7 @@ html:has(.ui-dialog[open]) {
 .org-reviews-filters {
   display: grid;
   gap: var(--cn-space-16);
+  min-inline-size: 0;
 }
 .org-reviews-tabs {
   min-inline-size: 0;
@@ -782,15 +783,19 @@ html:has(.ui-dialog[open]) {
 }
 .org-reviews-filter-fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--cn-space-12);
 }
+.org-reviews-filter-fields > .ui-field {
+  min-inline-size: 0;
+}
 .org-reviews-course-label {
-  align-self: end;
   font: var(--cn-type-label-font);
 }
 .org-reviews-course-select {
   min-block-size: var(--cn-control-input-height);
   inline-size: 100%;
+  min-inline-size: 0;
   padding: var(--cn-space-8) var(--cn-space-12);
   border: 1px solid var(--cn-border-strong);
   border-radius: var(--cn-radius-sm);
@@ -803,6 +808,7 @@ html:has(.ui-dialog[open]) {
 }
 .org-review-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--cn-space-16);
   align-items: center;
 }
@@ -815,6 +821,7 @@ html:has(.ui-dialog[open]) {
 .org-review-primary h2 {
   margin: var(--cn-space-8) 0 0;
   font: var(--cn-type-section-font);
+  overflow-wrap: anywhere;
 }
 .org-review-badges {
   display: flex;
@@ -826,13 +833,18 @@ html:has(.ui-dialog[open]) {
 .org-review-email {
   color: var(--cn-text-secondary);
   font: var(--cn-type-caption-font);
+  overflow-wrap: anywhere;
+}
+.org-review-trial {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 .org-review-email {
   margin: var(--cn-space-4) 0 0;
-  overflow-wrap: anywhere;
 }
 .org-review-assignment {
   margin: var(--cn-space-8) 0 0;
+  overflow-wrap: anywhere;
 }
 .org-review-meta {
   display: grid;
@@ -853,17 +865,22 @@ html:has(.ui-dialog[open]) {
   justify-content: center;
   align-items: center;
   min-block-size: var(--cn-control-button-height);
+  max-inline-size: 100%;
+  min-inline-size: 0;
   padding: var(--cn-space-8) var(--cn-space-16);
   border: 1px solid var(--cn-border-strong);
   border-radius: var(--cn-radius-sm);
   color: var(--cn-text-primary);
   text-decoration: none;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .org-review-open:hover {
   background: var(--cn-surface-subtle);
 }
 .org-reviews-pagination {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--cn-space-12);
@@ -879,14 +896,6 @@ html:has(.ui-dialog[open]) {
   .org-reviews-filter-fields {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     align-items: end;
-  }
-  .org-reviews-course-label {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .org-reviews-course-select {
-    grid-column: 2;
-    grid-row: 2;
   }
   .org-review-row {
     grid-template-columns: minmax(0, 1fr) minmax(14rem, auto) auto;
