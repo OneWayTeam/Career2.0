@@ -1,10 +1,44 @@
 import { z } from 'zod';
 import { apiClient } from './apiClient';
+import type { OrgTrialAssignment } from './assignmentModel';
 
 const specialty = z.object({ id: z.string(), code: z.string(), title: z.string() });
 const status = z.enum(['DRAFT', 'REVIEW', 'PUBLISHED', 'ARCHIVED']);
 const format = z.enum(['ONLINE', 'OFFLINE']);
 const level = z.enum(['SCHOOL_9', 'SCHOOL_10_11', 'COLLEGE', 'UNIVERSITY', 'GRADUATE']);
+const assignmentCriterion = z.object({
+  id: z.string().optional(),
+  orderIndex: z.number().int(),
+  title: z.string(),
+  description: z.string(),
+  maxScore: z.number(),
+});
+const assignmentRubric = z.object({
+  id: z.string().optional(),
+  version: z.number().int().optional(),
+  criteria: z.array(assignmentCriterion),
+});
+const assignment = z.object({
+  id: z.string(),
+  title: z.string(),
+  instructions: z.string(),
+  evaluationMode: z.enum(['AUTO', 'AI_RUBRIC', 'MANUAL']),
+  maxScore: z.number(),
+  passingScore: z.number(),
+  allowFileUpload: z.boolean(),
+  autoTestSchema: z.unknown().nullable().optional(),
+  rubric: assignmentRubric.nullable().optional(),
+});
+const assignmentInput = z.object({
+  title: z.string(),
+  instructions: z.string(),
+  evaluationMode: z.enum(['AUTO', 'AI_RUBRIC', 'MANUAL']),
+  maxScore: z.number(),
+  passingScore: z.number(),
+  allowFileUpload: z.boolean(),
+  autoTestSchema: z.unknown().nullable().optional(),
+  rubric: z.object({ criteria: z.array(assignmentCriterion.omit({ id: true })) }).optional(),
+});
 const trial = z.object({
   id: z.string(),
   title: z.string(),
@@ -48,7 +82,7 @@ const lesson = z.object({
     )
     .nullable()
     .optional(),
-  assignment: z.unknown().nullable().optional(),
+  assignment: assignment.nullable().optional(),
 });
 export interface OrgTrialLesson {
   id: string;
@@ -75,7 +109,7 @@ export interface OrgTrialLesson {
       }[]
     | null;
   attachmentsJson?: unknown;
-  assignment?: unknown;
+  assignment?: OrgTrialAssignment | null;
 }
 export const trialFormSchema = z.object({
   title: z.string().trim().min(3, 'Введите название от трёх символов').max(255),
@@ -159,6 +193,32 @@ export const orgTrialsRepository = {
   deleteLesson(orgId: string, lessonId: string) {
     return apiClient.request(
       `/org/${encodeURIComponent(orgId)}/lessons/${encodeURIComponent(lessonId)}`,
+      z.object({ id: z.string(), deleted: z.literal(true) }),
+      { method: 'DELETE' },
+    );
+  },
+  createAssignment(
+    orgId: string,
+    courseId: string,
+    lessonId: string,
+    values: z.infer<typeof assignmentInput>,
+  ) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/courses/${encodeURIComponent(courseId)}/assignments`,
+      assignment,
+      { method: 'POST', body: { ...values, lessonId } },
+    );
+  },
+  updateAssignment(orgId: string, assignmentId: string, values: z.infer<typeof assignmentInput>) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/assignments/${encodeURIComponent(assignmentId)}`,
+      assignment,
+      { method: 'PATCH', body: values },
+    );
+  },
+  deleteAssignment(orgId: string, assignmentId: string) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/assignments/${encodeURIComponent(assignmentId)}`,
       z.object({ id: z.string(), deleted: z.literal(true) }),
       { method: 'DELETE' },
     );

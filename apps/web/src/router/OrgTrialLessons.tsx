@@ -206,7 +206,12 @@ export function OrgTrialLessons({
                 >
                   <ArrowDown size={16} />
                 </Button>
-                <Button variant="secondary" disabled={disabled} onClick={() => onEdit(lesson)}>
+                <Button
+                  variant="secondary"
+                  disabled={disabled}
+                  aria-label={`Редактировать урок ${lesson.title}`}
+                  onClick={() => onEdit(lesson)}
+                >
                   <Pencil size={16} />
                   Редактировать
                 </Button>

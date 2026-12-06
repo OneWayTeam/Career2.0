@@ -424,5 +424,56 @@
 
 .org-lesson-media [role='alert'] {
   margin: 0;
-  color: var(--cn-error, #a32626);
+  color: var(--cn-error);
+}
+
+.org-assignment-editor {
+  display: grid;
+  gap: var(--cn-space-12);
+  border: 1px solid var(--cn-border);
+  border-radius: var(--cn-radius-md);
+  padding: var(--cn-space-12);
+  background: var(--cn-surface-subtle);
+}
+
+.org-assignment-editor h4,
+.org-assignment-editor h5 {
+  margin: 0;
+  color: var(--cn-text-primary);
+}
+
+.org-assignment-heading,
+.org-assignment-rubric-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--cn-space-8);
+}
+
+.org-assignment-rubric {
+  display: grid;
+  gap: var(--cn-space-8);
+}
+
+.org-assignment-rubric-heading span {
+  color: var(--cn-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-assignment-criterion {
+  display: grid;
+  gap: var(--cn-space-8);
+  min-inline-size: 0;
+  border: 1px solid var(--cn-border);
+  border-radius: var(--cn-radius-sm);
+  padding: var(--cn-space-12);
+  background: var(--cn-surface);
+}
+
+.org-assignment-file-option {
+  display: flex;
+  align-items: center;
+  gap: var(--cn-space-8);
+  color: var(--cn-text-primary);
 }

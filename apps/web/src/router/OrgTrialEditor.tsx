@@ -13,6 +13,7 @@ import { useCourseEditorActions, type CourseEditorNotice } from './useCourseEdit
 import { OrgTrialLessons } from './OrgTrialLessons';
 import type { OrgTrialLesson } from '@/services/orgTrialsRepository';
 import { LessonContentEditor } from './LessonContentEditor';
+import { assignmentToApi } from '@/services/assignmentModel';
 
 const successMessages = {
   saved: 'Профпроба сохранена',
@@ -244,7 +245,28 @@ export function OrgTrialEditor({
             setLessonBusy(true);
             try {
               if (!demo) {
-                await orgTrialsRepository.updateLesson(orgId, editingLesson.id, content);
+                const { assignment, ...lessonContent } = content;
+                await orgTrialsRepository.updateLesson(orgId, editingLesson.id, lessonContent);
+                if (assignment) {
+                  const payload = assignmentToApi(assignment);
+                  if (editingLesson.assignment?.id) {
+                    await orgTrialsRepository.updateAssignment(
+                      orgId,
+                      editingLesson.assignment.id,
+                      payload,
+                    );
+                  } else {
+                    if (!courseId) throw new Error('Сначала сохраните профпробу.');
+                    await orgTrialsRepository.createAssignment(
+                      orgId,
+                      courseId,
+                      editingLesson.id,
+                      payload,
+                    );
+                  }
+                } else if (editingLesson.assignment?.id) {
+                  await orgTrialsRepository.deleteAssignment(orgId, editingLesson.assignment.id);
+                }
                 await queryClient.invalidateQueries({
                   queryKey: ['org-trial-course', orgId, courseId],
                 });

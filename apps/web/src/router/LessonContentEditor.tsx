@@ -1,6 +1,12 @@
 import { type FormEvent, useId, useRef, useState } from 'react';
 import { Button, Input } from '@/ui';
+import {
+  assignmentFromApi,
+  validateAssignmentDraft,
+  type AssignmentDraft,
+} from '@/services/assignmentModel';
 import type { OrgTrialLesson } from '@/services/orgTrialsRepository';
+import { LessonAssignmentEditor } from './LessonAssignmentEditor';
 import { getLessonImageSource, LessonMediaEditor } from './LessonMediaEditor';
 
 type LessonContent = Pick<
@@ -14,7 +20,7 @@ type LessonContent = Pick<
   | 'videoTranscript'
   | 'imageUrls'
   | 'attachments'
->;
+> & { assignment: AssignmentDraft | null };
 
 const snippets = [
   { label: '+ Заголовок', text: '\n## Новый раздел\n' },
@@ -118,6 +124,7 @@ export function LessonContentEditor({
     videoTranscript: lesson.videoTranscript ?? '',
     imageUrls: lesson.imageUrls ?? [],
     attachments: lesson.attachments ?? [],
+    assignment: lesson.assignment ? assignmentFromApi(lesson.assignment) : null,
   });
 
   function insert(text: string) {
@@ -156,6 +163,13 @@ export function LessonContentEditor({
         if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Unsupported protocol');
       } catch {
         setError('Введите корректную ссылку на видео или презентацию.');
+        return;
+      }
+    }
+    if (values.assignment) {
+      const assignmentErrors = validateAssignmentDraft(values.assignment);
+      if (assignmentErrors.length) {
+        setError(assignmentErrors.join(' '));
         return;
       }
     }
@@ -224,12 +238,22 @@ export function LessonContentEditor({
               ))}
             </ul>
           )}
+          {values.assignment && (
+            <section aria-label="Практическое задание">
+              <h3>{values.assignment.title || 'Практическое задание'}</h3>
+              <p>{values.assignment.instructions}</p>
+              <p>
+                Проходной балл: {values.assignment.passingScore} из {values.assignment.maxScore}
+              </p>
+            </section>
+          )}
           {!values.description &&
             !values.theoryMarkdown &&
             !values.videoUrl &&
             !values.videoTranscript &&
             !values.imageUrls?.length &&
-            !values.attachments?.length && <p>Добавьте описание или материал для предпросмотра.</p>}
+            !values.attachments?.length &&
+            !values.assignment && <p>Добавьте описание или материал для предпросмотра.</p>}
         </article>
       ) : (
         <form className="auth-form" onSubmit={(event) => void submit(event)} noValidate>
@@ -279,6 +303,11 @@ export function LessonContentEditor({
             disabled={busy}
             onImagesChange={(imageUrls) => setValues({ ...values, imageUrls })}
             onAttachmentsChange={(attachments) => setValues({ ...values, attachments })}
+          />
+          <LessonAssignmentEditor
+            value={values.assignment}
+            disabled={busy}
+            onChange={(assignment) => setValues({ ...values, assignment })}
           />
           <div className="ui-field">
             <label htmlFor={`${id}-markdown`}>Полный текст урока</label>

@@ -1565,7 +1565,15 @@ export class LearningService {
         ...assignment,
         maxScore: Number(assignment.maxScore),
         passingScore: Number(assignment.passingScore),
-        rubric: createdRubric,
+        rubric: createdRubric
+          ? {
+              ...createdRubric,
+              criteria: createdRubric.criteria.map((criterion) => ({
+                ...criterion,
+                maxScore: Number(criterion.maxScore),
+              })),
+            }
+          : null,
       };
     });
   }
