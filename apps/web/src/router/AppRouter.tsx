@@ -10,6 +10,7 @@ import { AppLayout, Button, Card, EmptyState, ErrorState, Skeleton, useToast } f
 import { DemoRolePicker, LoginForm, RegistrationForm } from './AuthPages';
 import { homeFor, roleHomes, subRoleNames } from './roles';
 import { OrgDashboardPage, PendingVerification } from './OrgDashboardPage';
+import { OrgStaffPage } from './OrgStaffPage';
 import { OrgLayout } from './OrgLayout';
 import { ThemeSelect } from './ThemeSelect';
 import './session.css';
@@ -190,6 +191,7 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     role === 'ORGANIZATION'
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
       : undefined;
+  if (role === 'ORGANIZATION' && normalizedPath === '/org/team') return <OrgStaffPage />;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/profile') {
     return (
       <Card>

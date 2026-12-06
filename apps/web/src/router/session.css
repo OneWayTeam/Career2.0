@@ -138,3 +138,48 @@
 .org-dashboard-hero-actions .ui-badge {
   color: var(--cn-text-inverse);
 }
+
+.org-staff-controls,
+.org-staff-list {
+  display: grid;
+  gap: var(--cn-space-16);
+}
+
+.org-staff-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-staff-row + .org-staff-row {
+  border-block-start: 1px solid var(--cn-border);
+  padding-block-start: var(--cn-space-16);
+}
+
+.org-staff-row dl {
+  display: grid;
+  gap: var(--cn-space-12);
+  margin: 0;
+}
+
+.org-staff-row dt {
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-label-font);
+}
+
+.org-staff-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.org-staff-roles {
+  display: flex;
+  gap: var(--cn-space-4);
+  flex-wrap: wrap;
+}
+
+@media (min-width: 62rem) {
+  .org-staff-row dl {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr);
+  }
+}

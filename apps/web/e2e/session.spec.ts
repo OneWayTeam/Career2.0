@@ -57,6 +57,23 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
             ]
           : [],
       };
+    } else if (path === '/org/guap/members' && role === 'ORG_MEMBER') {
+      data = [
+        {
+          id: 'one',
+          user: { fullName: 'Марина Волкова', email: 'marina@example.test' },
+          subRoles: ['METHODIST', 'TEACHER_REVIEWER'],
+          status: 'ACTIVE',
+          invitedAt: '2026-09-01T10:00:00Z',
+        },
+        {
+          id: 'two',
+          user: { fullName: 'Дмитрий Орлов', email: 'dmitry@example.test' },
+          subRoles: ['CURATOR'],
+          status: 'INVITED',
+          invitedAt: '2026-09-02T10:00:00Z',
+        },
+      ];
     } else if (path === '/org/guap/dashboard' && role === 'ORG_MEMBER') {
       data = {
         organization: { fullName: 'Колледж (ФПТИ) СПО ГУАП', verificationStatus: 'APPROVED' },
@@ -158,4 +175,28 @@ test('переходы по ссылке кабинета и логотипу с
 
   expect(documents).toEqual(['/student']);
   expect(endpoints.filter((path) => path === '/me')).toHaveLength(1);
+});
+
+test('реестр на узком экране ищет по имени и email, фильтрует и сбрасывает поиск', async ({
+  page,
+}) => {
+  await mockApi(page, 'ORG_MEMBER', 'ORG_ADMIN');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/org/team');
+
+  const list = page.getByRole('list', { name: 'Реестр сотрудников' });
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(list.getByText('Ожидает')).toBeVisible();
+  await expect(list.getByText('Преподаватель-рецензент')).toBeVisible();
+  const search = page.getByRole('searchbox');
+  await search.fill('ВОЛКОВА');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await search.fill('DMITRY@');
+  await expect(list.getByText('Дмитрий Орлов')).toBeVisible();
+  await page.getByRole('button', { name: 'Методист', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Сотрудники не найдены' })).toBeVisible();
+  await page.getByRole('button', { name: 'Сбросить поиск и фильтры' }).click();
+  await expect(search).toHaveValue('');
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
