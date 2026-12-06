@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState, type DragEvent } from 'react';
 import { X } from 'lucide-react';
 import { Button, FilterChips, Input, useToast } from '@/ui';
@@ -40,8 +41,60 @@ function safeUrl(value: string) {
   }
 }
 
-export function getLessonImageSource(url: string) {
+function getLessonImageSource(url: string) {
   return presets.find((preset) => preset.url === url)?.source ?? url;
+}
+
+export function LessonImage({ url, alt }: { url: string; alt: string }) {
+  const id = /^asset:\/\/lesson-file\/([0-9a-f-]{36})$/i.exec(url)?.[1];
+  const query = useQuery({
+    queryKey: ['lesson-image', id],
+    enabled: Boolean(id),
+    queryFn: ({ signal }) => storageRepository.lessonFileUrl(id ?? '', signal),
+    staleTime: 240_000,
+    refetchInterval: 240_000,
+    retry: false,
+  });
+  const source = id ? query.data : getLessonImageSource(url);
+  return source ? (
+    <img src={source} alt={alt} />
+  ) : (
+    <span>{query.isError ? 'Фото недоступно' : 'Загружаем фото'}</span>
+  );
+}
+
+export function LessonAttachmentLink({ attachment }: { attachment: LessonMediaAttachment }) {
+  const { showToast } = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!attachment.fileId)
+    return (
+      <a href={attachment.url} target="_blank" rel="noreferrer">
+        {attachment.name}
+      </a>
+    );
+  const fileId = attachment.fileId;
+  return (
+    <Button
+      variant="quiet"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const url = await storageRepository.lessonFileUrl(fileId);
+          const link = document.createElement('a');
+          link.href = url;
+          link.rel = 'noreferrer';
+          link.click();
+        } catch {
+          showToast({ tone: 'error', message: 'Не удалось скачать вложение' });
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {attachment.name}
+    </Button>
+  );
 }
 
 export function LessonMediaEditor({
@@ -87,7 +140,9 @@ export function LessonMediaEditor({
       if (selected.some((file) => !photoTypes.includes(file.type)))
         throw new Error('Для фотографий доступны JPEG, PNG и WebP.');
       const next = await Promise.all(selected.map(upload));
-      onImagesChange([...imageUrls, ...next.map((file) => file.url)].slice(0, 20));
+      onImagesChange(
+        [...imageUrls, ...next.map((file) => `asset://lesson-file/${file.fileId}`)].slice(0, 20),
+      );
       showToast({ tone: 'success', message: 'Фотографии загружены.' });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Не удалось загрузить фотографии.');
@@ -110,7 +165,7 @@ export function LessonMediaEditor({
         id: uploaded.fileId,
         fileId: uploaded.fileId,
         name: uploaded.name,
-        url: uploaded.url,
+        url: `asset://lesson-file/${uploaded.fileId}`,
         mimeType: uploaded.mimeType,
         sizeBytes: uploaded.sizeBytes,
         kind: 'FILE',
@@ -227,7 +282,7 @@ export function LessonMediaEditor({
         <div className="org-lesson-photo-strip">
           {imageUrls.map((url, index) => (
             <div className="org-lesson-photo" key={`${url}-${index}`}>
-              <img src={getLessonImageSource(url)} alt={`Фото урока ${index + 1}`} />{' '}
+              <LessonImage url={url} alt={`Фото урока ${index + 1}`} />{' '}
               <Button
                 type="button"
                 variant="quiet"

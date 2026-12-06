@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { orgTrialsRepository, type OrgTrialLesson } from '@/services/orgTrialsRepository';
-import { Button, Badge, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
+import { Button, Badge, EmptyState, ErrorState, Modal, Skeleton, useToast } from '@/ui';
 
 const lessonTypes = {
   THEORY: 'Теория',
@@ -20,7 +20,8 @@ export function OrgTrialLessons({
   orgId,
   courseId,
   demo,
-  initialLessonCount,
+  demoLessons,
+  setDemoLessons,
   disabled,
   onLessonCount,
   onEdit,
@@ -28,30 +29,15 @@ export function OrgTrialLessons({
   orgId: string;
   courseId?: string;
   demo: boolean;
-  initialLessonCount: number;
+  demoLessons: OrgTrialLesson[];
+  setDemoLessons: React.Dispatch<React.SetStateAction<OrgTrialLesson[]>>;
   disabled: boolean;
   onLessonCount: (count: number) => void;
   onEdit: (lesson: OrgTrialLesson) => void;
 }) {
   const client = useQueryClient();
   const { showToast } = useToast();
-  const [demoLessons, setDemoLessons] = useState<OrgTrialLesson[]>(() =>
-    Array.from({ length: initialLessonCount }, (_, index) => ({
-      id: `demo-lesson-${index + 1}`,
-      title: `Урок ${index + 1}`,
-      type: 'THEORY' as const,
-      durationMinutes: 15,
-      moduleOrder: 1,
-      moduleTitle: 'Модуль 1',
-      orderIndex: index + 1,
-      description: null,
-      theoryMarkdown: null,
-      videoUrl: null,
-      videoTranscript: null,
-      imageUrls: [],
-      attachments: [],
-    })),
-  );
+  const [pendingDelete, setPendingDelete] = useState<OrgTrialLesson>();
   const key = ['org-trial-course', orgId, courseId];
   const query = useQuery({
     queryKey: key,
@@ -63,25 +49,43 @@ export function OrgTrialLessons({
   const ordered = [...lessons].sort(
     (a, b) => a.moduleOrder - b.moduleOrder || a.orderIndex - b.orderIndex,
   );
-  const moduleOneCount = ordered.filter((lesson) => lesson.moduleOrder === 1).length;
+  const nextOrder =
+    Math.max(
+      0,
+      ...ordered.filter((lesson) => lesson.moduleOrder === 1).map((lesson) => lesson.orderIndex),
+    ) + 1;
+  async function refreshLessons() {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: key }),
+      client.invalidateQueries({ queryKey: ['org-trials'] }),
+    ]);
+  }
   useEffect(() => onLessonCount(ordered.length), [onLessonCount, ordered.length]);
 
   async function reorder(first: OrgTrialLesson, second: OrgTrialLesson) {
+    const module = ordered.filter((lesson) => lesson.moduleOrder === first.moduleOrder);
+    const from = module.findIndex(({ id }) => id === first.id);
+    const to = module.findIndex(({ id }) => id === second.id);
+    [module[from], module[to]] = [second, first];
+    const indexes = new Map(module.map(({ id }, index) => [id, index + 1]));
     if (demo) {
-      setDemoLessons(
-        ordered.map((lesson) =>
-          lesson.id === first.id
-            ? { ...lesson, orderIndex: second.orderIndex }
-            : lesson.id === second.id
-              ? { ...lesson, orderIndex: first.orderIndex }
-              : lesson,
-        ),
+      setDemoLessons((current) =>
+        current.map((lesson) => ({
+          ...lesson,
+          orderIndex: indexes.get(lesson.id) ?? lesson.orderIndex,
+        })),
       );
       return;
     }
-    await orgTrialsRepository.updateLessonOrder(orgId, first.id, second.orderIndex);
-    await orgTrialsRepository.updateLessonOrder(orgId, second.id, first.orderIndex);
-    await client.invalidateQueries({ queryKey: key });
+    try {
+      for (const [index, lesson] of module.entries()) {
+        if (lesson.orderIndex !== index + 1) {
+          await orgTrialsRepository.updateLessonOrder(orgId, lesson.id, index + 1);
+        }
+      }
+    } finally {
+      await client.invalidateQueries({ queryKey: key });
+    }
   }
 
   const add = useMutation({
@@ -94,7 +98,7 @@ export function OrgTrialLessons({
           durationMinutes: 15,
           moduleOrder: 1,
           moduleTitle: 'Модуль 1',
-          orderIndex: moduleOneCount + 1,
+          orderIndex: nextOrder,
           description: null,
           theoryMarkdown: null,
           videoUrl: null,
@@ -105,11 +109,11 @@ export function OrgTrialLessons({
         } satisfies OrgTrialLesson;
       }
       if (!courseId) throw new Error('Сначала сохраните паспорт профпробы.');
-      return orgTrialsRepository.createLesson(orgId, courseId, moduleOneCount + 1);
+      return orgTrialsRepository.createLesson(orgId, courseId, nextOrder);
     },
     onSuccess: async (lesson) => {
       if (demo) setDemoLessons((prev) => [...prev, lesson]);
-      else await client.invalidateQueries({ queryKey: key });
+      else await refreshLessons();
       onLessonCount(ordered.length + 1);
       onEdit(lesson);
     },
@@ -122,8 +126,9 @@ export function OrgTrialLessons({
     },
     onSuccess: async (lesson) => {
       if (demo) setDemoLessons((prev) => prev.filter(({ id }) => id !== lesson.id));
-      else await client.invalidateQueries({ queryKey: key });
+      else await refreshLessons();
       onLessonCount(Math.max(0, ordered.length - 1));
+      setPendingDelete(undefined);
       showToast({ tone: 'success', message: 'Урок удалён.' });
     },
     onError: () => showToast({ tone: 'error', message: 'Не удалось удалить урок.' }),
@@ -218,9 +223,7 @@ export function OrgTrialLessons({
                 <Button
                   variant="quiet"
                   disabled={disabled || remove.isPending}
-                  onClick={() => {
-                    if (window.confirm(`Удалить урок «${lesson.title}»?`)) remove.mutate(lesson);
-                  }}
+                  onClick={() => setPendingDelete(lesson)}
                 >
                   <Trash2 size={16} />
                   Удалить
@@ -229,6 +232,35 @@ export function OrgTrialLessons({
             </li>
           ))}
         </ol>
+      )}
+      {pendingDelete && (
+        <Modal
+          open
+          title="Удалить урок?"
+          onClose={() => {
+            if (!remove.isPending) setPendingDelete(undefined);
+          }}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                disabled={remove.isPending}
+                onClick={() => setPendingDelete(undefined)}
+              >
+                Отмена
+              </Button>
+              <Button
+                variant="danger"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(pendingDelete)}
+              >
+                Удалить урок
+              </Button>
+            </>
+          }
+        >
+          <p>Урок «{pendingDelete.title}» будет удалён из программы профпробы.</p>
+        </Modal>
       )}
     </section>
   );

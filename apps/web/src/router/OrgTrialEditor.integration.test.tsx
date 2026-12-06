@@ -168,15 +168,14 @@ describe('OrgTrialEditor assignment workflow', () => {
       lesson.assignment = null;
       return { id, deleted: true };
     });
+    vi.spyOn(storageRepository, 'lessonFileUrl').mockResolvedValue(
+      'https://files.guap.example/lab.png',
+    );
     vi.spyOn(storageRepository, 'uploadLessonFile').mockImplementation(async (file) => ({
       fileId:
         file.type === 'image/png'
           ? 'c0ffee00-0000-4000-8000-000000000010'
           : 'c0ffee00-0000-4000-8000-000000000011',
-      url:
-        file.type === 'image/png'
-          ? 'https://files.guap.example/lab.png'
-          : 'https://files.guap.example/worksheet.pdf',
       name: file.name,
       mimeType: file.type,
       sizeBytes: file.size,
@@ -252,6 +251,19 @@ describe('OrgTrialEditor assignment workflow', () => {
     await screen.findByText('worksheet.pdf');
     fireEvent.click(within(lessonEditor).getByRole('button', { name: 'Сохранить урок' }));
     await screen.findByRole('heading', { name: 'Сборка лабораторного стенда' });
+    expect(orgTrialsRepository.updateLesson).toHaveBeenCalledWith(
+      organizationId,
+      expect.any(String),
+      expect.objectContaining({
+        imageUrls: ['asset://lesson-file/c0ffee00-0000-4000-8000-000000000010'],
+        attachments: [
+          expect.objectContaining({
+            fileId: 'c0ffee00-0000-4000-8000-000000000011',
+            url: 'asset://lesson-file/c0ffee00-0000-4000-8000-000000000011',
+          }),
+        ],
+      }),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Добавить урок' }));
     const secondLessonEditor = await screen.findByRole('region', {
@@ -369,7 +381,7 @@ describe('OrgTrialEditor assignment workflow', () => {
     );
     expect(within(reopenedEditor).getByLabelText('Проходной балл')).toHaveValue(7);
     expect(within(reopenedEditor).getByText('Общий максимальный балл: 10')).toBeVisible();
-    expect(within(reopenedEditor).getByAltText('Фото урока 1')).toBeVisible();
+    expect(await within(reopenedEditor).findByAltText('Фото урока 1')).toBeVisible();
     expect(within(reopenedEditor).getByText('worksheet.pdf')).toBeVisible();
 
     fireEvent.click(within(reopenedEditor).getByRole('button', { name: 'Удалить задание' }));

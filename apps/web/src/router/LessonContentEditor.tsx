@@ -2,12 +2,13 @@ import { type FormEvent, useId, useRef, useState } from 'react';
 import { Button, Input } from '@/ui';
 import {
   assignmentFromApi,
+  getAssignmentMaxScore,
   validateAssignmentDraft,
   type AssignmentDraft,
 } from '@/services/assignmentModel';
 import type { OrgTrialLesson } from '@/services/orgTrialsRepository';
 import { LessonAssignmentEditor } from './LessonAssignmentEditor';
-import { getLessonImageSource, LessonMediaEditor } from './LessonMediaEditor';
+import { LessonAttachmentLink, LessonImage, LessonMediaEditor } from './LessonMediaEditor';
 
 type LessonContent = Pick<
   OrgTrialLesson,
@@ -222,7 +223,7 @@ export function LessonContentEditor({
             <div className="org-lesson-photo-strip">
               {values.imageUrls.map((url, index) => (
                 <div className="org-lesson-photo" key={`${url}-${index}`}>
-                  <img src={getLessonImageSource(url)} alt={`Фото урока ${index + 1}`} />
+                  <LessonImage url={url} alt={`Фото урока ${index + 1}`} />
                 </div>
               ))}
             </div>
@@ -231,9 +232,7 @@ export function LessonContentEditor({
             <ul className="org-lesson-attachment-list">
               {values.attachments.map((attachment, index) => (
                 <li key={attachment.id ?? attachment.fileId ?? `${attachment.url}-${index}`}>
-                  <a href={attachment.url} target="_blank" rel="noreferrer">
-                    {attachment.name}
-                  </a>
+                  <LessonAttachmentLink attachment={attachment} />
                 </li>
               ))}
             </ul>
@@ -243,7 +242,8 @@ export function LessonContentEditor({
               <h3>{values.assignment.title || 'Практическое задание'}</h3>
               <p>{values.assignment.instructions}</p>
               <p>
-                Проходной балл: {values.assignment.passingScore} из {values.assignment.maxScore}
+                Проходной балл: {values.assignment.passingScore} из{' '}
+                {getAssignmentMaxScore(values.assignment)}
               </p>
             </section>
           )}

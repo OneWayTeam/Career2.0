@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   demoSpecialties,
@@ -6,12 +6,12 @@ import {
   orgTrialsRepository,
   trialFormSchema,
   type OrgTrial,
+  type OrgTrialLesson,
   type TrialForm,
 } from '@/services/orgTrialsRepository';
 import { Button, FilterChips, Input, Modal, useToast } from '@/ui';
 import { useCourseEditorActions, type CourseEditorNotice } from './useCourseEditorActions';
 import { OrgTrialLessons } from './OrgTrialLessons';
-import type { OrgTrialLesson } from '@/services/orgTrialsRepository';
 import { LessonContentEditor } from './LessonContentEditor';
 import { assignmentToApi } from '@/services/assignmentModel';
 
@@ -45,6 +45,39 @@ export function OrgTrialEditor({
   const [lessonBusy, setLessonBusy] = useState(false);
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const [demoLessons, setDemoLessons] = useState<OrgTrialLesson[]>(
+    () =>
+      (trial
+        ? queryClient.getQueryData<OrgTrialLesson[]>(['demo-trial-lessons', orgId, trial.id])
+        : undefined) ??
+      Array.from({ length: demo ? (trial?._count.lessons ?? 0) : 0 }, (_, index) => ({
+        id: `demo-lesson-${index + 1}`,
+        title: `Урок ${index + 1}`,
+        type: 'THEORY',
+        durationMinutes: 15,
+        moduleOrder: 1,
+        moduleTitle: 'Модуль 1',
+        orderIndex: index + 1,
+        description: null,
+        theoryMarkdown: null,
+        videoUrl: null,
+        videoTranscript: null,
+      })),
+  );
+  useEffect(() => {
+    if (!demo || !courseId) return;
+    queryClient.setQueryData(['demo-trial-lessons', orgId, courseId], demoLessons);
+    for (const [key] of queryClient.getQueriesData<OrgTrial[]>({ queryKey: ['org-trials'] })) {
+      if (key[2] !== orgId || key[3] !== true) continue;
+      queryClient.setQueryData<OrgTrial[]>(key, (trials) =>
+        trials?.map((row) =>
+          row.id === courseId
+            ? { ...row, _count: { ...row._count, lessons: demoLessons.length } }
+            : row,
+        ),
+      );
+    }
+  }, [courseId, demo, demoLessons, orgId, queryClient]);
 
   async function saveAndRemember(values: TrialForm, existingId?: string) {
     const saved = await save(values, existingId);
@@ -230,13 +263,15 @@ export function OrgTrialEditor({
         orgId={orgId}
         courseId={courseId}
         demo={demo}
-        initialLessonCount={trial?._count.lessons ?? 0}
+        demoLessons={demoLessons}
+        setDemoLessons={setDemoLessons}
         disabled={busy}
         onLessonCount={setLessonCount}
         onEdit={setEditingLesson}
       />
       {editingLesson && (
         <LessonContentEditor
+          key={editingLesson.id}
           lesson={editingLesson}
           organizationId={orgId}
           busy={lessonBusy}
@@ -244,8 +279,19 @@ export function OrgTrialEditor({
           onSave={async (content) => {
             setLessonBusy(true);
             try {
-              if (!demo) {
-                const { assignment, ...lessonContent } = content;
+              const { assignment, ...lessonContent } = content;
+              if (demo) {
+                const savedAssignment = assignment
+                  ? { ...assignmentToApi(assignment), id: assignment.id ?? crypto.randomUUID() }
+                  : null;
+                setDemoLessons((current) =>
+                  current.map((lesson) =>
+                    lesson.id === editingLesson.id
+                      ? { ...lesson, ...lessonContent, assignment: savedAssignment }
+                      : lesson,
+                  ),
+                );
+              } else {
                 await orgTrialsRepository.updateLesson(orgId, editingLesson.id, lessonContent);
                 if (assignment) {
                   const payload = assignmentToApi(assignment);
