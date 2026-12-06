@@ -33,6 +33,7 @@ interface AuthState {
   operatorLogin: (input: OperatorLoginInput) => Promise<void>;
   register: (input: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
+  selectOrgSubRole: (subRole: OrgSubRole) => void;
   switchDemoRole: (role: SignedInRole, subRole?: OrgSubRole) => void;
 }
 
@@ -139,6 +140,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } finally {
       set({ isBusy: false });
     }
+  },
+  selectOrgSubRole(subRole) {
+    const { user, session, isBusy, activeOrgSubRole } = get();
+    if (
+      !user ||
+      user.role !== 'ORGANIZATION' ||
+      !session ||
+      isBusy ||
+      session.organizationVerification !== 'APPROVED' ||
+      subRole === activeOrgSubRole
+    )
+      return;
+    if (session.source === 'mock') {
+      get().switchDemoRole('ORGANIZATION', subRole);
+      return;
+    }
+    if (!user.orgSubRoles.includes(subRole)) return;
+    resetSessionData();
+    const updatedUser = { ...user, activeOrgSubRole: subRole };
+    set({
+      user: updatedUser,
+      activeOrgSubRole: subRole,
+      session: { ...session, user: updatedUser },
+    });
   },
   switchDemoRole(role, subRole) {
     if (!isDemoMode || get().isBusy) throw unavailableAction();

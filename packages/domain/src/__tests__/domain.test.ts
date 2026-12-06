@@ -56,7 +56,7 @@ describe('RBAC permission matrix', () => {
 
   it('strictly isolates the 5 organization sub-roles', () => {
     expect(hasPermission('ORGANIZATION', 'ORG_ADMIN', 'org:manage_staff')).toBe(true);
-    expect(hasPermission('ORGANIZATION', 'ORG_ADMIN', 'org:review_submissions')).toBe(false);
+    expect(hasPermission('ORGANIZATION', 'ORG_ADMIN', 'org:review_submissions')).toBe(true);
 
     expect(hasPermission('ORGANIZATION', 'METHODIST', 'org:publish_courses')).toBe(true);
     expect(hasPermission('ORGANIZATION', 'METHODIST', 'org:manage_admissions')).toBe(false);
@@ -95,7 +95,7 @@ describe('RBAC permission matrix', () => {
     expect(canAccessRoute('PARENT', undefined, '/admin/overview')).toBe(false);
 
     expect(canAccessRoute('ORGANIZATION', 'ORG_ADMIN', '/org/team')).toBe(true);
-    expect(canAccessRoute('ORGANIZATION', 'ORG_ADMIN', '/org/reviews')).toBe(false);
+    expect(canAccessRoute('ORGANIZATION', 'ORG_ADMIN', '/org/reviews')).toBe(true);
     expect(canAccessRoute('ORGANIZATION', 'METHODIST', '/org/courses')).toBe(true);
     expect(canAccessRoute('ORGANIZATION', 'METHODIST', '/org/admissions')).toBe(false);
     expect(canAccessRoute('ORGANIZATION', 'TEACHER_REVIEWER', '/org/reviews')).toBe(true);

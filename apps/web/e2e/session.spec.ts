@@ -106,7 +106,7 @@ for (const [role, foreignPath, home] of [
 test('активная подроль методиста блокирует команду и допускает раздел курсов', async ({ page }) => {
   await mockApi(page, 'ORG_MEMBER', 'METHODIST');
   await page.goto('/org/team');
-  await expect(page.getByRole('heading', { name: 'Доступ ограничен' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Недостаточно прав' })).toBeVisible();
   await page.goto('/org/courses');
   await expect(page.getByRole('heading', { name: 'Профпробы и курсы' })).toBeVisible();
 });

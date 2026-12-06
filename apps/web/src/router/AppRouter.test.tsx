@@ -120,7 +120,7 @@ const orgSections = [
 type OrgSection = (typeof orgSections)[number];
 
 const authorizedSections: Record<OrgSubRole, readonly OrgSection[]> = {
-  ORG_ADMIN: ['team', 'settings', 'courses', 'groups', 'admissions', 'reports'],
+  ORG_ADMIN: ['team', 'settings', 'courses', 'reviews', 'groups', 'admissions', 'reports'],
   METHODIST: ['courses'],
   TEACHER_REVIEWER: ['reviews'],
   CURATOR: ['groups'],
@@ -147,7 +147,7 @@ test.each(orgMatrix)(
     open(path);
 
     expect(screen.getByLabelText('Текущий URL').textContent).toBe(path);
-    const accessDenied = screen.queryByRole('heading', { name: 'Доступ ограничен' });
+    const accessDenied = screen.queryByRole('heading', { name: 'Недостаточно прав' });
     if (permitted) expect(accessDenied).not.toBeInTheDocument();
     else expect(accessDenied).toBeVisible();
   },
@@ -177,4 +177,34 @@ test('организация на проверке не открывает за�
   open('/org/team');
   expect(screen.getByRole('heading', { name: 'Организация на проверке' })).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'Сотрудники' })).not.toBeInTheDocument();
+});
+
+test.each([
+  ['ORG_ADMIN', true],
+  ['METHODIST', false],
+  ['TEACHER_REVIEWER', false],
+  ['CURATOR', false],
+  ['ADMISSIONS_CAREER', true],
+] as const)('аналитика в боковом меню для %s: %s', (role, allowed) => {
+  authenticate('ORGANIZATION', role);
+  open('/org');
+  const reports = screen.queryByRole('link', { name: 'Аналитика' });
+  if (allowed) expect(reports).toHaveAttribute('href', '/org/reports');
+  else expect(reports).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Настройки аккаунта' })).toHaveAttribute(
+    'href',
+    '/org/profile',
+  );
+});
+
+test('выбор подроли действует только внутри назначенного членства', () => {
+  authenticate('ORGANIZATION', 'METHODIST');
+  const { session } = useAuthStore.getState();
+  if (!session) throw new Error('В тесте нужна сессия организации');
+  const user = { ...session.user, orgSubRoles: ['METHODIST', 'CURATOR'] as OrgSubRole[] };
+  useAuthStore.setState({ user, session: { ...session, source: 'api', user } });
+  useAuthStore.getState().selectOrgSubRole('ORG_ADMIN');
+  expect(useAuthStore.getState().activeOrgSubRole).toBe('METHODIST');
+  useAuthStore.getState().selectOrgSubRole('CURATOR');
+  expect(useAuthStore.getState().session?.user.activeOrgSubRole).toBe('CURATOR');
 });

@@ -43,6 +43,7 @@ const ORG_SUBROLE_PERMISSIONS: Record<OrgSubRole, readonly Permission[]> = {
     'org:manage_settings',
     'org:manage_staff',
     'org:manage_invites',
+    'org:review_submissions',
     'org:read_courses',
     'org:read_groups',
     'org:read_admissions',
@@ -353,6 +354,13 @@ const ORG_WEB_NAV_CANDIDATES: readonly WebNavItem[] = [
     label: 'Приёмная кампания',
     href: '/org/admissions',
     icon: 'GraduationCap',
+    permission: 'org:read_admissions',
+  },
+  {
+    id: 'reports',
+    label: 'Аналитика',
+    href: '/org/reports',
+    icon: 'ChartNoAxesColumn',
     permission: 'org:read_admissions',
   },
   {

@@ -75,3 +75,27 @@
   font: var(--cn-type-action-font);
   text-underline-offset: var(--cn-space-4);
 }
+
+.org-layout-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--cn-space-8);
+}
+
+.org-layout-actions select {
+  max-inline-size: 15rem;
+}
+
+.org-layout-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--cn-control-min-size);
+  gap: var(--cn-space-4);
+}
+
+.org-layout-bell {
+  justify-content: center;
+  min-inline-size: var(--cn-control-min-size);
+}

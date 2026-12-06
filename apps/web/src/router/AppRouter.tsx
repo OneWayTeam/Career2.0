@@ -9,6 +9,7 @@ import { SessionEffects } from '@/store/SessionEffects';
 import { AppLayout, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
 import { DemoRolePicker, LoginForm, RegistrationForm } from './AuthPages';
 import { homeFor, roleHomes, subRoleNames } from './roles';
+import { OrgLayout } from './OrgLayout';
 import { ThemeSelect } from './ThemeSelect';
 import './session.css';
 
@@ -67,11 +68,17 @@ function AuthPage({ page }: { page: 'login' | 'register' | 'operator' }) {
   );
 }
 
-function AccessRestricted({ home }: { home: string }) {
+function AccessRestricted({
+  home,
+  organization = false,
+}: {
+  home: string;
+  organization?: boolean;
+}) {
   return (
     <Card>
       <EmptyState
-        title="Доступ ограничен"
+        title={organization ? 'Недостаточно прав' : 'Доступ ограничен'}
         description="У вашей роли нет доступа к этому разделу"
         action={<Link to={home}>Вернуться в кабинет</Link>}
       />
@@ -82,6 +89,7 @@ function AccessRestricted({ home }: { home: string }) {
 function WorkspaceLayout({ children, role }: { children: ReactNode; role: WorkspaceRole }) {
   const { logout, isBusy } = useAuthStore();
   const { showToast } = useToast();
+  if (role === 'ORGANIZATION') return <OrgLayout>{children}</OrgLayout>;
 
   return (
     <AppLayout
@@ -161,7 +169,7 @@ function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNod
     }
     return (
       <WorkspaceLayout role={role}>
-        <AccessRestricted home={home} />
+        <AccessRestricted home={home} organization={role === 'ORGANIZATION'} />
       </WorkspaceLayout>
     );
   }
@@ -181,6 +189,30 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     role === 'ORGANIZATION'
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
       : undefined;
+  if (role === 'ORGANIZATION' && normalizedPath === '/org/profile') {
+    return (
+      <Card>
+        <h1>Настройки аккаунта</h1>
+        <p>{user.fullName}</p>
+        <p>{user.email}</p>
+        <ThemeSelect />
+      </Card>
+    );
+  }
+  if (role === 'ORGANIZATION' && normalizedPath === '/org/notifications') {
+    return (
+      <Card>
+        <h1>Уведомления</h1>
+        <p>
+          {unreadSynced
+            ? `Непрочитанных: ${unread}`
+            : offline
+              ? 'Нет подключения к сети'
+              : 'Счётчик пока недоступен'}
+        </p>
+      </Card>
+    );
+  }
   const isHome = normalizedPath === roleHomes[role] || section?.id === 'dashboard';
 
   if (!isHome) {
