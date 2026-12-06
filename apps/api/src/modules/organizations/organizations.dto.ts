@@ -29,6 +29,16 @@ export const createOrgInviteSchema = z
 
 export type CreateOrgInviteDto = z.infer<typeof createOrgInviteSchema>;
 
+export const addressedInviteSchema = createOrgInviteSchema.extend({
+  email: z.string().trim().email().max(255).toLowerCase(),
+  fullName: z.string().trim().min(2).max(160),
+});
+export type AddressedInviteDto = z.infer<typeof addressedInviteSchema>;
+
+export const acceptAddressedInviteSchema = z.object({
+  token: z.string().min(16).max(256),
+});
+
 export const updateMemberRolesSchema = z
   .object({
     subRoles: z.array(orgSubRoleEnum).min(1).max(5),

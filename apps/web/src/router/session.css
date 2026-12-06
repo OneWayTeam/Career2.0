@@ -183,3 +183,10 @@
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr);
   }
 }
+
+.org-staff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cn-space-8);
+  margin-block-start: var(--cn-space-12);
+}

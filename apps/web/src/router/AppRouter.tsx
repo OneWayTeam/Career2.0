@@ -11,6 +11,7 @@ import { DemoRolePicker, LoginForm, RegistrationForm } from './AuthPages';
 import { homeFor, roleHomes, subRoleNames } from './roles';
 import { OrgDashboardPage, PendingVerification } from './OrgDashboardPage';
 import { OrgStaffPage } from './OrgStaffPage';
+import { invitationPath, OrgInvitationPage } from './OrgInvitationPage';
 import { OrgLayout } from './OrgLayout';
 import { ThemeSelect } from './ThemeSelect';
 import './session.css';
@@ -37,6 +38,7 @@ function AuthPage({ page }: { page: 'login' | 'register' | 'operator' }) {
     const home = homeFor(user.role);
     const requested: unknown = location.state?.returnTo;
     if (typeof requested === 'string') {
+      if (invitationPath.test(requested)) return <Navigate to={requested} replace />;
       const path = requested.split(/[?#]/, 1)[0] ?? '';
       if (
         (path === home || path.startsWith(`${home}/`)) &&
@@ -291,6 +293,7 @@ export function AppRouter() {
         <Route path="/login" element={<AuthPage page="login" />} />
         <Route path="/register" element={<AuthPage page="register" />} />
         <Route path="/operator/login" element={<AuthPage page="operator" />} />
+        <Route path="/org-invitation" element={<OrgInvitationPage />} />
         {workspaces.map((role) => (
           <Route
             key={role}

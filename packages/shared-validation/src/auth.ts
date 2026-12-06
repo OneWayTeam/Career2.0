@@ -97,3 +97,14 @@ export type ParentRegisterInput = z.infer<typeof parentRegisterSchema>;
 export type OrganizationRegisterInput = z.infer<typeof organizationRegisterSchema>;
 export type PasswordRecoveryInput = z.infer<typeof passwordRecoverySchema>;
 export type PasswordResetConfirmInput = z.infer<typeof passwordResetConfirmSchema>;
+
+export const staffSubRolesSchema = z
+  .array(z.enum(['ORG_ADMIN', 'METHODIST', 'TEACHER_REVIEWER', 'CURATOR', 'ADMISSIONS_CAREER']))
+  .min(1, 'Выберите хотя бы одну подроль')
+  .max(5);
+
+export const staffInvitationSchema = z.object({
+  fullName: z.string().trim().min(2, 'Введите имя и фамилию').max(160),
+  email: emailSchema.max(255).toLowerCase(),
+  subRoles: staffSubRolesSchema,
+});

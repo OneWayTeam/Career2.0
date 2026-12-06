@@ -57,12 +57,14 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
             ]
           : [],
       };
+    } else if (path === '/org/guap/members/invitations' && role === 'ORG_MEMBER') {
+      data = { inviteToken: 'test-addressed-invite' };
     } else if (path === '/org/guap/members' && role === 'ORG_MEMBER') {
       data = [
         {
           id: 'one',
           user: { fullName: 'Марина Волкова', email: 'marina@example.test' },
-          subRoles: ['METHODIST', 'TEACHER_REVIEWER'],
+          subRoles: ['ORG_ADMIN', 'METHODIST', 'TEACHER_REVIEWER'],
           status: 'ACTIVE',
           invitedAt: '2026-09-01T10:00:00Z',
         },
@@ -199,4 +201,30 @@ test('реестр на узком экране ищет по имени и emai
   await expect(search).toHaveValue('');
   await expect(list.getByRole('listitem')).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('приглашение требует подроль, а последнего администратора нельзя отключить', async ({
+  page,
+}) => {
+  const endpoints = await mockApi(page, 'ORG_MEMBER', 'ORG_ADMIN');
+  await page.goto('/org/team');
+
+  const admin = page.getByRole('listitem').filter({ hasText: 'Марина Волкова' });
+  await admin.getByRole('button', { name: 'Отключить доступ' }).click();
+  await expect(page.getByRole('button', { name: 'Подтвердить отключение' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Закрыть', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Пригласить сотрудника' }).click();
+  await page.getByLabel('Имя и фамилия').fill('Новый сотрудник');
+  await page.getByLabel('Электронная почта').fill('staff@example.test');
+  await page.getByRole('button', { name: 'Создать приглашение' }).click();
+  await expect(page.getByText('Выберите хотя бы одну подроль', { exact: true })).toBeVisible();
+  expect(endpoints).not.toContain('/org/guap/members/invitations');
+  await page.getByRole('checkbox', { name: 'Методист' }).check();
+  await page.getByRole('button', { name: 'Создать приглашение' }).click();
+  await expect(page.getByLabel('Ссылка на приглашение')).toHaveValue(/#test-addressed-invite$/);
+  await expect(page.getByRole('link', { name: 'Открыть готовое письмо' })).toHaveAttribute(
+    'href',
+    /^mailto:/,
+  );
 });

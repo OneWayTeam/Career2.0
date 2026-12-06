@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { UserRole } from '@prisma/client';
+import { Prisma, type UserRole } from '@prisma/client';
 import { generateOpaqueToken, sha256Hash } from '../../common';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -127,7 +127,7 @@ export class OrganizationsService {
     orgId: string,
     actorUserId: string,
     actorRole: UserRole,
-    dto: CreateOrgInviteDto,
+    dto: CreateOrgInviteDto & { email?: string; fullName?: string },
   ) {
     const rawToken = generateOpaqueToken(32);
     const tokenHash = sha256Hash(rawToken);
@@ -139,6 +139,8 @@ export class OrganizationsService {
         organizationId: orgId,
         createdByUserId: actorUserId,
         tokenHash,
+        recipientEmail: dto.email,
+        recipientName: dto.fullName,
         subRoles: uniqueSubRoles,
         expiresAt,
       },
@@ -212,48 +214,58 @@ export class OrganizationsService {
     actorRole: UserRole,
     dto: UpdateMemberRolesDto,
   ) {
-    const member = await this.prisma.orgMember.findFirst({
-      where: { id: memberId, organizationId: orgId },
-    });
+    const { member, updated } = await this.prisma.$transaction(
+      async (tx) => {
+        const member = await tx.orgMember.findFirst({
+          where: { id: memberId, organizationId: orgId },
+        });
 
-    if (!member) {
-      throw new NotFoundException('Organization member not found');
-    }
+        if (!member) {
+          throw new NotFoundException('Organization member not found');
+        }
 
-    const uniqueSubRoles = Array.from(new Set(dto.subRoles));
+        const uniqueSubRoles = Array.from(new Set(dto.subRoles));
 
-    if (member.subRoles.includes('ORG_ADMIN') && !uniqueSubRoles.includes('ORG_ADMIN')) {
-      const activeAdminsCount = await this.prisma.orgMember.count({
-        where: {
-          organizationId: orgId,
-          status: 'ACTIVE',
-          subRoles: { has: 'ORG_ADMIN' },
-        },
-      });
-      if (activeAdminsCount <= 1) {
-        throw new BadRequestException(
-          'Cannot remove ORG_ADMIN role from the last active organization administrator',
-        );
-      }
-    }
+        if (
+          member.status === 'ACTIVE' &&
+          member.subRoles.includes('ORG_ADMIN') &&
+          !uniqueSubRoles.includes('ORG_ADMIN')
+        ) {
+          const activeAdminsCount = await tx.orgMember.count({
+            where: {
+              organizationId: orgId,
+              status: 'ACTIVE',
+              subRoles: { has: 'ORG_ADMIN' },
+            },
+          });
+          if (activeAdminsCount <= 1) {
+            throw new BadRequestException(
+              'Cannot remove ORG_ADMIN role from the last active organization administrator',
+            );
+          }
+        }
 
-    const activeSubRole =
-      dto.activeSubRole && uniqueSubRoles.includes(dto.activeSubRole)
-        ? dto.activeSubRole
-        : (uniqueSubRoles[0] ?? null);
+        const activeSubRole =
+          dto.activeSubRole && uniqueSubRoles.includes(dto.activeSubRole)
+            ? dto.activeSubRole
+            : (uniqueSubRoles[0] ?? null);
 
-    const updated = await this.prisma.orgMember.update({
-      where: { id: member.id },
-      data: {
-        subRoles: uniqueSubRoles,
-        activeSubRole,
+        const updated = await tx.orgMember.update({
+          where: { id: member.id },
+          data: {
+            subRoles: uniqueSubRoles,
+            activeSubRole,
+          },
+          include: {
+            user: {
+              select: { id: true, email: true, fullName: true },
+            },
+          },
+        });
+        return { member, updated };
       },
-      include: {
-        user: {
-          select: { id: true, email: true, fullName: true },
-        },
-      },
-    });
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
 
     await this.auditService.log({
       actorUserId,
@@ -273,33 +285,53 @@ export class OrganizationsService {
   }
 
   async removeMember(orgId: string, memberId: string, actorUserId: string, actorRole: UserRole) {
-    const member = await this.prisma.orgMember.findFirst({
-      where: { id: memberId, organizationId: orgId },
-    });
+    const updated = await this.prisma.$transaction(
+      async (tx) => {
+        const member = await tx.orgMember.findFirst({
+          where: { id: memberId, organizationId: orgId },
+        });
 
-    if (!member) {
-      throw new NotFoundException('Organization member not found');
-    }
+        if (!member) {
+          throw new NotFoundException('Organization member not found');
+        }
 
-    if (member.status === 'ACTIVE' && member.subRoles.includes('ORG_ADMIN')) {
-      const activeAdminsCount = await this.prisma.orgMember.count({
-        where: {
-          organizationId: orgId,
-          status: 'ACTIVE',
-          subRoles: { has: 'ORG_ADMIN' },
-        },
-      });
-      if (activeAdminsCount <= 1) {
-        throw new BadRequestException(
-          'Cannot deactivate the last active organization administrator',
-        );
-      }
-    }
+        if (member.status === 'ACTIVE' && member.subRoles.includes('ORG_ADMIN')) {
+          const activeAdminsCount = await tx.orgMember.count({
+            where: {
+              organizationId: orgId,
+              status: 'ACTIVE',
+              subRoles: { has: 'ORG_ADMIN' },
+            },
+          });
+          if (activeAdminsCount <= 1) {
+            throw new BadRequestException(
+              'Cannot deactivate the last active organization administrator',
+            );
+          }
+        }
 
-    const updated = await this.prisma.orgMember.update({
-      where: { id: member.id },
-      data: { status: 'DEACTIVATED' },
-    });
+        const account = await tx.user.findUniqueOrThrow({
+          where: { id: member.userId },
+          select: { email: true },
+        });
+        await tx.orgInvite.updateMany({
+          where: {
+            organizationId: orgId,
+            recipientEmail: account.email.toLowerCase(),
+            acceptedAt: null,
+            revokedAt: null,
+          },
+          data: { revokedAt: new Date() },
+        });
+
+        const updated = await tx.orgMember.update({
+          where: { id: member.id },
+          data: { status: 'DEACTIVATED' },
+        });
+        return updated;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
 
     await this.auditService.log({
       actorUserId,
@@ -781,18 +813,19 @@ export class OrganizationsService {
     }
 
     const result = await this.prisma.$transaction(async (tx) => {
-      await tx.orgInvite.update({
-        where: { id: invite.id },
-        data: {
-          acceptedAt: now,
-          acceptedByUserId: userId,
-        },
-      });
-
       const user = await tx.user.findUniqueOrThrow({
         where: { id: userId },
-        select: { id: true, role: true },
+        select: { id: true, role: true, email: true },
       });
+      if (invite.recipientEmail && user.email.toLowerCase() !== invite.recipientEmail) {
+        throw new ForbiddenException('Invitation belongs to a different email address');
+      }
+      const accepted = await tx.orgInvite.updateMany({
+        where: { id: invite.id, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
+        data: { acceptedAt: now, acceptedByUserId: userId },
+      });
+      if (accepted.count !== 1)
+        throw new BadRequestException('Organization invite is no longer available');
 
       const existingMembership = await tx.orgMember.findUnique({
         where: {

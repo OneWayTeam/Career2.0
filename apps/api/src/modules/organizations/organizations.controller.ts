@@ -21,6 +21,9 @@ import {
   ZodValidationPipe,
 } from '../../common';
 import {
+  addressedInviteSchema,
+  acceptAddressedInviteSchema,
+  AddressedInviteDto,
   CreateCuratorNoteDto,
   createCuratorNoteSchema,
   CreateOrgInviteDto,
@@ -74,6 +77,16 @@ export class OrganizationsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('orgId', ParseUUIDPipe) orgId: string,
     @Body(new ZodValidationPipe(createOrgInviteSchema)) dto: CreateOrgInviteDto,
+  ) {
+    return this.organizationsService.createInvite(orgId, user.id, user.role, dto);
+  }
+
+  @Post('members/invitations')
+  @OrgSubRoles('ORG_ADMIN')
+  async inviteStaff(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Body(new ZodValidationPipe(addressedInviteSchema)) dto: AddressedInviteDto,
   ) {
     return this.organizationsService.createInvite(orgId, user.id, user.role, dto);
   }
@@ -214,6 +227,15 @@ export class OrganizationsController {
 @Roles('STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN')
 export class OrgInvitesController {
   constructor(private readonly organizationsService: OrganizationsService) {}
+
+  @Post('accept')
+  async acceptAddressedInvite(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(acceptAddressedInviteSchema)) dto: { token: string },
+    @Req() req: RequestWithUser,
+  ) {
+    return this.organizationsService.acceptInvite(user.id, dto.token, req.correlationId ?? null);
+  }
 
   @Post(':token/accept')
   async acceptInvite(

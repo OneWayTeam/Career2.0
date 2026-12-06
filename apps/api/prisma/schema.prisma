@@ -1466,6 +1466,8 @@ model OrgInvite {
   createdByUserId  String       @map("created_by_user_id") @db.Uuid
   tokenHash        String       @unique @map("token_hash") @db.VarChar(64)
   subRoles         OrgSubRole[] @map("sub_roles")
+  recipientEmail   String?      @map("recipient_email") @db.VarChar(255)
+  recipientName    String?      @map("recipient_name") @db.VarChar(160)
   expiresAt        DateTime     @map("expires_at") @db.Timestamptz
   acceptedAt       DateTime?    @map("accepted_at") @db.Timestamptz
   acceptedByUserId String?      @map("accepted_by_user_id") @db.Uuid

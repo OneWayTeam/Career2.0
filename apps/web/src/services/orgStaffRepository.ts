@@ -1,3 +1,5 @@
+import type { OrgSubRole } from '@career-nav/shared-types';
+import { staffInvitationSchema } from '@career-nav/shared-validation';
 import { z } from 'zod';
 import { apiClient } from './apiClient';
 import { organizationSubRole } from './authRepository';
@@ -7,7 +9,7 @@ const memberSchema = z.object({
   status: z.enum(['ACTIVE', 'INVITED', 'DEACTIVATED']),
   invitedAt: z.string().datetime({ offset: true }),
   subRoles: z.array(organizationSubRole),
-  user: z.object({ fullName: z.string(), email: z.string() }),
+  user: z.object({ id: z.string().optional(), fullName: z.string(), email: z.string() }),
 });
 
 export type OrgStaffMember = z.infer<typeof memberSchema>;
@@ -16,6 +18,39 @@ export const orgStaffRepository = {
   list(orgId: string, signal: AbortSignal) {
     return apiClient.request(`/org/${encodeURIComponent(orgId)}/members`, z.array(memberSchema), {
       signal,
+    });
+  },
+  invite(orgId: string, body: z.infer<typeof staffInvitationSchema>) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/members/invitations`,
+      z.object({ inviteToken: z.string() }),
+      {
+        method: 'POST',
+        body,
+      },
+    );
+  },
+  changeRoles(orgId: string, memberId: string, subRoles: OrgSubRole[]) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/members/${encodeURIComponent(memberId)}/roles`,
+      memberSchema,
+      {
+        method: 'PATCH',
+        body: { subRoles },
+      },
+    );
+  },
+  deactivate(orgId: string, memberId: string) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/members/${encodeURIComponent(memberId)}`,
+      z.object({ id: z.string() }),
+      { method: 'DELETE' },
+    );
+  },
+  accept(token: string) {
+    return apiClient.request('/org/invites/accept', z.unknown(), {
+      method: 'POST',
+      body: { token },
     });
   },
 };
