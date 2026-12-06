@@ -269,6 +269,15 @@ export interface DiagnosticResultRecord {
   calculatedAt: Date;
 }
 
+export interface StudentSkillProfileRecord {
+  studentId: string;
+  hardSkills: Prisma.JsonValue;
+  softSkills: Prisma.JsonValue;
+  dominantTracks: Prisma.JsonValue;
+  lastResultId: string | null;
+  updatedAt: Date;
+}
+
 export interface CareerRoadmapRecord {
   id: string;
   studentId: string;
@@ -577,6 +586,7 @@ export class InMemoryPrismaService {
   readonly diagnostics = new Map<string, DiagnosticRecord>();
   readonly diagnosticAttempts = new Map<string, DiagnosticAttemptRecord>();
   readonly diagnosticResults = new Map<string, DiagnosticResultRecord>();
+  readonly studentSkillProfiles = new Map<string, StudentSkillProfileRecord>();
   readonly careerRoadmaps = new Map<string, CareerRoadmapRecord>();
   readonly roadmapSteps = new Map<string, RoadmapStepRecord>();
   readonly xpTransactions = new Map<string, XpTransactionRecord>();
@@ -1104,6 +1114,9 @@ export class InMemoryPrismaService {
         if (args.where.id !== undefined && c.id !== args.where.id) continue;
         if (args.where.usedAt === null && c.usedAt !== null) continue;
         if (args.where.revokedAt === null && c.revokedAt !== null) continue;
+        if (isObjectRecord(args.where.expiresAt) && args.where.expiresAt.gt instanceof Date) {
+          if (!(c.expiresAt > args.where.expiresAt.gt)) continue;
+        }
         const updated: ParentAccessCodeRecord = {
           ...c,
           usedAt: (args.data.usedAt as Date | null | undefined) ?? c.usedAt,
@@ -1139,6 +1152,21 @@ export class InMemoryPrismaService {
         ...found,
         student: studentProf ? this.hydrateStudentProfile(studentProf) : null,
       };
+    },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const l of this.parentChildLinks.values()) {
+        if (where.id !== undefined && l.id !== where.id) continue;
+        if (where.parentId !== undefined && l.parentId !== where.parentId) continue;
+        if (where.studentId !== undefined && l.studentId !== where.studentId) continue;
+        if (where.status !== undefined && l.status !== where.status) continue;
+        const studentProf = this.studentProfiles.get(l.studentId);
+        return {
+          ...l,
+          student: studentProf ? this.hydrateStudentProfile(studentProf) : null,
+        };
+      }
+      return null;
     },
     findMany: async (args: { where?: Record<string, unknown> }) => {
       const where = args.where ?? {};
@@ -1541,6 +1569,7 @@ export class InMemoryPrismaService {
         if (where.deletedAt === null && s.deletedAt !== null) continue;
         if (where.isActive !== undefined && s.isActive !== where.isActive) continue;
         if (where.id !== undefined && s.id !== where.id) continue;
+        if (where.level !== undefined && s.level !== where.level) continue;
         if (where.organizationId !== undefined && s.organizationId !== where.organizationId)
           continue;
         if (typeof where.code === 'string' && s.code !== where.code) continue;
@@ -1573,6 +1602,30 @@ export class InMemoryPrismaService {
   };
 
   readonly specialtyPassingScore = {
+    findFirst: async (args?: {
+      where?: Record<string, unknown>;
+      orderBy?: { year?: 'asc' | 'desc' };
+    }) => {
+      const where = args?.where ?? {};
+      const matches = [...this.specialtyPassingScores.values()].filter((ps) => {
+        if (where.baseGrade !== undefined && ps.baseGrade !== where.baseGrade) return false;
+        if (where.specialtyId !== undefined && ps.specialtyId !== where.specialtyId) return false;
+        if (where.fundingType !== undefined && ps.fundingType !== where.fundingType) return false;
+        if (where.studyForm !== undefined && ps.studyForm !== where.studyForm) return false;
+        return true;
+      });
+      if (args?.orderBy?.year === 'desc') {
+        matches.sort((a, b) => b.year - a.year);
+      } else if (args?.orderBy?.year === 'asc') {
+        matches.sort((a, b) => a.year - b.year);
+      }
+      const chosen = matches[0];
+      if (!chosen) return null;
+      return {
+        ...chosen,
+        specialty: this.specialties.get(chosen.specialtyId) ?? null,
+      };
+    },
     findMany: async (args?: { where?: Record<string, unknown> }) => {
       const where = args?.where ?? {};
       return [...this.specialtyPassingScores.values()]
@@ -1752,7 +1805,11 @@ export class InMemoryPrismaService {
   };
 
   readonly studentSkillProfile = {
-    findUnique: async () => null,
+    findUnique: async (args?: { where?: { studentId?: string } }) => {
+      const studentId = args?.where?.studentId;
+      if (!studentId) return null;
+      return this.studentSkillProfiles.get(studentId) ?? null;
+    },
   };
 
   readonly careerRoadmap = {
@@ -1820,9 +1877,12 @@ export class InMemoryPrismaService {
         }
       }
       createdSteps.sort((a, b) => a.orderIndex - b.orderIndex);
+      const currentGoalSpecialty = record.currentGoalSpecialtyId
+        ? (this.specialties.get(record.currentGoalSpecialtyId) ?? null)
+        : null;
       return {
         ...record,
-        currentGoalSpecialty: null,
+        currentGoalSpecialty,
         steps: createdSteps,
       };
     },
@@ -1998,6 +2058,7 @@ export class InMemoryPrismaService {
         .filter((c) => {
           if (where.organizationId !== undefined && c.organizationId !== where.organizationId)
             return false;
+          if (where.isProTrial !== undefined && c.isProTrial !== where.isProTrial) return false;
           if (where.status !== undefined && c.status !== where.status) return false;
           if (where.deletedAt === null && c.deletedAt !== null) return false;
           return true;
@@ -2143,16 +2204,33 @@ export class InMemoryPrismaService {
           if (where.status !== undefined && ce.status !== where.status) return false;
           return true;
         })
-        .map((ce) => ({
-          ...ce,
-          course: this.courses.get(ce.courseId) ?? {
-            id: ce.courseId,
-            title: 'Профпроба ГУАП',
-            isProTrial: true,
-            durationHours: new Prisma.Decimal('4.0'),
-            hasCertificate: true,
-          },
-        }));
+        .map((ce) => {
+          const existingCourse = this.courses.get(ce.courseId);
+          return {
+            ...ce,
+            course: existingCourse
+              ? {
+                  ...existingCourse,
+                  organization: this.organizations.get(existingCourse.organizationId) ?? null,
+                  _count: {
+                    lessons: [...this.lessons.values()].filter(
+                      (l) => l.courseId === existingCourse.id && l.deletedAt === null,
+                    ).length,
+                  },
+                }
+              : {
+                  id: ce.courseId,
+                  title: 'Профпроба ГУАП',
+                  shortDescription: '',
+                  isProTrial: true,
+                  durationHours: new Prisma.Decimal('4.0'),
+                  hasCertificate: true,
+                  skillTags: [],
+                  organization: null,
+                  _count: { lessons: 0 },
+                },
+          };
+        });
     },
     create: async (args: { data: Record<string, unknown> }) => {
       const now = new Date();
