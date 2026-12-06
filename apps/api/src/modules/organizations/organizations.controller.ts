@@ -109,6 +109,12 @@ export class OrganizationsController {
     return this.organizationsService.removeMember(orgId, memberId, user.id, user.role);
   }
 
+  @Get('dashboard')
+  @OrgSubRoles('ORG_ADMIN', 'METHODIST', 'CURATOR', 'ADMISSIONS_CAREER', 'TEACHER_REVIEWER')
+  async getDashboard(@Param('orgId', ParseUUIDPipe) orgId: string) {
+    return this.organizationsService.getDashboard(orgId);
+  }
+
   @Get('analytics/overview')
   @OrgSubRoles('ORG_ADMIN', 'METHODIST', 'CURATOR', 'ADMISSIONS_CAREER', 'TEACHER_REVIEWER')
   async getAnalyticsOverview(@Param('orgId', ParseUUIDPipe) orgId: string) {

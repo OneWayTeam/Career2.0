@@ -99,3 +99,42 @@
   justify-content: center;
   min-inline-size: var(--cn-control-min-size);
 }
+
+.org-dashboard {
+  display: grid;
+  gap: var(--cn-space-16);
+  max-inline-size: 76rem;
+  margin-inline: auto;
+}
+
+.org-dashboard-kpi,
+.org-dashboard-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--cn-space-12);
+}
+
+.org-dashboard-links {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.org-dashboard-links a,
+.org-dashboard-hero-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--cn-control-min-size);
+}
+
+.org-dashboard-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cn-space-12);
+}
+
+.org-dashboard-hero-actions a,
+.org-dashboard-hero-actions .ui-badge {
+  color: var(--cn-text-inverse);
+}

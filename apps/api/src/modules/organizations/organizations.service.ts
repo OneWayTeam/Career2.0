@@ -320,6 +320,41 @@ export class OrganizationsService {
     };
   }
 
+  async getDashboard(orgId: string) {
+    const organization = await this.prisma.organization.findFirst({
+      where: { id: orgId, deletedAt: null },
+      select: { fullName: true, verificationStatus: true },
+    });
+    if (!organization) throw new NotFoundException('Organization not found');
+
+    const trial = { organizationId: orgId, isProTrial: true, deletedAt: null };
+    const [activeStudents, pendingReviews, publishedTrials, admissionApplications] =
+      await Promise.all([
+        this.prisma.studentProfile.count({
+          where: {
+            educationStage: { in: ['SCHOOL_9', 'SCHOOL_10_11'] },
+            user: { status: 'ACTIVE', deletedAt: null },
+            courseEnrollments: {
+              some: { status: 'IN_PROGRESS', course: { ...trial, status: 'PUBLISHED' } },
+            },
+          },
+        }),
+        this.prisma.assignmentSubmission.count({
+          where: {
+            organizationId: orgId,
+            assignment: { course: { organizationId: orgId, deletedAt: null } },
+            status: { in: ['MANUAL_PENDING', 'APPEALED', 'SUBMITTED'] },
+          },
+        }),
+        this.prisma.course.count({ where: { ...trial, status: 'PUBLISHED' } }),
+        this.prisma.enrollmentRequest.count({
+          where: { organizationId: orgId, status: 'PENDING' },
+        }),
+      ]);
+
+    return { organization, activeStudents, pendingReviews, publishedTrials, admissionApplications };
+  }
+
   async getAnalyticsOverview(orgId: string) {
     const [
       activeMembers,

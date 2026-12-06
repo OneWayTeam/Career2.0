@@ -9,6 +9,7 @@ import { SessionEffects } from '@/store/SessionEffects';
 import { AppLayout, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
 import { DemoRolePicker, LoginForm, RegistrationForm } from './AuthPages';
 import { homeFor, roleHomes, subRoleNames } from './roles';
+import { OrgDashboardPage, PendingVerification } from './OrgDashboardPage';
 import { OrgLayout } from './OrgLayout';
 import { ThemeSelect } from './ThemeSelect';
 import './session.css';
@@ -140,16 +141,16 @@ function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNod
   if (role === 'ORGANIZATION' && activeOrgSubRole && verification !== 'APPROVED') {
     return (
       <WorkspaceLayout role={role}>
-        <Card>
-          <EmptyState
-            title={verification === 'PENDING' ? 'Организация на проверке' : 'Доступ ограничен'}
-            description={
-              verification === 'PENDING'
-                ? 'Кабинет откроется после одобрения заявки оператором'
-                : 'Кабинет доступен сотрудникам одобренных организаций'
-            }
-          />
-        </Card>
+        {verification === 'PENDING' ? (
+          <PendingVerification />
+        ) : (
+          <Card>
+            <EmptyState
+              title="Доступ ограничен"
+              description="Кабинет доступен сотрудникам одобренных организаций"
+            />
+          </Card>
+        )}
       </WorkspaceLayout>
     );
   }
@@ -214,6 +215,8 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     );
   }
   const isHome = normalizedPath === roleHomes[role] || section?.id === 'dashboard';
+
+  if (role === 'ORGANIZATION' && isHome) return <OrgDashboardPage />;
 
   if (!isHome) {
     return (

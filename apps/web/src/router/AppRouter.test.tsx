@@ -103,8 +103,9 @@ test.each(roleMatrix)(
     open(path);
 
     expect(screen.getByLabelText('Текущий URL').textContent).toBe(home);
-    expect(screen.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
-    expect(screen.getByText('Тестовый пользователь')).toBeVisible();
+    const heading = role === 'ORGANIZATION' ? 'Колледж (ФПТИ) СПО ГУАП' : 'Личный кабинет';
+    expect(screen.getByRole('heading', { name: heading })).toBeVisible();
+    if (role !== 'ORGANIZATION') expect(screen.getByText('Тестовый пользователь')).toBeVisible();
   },
 );
 
@@ -188,10 +189,12 @@ test.each([
 ] as const)('аналитика в боковом меню для %s: %s', (role, allowed) => {
   authenticate('ORGANIZATION', role);
   open('/org');
-  const reports = screen.queryByRole('link', { name: 'Аналитика' });
+  const reports = screen
+    .getByRole('navigation', { name: 'Основная навигация' })
+    .querySelector('a[href="/org/reports"]');
   if (allowed) expect(reports).toHaveAttribute('href', '/org/reports');
   else expect(reports).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Настройки аккаунта' })).toHaveAttribute(
+  expect(screen.getAllByRole('link', { name: 'Настройки аккаунта' })[0]).toHaveAttribute(
     'href',
     '/org/profile',
   );
@@ -207,4 +210,18 @@ test('выбор подроли действует только внутри н�
   expect(useAuthStore.getState().activeOrgSubRole).toBe('METHODIST');
   useAuthStore.getState().selectOrgSubRole('CURATOR');
   expect(useAuthStore.getState().session?.user.activeOrgSubRole).toBe('CURATOR');
+});
+
+test('дашборд показывает четыре показателя, а задачи на проверку видны рецензенту', () => {
+  authenticate('ORGANIZATION', 'TEACHER_REVIEWER');
+  open('/org/dashboard');
+
+  expect(
+    screen.getByRole('region', { name: 'Показатели организации' }).querySelectorAll('dt'),
+  ).toHaveLength(4);
+  expect(screen.getByRole('link', { name: /Проверить работы/ })).toHaveAttribute(
+    'href',
+    '/org/reviews',
+  );
+  expect(screen.queryByRole('link', { name: /Рассмотреть заявки/ })).not.toBeInTheDocument();
 });

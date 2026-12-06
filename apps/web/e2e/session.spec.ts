@@ -57,6 +57,14 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
             ]
           : [],
       };
+    } else if (path === '/org/guap/dashboard' && role === 'ORG_MEMBER') {
+      data = {
+        organization: { fullName: 'Колледж (ФПТИ) СПО ГУАП', verificationStatus: 'APPROVED' },
+        activeStudents: 31,
+        pendingReviews: 6,
+        publishedTrials: 4,
+        admissionApplications: 10,
+      };
     } else if (path === '/notifications' && role) {
       data = { unreadCount: 2 };
     } else {
@@ -99,7 +107,13 @@ for (const [role, foreignPath, home] of [
     await mockApi(page, role, role === 'ORG_MEMBER' ? 'METHODIST' : undefined);
     await page.goto(foreignPath);
     await expect(page).toHaveURL(new RegExp(`${home}$`));
-    await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+    const heading = role === 'ORG_MEMBER' ? 'Колледж (ФПТИ) СПО ГУАП' : 'Личный кабинет';
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    if (role === 'ORG_MEMBER') {
+      await expect(page.getByRole('region', { name: 'Показатели организации' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Приоритетные действия' })).toBeVisible();
+      await expect(page.getByRole('link', { name: /Проверить работы/ })).toHaveCount(0);
+    }
   });
 }
 
