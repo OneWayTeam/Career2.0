@@ -15,18 +15,24 @@ import {
   CurrentUser,
   OrgMembershipGuard,
   OrgSubRoles,
+  Public,
   RequestWithUser,
   Roles,
   RolesGuard,
   ZodValidationPipe,
 } from '../../common';
 import {
+  addressedInviteSchema,
+  acceptAddressedInviteSchema,
+  AddressedInviteDto,
   CreateCuratorNoteDto,
   createCuratorNoteSchema,
   CreateOrgInviteDto,
   createOrgInviteSchema,
   CreateStudentGroupDto,
   createStudentGroupSchema,
+  SetActiveSubRoleDto,
+  setActiveSubRoleSchema,
   UpdateMemberRolesDto,
   updateMemberRolesSchema,
   UpdateOrganizationDto,
@@ -78,6 +84,16 @@ export class OrganizationsController {
     return this.organizationsService.createInvite(orgId, user.id, user.role, dto);
   }
 
+  @Post('members/invitations')
+  @OrgSubRoles('ORG_ADMIN')
+  async inviteStaff(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Body(new ZodValidationPipe(addressedInviteSchema)) dto: AddressedInviteDto,
+  ) {
+    return this.organizationsService.createInvite(orgId, user.id, user.role, dto);
+  }
+
   @Patch('members/:memberId/approve')
   @OrgSubRoles('ORG_ADMIN')
   async approveMember(
@@ -107,6 +123,22 @@ export class OrganizationsController {
     @Param('memberId', ParseUUIDPipe) memberId: string,
   ) {
     return this.organizationsService.removeMember(orgId, memberId, user.id, user.role);
+  }
+
+  @Get('dashboard')
+  @OrgSubRoles('ORG_ADMIN', 'METHODIST', 'CURATOR', 'ADMISSIONS_CAREER', 'TEACHER_REVIEWER')
+  async getDashboard(@Param('orgId', ParseUUIDPipe) orgId: string) {
+    return this.organizationsService.getDashboard(orgId);
+  }
+
+  @Patch('me/active-role')
+  @OrgSubRoles('ORG_ADMIN', 'METHODIST', 'CURATOR', 'ADMISSIONS_CAREER', 'TEACHER_REVIEWER')
+  async setActiveSubRole(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Body(new ZodValidationPipe(setActiveSubRoleSchema)) dto: SetActiveSubRoleDto,
+  ) {
+    return this.organizationsService.setActiveSubRole(orgId, user.id, dto.activeSubRole);
   }
 
   @Get('analytics/overview')
@@ -205,11 +237,29 @@ export class OrganizationsController {
 
 @Controller('org/invites')
 @UseGuards(RolesGuard)
-@Roles('STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN')
 export class OrgInvitesController {
   constructor(private readonly organizationsService: OrganizationsService) {}
 
+  @Public()
+  @Post('preview')
+  async previewInvite(
+    @Body(new ZodValidationPipe(acceptAddressedInviteSchema)) dto: { token: string },
+  ) {
+    return this.organizationsService.previewInvite(dto.token);
+  }
+
+  @Post('accept')
+  @Roles('STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN')
+  async acceptAddressedInvite(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(acceptAddressedInviteSchema)) dto: { token: string },
+    @Req() req: RequestWithUser,
+  ) {
+    return this.organizationsService.acceptInvite(user.id, dto.token, req.correlationId ?? null);
+  }
+
   @Post(':token/accept')
+  @Roles('STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN')
   async acceptInvite(
     @CurrentUser() user: AuthenticatedUser,
     @Param('token') token: string,

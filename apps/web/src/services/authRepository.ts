@@ -161,6 +161,29 @@ export const authRepository = {
       ...(payload.role === 'PARENT' && { childLinkCode: payload.childAccessCode }),
     });
   },
+  registerInvitedStaff(input: {
+    fullName: string;
+    email: string;
+    password: string;
+    inviteToken: string;
+  }) {
+    return authenticate('/auth/register', {
+      email: input.email,
+      password: input.password,
+      fullName: input.fullName,
+      role: 'ORG_MEMBER',
+      inviteToken: input.inviteToken,
+    });
+  },
+  async refreshSession() {
+    const tokens = await apiClient.request('/auth/refresh', tokensSchema, {
+      method: 'POST',
+      body: {},
+      cookieOnly: true,
+    });
+    apiClient.acceptToken(tokens);
+    return getProfile(tokens.user.id);
+  },
   async requestPasswordReset(email: string) {
     await apiClient.request('/auth/forgot-password', z.unknown(), {
       method: 'POST',

@@ -574,4 +574,144 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     expect(newLoginRes.status).toBe(200);
     expect(newLoginRes.body.data.accessToken).toBeTruthy();
   });
+
+  it('org staff invite lifecycle: appears as INVITED, atomic inviteToken register, no zombie ORG_ADMIN on re-invite, activeSubRole persists', async () => {
+    const server = ctx.app.getHttpServer();
+    const org = await ctx.prisma.organization.create({
+      data: {
+        shortName: 'ГУАП Тест',
+        fullName: 'Колледж ГУАП Инвайт Тест',
+        inn: '7810009988',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'APPROVED',
+      },
+    });
+    const adminPass = await hashPassword('OrgAdminPass123!');
+    const adminUser = await ctx.prisma.user.create({
+      data: {
+        email: 'primary.admin@guap-invite.test',
+        passwordHash: adminPass,
+        fullName: 'Главный Админ',
+        role: 'ORG_MEMBER',
+      },
+    });
+    await ctx.prisma.orgMember.create({
+      data: {
+        userId: adminUser.id,
+        organizationId: org.id,
+        subRoles: ['ORG_ADMIN', 'METHODIST'],
+        activeSubRole: 'ORG_ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+    const adminToken = await ctx.signAccessToken({
+      id: adminUser.id,
+      email: adminUser.email,
+      role: 'ORG_MEMBER',
+    });
+
+    // 1. Persist activeSubRole via PATCH /me/active-role and block unassigned subrole
+    const forbiddenRoleRes = await request(server)
+      .patch(`/api/v1/org/${org.id}/me/active-role`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ activeSubRole: 'CURATOR' });
+    expect(forbiddenRoleRes.status).toBe(403);
+
+    const switchRoleRes = await request(server)
+      .patch(`/api/v1/org/${org.id}/me/active-role`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ activeSubRole: 'METHODIST' });
+    expect(switchRoleRes.status).toBe(200);
+    expect(switchRoleRes.body.data.activeSubRole).toBe('METHODIST');
+
+    const meAfterSwitch = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(meAfterSwitch.status).toBe(200);
+    expect(meAfterSwitch.body.data.orgMemberships[0].activeSubRole).toBe('METHODIST');
+
+    // Switch back to ORG_ADMIN
+    const switchBackRes = await request(server)
+      .patch(`/api/v1/org/${org.id}/me/active-role`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ activeSubRole: 'ORG_ADMIN' });
+    expect(switchBackRes.status).toBe(200);
+
+    // 2. Invite new colleague as ORG_ADMIN -> immediately visible as INVITED in GET /members
+    const inviteRes = await request(server)
+      .post(`/api/v1/org/${org.id}/members/invitations`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        fullName: 'Второй Админ',
+        email: 'second.admin@guap-invite.test',
+        subRoles: ['ORG_ADMIN'],
+      });
+    expect(inviteRes.status).toBe(201);
+    const firstInviteToken = inviteRes.body.data.inviteToken as string;
+
+    const listWithPending = await request(server)
+      .get(`/api/v1/org/${org.id}/members`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(listWithPending.status).toBe(200);
+    expect(
+      listWithPending.body.data.some(
+        (m: { status: string; user: { email: string } }) =>
+          m.status === 'INVITED' && m.user.email === 'second.admin@guap-invite.test',
+      ),
+    ).toBe(true);
+
+    // 3. Public preview works
+    const previewRes = await request(server)
+      .post('/api/v1/org/invites/preview')
+      .send({ token: firstInviteToken });
+    expect(previewRes.status).toBe(201);
+    expect(previewRes.body.data.recipientEmail).toBe('second.admin@guap-invite.test');
+    expect(previewRes.body.data.subRoles).toEqual(['ORG_ADMIN']);
+
+    // 4. Atomic register via inviteToken creates ORG_MEMBER without extra org
+    const orgCountBefore = ctx.prisma.organizations.size;
+    const invitedRegRes = await request(server).post('/api/v1/auth/register').send({
+      email: 'second.admin@guap-invite.test',
+      password: 'SecondAdminPass123!',
+      fullName: 'Второй Админ',
+      role: 'ORG_MEMBER',
+      inviteToken: firstInviteToken,
+    });
+    expect([200, 201]).toContain(invitedRegRes.status);
+    expect(invitedRegRes.body.data.user.role).toBe('ORG_MEMBER');
+    expect(ctx.prisma.organizations.size).toBe(orgCountBefore);
+
+    // 5. Deactivate second admin, then re-invite ONLY as CURATOR -> must NOT restore ORG_ADMIN
+    const listActive = await request(server)
+      .get(`/api/v1/org/${org.id}/members`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    const secondMember = listActive.body.data.find(
+      (m: { user: { email: string } }) => m.user.email === 'second.admin@guap-invite.test',
+    );
+    expect(secondMember).toBeDefined();
+
+    const deactivateRes = await request(server)
+      .delete(`/api/v1/org/${org.id}/members/${secondMember.id as string}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(deactivateRes.status).toBe(200);
+    expect(deactivateRes.body.data.status).toBe('DEACTIVATED');
+
+    const reInviteRes = await request(server)
+      .post(`/api/v1/org/${org.id}/members/invitations`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        fullName: 'Второй Админ',
+        email: 'second.admin@guap-invite.test',
+        subRoles: ['CURATOR'],
+      });
+    expect(reInviteRes.status).toBe(201);
+
+    const acceptReInvite = await request(server)
+      .post('/api/v1/org/invites/accept')
+      .set('Authorization', `Bearer ${invitedRegRes.body.data.accessToken as string}`)
+      .send({ token: reInviteRes.body.data.inviteToken as string });
+    expect(acceptReInvite.status).toBe(201);
+    expect(acceptReInvite.body.data.subRoles).toEqual(['CURATOR']);
+    expect(acceptReInvite.body.data.activeSubRole).toBe('CURATOR');
+  });
 });

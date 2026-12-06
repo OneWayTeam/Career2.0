@@ -26,7 +26,8 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { invitationPath } from '@/router/OrgInvitationPage';
 import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
 import { Button, Input, PasswordInput, useToast } from '@/ui';
 import { formatAuthError } from './demoAccounts';
@@ -112,6 +113,9 @@ function parseInitialRole(raw: string | null): PublicRole | null {
 }
 
 export function RegisterPage() {
+  const location = useLocation();
+  const requestedReturn =
+    typeof location.state?.returnTo === 'string' ? location.state.returnTo : '';
   const [searchParams] = useSearchParams();
   const initialRole = parseInitialRole(searchParams.get('role'));
   const [selectedRole, setSelectedRole] = useState<PublicRole>(initialRole ?? 'STUDENT');
@@ -287,6 +291,10 @@ export function RegisterPage() {
       showToast({ tone: 'error', message });
     }
   });
+
+  if (invitationPath.test(requestedReturn)) {
+    return <Navigate to={requestedReturn} replace />;
+  }
 
   return (
     <div className="reg-studio">

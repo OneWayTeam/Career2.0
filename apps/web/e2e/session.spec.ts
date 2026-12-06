@@ -13,7 +13,7 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers':
         'authorization,content-type,x-correlation-id,idempotency-key,x-expected-user-id',
-      'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+      'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
     };
     if (request.method() === 'OPTIONS') {
       await route.fulfill({ status: 204, headers });
@@ -64,6 +64,33 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
             ]
           : [],
       };
+    } else if (path === '/org/guap/members/invitations' && role === 'ORG_MEMBER') {
+      data = { inviteToken: 'test-addressed-invite' };
+    } else if (path === '/org/guap/members' && role === 'ORG_MEMBER') {
+      data = [
+        {
+          id: 'one',
+          user: { fullName: 'Марина Волкова', email: 'marina@example.test' },
+          subRoles: ['ORG_ADMIN', 'METHODIST', 'TEACHER_REVIEWER'],
+          status: 'ACTIVE',
+          invitedAt: '2026-09-01T10:00:00Z',
+        },
+        {
+          id: 'two',
+          user: { fullName: 'Дмитрий Орлов', email: 'dmitry@example.test' },
+          subRoles: ['CURATOR'],
+          status: 'INVITED',
+          invitedAt: '2026-09-02T10:00:00Z',
+        },
+      ];
+    } else if (path === '/org/guap/dashboard' && role === 'ORG_MEMBER') {
+      data = {
+        organization: { fullName: 'Колледж (ФПТИ) СПО ГУАП', verificationStatus: 'APPROVED' },
+        activeStudents: 31,
+        pendingReviews: 6,
+        publishedTrials: 4,
+        admissionApplications: 10,
+      };
     } else if (path === '/notifications' && role) {
       data = { unreadCount: 2 };
     } else {
@@ -106,14 +133,20 @@ for (const [role, foreignPath, home] of [
     await mockApi(page, role, role === 'ORG_MEMBER' ? 'METHODIST' : undefined);
     await page.goto(foreignPath);
     await expect(page).toHaveURL(new RegExp(`${home}$`));
-    await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+    const heading = role === 'ORG_MEMBER' ? 'Колледж (ФПТИ) СПО ГУАП' : 'Личный кабинет';
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    if (role === 'ORG_MEMBER') {
+      await expect(page.getByRole('region', { name: 'Показатели организации' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Приоритетные действия' })).toBeVisible();
+      await expect(page.getByRole('link', { name: /Проверить работы/ })).toHaveCount(0);
+    }
   });
 }
 
 test('активная подроль методиста блокирует команду и допускает раздел курсов', async ({ page }) => {
   await mockApi(page, 'ORG_MEMBER', 'METHODIST');
   await page.goto('/org/team');
-  await expect(page.getByRole('heading', { name: 'Доступ ограничен' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Недостаточно прав' })).toBeVisible();
   await page.goto('/org/courses');
   await expect(page.getByRole('heading', { name: 'Профпробы и курсы' })).toBeVisible();
 });
@@ -151,6 +184,56 @@ test('переходы по ссылке кабинета и логотипу с
 
   expect(documents).toEqual(['/student']);
   expect(endpoints.filter((path) => path === '/me')).toHaveLength(1);
+});
+
+test('реестр на узком экране ищет по имени и email, фильтрует и сбрасывает поиск', async ({
+  page,
+}) => {
+  await mockApi(page, 'ORG_MEMBER', 'ORG_ADMIN');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/org/team');
+
+  const list = page.getByRole('list', { name: 'Реестр сотрудников' });
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(list.getByText('Ожидает')).toBeVisible();
+  await expect(list.getByText('Преподаватель-рецензент')).toBeVisible();
+  const search = page.getByRole('searchbox');
+  await search.fill('ВОЛКОВА');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await search.fill('DMITRY@');
+  await expect(list.getByText('Дмитрий Орлов')).toBeVisible();
+  await page.getByRole('button', { name: 'Методист', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Сотрудники не найдены' })).toBeVisible();
+  await page.getByRole('button', { name: 'Сбросить поиск и фильтры' }).click();
+  await expect(search).toHaveValue('');
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('приглашение требует подроль, а последнего администратора нельзя отключить', async ({
+  page,
+}) => {
+  const endpoints = await mockApi(page, 'ORG_MEMBER', 'ORG_ADMIN');
+  await page.goto('/org/team');
+
+  const admin = page.getByRole('listitem').filter({ hasText: 'Марина Волкова' });
+  await admin.getByRole('button', { name: 'Отключить доступ' }).click();
+  await expect(page.getByRole('button', { name: 'Подтвердить отключение' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Закрыть', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Пригласить сотрудника' }).click();
+  await page.getByLabel('Имя и фамилия').fill('Новый сотрудник');
+  await page.getByLabel('Электронная почта').fill('staff@example.test');
+  await page.getByRole('button', { name: 'Создать приглашение' }).click();
+  await expect(page.getByText('Выберите хотя бы одну подроль', { exact: true })).toBeVisible();
+  expect(endpoints).not.toContain('/org/guap/members/invitations');
+  await page.getByRole('checkbox', { name: 'Методист' }).check();
+  await page.getByRole('button', { name: 'Создать приглашение' }).click();
+  await expect(page.getByLabel('Ссылка на приглашение')).toHaveValue(/#test-addressed-invite$/);
+  await expect(page.getByRole('link', { name: 'Открыть готовое письмо' })).toHaveAttribute(
+    'href',
+    /^mailto:/,
+  );
 });
 
 test('сквозное восстановление пароля проходит от запроса ссылки до входа с новым паролем', async ({

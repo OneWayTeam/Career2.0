@@ -60,6 +60,14 @@ export interface OrgWorkspaceTabConfig {
 export function resolveOrgWorkspaceConfig(subRole: OrgSubRole): OrgWorkspaceTabConfig {
   const showAnalyticsTab = hasPermission('ORGANIZATION', subRole, 'org:read_admissions');
 
+  const staffWorkspace: OrgWorkspaceTabConfig = {
+    initialRouteName: 'Staff',
+    label: ru.tabs.organization.staff,
+    Icon: UserCog,
+    showAnalyticsTab,
+  };
+  if (hasPermission('ORGANIZATION', subRole, 'org:manage_staff')) return staffWorkspace;
+
   if (hasPermission('ORGANIZATION', subRole, 'org:review_submissions')) {
     return {
       initialRouteName: 'Reviews',
@@ -96,12 +104,7 @@ export function resolveOrgWorkspaceConfig(subRole: OrgSubRole): OrgWorkspaceTabC
     };
   }
 
-  return {
-    initialRouteName: 'Staff',
-    label: ru.tabs.organization.staff,
-    Icon: UserCog,
-    showAnalyticsTab,
-  };
+  return staffWorkspace;
 }
 
 function OrgReviewDetailRoute(): React.ReactElement {

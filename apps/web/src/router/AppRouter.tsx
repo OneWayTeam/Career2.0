@@ -19,6 +19,10 @@ import { SessionEffects } from '@/store/SessionEffects';
 import { AppLayout, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
 import { DemoRolePicker } from './AuthPages';
 import { homeFor, roleHomes, subRoleNames } from './roles';
+import { OrgDashboardPage, PendingVerification } from './OrgDashboardPage';
+import { OrgStaffPage } from './OrgStaffPage';
+import { invitationPath, OrgInvitationPage } from './OrgInvitationPage';
+import { OrgLayout } from './OrgLayout';
 import { ThemeSelect } from './ThemeSelect';
 import './session.css';
 
@@ -41,11 +45,14 @@ function AuthPage({ page }: { page: 'login' | 'register' | 'operator' | 'forgot'
 
   if (page !== 'reset' && (status === 'idle' || status === 'loading')) return <SessionLoading />;
   if (user && page !== 'reset') {
+    const requested: unknown = location.state?.returnTo;
+    if (typeof requested === 'string' && invitationPath.test(requested)) {
+      return <Navigate to={requested} replace />;
+    }
     if (user.role === 'STUDENT' && session?.onboardingCompleted === false) {
       return <Navigate to="/student/onboarding" replace />;
     }
     const home = homeFor(user.role);
-    const requested: unknown = location.state?.returnTo;
     if (typeof requested === 'string') {
       const path = requested.split(/[?#]/, 1)[0] ?? '';
       if (
@@ -73,11 +80,17 @@ function AuthPage({ page }: { page: 'login' | 'register' | 'operator' | 'forgot'
   );
 }
 
-function AccessRestricted({ home }: { home: string }) {
+function AccessRestricted({
+  home,
+  organization = false,
+}: {
+  home: string;
+  organization?: boolean;
+}) {
   return (
     <Card>
       <EmptyState
-        title="Доступ ограничен"
+        title={organization ? 'Недостаточно прав' : 'Доступ ограничен'}
         description="У вашей роли нет доступа к этому разделу"
         action={<Link to={home}>Вернуться в кабинет</Link>}
       />
@@ -91,10 +104,12 @@ function WorkspaceLayout({ children, role }: { children: ReactNode; role: Worksp
   const unread = useAppStore((state) => state.unreadNotificationsCount);
   const { pathname } = useLocation();
 
+  if (role === 'ORGANIZATION') return <OrgLayout>{children}</OrgLayout>;
+
   const normalizedPath = pathname.replace(/\/$/, '') || '/';
   const home = homeFor(role);
   const notificationsPath = `${home}/notifications`;
-  const settingsPath = role === 'ORGANIZATION' ? '/org/profile' : `${home}/settings`;
+  const settingsPath = `${home}/settings`;
 
   return (
     <AppLayout
@@ -179,16 +194,16 @@ function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNod
   if (role === 'ORGANIZATION' && activeOrgSubRole && verification !== 'APPROVED') {
     return (
       <WorkspaceLayout role={role}>
-        <Card>
-          <EmptyState
-            title={verification === 'PENDING' ? 'Организация на проверке' : 'Доступ ограничен'}
-            description={
-              verification === 'PENDING'
-                ? 'Кабинет откроется после одобрения заявки оператором'
-                : 'Кабинет доступен сотрудникам одобренных организаций'
-            }
-          />
-        </Card>
+        {verification === 'PENDING' ? (
+          <PendingVerification />
+        ) : (
+          <Card>
+            <EmptyState
+              title="Доступ ограничен"
+              description="Кабинет доступен сотрудникам одобренных организаций"
+            />
+          </Card>
+        )}
       </WorkspaceLayout>
     );
   }
@@ -208,7 +223,7 @@ function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNod
     }
     return (
       <WorkspaceLayout role={role}>
-        <AccessRestricted home={home} />
+        <AccessRestricted home={home} organization={role === 'ORGANIZATION'} />
       </WorkspaceLayout>
     );
   }
@@ -229,7 +244,10 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     return <NotificationsPage />;
   }
   const settingsPath = role === 'ORGANIZATION' ? '/org/profile' : `${home}/settings`;
-  if (normalizedPath === settingsPath) {
+  if (
+    normalizedPath === settingsPath ||
+    (role === 'ORGANIZATION' && normalizedPath === '/org/settings')
+  ) {
     return <SettingsPage />;
   }
   if (role === 'STUDENT' && normalizedPath === '/student/onboarding') {
@@ -246,7 +264,10 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     role === 'ORGANIZATION'
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
       : undefined;
+  if (role === 'ORGANIZATION' && normalizedPath === '/org/team') return <OrgStaffPage />;
   const isHome = normalizedPath === roleHomes[role] || section?.id === 'dashboard';
+
+  if (role === 'ORGANIZATION' && isHome) return <OrgDashboardPage />;
 
   if (!isHome) {
     return (
@@ -321,6 +342,7 @@ export function AppRouter() {
         <Route path="/forgot-password" element={<AuthPage page="forgot" />} />
         <Route path="/reset-password" element={<AuthPage page="reset" />} />
         <Route path="/operator/login" element={<AuthPage page="operator" />} />
+        <Route path="/org-invitation" element={<OrgInvitationPage />} />
         {workspaces.map((role) => (
           <Route
             key={role}
