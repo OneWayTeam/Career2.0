@@ -30,6 +30,13 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
         user: { id: 'test-user', role },
         mfaVerified: true,
       };
+    } else if (path === '/auth/forgot-password') {
+      data = {
+        message:
+          'If an account with that email exists, password reset instructions have been sent.',
+      };
+    } else if (path === '/auth/reset-password') {
+      data = { passwordReset: true };
     } else if (path === '/auth/login') {
       role = 'STUDENT';
       data = { accessToken: 'student-test', expiresIn: 900, user: { id: 'test-user', role } };
@@ -79,7 +86,7 @@ test('гость входит с защищённого URL и после вых
   await page.goto('/student');
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('Электронная почта').fill('student@guap.example');
-  await page.getByLabel('Пароль').fill('local-test');
+  await page.getByLabel('Пароль', { exact: true }).fill('local-test');
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
   await expect(page).toHaveURL(/\/student$/);
   await expect(page.getByText('Непрочитанные уведомления')).toBeVisible();
@@ -115,7 +122,7 @@ test('оператор использует отдельный маршрут в
   const endpoints = await mockApi(page);
   await page.goto('/operator/login');
   await page.getByLabel('Электронная почта').fill('operator@guap.example');
-  await page.getByLabel('Пароль').fill('local-test');
+  await page.getByLabel('Пароль', { exact: true }).fill('local-test');
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
   await expect(page.getByText('Введите 6-значный код 2FA')).toBeVisible();
   expect(endpoints).not.toContain('/auth/operator/login');
@@ -144,4 +151,29 @@ test('переходы по ссылке кабинета и логотипу с
 
   expect(documents).toEqual(['/student']);
   expect(endpoints.filter((path) => path === '/me')).toHaveLength(1);
+});
+
+test('сквозное восстановление пароля проходит от запроса ссылки до входа с новым паролем', async ({
+  page,
+}) => {
+  const endpoints = await mockApi(page);
+  await page.goto('/forgot-password');
+  await page.getByLabel('Электронная почта').fill('student@guap.example');
+  await page.getByRole('button', { name: 'Отправить ссылку' }).click();
+  await expect(page.getByRole('heading', { name: 'Проверьте почту' })).toBeVisible();
+  expect(endpoints).toContain('/auth/forgot-password');
+
+  await page.goto('/reset-password?token=valid-reset-token-1234567890');
+  await page.getByLabel('Новый пароль', { exact: true }).fill('NewGuapPass2026');
+  await page.getByLabel('Подтверждение пароля', { exact: true }).fill('NewGuapPass2026');
+  await page.getByRole('button', { name: 'Сохранить новый пароль' }).click();
+
+  await expect(page).toHaveURL(/\/login$/);
+  expect(endpoints).toContain('/auth/reset-password');
+
+  await page.getByLabel('Электронная почта').fill('student@guap.example');
+  await page.getByLabel('Пароль', { exact: true }).fill('NewGuapPass2026');
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await expect(page).toHaveURL(/\/student$/);
+  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
 });

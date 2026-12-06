@@ -23,8 +23,13 @@ export class EmailAdapter {
   private readonly smtpPort: number;
   private readonly smtpUser: string;
   private readonly smtpFrom: string;
-  private readonly sentFallbackLog: Array<{ messageId: string; subject: string; sentAt: string }> =
-    [];
+  private readonly sentFallbackLog: Array<{
+    messageId: string;
+    to: string;
+    subject: string;
+    textBody: string;
+    sentAt: string;
+  }> = [];
 
   constructor() {
     this.smtpHost = (process.env.SMTP_HOST ?? '').trim();
@@ -50,6 +55,26 @@ export class EmailAdapter {
     return this.sentFallbackLog.length;
   }
 
+  getLatestFallbackEmail(to?: string):
+    | {
+        messageId: string;
+        to: string;
+        subject: string;
+        textBody: string;
+        sentAt: string;
+      }
+    | undefined {
+    const normalizedTo = to?.trim().toLowerCase();
+    for (let i = this.sentFallbackLog.length - 1; i >= 0; i -= 1) {
+      const entry = this.sentFallbackLog[i];
+      if (!entry) continue;
+      if (!normalizedTo || entry.to.toLowerCase() === normalizedTo) {
+        return entry;
+      }
+    }
+    return undefined;
+  }
+
   async sendEmail(payload: SendEmailPayload): Promise<EmailDeliveryResult> {
     const cleanTo = this.stripHeaderInjection(payload.to);
     const cleanSubject = this.stripHeaderInjection(payload.subject);
@@ -65,7 +90,7 @@ export class EmailAdapter {
     }
 
     if (!this.isSmtpLiveConfigured()) {
-      this.recordFallbackDelivery(messageId, cleanSubject, cleanTo);
+      this.recordFallbackDelivery(messageId, cleanSubject, cleanTo, payload.textBody);
       return {
         delivered: true,
         provider: 'console-fallback',
@@ -88,7 +113,7 @@ export class EmailAdapter {
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : 'SMTP delivery failed';
       this.logger.warn(`SMTP unavailable, falling back to console log (${messageId}): ${errMsg}`);
-      this.recordFallbackDelivery(messageId, cleanSubject, cleanTo);
+      this.recordFallbackDelivery(messageId, cleanSubject, cleanTo, payload.textBody);
       return {
         delivered: true,
         provider: 'console-fallback',
@@ -98,10 +123,17 @@ export class EmailAdapter {
     }
   }
 
-  private recordFallbackDelivery(messageId: string, subject: string, to: string): void {
+  private recordFallbackDelivery(
+    messageId: string,
+    subject: string,
+    to: string,
+    textBody: string,
+  ): void {
     this.sentFallbackLog.push({
       messageId,
+      to,
       subject,
+      textBody,
       sentAt: new Date().toISOString(),
     });
     if (this.sentFallbackLog.length > 200) {
@@ -112,6 +144,9 @@ export class EmailAdapter {
       this.logger.log(
         `[Email console-fallback] id=${messageId} to=${maskedTo} subject="${subject}"`,
       );
+      if (process.env.NODE_ENV === 'development') {
+        this.logger.log(`[Email console-fallback body] id=${messageId}\n${textBody}`);
+      }
     }
   }
 

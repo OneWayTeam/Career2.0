@@ -891,6 +891,20 @@ export class InMemoryPrismaService {
       this.verificationTokens.set(updated.id, updated);
       return updated;
     },
+    updateMany: async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+      let count = 0;
+      for (const [id, vt] of this.verificationTokens.entries()) {
+        if (args.where.userId && vt.userId !== args.where.userId) continue;
+        if (args.where.type && vt.type !== args.where.type) continue;
+        if (args.where.consumedAt === null && vt.consumedAt !== null) continue;
+        this.verificationTokens.set(id, {
+          ...vt,
+          consumedAt: (args.data.consumedAt as Date | null | undefined) ?? vt.consumedAt,
+        });
+        count += 1;
+      }
+      return { count };
+    },
   };
 
   readonly studentProfile = {

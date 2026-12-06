@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 import { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { hashPassword } from '../src/common';
+import { EmailAdapter } from '../src/integrations/email/email.adapter';
 import { type BootstrappedE2eContext, createE2eTestApp } from './helpers/in-memory-prisma';
 
 const FLOW_IDS = {
@@ -514,5 +515,63 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       .set('Authorization', `Bearer ${opLoginRes.body.data.accessToken as string}`);
     expect(extendRes.status).toBe(200);
     expect(extendRes.body.data.extended).toBe(true);
+  });
+
+  it('POST /api/v1/auth/forgot-password -> email reset link -> POST /api/v1/auth/reset-password -> login with new password', async () => {
+    const server = ctx.app.getHttpServer();
+    const emailAdapter = ctx.app.get(EmailAdapter);
+    const email = 'reset.flow@guap.test';
+    const oldPassword = 'OldResetPass123!';
+    const newPassword = 'NewResetPass2026!';
+
+    const regRes = await request(server).post('/api/v1/auth/register').send({
+      email,
+      password: oldPassword,
+      fullName: 'Школьник Восстановление',
+      role: 'STUDENT',
+    });
+    expect([200, 201]).toContain(regRes.status);
+
+    const forgotRes = await request(server)
+      .post('/api/v1/auth/forgot-password')
+      .set('Origin', 'http://localhost:3001')
+      .send({ email });
+    expect(forgotRes.status).toBe(200);
+
+    const sentEmail = emailAdapter.getLatestFallbackEmail(email);
+    expect(sentEmail).toBeDefined();
+    const match = /http:\/\/localhost:3001\/reset-password\?token=([^\s]+)/.exec(
+      sentEmail?.textBody ?? '',
+    );
+    expect(match?.[1]).toBeTruthy();
+    const token = decodeURIComponent(match![1]!);
+
+    const resetRes = await request(server).post('/api/v1/auth/reset-password').send({
+      token,
+      newPassword,
+    });
+    expect(resetRes.status).toBe(200);
+    expect(resetRes.body.data.passwordReset).toBe(true);
+
+    // Reusing the same token must fail
+    const reuseRes = await request(server).post('/api/v1/auth/reset-password').send({
+      token,
+      newPassword: 'AnotherPass2026!',
+    });
+    expect(reuseRes.status).toBe(400);
+
+    // Old password must fail, new password must succeed
+    const oldLoginRes = await request(server).post('/api/v1/auth/login').send({
+      email,
+      password: oldPassword,
+    });
+    expect(oldLoginRes.status).toBe(401);
+
+    const newLoginRes = await request(server).post('/api/v1/auth/login').send({
+      email,
+      password: newPassword,
+    });
+    expect(newLoginRes.status).toBe(200);
+    expect(newLoginRes.body.data.accessToken).toBeTruthy();
   });
 });
