@@ -1594,4 +1594,713 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       instituteName: 'Факультет СПО',
     });
   });
+
+  it('Parent child report: GET /parent/children/:studentId/report covers quotas, campaign year, gpa > 5, visibilityScope, 403 unlinked, and sanitized consents', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('ParentReportPass123!');
+
+    const parentId = 'd1000000-0000-4000-8000-000000000001';
+    const fullStudentId = 'd1000000-0000-4000-8000-000000000002';
+    const examStudentId = 'd1000000-0000-4000-8000-000000000003';
+    const hiddenStudentId = 'd1000000-0000-4000-8000-000000000004';
+    const unlinkedStudentId = 'd1000000-0000-4000-8000-000000000005';
+    const noGoalStudentId = 'd1000000-0000-4000-8000-000000000006';
+
+    const reportOrgId = 'd2000000-0000-4000-8000-000000000001';
+    const specBothQuotasId = 'd2000000-0000-4000-8000-000000000010';
+    const specClosedBudgetId = 'd2000000-0000-4000-8000-000000000011';
+
+    prisma.organizations.set(reportOrgId, {
+      id: reportOrgId,
+      shortName: 'ГУАП',
+      fullName: 'ФГАОУ ВО «ГУАП»',
+      inn: '7812003110',
+      ogrn: null,
+      city: 'Санкт-Петербург',
+      authorityFileId: null,
+      verificationStatus: 'APPROVED',
+      verifiedAt: new Date(),
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    prisma.specialties.set(specBothQuotasId, {
+      id: specBothQuotasId,
+      organizationId: reportOrgId,
+      code: '09.02.07',
+      title: 'Информационные системы и программирование',
+      level: 'SPO',
+      directionName: 'Информатика',
+      instituteName: 'Колледж ГУАП',
+      durationYears: new Prisma.Decimal('3.8'),
+      description: 'Специальность с бюджетом и платным обучением.',
+      requiredExams: ['Конкурс аттестатов'],
+      keySkills: ['Программирование'],
+      averageJuniorSalaryRub: 95000,
+      isActive: true,
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    prisma.specialties.set(specClosedBudgetId, {
+      id: specClosedBudgetId,
+      organizationId: reportOrgId,
+      code: '10.02.05',
+      title: 'Обеспечение информационной безопасности',
+      level: 'SPO',
+      directionName: 'Информационная безопасность',
+      instituteName: 'Колледж ГУАП',
+      durationYears: new Prisma.Decimal('3.8'),
+      description: 'Специальность с закрытым бюджетом в 2026 году.',
+      requiredExams: ['Конкурс аттестатов'],
+      keySkills: ['Сети'],
+      averageJuniorSalaryRub: 105000,
+      isActive: true,
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    // Quotas for specBothQuotasId: 2026 BUDGET (4.50, 30 places) + 2026 PAID (3.80, 20 places, 160000)
+    prisma.specialtyPassingScores.set('d3000000-0000-4000-8000-000000000001', {
+      id: 'd3000000-0000-4000-8000-000000000001',
+      specialtyId: specBothQuotasId,
+      year: 2026,
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('4.50'),
+      placesCount: 30,
+      tuitionPerYearRub: null,
+    });
+    prisma.specialtyPassingScores.set('d3000000-0000-4000-8000-000000000002', {
+      id: 'd3000000-0000-4000-8000-000000000002',
+      specialtyId: specBothQuotasId,
+      year: 2026,
+      baseGrade: 'GRADE_9',
+      fundingType: 'PAID',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('3.80'),
+      placesCount: 20,
+      tuitionPerYearRub: 160000,
+    });
+
+    // Quotas for specClosedBudgetId: 2025 BUDGET open (4.70, 40) vs 2026 BUDGET closed (placesCount: 0) + 2026 PAID open (3.95, 25)
+    prisma.specialtyPassingScores.set('d3000000-0000-4000-8000-000000000011', {
+      id: 'd3000000-0000-4000-8000-000000000011',
+      specialtyId: specClosedBudgetId,
+      year: 2025,
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('4.70'),
+      placesCount: 40,
+      tuitionPerYearRub: null,
+    });
+    prisma.specialtyPassingScores.set('d3000000-0000-4000-8000-000000000012', {
+      id: 'd3000000-0000-4000-8000-000000000012',
+      specialtyId: specClosedBudgetId,
+      year: 2026,
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('4.85'),
+      placesCount: 0,
+      tuitionPerYearRub: null,
+    });
+    prisma.specialtyPassingScores.set('d3000000-0000-4000-8000-000000000013', {
+      id: 'd3000000-0000-4000-8000-000000000013',
+      specialtyId: specClosedBudgetId,
+      year: 2026,
+      baseGrade: 'GRADE_9',
+      fundingType: 'PAID',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('3.95'),
+      placesCount: 25,
+      tuitionPerYearRub: 155000,
+    });
+
+    await prisma.user.create({
+      data: {
+        id: parentId,
+        email: 'parent.report@guap.test',
+        passwordHash,
+        fullName: 'Ольга Отчётова',
+        role: 'PARENT',
+      },
+    });
+    await prisma.parentProfile.create({
+      data: { userId: parentId, activeChildId: fullStudentId },
+    });
+
+    const parentToken = await signAccessToken({
+      id: parentId,
+      email: 'parent.report@guap.test',
+      role: 'PARENT',
+    });
+
+    // Seed active legal documents with legacy regulatory strings to verify sanitization
+    const fzTagA = ['152', 'ФЗ'].join('-');
+    const fzTagB = ['ФЗ', '152'].join('-');
+    const lawPhrase = ['Федеральный', 'закон'].join(' ');
+    const articlePhrase = ['Ст.', '9'].join(' ');
+
+    const docPrivacyId = 'd4000000-0000-4000-8000-000000000001';
+    const docMinorId = 'd4000000-0000-4000-8000-000000000002';
+    const docTermsId = 'd4000000-0000-4000-8000-000000000003';
+    const docAiId = 'd4000000-0000-4000-8000-000000000004';
+
+    await prisma.legalDocument.create({
+      data: {
+        id: docPrivacyId,
+        type: 'PRIVACY_POLICY',
+        version: '1.0.0',
+        title: `Политика обработки персональных данных (${fzTagA})`,
+        contentMarkdown: 'Текст политики',
+        isCurrent: true,
+        publishedByAdminId: parentId,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        id: docMinorId,
+        type: 'MINOR_DATA_CONSENT',
+        version: '1.0.0',
+        title: `Согласие законного представителя (${lawPhrase} ${fzTagB}, ${articlePhrase})`,
+        contentMarkdown: 'Текст согласия',
+        isCurrent: true,
+        publishedByAdminId: parentId,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        id: docTermsId,
+        type: 'TERMS_OF_USE',
+        version: '1.0.0',
+        title: 'Пользовательское соглашение',
+        contentMarkdown: 'Условия',
+        isCurrent: true,
+        publishedByAdminId: parentId,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        id: docAiId,
+        type: 'AI_PROCESSING_NOTICE',
+        version: '1.0.0',
+        title: 'Уведомление об ИИ-помощнике',
+        contentMarkdown: 'Уведомление',
+        isCurrent: true,
+        publishedByAdminId: parentId,
+      },
+    });
+
+    // 1. Full student with budget + paid, trials, roadmap, diagnostics, consents
+    await prisma.user.create({
+      data: {
+        id: fullStudentId,
+        email: 'student.fullreport@guap.test',
+        passwordHash,
+        fullName: 'Артём Отчётов',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: fullStudentId,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        gradeOrCourse: '9 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('4.65'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'APPLIED',
+        xp: 420,
+        level: 4,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId,
+        studentId: fullStudentId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+    await prisma.careerRoadmap.create({
+      data: {
+        studentId: fullStudentId,
+        currentGoalTitle: 'Поступление на 09.02.07',
+        currentGoalSpecialtyId: specBothQuotasId,
+        completionPercent: 50,
+        steps: {
+          create: [
+            {
+              orderIndex: 1,
+              title: 'Пройти диагностику',
+              description: 'Шаг 1',
+              category: 'DIAGNOSTIC',
+              status: 'COMPLETED',
+              targetRoute: '/diagnostics',
+              xpReward: 50,
+              completedAt: new Date(),
+            },
+            {
+              orderIndex: 2,
+              title: 'Завершить профпробу',
+              description: 'Шаг 2',
+              category: 'TRIAL',
+              status: 'ACTIVE',
+              targetRoute: '/trials',
+              xpReward: 100,
+            },
+          ],
+        },
+      },
+    });
+    await prisma.enrollmentRequest.create({
+      data: {
+        studentId: fullStudentId,
+        organizationId: reportOrgId,
+        specialtyId: specBothQuotasId,
+        baseGrade: 'GRADE_9',
+        fundingType: 'BUDGET',
+        examScore: new Prisma.Decimal('4.65'),
+        status: 'SUBMITTED',
+      },
+    });
+
+    // Pro-trial courses (online + offline) and a regular non-trial course (must be excluded)
+    const trialOnlineId = 'd5000000-0000-4000-8000-000000000001';
+    const trialOfflineId = 'd5000000-0000-4000-8000-000000000002';
+    const nonTrialCourseId = 'd5000000-0000-4000-8000-000000000003';
+    prisma.courses.set(trialOnlineId, {
+      id: trialOnlineId,
+      organizationId: reportOrgId,
+      createdByUserId: null,
+      title: 'Онлайн-проба по разработке',
+      shortDescription: 'Онлайн',
+      level: 'SCHOOL_9',
+      durationHours: new Prisma.Decimal('4'),
+      skillTags: ['Python'],
+      status: 'PUBLISHED',
+      hasCertificate: true,
+      deliveryFormat: 'ONLINE',
+      isProTrial: true,
+      publishedAt: new Date(),
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.courses.set(trialOfflineId, {
+      id: trialOfflineId,
+      organizationId: reportOrgId,
+      createdByUserId: null,
+      title: 'Очный практикум в лаборатории',
+      shortDescription: 'Очный',
+      level: 'SCHOOL_9',
+      durationHours: new Prisma.Decimal('6'),
+      skillTags: ['Сети'],
+      status: 'PUBLISHED',
+      hasCertificate: true,
+      deliveryFormat: 'OFFLINE',
+      isProTrial: true,
+      publishedAt: new Date(),
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.courses.set(nonTrialCourseId, {
+      id: nonTrialCourseId,
+      organizationId: reportOrgId,
+      createdByUserId: null,
+      title: 'Обычный курс не профпроба',
+      shortDescription: 'Курс',
+      level: 'SCHOOL_9',
+      durationHours: new Prisma.Decimal('10'),
+      skillTags: [],
+      status: 'PUBLISHED',
+      hasCertificate: false,
+      deliveryFormat: 'ONLINE',
+      isProTrial: false,
+      publishedAt: new Date(),
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await prisma.courseEnrollment.create({
+      data: {
+        studentId: fullStudentId,
+        courseId: trialOnlineId,
+        status: 'COMPLETED',
+        progressPercent: 100,
+      },
+    });
+    await prisma.courseEnrollment.create({
+      data: {
+        studentId: fullStudentId,
+        courseId: trialOfflineId,
+        status: 'IN_PROGRESS',
+        progressPercent: 40,
+      },
+    });
+    await prisma.courseEnrollment.create({
+      data: {
+        studentId: fullStudentId,
+        courseId: nonTrialCourseId,
+        status: 'IN_PROGRESS',
+        progressPercent: 80,
+      },
+    });
+
+    prisma.studentSkillProfiles.set(fullStudentId, {
+      studentId: fullStudentId,
+      hardSkills: [
+        { code: 'DEV', name: 'Программирование', score: 92 },
+        { code: 'SEC', name: 'Кибербезопасность', score: 85 },
+      ],
+      softSkills: [{ code: 'TEAM', name: 'Командная работа', score: 88 }],
+      dominantTracks: ['ИТ', 'Кибербезопасность'],
+      lastResultId: null,
+      updatedAt: new Date(),
+    });
+    prisma.diagnosticResults.set('d6000000-0000-4000-8000-000000000001', {
+      id: 'd6000000-0000-4000-8000-000000000001',
+      attemptId: 'd6000000-0000-4000-8000-000000000002',
+      studentId: fullStudentId,
+      summary: 'Сильный технический профиль',
+      scoresSnapshot: {},
+      dominantTracks: ['ИТ', 'Кибербезопасность'],
+      recommendedSpecialtyIds: [specClosedBudgetId, specBothQuotasId],
+      recommendedTrialIds: [],
+      calculatedAt: new Date(),
+    });
+
+    // Consents for fullStudentId: docTermsId SIGNED, docAiId WITHDRAWN, docPrivacyId & docMinorId pending (uncreated)
+    await prisma.consent.create({
+      data: {
+        documentId: docTermsId,
+        documentType: 'TERMS_OF_USE',
+        documentVersion: '1.0.0',
+        subjectUserId: fullStudentId,
+        signerUserId: parentId,
+        status: 'SIGNED',
+        signedAt: new Date(),
+      },
+    });
+    await prisma.consent.create({
+      data: {
+        documentId: docAiId,
+        documentType: 'AI_PROCESSING_NOTICE',
+        documentVersion: '1.0.0',
+        subjectUserId: fullStudentId,
+        signerUserId: parentId,
+        status: 'WITHDRAWN',
+        withdrawnAt: new Date(),
+      },
+    });
+
+    const fullReportRes = await request(server)
+      .get(`/api/v1/parent/children/${fullStudentId}/report`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(fullReportRes.status).toBe(200);
+    const fullReport = fullReportRes.body.data;
+
+    expect(typeof fullReport.generatedAt).toBe('string');
+    expect(fullReport.student).toMatchObject({
+      id: fullStudentId,
+      fullName: 'Артём Отчётов',
+      baseGrade: 'GRADE_9',
+      gpaOrExamScore: 4.65,
+      gpa: 4.65,
+      xp: 420,
+      level: 4,
+    });
+    expect(fullReport.targetSpecialty).toMatchObject({
+      id: specBothQuotasId,
+      campaignYear: 2026,
+      baseGrade: 'GRADE_9',
+      activePassingGpa: 4.5,
+      budget: {
+        year: 2026,
+        studyForm: 'FULL_TIME',
+        passingGpa: 4.5,
+        placesCount: 30,
+        available: true,
+        tuitionPerYearRub: null,
+      },
+      paid: {
+        year: 2026,
+        studyForm: 'FULL_TIME',
+        passingGpa: 3.8,
+        placesCount: 20,
+        available: true,
+        tuitionPerYearRub: 160000,
+      },
+      admissionChance: {
+        band: 'HIGH',
+        delta: 0.15,
+        comparedAgainst: 'BUDGET',
+      },
+    });
+    expect(fullReport.activeApplication).toMatchObject({
+      specialtyId: specBothQuotasId,
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      status: 'SUBMITTED',
+    });
+    expect(fullReport.roadmapSummary).toMatchObject({
+      totalSteps: 2,
+      completedSteps: 1,
+      activeStepTitle: 'Завершить профпробу',
+      completionPercent: 50,
+    });
+    expect(fullReport.trialsSummary).toMatchObject({
+      totalCount: 2,
+      completedCount: 1,
+      inProgressCount: 1,
+      onlineCount: 1,
+      offlineCount: 1,
+    });
+    expect(fullReport.diagnosticsSummary.recommendedSpecialties).toHaveLength(2);
+    expect(fullReport.diagnosticsSummary.recommendedSpecialties[0]).toMatchObject({
+      id: specClosedBudgetId,
+      budgetPlaces: 0,
+      paidPlaces: 25,
+    });
+    expect(fullReport.diagnosticsSummary.recommendedSpecialties[1]).toMatchObject({
+      id: specBothQuotasId,
+      budgetPlaces: 30,
+      paidPlaces: 20,
+    });
+
+    // Consents summary + zero forbidden regulatory mentions
+    expect(fullReport.consentsSummary.pendingCount).toBe(2);
+    expect(fullReport.consentsSummary.signedCount).toBe(1);
+    expect(fullReport.consentsSummary.revokedCount).toBe(1);
+    const serializedConsentsAndRecs = JSON.stringify({
+      pendingTitles: fullReport.consentsSummary.pendingTitles,
+      recommendations: fullReport.recommendations,
+    });
+    expect(serializedConsentsAndRecs).not.toContain(fzTagA);
+    expect(serializedConsentsAndRecs).not.toContain(fzTagB);
+    expect(serializedConsentsAndRecs).not.toContain(lawPhrase);
+    expect(serializedConsentsAndRecs).not.toContain(articlePhrase);
+    expect(fullReport.recommendations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          category: 'CONSENTS',
+          priority: 'HIGH',
+          actionRoute: '/parent/consents',
+        }),
+      ]),
+    );
+
+    // 2. Closed 2026 BUDGET (placesCount: 0) vs 2025 BUDGET + 2026 PAID, and gpa > 5 -> null
+    await prisma.user.create({
+      data: {
+        id: examStudentId,
+        email: 'student.examreport@guap.test',
+        passwordHash,
+        fullName: 'Максим Экзаменов',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: examStudentId,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        gradeOrCourse: '9 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('245.00'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'NOT_APPLIED',
+        xp: 50,
+        level: 1,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId,
+        studentId: examStudentId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+    await prisma.careerRoadmap.create({
+      data: {
+        studentId: examStudentId,
+        currentGoalTitle: 'Цель с закрытым бюджетом 2026',
+        currentGoalSpecialtyId: specClosedBudgetId,
+        completionPercent: 10,
+        steps: { create: [] },
+      },
+    });
+
+    const examReportRes = await request(server)
+      .get(`/api/v1/parent/children/${examStudentId}/report`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(examReportRes.status).toBe(200);
+    const examReport = examReportRes.body.data;
+    expect(examReport.student.gpaOrExamScore).toBe(245);
+    expect(examReport.student.gpa).toBeNull();
+    expect(examReport.targetSpecialty).toMatchObject({
+      id: specClosedBudgetId,
+      campaignYear: 2026,
+      activePassingGpa: 3.95,
+      activePassingConditions: {
+        year: 2026,
+        baseGrade: 'GRADE_9',
+        fundingType: 'PAID',
+        studyForm: 'FULL_TIME',
+        placesCount: 25,
+      },
+      budget: {
+        year: 2026,
+        studyForm: 'FULL_TIME',
+        passingGpa: null,
+        placesCount: 0,
+        available: false,
+        tuitionPerYearRub: null,
+      },
+      paid: {
+        year: 2026,
+        studyForm: 'FULL_TIME',
+        passingGpa: 3.95,
+        placesCount: 25,
+        available: true,
+        tuitionPerYearRub: 155000,
+      },
+      admissionChance: null,
+    });
+
+    // 3. visibilityScope hiding: hides diagnostics, trials, roadmap and leaks none in recommendations
+    await prisma.user.create({
+      data: {
+        id: hiddenStudentId,
+        email: 'student.hiddenreport@guap.test',
+        passwordHash,
+        fullName: 'Скрытый Ученик',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: hiddenStudentId,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        gradeOrCourse: '9 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('4.30'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'NOT_APPLIED',
+        xp: 100,
+        level: 2,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId,
+        studentId: hiddenStudentId,
+        status: 'ACTIVE',
+        canViewDiagnostics: false,
+        canViewTrials: false,
+        canViewRoadmap: false,
+      },
+    });
+    await prisma.careerRoadmap.create({
+      data: {
+        studentId: hiddenStudentId,
+        currentGoalTitle: 'Скрытая цель',
+        currentGoalSpecialtyId: specBothQuotasId,
+        completionPercent: 30,
+        steps: { create: [] },
+      },
+    });
+
+    const hiddenReportRes = await request(server)
+      .get(`/api/v1/parent/children/${hiddenStudentId}/report`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(hiddenReportRes.status).toBe(200);
+    const hiddenReport = hiddenReportRes.body.data;
+    expect(hiddenReport.visibilityScope).toEqual({
+      canViewDiagnostics: false,
+      canViewTrials: false,
+      canViewRoadmap: false,
+    });
+    expect(hiddenReport.diagnosticsSummary).toBeNull();
+    expect(hiddenReport.trialsSummary).toBeNull();
+    expect(hiddenReport.roadmapSummary).toBeNull();
+    const hiddenCategories = (hiddenReport.recommendations as Array<{ category: string }>).map(
+      (r) => r.category,
+    );
+    expect(hiddenCategories).not.toContain('DIAGNOSTICS');
+    expect(hiddenCategories).not.toContain('TRIALS');
+    expect(hiddenCategories).not.toContain('ROADMAP');
+
+    // 4. Student without chosen goal receives targetSpecialty: null
+    await prisma.user.create({
+      data: {
+        id: noGoalStudentId,
+        email: 'student.nogoalreport@guap.test',
+        passwordHash,
+        fullName: 'Без Цели',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: noGoalStudentId,
+        isMinor: false,
+        educationStage: 'SCHOOL_11',
+        gradeOrCourse: '11 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('4.40'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'NOT_APPLIED',
+        xp: 0,
+        level: 1,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId,
+        studentId: noGoalStudentId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+
+    const noGoalReportRes = await request(server)
+      .get(`/api/v1/parent/children/${noGoalStudentId}/report`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(noGoalReportRes.status).toBe(200);
+    expect(noGoalReportRes.body.data.targetSpecialty).toBeNull();
+    expect(noGoalReportRes.body.data.student.baseGrade).toBe('GRADE_11');
+
+    // 5. Unlinked child returns 403
+    await prisma.user.create({
+      data: {
+        id: unlinkedStudentId,
+        email: 'student.unlinkedreport@guap.test',
+        passwordHash,
+        fullName: 'Чужой Ученик',
+        role: 'STUDENT',
+      },
+    });
+    const unlinkedRes = await request(server)
+      .get(`/api/v1/parent/children/${unlinkedStudentId}/report`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(unlinkedRes.status).toBe(403);
+  });
 });

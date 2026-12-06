@@ -17,6 +17,7 @@ import {
   ParentLayout,
   ParentMorePage,
   ParentProgressPage,
+  ParentReportsPage,
 } from '@/features/parent';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { useAppStore } from '@/store/appStore';
@@ -289,15 +290,7 @@ function Workspace({ role }: { role: WorkspaceRole }) {
       );
     }
     if (normalizedPath === '/parent/reports') {
-      return (
-        <Card>
-          <EmptyState
-            title="Сводные отчёты"
-            description="Расширенные отчёты по выбранному ребёнку скоро появятся. Сейчас ключевая сводка доступна в разделе прогресса."
-            action={<Link to="/parent/progress">Перейти к прогрессу</Link>}
-          />
-        </Card>
-      );
+      return <ParentReportsPage />;
     }
   }
 

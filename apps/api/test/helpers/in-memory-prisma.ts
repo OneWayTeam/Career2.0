@@ -12,12 +12,14 @@ import {
   type AssignmentEvaluationMode,
   type AuditSeverity,
   type ChildLinkStatus,
+  type ConsentStatus,
   type CourseStatus,
   type DiagnosticAttemptStatus,
   type EducationStage,
   type EnrollmentRequestStatus,
   type FileAssetStatus,
   type FundingType,
+  type LegalDocType,
   type LessonType,
   type OrgMemberStatus,
   type OrgSubRole,
@@ -535,6 +537,35 @@ export interface AuditLogRecord {
   createdAt: Date;
 }
 
+export interface LegalDocumentRecord {
+  id: string;
+  type: LegalDocType;
+  version: string;
+  title: string;
+  contentMarkdown: string;
+  effectiveFrom: Date;
+  isCurrent: boolean;
+  publishedByAdminId: string;
+  createdAt: Date;
+}
+
+export interface ConsentRecord {
+  id: string;
+  documentId: string;
+  documentType: LegalDocType;
+  documentVersion: string;
+  subjectUserId: string;
+  signerUserId: string;
+  status: ConsentStatus;
+  ipHash: string | null;
+  userAgent: string | null;
+  signedAt: Date | null;
+  withdrawnAt: Date | null;
+  withdrawalReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 function isObjectRecord(val: unknown): val is Record<string, unknown> {
   return typeof val === 'object' && val !== null && !Array.isArray(val);
 }
@@ -607,6 +638,8 @@ export class InMemoryPrismaService {
   readonly aiUsageLogs = new Map<string, AiUsageLogRecord>();
   readonly aiSafetyEvents = new Map<string, AiSafetyEventRecord>();
   readonly aiMemories = new Map<string, AiUserMemoryRecord>();
+  readonly legalDocuments = new Map<string, LegalDocumentRecord>();
+  readonly consents = new Map<string, ConsentRecord>();
   readonly auditLogs: AuditLogRecord[] = [];
 
   async $connect(): Promise<void> {
@@ -2861,6 +2894,150 @@ export class InMemoryPrismaService {
     },
     findMany: async () => [...this.auditLogs],
     count: async () => this.auditLogs.length,
+  };
+
+  readonly legalDocument = {
+    findMany: async (args?: {
+      where?: { isCurrent?: boolean; type?: LegalDocType };
+      orderBy?: unknown;
+    }) => {
+      let rows = [...this.legalDocuments.values()];
+      if (args?.where?.isCurrent !== undefined) {
+        rows = rows.filter((d) => d.isCurrent === args.where?.isCurrent);
+      }
+      if (args?.where?.type !== undefined) {
+        rows = rows.filter((d) => d.type === args.where?.type);
+      }
+      rows.sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime());
+      return rows;
+    },
+    findUnique: async (args: { where: { id?: string } }) =>
+      args.where.id ? (this.legalDocuments.get(args.where.id) ?? null) : null,
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const record: LegalDocumentRecord = {
+        id: (args.data.id as string | undefined) ?? randomUUID(),
+        type: args.data.type as LegalDocType,
+        version: String(args.data.version ?? '1.0.0'),
+        title: String(args.data.title),
+        contentMarkdown: String(args.data.contentMarkdown ?? ''),
+        effectiveFrom: (args.data.effectiveFrom as Date | undefined) ?? now,
+        isCurrent: Boolean(args.data.isCurrent ?? true),
+        publishedByAdminId: String(args.data.publishedByAdminId ?? randomUUID()),
+        createdAt: now,
+      };
+      this.legalDocuments.set(record.id, record);
+      return record;
+    },
+  };
+
+  readonly consent = {
+    findMany: async (args?: {
+      where?: {
+        subjectUserId?: string | { in?: string[] };
+        signerUserId?: string;
+        OR?: Array<{
+          signerUserId?: string;
+          subjectUserId?: string | { in?: string[] };
+        }>;
+      };
+      include?: { document?: unknown; subjectUser?: unknown };
+      orderBy?: unknown;
+    }) => {
+      const matchClause = (
+        row: ConsentRecord,
+        clause: { signerUserId?: string; subjectUserId?: string | { in?: string[] } },
+      ): boolean => {
+        if (clause.signerUserId !== undefined && row.signerUserId !== clause.signerUserId) {
+          return false;
+        }
+        if (clause.subjectUserId !== undefined) {
+          if (typeof clause.subjectUserId === 'string') {
+            if (row.subjectUserId !== clause.subjectUserId) return false;
+          } else if (Array.isArray(clause.subjectUserId.in)) {
+            if (!clause.subjectUserId.in.includes(row.subjectUserId)) return false;
+          }
+        }
+        return true;
+      };
+
+      let rows = [...this.consents.values()];
+      if (args?.where) {
+        const w = args.where;
+        rows = rows.filter((row) => {
+          if (w.OR && Array.isArray(w.OR)) {
+            return w.OR.some((clause) => matchClause(row, clause));
+          }
+          return matchClause(row, w);
+        });
+      }
+      rows.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+      return rows.map((row) => {
+        const doc = this.legalDocuments.get(row.documentId) ?? null;
+        const subjectUser = this.users.get(row.subjectUserId) ?? null;
+        return {
+          ...row,
+          ...(args?.include?.document
+            ? {
+                document: doc
+                  ? {
+                      id: doc.id,
+                      type: doc.type,
+                      version: doc.version,
+                      title: doc.title,
+                      effectiveFrom: doc.effectiveFrom,
+                    }
+                  : null,
+              }
+            : {}),
+          ...(args?.include?.subjectUser
+            ? {
+                subjectUser: subjectUser
+                  ? {
+                      id: subjectUser.id,
+                      fullName: subjectUser.fullName,
+                      role: subjectUser.role,
+                    }
+                  : null,
+              }
+            : {}),
+        };
+      });
+    },
+    findUnique: async (args: { where: { id?: string } }) =>
+      args.where.id ? (this.consents.get(args.where.id) ?? null) : null,
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const record: ConsentRecord = {
+        id: (args.data.id as string | undefined) ?? randomUUID(),
+        documentId: String(args.data.documentId),
+        documentType: args.data.documentType as LegalDocType,
+        documentVersion: String(args.data.documentVersion ?? '1.0.0'),
+        subjectUserId: String(args.data.subjectUserId),
+        signerUserId: String(args.data.signerUserId),
+        status: (args.data.status as ConsentStatus | undefined) ?? 'PENDING',
+        ipHash: (args.data.ipHash as string | null | undefined) ?? null,
+        userAgent: (args.data.userAgent as string | null | undefined) ?? null,
+        signedAt: (args.data.signedAt as Date | null | undefined) ?? null,
+        withdrawnAt: (args.data.withdrawnAt as Date | null | undefined) ?? null,
+        withdrawalReason: (args.data.withdrawalReason as string | null | undefined) ?? null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.consents.set(record.id, record);
+      return record;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.consents.get(args.where.id);
+      if (!existing) throw new Error('Consent not found');
+      const updated: ConsentRecord = {
+        ...existing,
+        ...(args.data as Partial<ConsentRecord>),
+        updatedAt: new Date(),
+      };
+      this.consents.set(updated.id, updated);
+      return updated;
+    },
   };
 }
 

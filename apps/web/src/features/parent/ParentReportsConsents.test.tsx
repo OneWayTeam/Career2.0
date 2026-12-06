@@ -1,0 +1,299 @@
+import type { User } from '@career-nav/shared-types';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type ParentChildReport,
+  type ParentChildSummary,
+  parentDemoData,
+  parentRepository,
+  resetDemoParentState,
+} from '@/services/parentRepository';
+import { queryClient as appQueryClient } from '@/services/queryClient';
+import { useAppStore } from '@/store/appStore';
+import { useAuthStore } from '@/store/authStore';
+import { ThemeProvider } from '@/theme/ThemeProvider';
+import { ToastProvider } from '@/ui';
+import { ParentReportsPage } from './ParentReportsPage';
+
+vi.mock('@/config/env', () => ({
+  env: {
+    apiUrl: 'https://api.example/api/v1',
+    dataSource: 'api',
+    appName: 'Карьерный навигатор ГУАП',
+  },
+}));
+
+const INITIAL_AUTH_STATE = useAuthStore.getState();
+const FORBIDDEN_LEGAL_RE = /152-ФЗ|ФЗ-152|Федеральный закон|Ст\.\s*9/i;
+
+function installNativeDialogMethods() {
+  const panel = HTMLDialogElement.prototype;
+  const show = Object.getOwnPropertyDescriptor(panel, 'showModal');
+  const close = Object.getOwnPropertyDescriptor(panel, 'close');
+  Object.defineProperties(panel, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    },
+  });
+  return () => {
+    cleanup();
+    if (show) Object.defineProperty(panel, 'showModal', show);
+    else Reflect.deleteProperty(panel, 'showModal');
+    if (close) Object.defineProperty(panel, 'close', close);
+    else Reflect.deleteProperty(panel, 'close');
+  };
+}
+
+function authenticateParent(source: 'api' | 'mock' = 'api') {
+  const user: User = {
+    id: 'parent-user-1',
+    role: 'PARENT',
+    fullName: 'Анна Соколова',
+    email: 'parent@guap.ru',
+    orgSubRoles: [],
+    emailVerified: true,
+    mfaEnabled: false,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+  useAuthStore.setState({
+    user,
+    activeOrgSubRole: undefined,
+    session: { user, source, onboardingCompleted: true },
+    status: 'authenticated',
+    isBusy: false,
+  });
+}
+
+function renderReportsPage(ui: ReactNode = <ParentReportsPage />) {
+  const testQueryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+  return render(
+    <QueryClientProvider client={testQueryClient}>
+      <MemoryRouter initialEntries={['/parent/reports']}>
+        <ThemeProvider>
+          <ToastProvider>{ui}</ToastProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function makeChildFixture(): ParentChildSummary {
+  return structuredClone(parentDemoData.getChildren()[0]!);
+}
+
+function makeReportFixture(): ParentChildReport {
+  return structuredClone(parentDemoData.getReport('demo-student-alexey'));
+}
+
+let restoreDialogMethods: (() => void) | null = null;
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
+  restoreDialogMethods = installNativeDialogMethods();
+  resetDemoParentState();
+  appQueryClient.clear();
+  useAppStore.setState({
+    selectedChildId: null,
+    unreadNotificationsCount: 0,
+    hasSyncedUnreadCount: false,
+    isOffline: false,
+  });
+  useAuthStore.setState(INITIAL_AUTH_STATE);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  restoreDialogMethods?.();
+  restoreDialogMethods = null;
+});
+
+describe('ParentReportsPage', () => {
+  it('renders separate budget and paid quotas, GPA scale, trials, diagnostics, recommendations, and calls window.print()', async () => {
+    authenticateParent('api');
+    const child = makeChildFixture();
+    const report = makeReportFixture();
+    vi.spyOn(parentRepository, 'listChildren').mockResolvedValue([child]);
+    vi.spyOn(parentRepository, 'getChildReport').mockResolvedValue(report);
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+
+    const { container } = renderReportsPage();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Целевая специальность и условия приёма' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Высокие шансы')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Бюджет' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Платное' })).toBeInTheDocument();
+    expect(screen.getByText('4.55')).toBeInTheDocument();
+    expect(screen.getByText('3.95')).toBeInTheDocument();
+    expect(screen.getByText(/145\s?000 ₽ \/ год/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('progressbar', { name: 'Готовность по среднему баллу аттестата' }),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Онлайн')).toBeInTheDocument();
+    expect(screen.getByText('Офлайн')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Перейти к согласиям/i })).toHaveAttribute(
+      'href',
+      '/parent/consents',
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Распечатать отчёт' }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+
+    expect(container.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+  });
+
+  it('shows explicit 0-places badges and preserves actual VO/partner level and affiliation', async () => {
+    authenticateParent('api');
+    const child = makeChildFixture();
+    const report = makeReportFixture();
+    report.targetSpecialty = {
+      ...report.targetSpecialty!,
+      code: '09.03.04',
+      title: 'Программная инженерия',
+      level: 'VO_BACHELOR',
+      organizationName: 'Университет-партнёр',
+      instituteName: 'Институт цифровых технологий',
+      campaignYear: 2026,
+      activePassingGpa: 4.15,
+      activePassingConditions: {
+        year: 2026,
+        baseGrade: 'GRADE_11',
+        fundingType: 'PAID',
+        studyForm: 'FULL_TIME',
+        placesCount: 30,
+      },
+      budget: {
+        year: 2026,
+        studyForm: 'FULL_TIME',
+        passingGpa: null,
+        placesCount: 0,
+        available: false,
+        tuitionPerYearRub: null,
+      },
+      paid: {
+        year: 2026,
+        studyForm: 'FULL_TIME',
+        passingGpa: 4.15,
+        placesCount: 30,
+        available: true,
+        tuitionPerYearRub: 210000,
+      },
+      admissionChance: {
+        band: 'HIGH',
+        delta: 0.53,
+        readinessPercent: 100,
+        comparedAgainst: 'PAID',
+      },
+    };
+
+    vi.spyOn(parentRepository, 'listChildren').mockResolvedValue([child]);
+    vi.spyOn(parentRepository, 'getChildReport').mockResolvedValue(report);
+
+    renderReportsPage();
+
+    expect(await screen.findByText('Программная инженерия')).toBeInTheDocument();
+    expect(screen.getByText('ВО (бакалавриат)')).toBeInTheDocument();
+    expect(
+      screen.getByText('Университет-партнёр · Институт цифровых технологий'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Нет бюджетных мест')).toBeInTheDocument();
+    expect(screen.queryByText('СПО ГУАП')).not.toBeInTheDocument();
+  });
+
+  it('renders explicit fallback when student GPA is null', async () => {
+    authenticateParent('api');
+    const child = makeChildFixture();
+    child.student.gpa = null;
+    const report = makeReportFixture();
+    report.student.gpa = null;
+    report.targetSpecialty = {
+      ...report.targetSpecialty!,
+      admissionChance: null,
+    };
+
+    vi.spyOn(parentRepository, 'listChildren').mockResolvedValue([child]);
+    vi.spyOn(parentRepository, 'getChildReport').mockResolvedValue(report);
+
+    renderReportsPage();
+
+    expect(await screen.findByText('Не указан')).toBeInTheDocument();
+    expect(screen.getByText('Балл не указан')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('progressbar', { name: 'Готовность по среднему баллу аттестата' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Высокие шансы')).not.toBeInTheDocument();
+  });
+
+  it('hides restricted sections according to visibilityScope', async () => {
+    authenticateParent('api');
+    const child = makeChildFixture();
+    const report = makeReportFixture();
+    report.visibilityScope = {
+      canViewDiagnostics: false,
+      canViewTrials: false,
+      canViewRoadmap: false,
+    };
+    report.diagnosticsSummary = null;
+    report.trialsSummary = null;
+    report.roadmapSummary = null;
+
+    vi.spyOn(parentRepository, 'listChildren').mockResolvedValue([child]);
+    vi.spyOn(parentRepository, 'getChildReport').mockResolvedValue(report);
+
+    renderReportsPage();
+
+    const restrictedMessages = await screen.findAllByText('Доступ ограничен настройками ребёнка');
+    expect(restrictedMessages).toHaveLength(3);
+  });
+
+  it('shows empty state with link button when no children are linked', async () => {
+    authenticateParent('api');
+    vi.spyOn(parentRepository, 'listChildren').mockResolvedValue([]);
+
+    renderReportsPage();
+
+    expect(await screen.findByText('Отчёты пока недоступны')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Привязать ребёнка' })).toBeInTheDocument();
+  });
+
+  it('demo reports contain zero prohibited legal references', async () => {
+    authenticateParent('mock');
+    const { container } = renderReportsPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('Алексей Соколов')).toBeInTheDocument();
+    });
+
+    expect(container.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+    expect(JSON.stringify(parentDemoData.getReport('demo-student-alexey'))).not.toMatch(
+      FORBIDDEN_LEGAL_RE,
+    );
+    expect(JSON.stringify(parentDemoData.getReport('demo-student-maria'))).not.toMatch(
+      FORBIDDEN_LEGAL_RE,
+    );
+  });
+});

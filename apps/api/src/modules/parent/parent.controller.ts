@@ -90,6 +90,16 @@ export class ParentController {
     return this.parentService.getChildDiagnosticReport(user.id, user.role, studentId);
   }
 
+  @Get('children/:studentId/report')
+  @UseGuards(ParentChildGuard)
+  @Roles('PARENT', 'PLATFORM_ADMIN')
+  async getChildReport(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+  ) {
+    return this.parentService.getChildReport(user.id, user.role, studentId);
+  }
+
   @Get('consents')
   async getConsents(@CurrentUser() user: AuthenticatedUser) {
     return this.parentService.listConsents(user.id);
