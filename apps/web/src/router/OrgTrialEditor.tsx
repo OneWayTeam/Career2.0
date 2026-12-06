@@ -237,6 +237,7 @@ export function OrgTrialEditor({
       {editingLesson && (
         <LessonContentEditor
           lesson={editingLesson}
+          organizationId={orgId}
           busy={lessonBusy}
           onClose={() => setEditingLesson(null)}
           onSave={async (content) => {

@@ -93,6 +93,7 @@ export const lessonAttachmentSchema = z
     url: z.string().trim().min(1).max(2048),
     mimeType: z.string().trim().max(128).optional(),
     sizeBytes: z.number().int().nonnegative().optional(),
+    kind: z.enum(['IMAGE', 'FILE', 'LINK']).optional(),
   })
   .strict();
 

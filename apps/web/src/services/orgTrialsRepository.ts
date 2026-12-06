@@ -35,7 +35,17 @@ const lesson = z.object({
   videoTranscript: z.string().nullable(),
   imageUrls: z.array(z.string()).default([]),
   attachments: z
-    .array(z.object({ id: z.string().optional(), name: z.string(), url: z.string() }))
+    .array(
+      z.object({
+        id: z.string().optional(),
+        fileId: z.string().uuid().optional(),
+        name: z.string(),
+        url: z.string(),
+        mimeType: z.string().optional(),
+        sizeBytes: z.number().int().optional(),
+        kind: z.enum(['IMAGE', 'FILE', 'LINK']).optional(),
+      }),
+    )
     .nullable()
     .optional(),
   assignment: z.unknown().nullable().optional(),
@@ -53,7 +63,17 @@ export interface OrgTrialLesson {
   videoUrl: string | null;
   videoTranscript: string | null;
   imageUrls?: string[];
-  attachments?: { id?: string; name: string; url: string }[] | null;
+  attachments?:
+    | {
+        id?: string;
+        fileId?: string;
+        name: string;
+        url: string;
+        mimeType?: string;
+        sizeBytes?: number;
+        kind?: 'IMAGE' | 'FILE' | 'LINK';
+      }[]
+    | null;
   attachmentsJson?: unknown;
   assignment?: unknown;
 }
@@ -126,6 +146,8 @@ export const orgTrialsRepository = {
       | 'theoryMarkdown'
       | 'videoUrl'
       | 'videoTranscript'
+      | 'imageUrls'
+      | 'attachments'
     >,
   ) {
     return apiClient.request(

@@ -1,6 +1,7 @@
 import { type FormEvent, useId, useRef, useState } from 'react';
 import { Button, Input } from '@/ui';
 import type { OrgTrialLesson } from '@/services/orgTrialsRepository';
+import { getLessonImageSource, LessonMediaEditor } from './LessonMediaEditor';
 
 type LessonContent = Pick<
   OrgTrialLesson,
@@ -11,6 +12,8 @@ type LessonContent = Pick<
   | 'theoryMarkdown'
   | 'videoUrl'
   | 'videoTranscript'
+  | 'imageUrls'
+  | 'attachments'
 >;
 
 const snippets = [
@@ -90,11 +93,13 @@ function safeVideoHref(value: string) {
 
 export function LessonContentEditor({
   lesson,
+  organizationId,
   busy,
   onSave,
   onClose,
 }: {
   lesson: OrgTrialLesson;
+  organizationId: string;
   busy: boolean;
   onSave: (content: LessonContent) => Promise<void>;
   onClose: () => void;
@@ -111,6 +116,8 @@ export function LessonContentEditor({
     theoryMarkdown: lesson.theoryMarkdown ?? '',
     videoUrl: lesson.videoUrl ?? '',
     videoTranscript: lesson.videoTranscript ?? '',
+    imageUrls: lesson.imageUrls ?? [],
+    attachments: lesson.attachments ?? [],
   });
 
   function insert(text: string) {
@@ -160,6 +167,8 @@ export function LessonContentEditor({
         theoryMarkdown: values.theoryMarkdown?.trim() || null,
         videoUrl: values.videoUrl?.trim() || null,
         videoTranscript: values.videoTranscript?.trim() || null,
+        imageUrls: values.imageUrls ?? [],
+        attachments: values.attachments ?? [],
       });
     } catch {
       setError('Не удалось сохранить урок. Попробуйте ещё раз.');
@@ -195,10 +204,32 @@ export function LessonContentEditor({
             </p>
           )}
           {values.videoTranscript && <blockquote>{values.videoTranscript}</blockquote>}
+          {!!values.imageUrls?.length && (
+            <div className="org-lesson-photo-strip">
+              {values.imageUrls.map((url, index) => (
+                <div className="org-lesson-photo" key={`${url}-${index}`}>
+                  <img src={getLessonImageSource(url)} alt={`Фото урока ${index + 1}`} />
+                </div>
+              ))}
+            </div>
+          )}
+          {!!values.attachments?.length && (
+            <ul className="org-lesson-attachment-list">
+              {values.attachments.map((attachment, index) => (
+                <li key={attachment.id ?? attachment.fileId ?? `${attachment.url}-${index}`}>
+                  <a href={attachment.url} target="_blank" rel="noreferrer">
+                    {attachment.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
           {!values.description &&
             !values.theoryMarkdown &&
             !values.videoUrl &&
-            !values.videoTranscript && <p>Добавьте описание или материал для предпросмотра.</p>}
+            !values.videoTranscript &&
+            !values.imageUrls?.length &&
+            !values.attachments?.length && <p>Добавьте описание или материал для предпросмотра.</p>}
         </article>
       ) : (
         <form className="auth-form" onSubmit={(event) => void submit(event)} noValidate>
@@ -241,6 +272,14 @@ export function LessonContentEditor({
               onChange={(event) => setValues({ ...values, description: event.currentTarget.value })}
             />
           </label>
+          <LessonMediaEditor
+            organizationId={organizationId}
+            imageUrls={values.imageUrls ?? []}
+            attachments={values.attachments ?? []}
+            disabled={busy}
+            onImagesChange={(imageUrls) => setValues({ ...values, imageUrls })}
+            onAttachmentsChange={(attachments) => setValues({ ...values, attachments })}
+          />
           <div className="ui-field">
             <label htmlFor={`${id}-markdown`}>Полный текст урока</label>
             <div className="org-lesson-markdown-tools">

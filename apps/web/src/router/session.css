@@ -329,3 +329,100 @@
   border-inline-start: 3px solid var(--cn-primary);
   padding-inline-start: var(--cn-space-12);
 }
+
+.org-lesson-media {
+  display: grid;
+  gap: var(--cn-space-12);
+  border: 1px solid var(--cn-border);
+  border-radius: var(--cn-radius-md);
+  padding: var(--cn-space-12);
+  background: var(--cn-surface-subtle);
+}
+
+.org-lesson-media h4 {
+  margin: 0;
+  color: var(--cn-text-primary);
+}
+
+.org-lesson-photo-drop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cn-space-8);
+  padding: var(--cn-space-12);
+  border: 1px dashed var(--cn-border);
+  border-radius: var(--cn-radius-md);
+  color: var(--cn-text-secondary);
+}
+
+.org-lesson-media-presets,
+.org-lesson-photo-url {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--cn-space-8);
+}
+
+.org-lesson-photo-strip {
+  display: flex;
+  overflow-x: auto;
+  gap: var(--cn-space-8);
+  padding-block: var(--cn-space-4);
+}
+
+.org-lesson-photo {
+  position: relative;
+  flex: 0 0 9rem;
+  inline-size: 9rem;
+  block-size: 6rem;
+  overflow: hidden;
+  border: 1px solid var(--cn-border);
+  border-radius: var(--cn-radius-md);
+  background: var(--cn-surface);
+}
+
+.org-lesson-photo img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.org-lesson-photo > .ui-button {
+  position: absolute;
+  inset-block-start: var(--cn-space-4);
+  inset-inline-end: var(--cn-space-4);
+  background: var(--cn-surface);
+}
+
+.org-lesson-attachment-list {
+  display: grid;
+  gap: var(--cn-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-lesson-attachment-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--cn-space-8);
+  border: 1px solid var(--cn-border);
+  border-radius: var(--cn-radius-md);
+  padding: var(--cn-space-8) var(--cn-space-12);
+  background: var(--cn-surface);
+}
+
+.org-lesson-attachment-list li > span {
+  display: grid;
+  flex: 1;
+}
+
+.org-lesson-attachment-list small {
+  color: var(--cn-text-secondary);
+}
+
+.org-lesson-media [role='alert'] {
+  margin: 0;
+  color: var(--cn-error, #a32626);
+}
