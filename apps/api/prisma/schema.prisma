@@ -158,6 +158,13 @@ enum EnrollmentRequestStatus {
   @@map("enrollment_request_status_enum")
 }
 
+enum CourseDeliveryFormat {
+  ONLINE
+  OFFLINE
+
+  @@map("course_delivery_format_enum")
+}
+
 enum CourseStatus {
   DRAFT
   REVIEW
@@ -843,6 +850,7 @@ model Course {
   skillTags        Json           @map("skill_tags")
   status           CourseStatus   @default(DRAFT)
   hasCertificate   Boolean        @default(true) @map("has_certificate")
+  deliveryFormat   CourseDeliveryFormat @default(ONLINE) @map("delivery_format")
   isProTrial       Boolean        @default(false) @map("is_pro_trial")
   createdByUserId  String         @map("created_by_user_id") @db.Uuid
   publishedAt      DateTime?      @map("published_at") @db.Timestamptz

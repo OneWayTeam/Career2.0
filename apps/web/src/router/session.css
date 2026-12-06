@@ -190,3 +190,40 @@
   gap: var(--cn-space-8);
   margin-block-start: var(--cn-space-12);
 }
+
+.org-trial-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-16);
+  margin-block-end: var(--cn-space-16);
+}
+
+.org-trial-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.org-trial-list > li {
+  padding-block: var(--cn-space-16);
+}
+
+.org-trial-list > li + li {
+  border-block-start: 1px solid var(--cn-border);
+}
+
+.org-trial-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--cn-space-12);
+}
+
+.org-trial-fields dt {
+  color: var(--cn-text-secondary);
+}
+
+.org-trial-fields dd {
+  margin: 0;
+}

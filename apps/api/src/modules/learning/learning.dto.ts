@@ -66,6 +66,7 @@ export const createCourseSchema = z
     skillTags: z.array(z.string().trim().min(1).max(80)).max(25).default([]),
     hasCertificate: z.boolean().default(true),
     isProTrial: z.boolean().default(false),
+    deliveryFormat: z.enum(['ONLINE', 'OFFLINE']).optional(),
     specialtyIds: z.array(z.string().uuid()).max(20).optional(),
   })
   .strict();

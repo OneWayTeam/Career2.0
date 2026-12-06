@@ -1132,6 +1132,7 @@ export class LearningService {
           skillTags: dto.skillTags as Prisma.InputJsonValue,
           hasCertificate: dto.hasCertificate,
           isProTrial: dto.isProTrial,
+          deliveryFormat: dto.deliveryFormat,
           status: 'DRAFT',
           createdByUserId: actorUserId,
         },
@@ -1184,6 +1185,7 @@ export class LearningService {
             : {}),
           ...(dto.hasCertificate !== undefined ? { hasCertificate: dto.hasCertificate } : {}),
           ...(dto.isProTrial !== undefined ? { isProTrial: dto.isProTrial } : {}),
+          ...(dto.deliveryFormat !== undefined ? { deliveryFormat: dto.deliveryFormat } : {}),
         },
       });
 
@@ -1268,6 +1270,33 @@ export class LearningService {
       ...published,
       durationHours: Number(published.durationHours),
     };
+  }
+
+  async unpublishOrgCourse(orgId: string, courseId: string, actorUserId: string) {
+    const where = { id: courseId, organizationId: orgId, deletedAt: null };
+    const select = { id: true, status: true, updatedAt: true } as const;
+    const [changed] = await this.prisma.course.updateManyAndReturn({
+      where: { ...where, status: 'PUBLISHED' },
+      data: { status: 'DRAFT', publishedAt: null },
+      select,
+    });
+    if (changed) {
+      await this.auditService.log({
+        actorUserId,
+        organizationId: orgId,
+        action: 'COURSE_UNPUBLISHED',
+        entityType: 'Course',
+        entityId: courseId,
+      });
+      return changed;
+    }
+
+    const course = await this.prisma.course.findFirst({ where, select });
+    if (!course) throw new NotFoundException('Course not found in this organization');
+    if (course.status !== 'DRAFT') {
+      throw new ConflictException('Only a published course can be unpublished');
+    }
+    return course;
   }
 
   async listOrgCourseModules(orgId: string, courseId: string) {

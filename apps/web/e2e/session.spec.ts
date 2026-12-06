@@ -5,6 +5,19 @@ type Role = 'STUDENT' | 'PARENT' | 'ORG_MEMBER' | 'PLATFORM_ADMIN';
 async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) {
   let role = initialRole;
   const endpoints: string[] = [];
+  let trialStatus = 'DRAFT';
+  const trial = {
+    id: 'trial',
+    title: 'Монтаж промышленного контроллера',
+    shortDescription: 'Настройка промышленного оборудования.',
+    deliveryFormat: 'OFFLINE',
+    level: 'SCHOOL_9',
+    durationHours: 3,
+    updatedAt: '2026-09-10T10:00:00Z',
+    isProTrial: true,
+    specialties: [{ id: 'program', code: '15.02.14', title: 'Автоматизация' }],
+    _count: { lessons: 2 },
+  };
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.slice('/api/v1'.length);
@@ -13,7 +26,7 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers':
         'authorization,content-type,x-correlation-id,idempotency-key,x-expected-user-id',
-      'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+      'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS',
     };
     if (request.method() === 'OPTIONS') {
       await route.fulfill({ status: 204, headers });
@@ -76,6 +89,18 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
           invitedAt: '2026-09-02T10:00:00Z',
         },
       ];
+    } else if (path === '/org/guap/courses' && role === 'ORG_MEMBER') {
+      data = [
+        { ...trial, status: trialStatus },
+        { ...trial, status: trialStatus, id: 'course', title: 'Обычный курс', isProTrial: false },
+      ];
+    } else if (
+      request.method() === 'POST' &&
+      /^\/org\/guap\/courses\/trial\/(publish|unpublish)$/.test(path) &&
+      initialSubRole === 'METHODIST'
+    ) {
+      trialStatus = path.endsWith('/unpublish') ? 'DRAFT' : 'PUBLISHED';
+      data = { ...trial, status: trialStatus };
     } else if (path === '/org/guap/dashboard' && role === 'ORG_MEMBER') {
       data = {
         organization: { fullName: 'Колледж (ФПТИ) СПО ГУАП', verificationStatus: 'APPROVED' },
@@ -141,7 +166,33 @@ test('активная подроль методиста блокирует ко
   await page.goto('/org/team');
   await expect(page.getByRole('heading', { name: 'Недостаточно прав' })).toBeVisible();
   await page.goto('/org/courses');
-  await expect(page.getByRole('heading', { name: 'Профпробы и курсы' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Профпробы', exact: true })).toBeVisible();
+});
+
+test('методист находит профпробу по коду и меняет статус публикации', async ({ page }) => {
+  const endpoints = await mockApi(page, 'ORG_MEMBER', 'METHODIST');
+  await page.goto('/org/courses');
+  const search = page.getByRole('searchbox', { name: 'Поиск по названию или коду СПО' });
+  await search.fill('несуществующее название');
+  await expect(page.getByText('Профпробы не найдены')).toBeVisible();
+  await search.fill('15.02.14');
+  await expect(
+    page.getByRole('heading', { name: 'Монтаж промышленного контроллера' }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Обычный курс' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Опубликовать', exact: true }).click();
+  await expect(
+    page.getByRole('list', { name: 'Уведомления' }).getByText('Профпроба опубликована'),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Опубликована' }).click();
+  await page.getByRole('button', { name: 'Снять с публикации' }).click();
+  await expect(page.getByText('Профпробы не найдены')).toBeVisible();
+  await page.getByRole('tab', { name: 'Черновик' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Монтаж промышленного контроллера' }),
+  ).toBeVisible();
+  expect(endpoints).toContain('/org/guap/courses/trial/publish');
+  expect(endpoints).toContain('/org/guap/courses/trial/unpublish');
 });
 
 test('оператор использует отдельный маршрут входа и обязательное поле 2FA', async ({ page }) => {

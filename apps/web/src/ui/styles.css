@@ -135,6 +135,7 @@ a {
 }
 
 .ui-field input,
+.ui-field textarea,
 .ui-theme-select {
   min-inline-size: 0;
   min-block-size: var(--cn-control-input-height);
