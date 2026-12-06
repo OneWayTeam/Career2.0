@@ -13,12 +13,12 @@
 .session-workspace {
   display: grid;
   gap: var(--cn-space-16);
-  max-inline-size: 56rem;
+  max-inline-size: 64rem;
   margin-inline: auto;
 }
 
 .session-workspace:has(.onboarding-shell) {
-  max-inline-size: 68rem;
+  max-inline-size: 66rem;
 }
 
 .session-bell-link {
@@ -26,17 +26,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: var(--cn-control-min-size);
-  block-size: var(--cn-control-min-size);
-  border: 1px solid var(--cn-border);
-  border-radius: var(--cn-radius-md);
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid var(--cn-border-strong);
+  border-radius: 0.5rem;
   background: var(--cn-surface);
   color: var(--cn-text-primary);
   text-decoration: none;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
 }
 
 .session-bell-link:hover {
   background: var(--cn-secondary-hover);
+  border-color: var(--cn-primary);
 }
 
 .session-bell-badge {

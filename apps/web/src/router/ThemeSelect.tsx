@@ -1,20 +1,23 @@
+import { Moon, Sun } from 'lucide-react';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export function ThemeSelect() {
-  const { mode, setMode } = useTheme();
+  const { resolvedMode, setMode } = useTheme();
+  const isDark = resolvedMode === 'dark';
+
   return (
-    <select
-      className="ui-theme-select"
-      aria-label="Цветовая тема"
-      value={mode}
-      onChange={(event) => {
-        const value = event.currentTarget.value;
-        if (value === 'system' || value === 'light' || value === 'dark') setMode(value);
-      }}
+    <button
+      type="button"
+      className="ui-theme-toggle"
+      aria-label={isDark ? 'Переключить на светлую тему' : 'Переключить на тёмную тему'}
+      title={isDark ? 'Светлая тема' : 'Тёмная тема'}
+      onClick={() => setMode(isDark ? 'light' : 'dark')}
     >
-      <option value="system">Системная</option>
-      <option value="light">Светлая</option>
-      <option value="dark">Тёмная</option>
-    </select>
+      {isDark ? (
+        <Sun size={18} strokeWidth={1.75} aria-hidden="true" />
+      ) : (
+        <Moon size={18} strokeWidth={1.75} aria-hidden="true" />
+      )}
+    </button>
   );
 }

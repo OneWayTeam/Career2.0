@@ -89,8 +89,8 @@ test('повествование следует от Hero к проблеме, �
     expect(screen.getByRole('heading', { level: 3, name: checkpoint.title })).toBeVisible();
   }
 
-  // Interactive GPA estimator (3.00-5.00, zero ЕГЭ)
-  const slider = screen.getByLabelText('Средний балл аттестата (3.00–5.00)');
+  // Interactive GPA estimator (zero ЕГЭ)
+  const slider = screen.getByLabelText('Средний балл аттестата');
   fireEvent.change(slider, { target: { value: '3.45' } });
   expect(screen.getByText('Точка роста к зачислению')).toBeVisible();
   fireEvent.change(slider, { target: { value: '4.85' } });

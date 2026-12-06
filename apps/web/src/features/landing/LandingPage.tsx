@@ -389,7 +389,7 @@ export function LandingPage() {
               <h2>Познакомиться со специальностями и оценить свои шансы</h2>
               <p>
                 Открытый справочник СПО Колледжа ГУАП и расчёт конкурса по среднему баллу аттестата
-                (3.00–5.00) на бюджет и договорную форму.
+                на бюджет и договорную форму.
               </p>
 
               <div className="story-programs-ledger" aria-label="Направления Колледжа ГУАП">
@@ -404,7 +404,7 @@ export function LandingPage() {
 
               <div className="story-gpa-inline">
                 <div className="story-gpa-head">
-                  <label htmlFor="story-gpa-slider">Средний балл аттестата (3.00–5.00)</label>
+                  <label htmlFor="story-gpa-slider">Средний балл аттестата</label>
                   <output htmlFor="story-gpa-slider">{previewGpa.toFixed(2)}</output>
                 </div>
                 <input

@@ -51,7 +51,7 @@ a {
   min-block-size: var(--cn-control-button-height);
   padding: var(--cn-space-8) var(--cn-space-16);
   border: 1px solid transparent;
-  border-radius: var(--cn-radius-md);
+  border-radius: 0.5rem;
   background: var(--cn-primary);
   color: var(--cn-on-primary);
   font: var(--cn-type-action-font);
@@ -122,8 +122,8 @@ a {
 .ui-card {
   min-inline-size: 0;
   padding: var(--cn-space-20);
-  border: 1px solid var(--cn-border);
-  border-radius: var(--cn-radius-lg);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: 0.625rem;
   background: var(--cn-surface);
   color: var(--cn-text-primary);
 }
@@ -163,10 +163,43 @@ a {
   min-inline-size: 0;
   min-block-size: var(--cn-control-input-height);
   padding: var(--cn-space-8) var(--cn-space-12);
-  border: 1px solid var(--cn-text-secondary);
-  border-radius: var(--cn-radius-md);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: 0.5rem;
   background: var(--cn-surface);
   color: var(--cn-text-primary);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.ui-field input:focus,
+.ui-theme-select:focus {
+  outline: none;
+  border-color: var(--cn-border-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cn-primary) 14%, transparent);
+}
+
+.ui-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--cn-border-strong);
+  border-radius: 0.5rem;
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.ui-theme-toggle:hover {
+  background: var(--cn-secondary-hover);
+  border-color: var(--cn-primary);
 }
 
 .ui-field input::placeholder {
@@ -347,7 +380,7 @@ a {
   padding: var(--cn-space-4) var(--cn-space-8);
   border: 1px solid var(--cn-border-strong);
   border-color: color-mix(in srgb, var(--cn-status, var(--cn-text-secondary)) 36%, transparent);
-  border-radius: var(--cn-radius-sm);
+  border-radius: 0.375rem;
   color: var(--cn-text-secondary);
   font: var(--cn-type-caption-font);
 }
@@ -370,14 +403,14 @@ a {
 .ui-filter-chips button,
 .ui-tabs button {
   min-block-size: var(--cn-control-min-size);
-  border-color: var(--cn-text-secondary);
+  border-color: var(--cn-border-strong);
   background: var(--cn-surface);
   color: var(--cn-text-secondary);
   font: var(--cn-type-label-font);
 }
 
 .ui-filter-chips button {
-  border-radius: var(--cn-radius-full);
+  border-radius: 0.5rem;
 }
 
 .ui-filter-chips button:hover:not(:disabled),
@@ -397,13 +430,14 @@ a {
   width: fit-content;
   max-width: 100%;
   gap: var(--cn-space-4);
-  padding: var(--cn-space-4);
-  border-radius: var(--cn-radius-md);
+  padding: 3px;
+  border: 1px solid var(--cn-border);
+  border-radius: 0.5rem;
   background: var(--cn-surface-subtle);
 }
 
 .ui-tabs button {
-  border-radius: var(--cn-radius-sm);
+  border-radius: 0.375rem;
   border-color: transparent;
 }
 
@@ -512,7 +546,7 @@ html:has(.ui-dialog[open]) {
   overflow: hidden;
   padding: 0;
   border: 1px solid var(--cn-border);
-  border-radius: var(--cn-radius-lg);
+  border-radius: 0.75rem;
   background: var(--cn-surface-elevated);
   color: var(--cn-text-primary);
 }
@@ -780,7 +814,7 @@ html:has(.ui-dialog[open]) {
   gap: var(--cn-space-12);
   padding: var(--cn-space-4) var(--cn-space-4) var(--cn-space-4) var(--cn-space-12);
   border: 1px solid var(--cn-border-strong);
-  border-radius: var(--cn-radius-md);
+  border-radius: 0.5rem;
   background: var(--cn-surface-elevated);
   color: var(--cn-text-primary);
   pointer-events: auto;
