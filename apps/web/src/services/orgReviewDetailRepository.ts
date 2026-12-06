@@ -18,6 +18,16 @@ const detail = z.object({
   appealReason: z.string().nullable(),
   totalScore: decimal.nullable(),
   attachmentFileIds: z.array(z.string().uuid()),
+  attachments: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        originalFilename: z.string(),
+        mimeType: z.string(),
+        sizeBytes: z.number().int().nonnegative(),
+      }),
+    )
+    .optional(),
   assignment: z.object({
     title: z.string(),
     instructions: z.string(),
@@ -61,6 +71,11 @@ export const orgReviewDetailRepository = {
     apiClient.request(path(orgId, id), z.unknown(), { signal }).then((data) => detail.parse(data)),
   grade: (orgId: string, id: string, body: Grade) =>
     apiClient.request(`${path(orgId, id)}/evaluate`, z.unknown(), { method: 'POST', body }),
+  comment: (orgId: string, id: string, body: string) =>
+    apiClient.request(`${path(orgId, id)}/comments`, z.unknown(), {
+      method: 'POST',
+      body: { body },
+    }),
   download: (id: string) =>
     apiClient.request(
       `/storage/files/${encodeURIComponent(id)}/download-url`,

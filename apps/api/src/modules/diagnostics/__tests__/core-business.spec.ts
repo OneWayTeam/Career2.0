@@ -549,6 +549,7 @@ describe('Core Business Backend Modules', () => {
           findFirst: jest.fn().mockResolvedValue({
             id: 'sub-1',
             organizationId: 'org-guap',
+            status: 'MANUAL_PENDING',
             studentId: 'student-1',
             assignmentId: 'assign-1',
             assignment: {

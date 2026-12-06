@@ -15,6 +15,7 @@ export type ReviewQueueGroup = (typeof reviewQueueGroups)[number];
 const queueItemSchema = z.object({
   id: z.string().uuid(),
   status: z.string(),
+  isAppeal: z.boolean(),
   submittedAt: z.string().datetime({ offset: true }).nullable(),
   reviewedAt: z.string().datetime({ offset: true }).nullable(),
   totalScore: z.number().nullable(),
@@ -56,19 +57,15 @@ export const orgReviewsRepository = {
     },
     signal?: AbortSignal,
   ) {
-    return apiClient.request(
-      `/org/${encodeURIComponent(orgId)}/reviews`,
-      reviewsResponseSchema,
-      {
-        query: {
-          group: query.group,
-          courseId: query.courseId,
-          search: query.search,
-          page: query.page,
-          limit: query.limit,
-        },
-        signal,
+    return apiClient.request(`/org/${encodeURIComponent(orgId)}/reviews`, reviewsResponseSchema, {
+      query: {
+        group: query.group,
+        courseId: query.courseId,
+        search: query.search,
+        page: query.page,
+        limit: query.limit,
       },
-    );
+      signal,
+    });
   },
 };

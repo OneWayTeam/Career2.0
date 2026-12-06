@@ -87,7 +87,8 @@ function StudentCard({
         content.trim(),
         student.curatorNote?.id,
       ),
-    onSuccess: (curatorNote) => {
+    onSuccess: async (curatorNote) => {
+      await client.cancelQueries({ queryKey: studentsKey(orgId, userId, groupId) });
       client.setQueryData<{ students: GroupStudent[] }>(
         studentsKey(orgId, userId, groupId),
         (data) =>
@@ -131,7 +132,7 @@ function StudentCard({
           ))}
         </ul>
       ) : (
-        <p>Специальность пока не выбрана.</p>
+        <p>Нет выбранной специальности или рекомендаций.</p>
       )}
       <form
         className="org-groups-stack"
@@ -242,7 +243,8 @@ function GroupsWorkspace({ orgId, userId }: { orgId: string; userId: string }) {
             group={editor === 'new' ? undefined : editor}
             orgId={orgId}
             onCancel={() => setEditor(undefined)}
-            onSaved={(saved) => {
+            onSaved={async (saved) => {
+              await client.cancelQueries({ queryKey: key });
               client.setQueryData<SchoolGroup[]>(key, (data = []) =>
                 data.some(({ id }) => id === saved.id)
                   ? data.map((group) => (group.id === saved.id ? saved : group))

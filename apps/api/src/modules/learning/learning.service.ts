@@ -1839,23 +1839,6 @@ export class LearningService {
     };
   }
 
-  private getReviewQueueStatusFilter(
-    group: 'all' | 'reviewing' | 'appeals' | 'ai' | 'accepted' | 'revision',
-  ): Prisma.AssignmentSubmissionWhereInput['status'] {
-    const statusFilters: Record<
-      'all' | 'reviewing' | 'appeals' | 'ai' | 'accepted' | 'revision',
-      Prisma.AssignmentSubmissionWhereInput['status']
-    > = {
-      all: { not: 'DRAFT' },
-      reviewing: { in: ['SUBMITTED', 'MANUAL_PENDING'] },
-      appeals: 'APPEALED',
-      ai: { in: ['AI_PENDING', 'AI_SCORED'] },
-      accepted: 'ACCEPTED',
-      revision: 'REVISION_REQUIRED',
-    };
-    return statusFilters[group] ?? { not: 'DRAFT' };
-  }
-
   private getServerLocalDayRange(): { start: Date; end: Date } {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
@@ -1906,112 +1889,147 @@ export class LearningService {
     const search = query.search?.trim() || undefined;
     const { start: todayStart, end: todayEnd } = this.getServerLocalDayRange();
 
-    const where: Prisma.AssignmentSubmissionWhereInput = {
+    const activeTrial = { organizationId: orgId, isProTrial: true, deletedAt: null };
+    const scope = {
       organizationId: orgId,
-      status: this.getReviewQueueStatusFilter(group),
-      ...(query.courseId ? { assignment: { courseId: query.courseId } } : {}),
-      ...(search
-        ? {
-            student: {
-              user: {
-                OR: [
-                  { fullName: { contains: search, mode: 'insensitive' } },
-                  { email: { contains: search, mode: 'insensitive' } },
-                ],
-              },
-            },
-          }
-        : {}),
+      assignment: { deletedAt: null, course: activeTrial },
     };
-
-    const [total, submissions, manualPending, appeals, checkedToday, courses] = await Promise.all([
-      this.prisma.assignmentSubmission.count({ where }),
-      this.prisma.assignmentSubmission.findMany({
-        where,
-        orderBy: [{ status: 'asc' }, { submittedAt: 'asc' }],
-        skip: pagination.skip,
-        take: pagination.take,
-        include: {
-          student: {
-            include: {
-              user: { select: { id: true, fullName: true, email: true } },
-            },
-          },
-          assignment: {
-            select: {
-              id: true,
-              courseId: true,
-              title: true,
-              evaluationMode: true,
-              maxScore: true,
-              passingScore: true,
-              course: {
-                select: {
-                  id: true,
-                  title: true,
+    const appeal: Prisma.AssignmentSubmissionWhereInput = {
+      OR: [{ status: 'APPEALED' }, { status: 'MANUAL_PENDING', appealReason: { not: null } }],
+    };
+    const manual: Prisma.AssignmentSubmissionWhereInput = {
+      status: { in: ['SUBMITTED', 'MANUAL_PENDING'] },
+      NOT: appeal,
+    };
+    const filters: Record<typeof group, Prisma.AssignmentSubmissionWhereInput> = {
+      all: { status: { not: 'DRAFT' } },
+      reviewing: manual,
+      appeals: appeal,
+      ai: { status: { in: ['AI_PENDING', 'AI_SCORED'] } },
+      accepted: { status: 'ACCEPTED' },
+      revision: { status: 'REVISION_REQUIRED' },
+    };
+    const where: Prisma.AssignmentSubmissionWhereInput = {
+      ...scope,
+      AND: [
+        filters[group],
+        ...(query.courseId ? [{ assignment: { courseId: query.courseId } }] : []),
+        ...(search
+          ? [
+              {
+                student: {
+                  user: {
+                    OR: [
+                      { fullName: { contains: search, mode: 'insensitive' as const } },
+                      { email: { contains: search, mode: 'insensitive' as const } },
+                    ],
+                  },
                 },
               },
-            },
-          },
-          rubricScores: {
-            select: {
-              scoredByType: true,
-              score: true,
-            },
-          },
-          aiGradingJob: {
-            select: {
-              completedAt: true,
-            },
-          },
-        },
-      }),
-      this.prisma.assignmentSubmission.count({
-        where: {
-          organizationId: orgId,
-          status: { in: ['SUBMITTED', 'MANUAL_PENDING'] },
-        },
-      }),
-      this.prisma.assignmentSubmission.count({
-        where: {
-          organizationId: orgId,
-          status: 'APPEALED',
-        },
-      }),
-      this.prisma.assignmentSubmission.count({
-        where: {
-          organizationId: orgId,
-          status: { in: ['ACCEPTED', 'REVISION_REQUIRED'] },
-          reviewedAt: {
-            gte: todayStart,
-            lt: todayEnd,
-          },
-        },
-      }),
-      this.prisma.course.findMany({
-        where: {
-          organizationId: orgId,
-          isProTrial: true,
-          deletedAt: null,
-          assignments: {
-            some: {
-              submissions: {
-                some: { organizationId: orgId, status: { not: 'DRAFT' } },
+            ]
+          : []),
+      ],
+    };
+
+    const { total, submissions, manualPending, appeals, checkedToday, courses } =
+      await this.prisma.$transaction(
+        async (tx) => {
+          const priority = { AND: [where, appeal] };
+          const fetchPage = (
+            filter: Prisma.AssignmentSubmissionWhereInput,
+            skip: number,
+            take: number,
+          ) =>
+            tx.assignmentSubmission.findMany({
+              where: filter,
+              skip,
+              take,
+              orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+              select: {
+                id: true,
+                status: true,
+                submittedAt: true,
+                reviewedAt: true,
+                totalScore: true,
+                reviewerUserId: true,
+                appealReason: true,
+                student: { select: { user: { select: { fullName: true, email: true } } } },
+                assignment: {
+                  select: {
+                    id: true,
+                    courseId: true,
+                    title: true,
+                    course: { select: { id: true, title: true } },
+                  },
+                },
+                rubricScores: { select: { scoredByType: true, score: true } },
+                aiGradingJob: { select: { completedAt: true } },
               },
-            },
-          },
+            });
+          const [total, priorityCount, manualPending, appeals, checkedToday, courses] =
+            await Promise.all([
+              tx.assignmentSubmission.count({ where }),
+              tx.assignmentSubmission.count({ where: priority }),
+              tx.assignmentSubmission.count({ where: { ...scope, AND: [manual] } }),
+              tx.assignmentSubmission.count({ where: { ...scope, AND: [appeal] } }),
+              tx.assignmentSubmission.count({
+                where: {
+                  ...scope,
+                  status: { in: ['ACCEPTED', 'REVISION_REQUIRED'] },
+                  reviewedAt: { gte: todayStart, lt: todayEnd },
+                },
+              }),
+              tx.course.findMany({
+                where: {
+                  ...activeTrial,
+                  assignments: {
+                    some: {
+                      deletedAt: null,
+                      submissions: {
+                        some: { organizationId: orgId, status: { not: 'DRAFT' } },
+                      },
+                    },
+                  },
+                },
+                select: { id: true, title: true },
+                orderBy: { title: 'asc' },
+              }),
+            ]);
+          const priorityTake = Math.min(
+            pagination.take,
+            Math.max(0, priorityCount - pagination.skip),
+          );
+          const otherTake = pagination.take - priorityTake;
+          const [first, rest] = await Promise.all([
+            priorityTake ? fetchPage(priority, pagination.skip, priorityTake) : [],
+            otherTake
+              ? fetchPage(
+                  { AND: [where, { NOT: appeal }] },
+                  Math.max(0, pagination.skip - priorityCount),
+                  otherTake,
+                )
+              : [],
+          ]);
+          return {
+            total,
+            submissions: [...first, ...rest],
+            manualPending,
+            appeals,
+            checkedToday,
+            courses,
+          };
         },
-        select: { id: true, title: true },
-        orderBy: { title: 'asc' },
-      }),
-    ]);
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      );
 
     return {
       data: {
         items: submissions.map(({ rubricScores, aiGradingJob, ...submission }) => ({
           ...submission,
-          totalScore:
-            submission.totalScore !== null ? Number(submission.totalScore) : null,
+          isAppeal:
+            submission.status === 'APPEALED' ||
+            (submission.status === 'MANUAL_PENDING' && submission.appealReason !== null),
+          totalScore: submission.totalScore !== null ? Number(submission.totalScore) : null,
           preliminaryAiScore: this.resolvePreliminaryAiScore({
             status: submission.status,
             totalScore: submission.totalScore,
@@ -2020,11 +2038,6 @@ export class LearningService {
             rubricScores,
             aiGradingJob,
           }),
-          assignment: {
-            ...submission.assignment,
-            maxScore: Number(submission.assignment.maxScore),
-            passingScore: Number(submission.assignment.passingScore),
-          },
         })),
         stats: {
           manualPending,
@@ -2079,8 +2092,28 @@ export class LearningService {
       throw new NotFoundException('Submission not found in this organization');
     }
 
+    const attachmentIds = Array.isArray(submission.attachmentFileIds)
+      ? submission.attachmentFileIds.filter(
+          (id): id is string =>
+            typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id),
+        )
+      : [];
+    const files = attachmentIds.length
+      ? await this.prisma.fileAsset.findMany({
+          where: {
+            id: { in: attachmentIds },
+            ownerUserId: submission.studentId,
+            storageKey: { startsWith: 'assignment_attachment/' },
+            status: 'UPLOADED',
+            deletedAt: null,
+          },
+          select: { id: true, originalFilename: true, mimeType: true, sizeBytes: true },
+        })
+      : [];
+
     return {
       ...submission,
+      attachments: files.map((file) => ({ ...file, sizeBytes: Number(file.sizeBytes) })),
       totalScore: submission.totalScore !== null ? Number(submission.totalScore) : null,
     };
   }
@@ -2115,6 +2148,14 @@ export class LearningService {
 
     if (!submission) {
       throw new NotFoundException('Submission not found in this organization');
+    }
+
+    if (
+      !(['SUBMITTED', 'MANUAL_PENDING', 'AI_SCORED', 'APPEALED'] as SubmissionStatus[]).includes(
+        submission.status,
+      )
+    ) {
+      throw new ConflictException('Submission is not awaiting review');
     }
 
     const assignmentMaxScore = Number(submission.assignment.maxScore);
@@ -2180,8 +2221,8 @@ export class LearningService {
         }
       }
 
-      const updatedSub = await tx.assignmentSubmission.update({
-        where: { id: submission.id },
+      const changed = await tx.assignmentSubmission.updateMany({
+        where: { id: submission.id, status: submission.status },
         data: {
           status: dto.decision,
           totalScore: new Prisma.Decimal(computedTotalScore.toFixed(2)),
@@ -2189,9 +2230,12 @@ export class LearningService {
           reviewerUserId,
           reviewedAt: now,
         },
-        include: {
-          rubricScores: true,
-        },
+      });
+
+      if (!changed.count) throw new ConflictException('Submission status has changed');
+      const updatedSub = await tx.assignmentSubmission.findUniqueOrThrow({
+        where: { id: submission.id },
+        include: { rubricScores: true },
       });
 
       let certificate = null;

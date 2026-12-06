@@ -29,19 +29,27 @@ export const orgGroupsRepository = {
   list: (orgId: string, signal: AbortSignal) =>
     apiClient.request(groups(orgId), z.array(group), { signal }),
   save: (orgId: string, name: string, groupId?: string) =>
-    apiClient.request(groupId ? `${groups(orgId)}/${groupId}` : groups(orgId), group, {
-      method: groupId ? 'PATCH' : 'POST',
-      body: { name },
-    }),
+    apiClient.request(
+      groupId ? `${groups(orgId)}/${encodeURIComponent(groupId)}` : groups(orgId),
+      group,
+      {
+        method: groupId ? 'PATCH' : 'POST',
+        body: { name },
+      },
+    ),
   students: (orgId: string, groupId: string, signal: AbortSignal) =>
     apiClient.request(
-      `${groups(orgId)}/${groupId}/students`,
+      `${groups(orgId)}/${encodeURIComponent(groupId)}/students`,
       z.object({ students: z.array(student) }),
       { signal },
     ),
   saveNote: (orgId: string, groupId: string, studentId: string, content: string, noteId?: string) =>
-    apiClient.request(`${root(orgId)}/students/${studentId}/${noteId ? 'note' : 'notes'}`, note, {
-      method: noteId ? 'PATCH' : 'POST',
-      body: { groupId, content, ...(noteId ? { noteId } : {}) },
-    }),
+    apiClient.request(
+      `${root(orgId)}/students/${encodeURIComponent(studentId)}/${noteId ? 'note' : 'notes'}`,
+      note,
+      {
+        method: noteId ? 'PATCH' : 'POST',
+        body: { groupId, content, ...(noteId ? { noteId } : {}) },
+      },
+    ),
 };

@@ -89,7 +89,8 @@ test('очередь отправляет фильтры статуса, про�
     const isAppeal = status === 'appeals';
     const item = {
       id: workId,
-      status: isAppeal ? 'APPEALED' : 'SUBMITTED',
+      status: isAppeal ? 'MANUAL_PENDING' : 'SUBMITTED',
+      isAppeal,
       submittedAt: timestamp,
       reviewedAt: null,
       totalScore: null,

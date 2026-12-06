@@ -499,18 +499,15 @@ export class StorageService implements OnModuleDestroy {
       return;
     }
 
-    if (asset.organizationId && user.role === 'ORG_MEMBER') {
+    const isAssignmentAttachment = asset.storageKey.startsWith('assignment_attachment/');
+    if (!isAssignmentAttachment && asset.organizationId && user.role === 'ORG_MEMBER') {
       const hasOrgAccess = await this.hasActiveOrganizationMembership(user, asset.organizationId);
       if (hasOrgAccess) {
         return;
       }
     }
 
-    if (
-      user.role === 'ORG_MEMBER' &&
-      asset.storageKey.startsWith('assignment_attachment/') &&
-      asset.status === 'UPLOADED'
-    ) {
+    if (user.role === 'ORG_MEMBER' && isAssignmentAttachment && asset.status === 'UPLOADED') {
       const orgIds =
         user.memberships
           ?.filter(
@@ -518,11 +515,16 @@ export class StorageService implements OnModuleDestroy {
               status === 'ACTIVE' && (subRole === 'TEACHER_REVIEWER' || subRole === 'ORG_ADMIN'),
           )
           .map(({ organizationId }) => organizationId) ?? [];
-      if (orgIds.length && asset.ownerUserId) {
+      const allowedOrgs = asset.organizationId
+        ? orgIds.filter((id) => id === asset.organizationId)
+        : orgIds;
+      if (allowedOrgs.length && asset.ownerUserId) {
         const submission = await this.prisma.assignmentSubmission.findFirst({
           where: {
-            organizationId: { in: orgIds },
+            organizationId: { in: allowedOrgs },
             studentId: asset.ownerUserId,
+            organization: { verificationStatus: 'APPROVED', deletedAt: null },
+            assignment: { deletedAt: null, course: { deletedAt: null } },
             status: { not: 'DRAFT' },
             attachmentFileIds: { array_contains: [asset.id] },
           },

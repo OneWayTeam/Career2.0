@@ -220,6 +220,7 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
         update: jest.Mock;
       };
       orgMember: { findUnique: jest.Mock };
+      assignmentSubmission: { findFirst: jest.Mock };
       auditLog: { create: jest.Mock };
     };
 
@@ -269,6 +270,7 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
           })),
         },
         orgMember: { findUnique: jest.fn().mockResolvedValue(null) },
+        assignmentSubmission: { findFirst: jest.fn() },
         auditLog: { create: jest.fn().mockResolvedValue({}) },
       };
 
@@ -366,6 +368,46 @@ describe('External Integrations, Queues, Storage & Labor Market Security Suite',
           purpose: 'ASSIGNMENT_ATTACHMENT',
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('requires an active approved organization and a live submission for reviewer downloads', async () => {
+      const fileId = '55555555-5555-4555-8555-555555555555';
+      const reviewer: AuthenticatedUser = {
+        ...attackerStudent,
+        role: 'ORG_MEMBER',
+        memberships: [{ organizationId: 'org', status: 'ACTIVE', subRole: 'TEACHER_REVIEWER' }],
+      };
+      mockPrisma.fileAsset.findUnique.mockResolvedValue({
+        id: fileId,
+        ownerUserId: ownerStudent.id,
+        organizationId: 'org',
+        bucket: 'career-nav-uploads',
+        storageKey: 'assignment_attachment/report.pdf',
+        originalFilename: 'report.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: BigInt(1024),
+        status: 'UPLOADED',
+        deletedAt: null,
+      });
+      mockPrisma.assignmentSubmission.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'submission' });
+      await expect(storageService.getPresignedDownloadUrl(reviewer, fileId)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockPrisma.assignmentSubmission.findFirst).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          organizationId: { in: ['org'] },
+          organization: { verificationStatus: 'APPROVED', deletedAt: null },
+          assignment: { deletedAt: null, course: { deletedAt: null } },
+          studentId: ownerStudent.id,
+          attachmentFileIds: { array_contains: [fileId] },
+        }),
+        select: { id: true },
+      });
+      await expect(storageService.getPresignedDownloadUrl(reviewer, fileId)).resolves.toMatchObject(
+        { fileId },
+      );
     });
 
     it('enforces strict IDOR protection (403 Forbidden) when another user requests download or delete', async () => {

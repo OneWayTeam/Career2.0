@@ -46,6 +46,11 @@ function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string
         0,
       ) / 100
     : Number(manualTotal);
+  const displayedTotal = editable
+    ? criteria.length || manualTotal.trim()
+      ? total
+      : null
+    : detail.totalScore;
   const mutation = useMutation({
     mutationFn: (decision: ReviewDecision) =>
       repository.grade(orgId, id, {
@@ -128,7 +133,10 @@ function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string
                 value={draft.score}
                 onChange={(event) => {
                   const score = event.currentTarget.value;
-                  setScores((current) => ({ ...current, [criterion.id]: { ...draft, score } }));
+                  setScores((current) => ({
+                    ...current,
+                    [criterion.id]: { comment: current[criterion.id]?.comment ?? '', score },
+                  }));
                 }}
               />
               <label>
@@ -138,7 +146,10 @@ function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string
                   value={draft.comment}
                   onChange={(event) => {
                     const comment = event.currentTarget.value;
-                    setScores((current) => ({ ...current, [criterion.id]: { ...draft, comment } }));
+                    setScores((current) => ({
+                      ...current,
+                      [criterion.id]: { score: current[criterion.id]?.score ?? '', comment },
+                    }));
                   }}
                 />
               </label>
@@ -157,9 +168,17 @@ function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string
           />
         )}
         <p aria-live="polite">
-          Итог: {number.format(editable ? total : (detail.totalScore ?? total))} из{' '}
-          {number.format(detail.assignment.maxScore)}. Проходной балл:{' '}
+          Итог:{' '}
+          {displayedTotal !== null && Number.isFinite(displayedTotal)
+            ? number.format(displayedTotal)
+            : '—'}{' '}
+          из {number.format(detail.assignment.maxScore)}. Проходной балл:{' '}
           {number.format(detail.assignment.passingScore)}.
+          {displayedTotal !== null &&
+            Number.isFinite(displayedTotal) &&
+            (displayedTotal >= detail.assignment.passingScore
+              ? ' Проходной балл достигнут.'
+              : ' Ниже проходного балла.')}
         </p>
         {editable && (
           <label>
@@ -186,7 +205,15 @@ function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string
   );
 }
 
-function ReviewAttachment({ id, index }: { id: string; index: number }) {
+function ReviewAttachment({
+  id,
+  name,
+  sizeBytes,
+}: {
+  id: string;
+  name: string;
+  sizeBytes?: number;
+}) {
   const download = useMutation({
     mutationFn: () => repository.download(id),
     onSuccess: ({ downloadUrl }) => {
@@ -199,10 +226,46 @@ function ReviewAttachment({ id, index }: { id: string; index: number }) {
   return (
     <li>
       <Button variant="secondary" disabled={download.isPending} onClick={() => download.mutate()}>
-        Скачать вложение {index + 1}
+        Скачать {name}
       </Button>
+      {sizeBytes !== undefined && <span> {number.format(Math.ceil(sizeBytes / 1024))} КБ</span>}
       {download.isError && <p role="alert">Не удалось скачать вложение.</p>}
     </li>
+  );
+}
+
+function ReviewComment({ orgId, id }: { orgId: string; id: string }) {
+  const [body, setBody] = useState('');
+  const client = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: () => repository.comment(orgId, id, body.trim()),
+    onSuccess: async () => {
+      setBody('');
+      await client.invalidateQueries({ queryKey: ['org-review-detail', orgId, id] });
+    },
+  });
+  return (
+    <form
+      className="review-detail-criterion"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (body.trim() && !mutation.isPending) mutation.mutate();
+      }}
+    >
+      <label>
+        Сообщение школьнику
+        <textarea
+          value={body}
+          maxLength={4000}
+          disabled={mutation.isPending}
+          onChange={(event) => setBody(event.currentTarget.value)}
+        />
+      </label>
+      {mutation.isError && <p role="alert">Не удалось отправить сообщение.</p>}
+      <Button type="submit" variant="secondary" disabled={!body.trim() || mutation.isPending}>
+        Отправить сообщение
+      </Button>
+    </form>
   );
 }
 
@@ -250,9 +313,15 @@ export function OrgReviewDetailPage({ id }: { id: string }) {
               <>
                 <h3>Учебные файлы</h3>
                 <ul>
-                  {[...new Set(detail.attachmentFileIds)].map((fileId, index) => (
-                    <ReviewAttachment key={fileId} id={fileId} index={index} />
+                  {detail.attachments?.map((file) => (
+                    <ReviewAttachment
+                      key={file.id}
+                      id={file.id}
+                      name={file.originalFilename}
+                      sizeBytes={file.sizeBytes}
+                    />
                   ))}
+                  {!detail.attachments?.length && <li>Вложения недоступны.</li>}
                 </ul>
               </>
             )}
@@ -272,8 +341,14 @@ export function OrgReviewDetailPage({ id }: { id: string }) {
             ) : (
               <p>Сообщений пока нет.</p>
             )}
+            <ReviewComment key={id} orgId={orgId} id={id} />
           </Card>
-          <ReviewForm key={`${orgId}:${id}`} detail={detail} orgId={orgId} id={id} />
+          <ReviewForm
+            key={`${orgId}:${id}:${detail.status}`}
+            detail={detail}
+            orgId={orgId}
+            id={id}
+          />
         </div>
       )}
     </section>
