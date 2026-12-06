@@ -13,6 +13,7 @@ import { AuditService } from '../audit/audit.service';
 import type {
   CreateCuratorNoteDto,
   OrgAnalyticsPeriod,
+  UpdateCuratorNoteDto,
   CreateOrgInviteDto,
   CreateStudentGroupDto,
   UpdateMemberRolesDto,
@@ -829,7 +830,12 @@ export class OrganizationsService {
       orderBy: { createdAt: 'desc' },
       include: {
         _count: {
-          select: { memberships: true, curatorNotes: true },
+          select: {
+            memberships: {
+              where: { student: { educationStage: { in: ['SCHOOL_9', 'SCHOOL_10_11'] } } },
+            },
+            curatorNotes: true,
+          },
         },
       },
     });
@@ -944,7 +950,7 @@ export class OrganizationsService {
     };
   }
 
-  async listGroupStudents(orgId: string, groupId: string) {
+  async listGroupStudents(orgId: string, groupId: string, authorUserId: string) {
     const group = await this.prisma.studentGroup.findFirst({
       where: { id: groupId, organizationId: orgId, deletedAt: null },
       select: { id: true, name: true },
@@ -955,17 +961,60 @@ export class OrganizationsService {
     }
 
     const memberships = await this.prisma.groupMembership.findMany({
-      where: { groupId: group.id },
+      where: {
+        groupId: group.id,
+        student: { educationStage: { in: ['SCHOOL_9', 'SCHOOL_10_11'] } },
+      },
       orderBy: { joinedAt: 'asc' },
       include: {
         student: {
           include: {
             user: {
-              select: { id: true, fullName: true, email: true, avatarFileId: true },
+              select: {
+                id: true,
+                fullName: true,
+                email: true,
+                avatarFileId: true,
+                sessions: {
+                  orderBy: { lastActiveAt: 'desc' },
+                  take: 1,
+                  select: { lastActiveAt: true },
+                },
+              },
             },
             streak: true,
             careerRoadmap: {
-              select: { completionPercent: true, currentGoalTitle: true },
+              select: {
+                completionPercent: true,
+                currentGoalTitle: true,
+                currentGoalSpecialty: {
+                  select: {
+                    id: true,
+                    organizationId: true,
+                    level: true,
+                    title: true,
+                    deletedAt: true,
+                  },
+                },
+              },
+            },
+            courseEnrollments: {
+              where: {
+                course: { organizationId: orgId, isProTrial: true, deletedAt: null },
+                status: { in: ['IN_PROGRESS', 'COMPLETED'] },
+              },
+              orderBy: { updatedAt: 'desc' },
+              select: {
+                status: true,
+                updatedAt: true,
+                course: { select: { id: true, title: true } },
+              },
+            },
+            curatorNotes: {
+              where: { organizationId: orgId, groupId, authorUserId },
+              orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+              take: 1,
+              select: { id: true, content: true },
             },
             _count: {
               select: {
@@ -978,26 +1027,83 @@ export class OrganizationsService {
       },
     });
 
+    const diagnostics = memberships.length
+      ? await this.prisma.diagnosticResult.findMany({
+          where: { studentId: { in: memberships.map(({ studentId }) => studentId) } },
+          distinct: ['studentId'],
+          orderBy: [{ calculatedAt: 'desc' }, { id: 'asc' }],
+          select: { studentId: true, recommendedSpecialtyIds: true },
+        })
+      : [];
+    const recommendations = new Map(
+      diagnostics.map(({ studentId, recommendedSpecialtyIds }) => [
+        studentId,
+        Array.isArray(recommendedSpecialtyIds)
+          ? recommendedSpecialtyIds.filter(
+              (id): id is string =>
+                typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id),
+            )
+          : [],
+      ]),
+    );
+    const specialtyIds = [...new Set([...recommendations.values()].flat())];
+    const available = specialtyIds.length
+      ? await this.prisma.specialty.findMany({
+          where: {
+            id: { in: specialtyIds },
+            organizationId: orgId,
+            level: 'SPO',
+            isActive: true,
+            deletedAt: null,
+          },
+          select: { id: true, title: true },
+        })
+      : [];
+    const byId = new Map(available.map((specialty) => [specialty.id, specialty]));
+
     return {
       group,
-      students: memberships.map((m) => ({
-        membershipId: m.id,
-        joinedAt: m.joinedAt,
-        studentId: m.studentId,
-        fullName: m.student.user.fullName,
-        email: m.student.user.email,
-        avatarFileId: m.student.user.avatarFileId,
-        educationStage: m.student.educationStage,
-        gradeOrCourse: m.student.gradeOrCourse,
-        enrollmentStatus: m.student.enrollmentStatus,
-        xp: m.student.xp,
-        level: m.student.level,
-        streakDays: m.student.streak?.currentStreakDays ?? 0,
-        roadmapCompletionPercent: m.student.careerRoadmap?.completionPercent ?? 0,
-        currentGoalTitle: m.student.careerRoadmap?.currentGoalTitle ?? null,
-        coursesEnrolledCount: m.student._count.courseEnrollments,
-        certificatesCount: m.student._count.certificates,
-      })),
+      students: memberships.map((m) => {
+        const specialty = m.student.careerRoadmap?.currentGoalSpecialty;
+        const interests = new Map<string, { id: string; title: string }>();
+        if (
+          specialty?.organizationId === orgId &&
+          specialty.level === 'SPO' &&
+          !specialty.deletedAt
+        ) {
+          interests.set(specialty.id, { id: specialty.id, title: specialty.title });
+        }
+        for (const id of recommendations.get(m.studentId) ?? []) {
+          const recommendation = byId.get(id);
+          if (recommendation) interests.set(id, recommendation);
+        }
+        const activity = [
+          m.student.user.sessions[0]?.lastActiveAt,
+          m.student.courseEnrollments[0]?.updatedAt,
+        ].filter((value): value is Date => value != null);
+        return {
+          membershipId: m.id,
+          joinedAt: m.joinedAt,
+          studentId: m.studentId,
+          fullName: m.student.user.fullName,
+          email: m.student.user.email,
+          avatarFileId: m.student.user.avatarFileId,
+          educationStage: m.student.educationStage,
+          gradeOrCourse: m.student.gradeOrCourse,
+          enrollmentStatus: m.student.enrollmentStatus,
+          xp: m.student.xp,
+          level: m.student.level,
+          streakDays: m.student.streak?.currentStreakDays ?? 0,
+          roadmapCompletionPercent: m.student.careerRoadmap?.completionPercent ?? 0,
+          currentGoalTitle: m.student.careerRoadmap?.currentGoalTitle ?? null,
+          coursesEnrolledCount: m.student._count.courseEnrollments,
+          certificatesCount: m.student._count.certificates,
+          trials: m.student.courseEnrollments.map(({ status, course }) => ({ ...course, status })),
+          specialties: [...interests.values()],
+          lastActivityAt: activity.sort((a, b) => b.getTime() - a.getTime())[0] ?? null,
+          curatorNote: m.student.curatorNotes[0] ?? null,
+        };
+      }),
     };
   }
 
@@ -1083,6 +1189,27 @@ export class OrganizationsService {
       orgCourseEnrollments,
       curatorNotes: notes,
     };
+  }
+
+  async updateStudentCuratorNote(
+    orgId: string,
+    studentId: string,
+    authorUserId: string,
+    dto: UpdateCuratorNoteDto,
+  ) {
+    const result = await this.prisma.curatorNote.updateMany({
+      where: {
+        id: dto.noteId,
+        studentId,
+        organizationId: orgId,
+        groupId: dto.groupId,
+        authorUserId,
+        group: { deletedAt: null, memberships: { some: { studentId } } },
+      },
+      data: { content: dto.content },
+    });
+    if (!result.count) throw new NotFoundException('Curator note not found');
+    return { id: dto.noteId, content: dto.content };
   }
 
   async addStudentCuratorNote(

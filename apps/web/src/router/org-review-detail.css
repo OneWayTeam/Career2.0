@@ -1,0 +1,60 @@
+.review-detail,
+.review-detail-columns,
+.review-detail-panel,
+.review-detail-criterion,
+.review-detail-panel fieldset,
+.review-detail-panel label {
+  display: grid;
+  gap: var(--cn-space-12);
+  min-inline-size: 0;
+}
+
+.review-detail h1,
+.review-detail h2,
+.review-detail h3,
+.review-detail p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-detail-columns {
+  align-items: start;
+}
+
+.review-detail-panel fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.review-detail-criterion {
+  padding-block: var(--cn-space-12);
+  border-block-end: 1px solid var(--cn-border);
+}
+
+.review-detail-panel textarea {
+  min-block-size: 5rem;
+  resize: vertical;
+  padding: var(--cn-space-8);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: var(--cn-radius-sm);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  font: inherit;
+}
+
+.review-detail-text {
+  white-space: pre-wrap;
+}
+
+.review-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cn-space-8);
+}
+
+@media (min-width: 62rem) {
+  .review-detail-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

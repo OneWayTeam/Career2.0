@@ -23,6 +23,9 @@ import { OrgAnalyticsPage } from './OrgAnalyticsPage';
 import { OrgAdmissionsPage } from './OrgAdmissionsPage';
 import { OrgDashboardPage, PendingVerification } from './OrgDashboardPage';
 import { OrgCoursesPage } from './OrgCoursesPage';
+import { OrgReviewDetailPage } from './OrgReviewDetailPage';
+import { OrgGroupsStudentsPage } from './OrgGroupsStudentsPage';
+import { OrgReviewsPage } from './OrgReviewsPage';
 import { OrgStaffPage } from './OrgStaffPage';
 import { invitationPath, OrgInvitationPage } from './OrgInvitationPage';
 import { OrgLayout } from './OrgLayout';
@@ -274,6 +277,10 @@ function Workspace({ role }: { role: WorkspaceRole }) {
   )
     return <OrgAnalyticsPage />;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/admissions') return <OrgAdmissionsPage />;
+  if (role === 'ORGANIZATION' && normalizedPath === '/org/reviews') return <OrgReviewsPage />;
+  const reviewId = /^\/org\/reviews\/([0-9a-f-]{36})$/i.exec(normalizedPath)?.[1];
+  if (role === 'ORGANIZATION' && reviewId) return <OrgReviewDetailPage id={reviewId} />;
+  if (role === 'ORGANIZATION' && normalizedPath === '/org/groups') return <OrgGroupsStudentsPage />;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/team') return <OrgStaffPage />;
   const isHome = normalizedPath === roleHomes[role] || section?.id === 'dashboard';
 
