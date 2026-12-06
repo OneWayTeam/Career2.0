@@ -92,20 +92,9 @@ export function LinkChildModal({ open, onClose, demo, onLinked }: LinkChildModal
   return (
     <Modal open={open} onClose={handleClose} title="Привязать профиль ребёнка">
       <form className="parent-link-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
-        <ol className="parent-link-steps" aria-label="Как получить код доступа">
-          <li>
-            <span>1</span>
-            <span>Профиль школьника</span>
-          </li>
-          <li>
-            <span>2</span>
-            <span>Код 6–8 символов</span>
-          </li>
-          <li>
-            <span>3</span>
-            <span>Сводка и маршрут</span>
-          </li>
-        </ol>
+        <p className="parent-link-flow">
+          Профиль ученика → Код 6–8 символов → Мгновенная сводка поступления
+        </p>
         <p className="parent-link-hint">
           Попросите ребёнка открыть профиль ученика и продиктовать персональный код доступа.
         </p>

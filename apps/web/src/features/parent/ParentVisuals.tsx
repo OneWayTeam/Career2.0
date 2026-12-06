@@ -1,3 +1,19 @@
+import type { ReactNode } from 'react';
+
+interface ParentStatusTextProps {
+  tone?: 'neutral' | 'brand' | 'success' | 'warning' | 'info';
+  children: ReactNode;
+}
+
+export function ParentStatusText({ tone = 'neutral', children }: ParentStatusTextProps) {
+  return (
+    <span className="parent-status-inline" data-tone={tone}>
+      <span className="parent-status-dot" aria-hidden="true" />
+      <span>{children}</span>
+    </span>
+  );
+}
+
 interface ParentProgressRingProps {
   value: number;
   size?: number;
@@ -8,8 +24,8 @@ interface ParentProgressRingProps {
 
 export function ParentProgressRing({
   value,
-  size = 80,
-  strokeWidth = 7,
+  size = 72,
+  strokeWidth = 5,
   label,
   tone = 'brand',
 }: ParentProgressRingProps) {

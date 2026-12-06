@@ -15,19 +15,15 @@ import {
 import { queryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  FilterChips,
-  SegmentedTabs,
-  Skeleton,
-} from '@/ui';
+import { Button, Card, EmptyState, ErrorState, FilterChips, SegmentedTabs, Skeleton } from '@/ui';
 import { ChildSwitcherBar } from './ChildSwitcherBar';
 import { LinkChildModal } from './LinkChildModal';
-import { ParentGpaScale, ParentProgressRing, ParentProgressTrack } from './ParentVisuals';
+import {
+  ParentGpaScale,
+  ParentProgressRing,
+  ParentProgressTrack,
+  ParentStatusText,
+} from './ParentVisuals';
 import './parent.css';
 
 type ProgressTab = 'roadmap' | 'diagnostics' | 'trials';
@@ -61,32 +57,32 @@ function formatErrorMessage(cause: unknown, fallback: string): string {
 
 function StepStatusIcon({ status }: { status: ParentRoadmapStep['status'] }) {
   if (status === 'COMPLETED') {
-    return <Check size={15} strokeWidth={2.5} aria-hidden="true" />;
+    return <Check size={13} strokeWidth={2.4} aria-hidden="true" />;
   }
   if (status === 'ACTIVE') {
-    return <Clock size={15} strokeWidth={2} aria-hidden="true" />;
+    return <Clock size={13} strokeWidth={2} aria-hidden="true" />;
   }
-  return <Lock size={14} strokeWidth={1.85} aria-hidden="true" />;
+  return <Lock size={12} strokeWidth={1.85} aria-hidden="true" />;
 }
 
-function StepStatusBadge({ status }: { status: ParentRoadmapStep['status'] }) {
+function StepStatusLabel({ status }: { status: ParentRoadmapStep['status'] }) {
   if (status === 'COMPLETED') {
-    return <Badge tone="success">Выполнено</Badge>;
+    return <ParentStatusText tone="success">Выполнено</ParentStatusText>;
   }
   if (status === 'ACTIVE') {
-    return <Badge tone="brand">В работе</Badge>;
+    return <ParentStatusText tone="brand">В работе</ParentStatusText>;
   }
-  return <Badge tone="neutral">Следующий этап</Badge>;
+  return <ParentStatusText tone="neutral">Следующий этап</ParentStatusText>;
 }
 
-function TrialStatusBadge({ status }: { status: ParentTrialItem['status'] }) {
+function TrialStatusLabel({ status }: { status: ParentTrialItem['status'] }) {
   if (status === 'COMPLETED') {
-    return <Badge tone="success">Завершена</Badge>;
+    return <ParentStatusText tone="success">Завершена</ParentStatusText>;
   }
   if (status === 'IN_PROGRESS') {
-    return <Badge tone="brand">В процессе</Badge>;
+    return <ParentStatusText tone="brand">В процессе</ParentStatusText>;
   }
-  return <Badge tone="neutral">Доступна</Badge>;
+  return <ParentStatusText tone="neutral">Доступна</ParentStatusText>;
 }
 
 function RoadmapTabPanel({ overview }: { overview: ParentChildOverview }) {
@@ -143,14 +139,17 @@ function RoadmapTabPanel({ overview }: { overview: ParentChildOverview }) {
                 <div className="parent-timeline-card" data-status={step.status}>
                   <div className="parent-timeline-head">
                     <span className="parent-roadmap-step-order">Этап {step.order}</span>
-                    <StepStatusBadge status={step.status} />
+                    <StepStatusLabel status={step.status} />
                   </div>
                   <h3>{step.title}</h3>
                   {step.description && <p>{step.description}</p>}
                   <div className="parent-step-meta">
-                    <span className="parent-xp-pill">+{step.xpReward} XP</span>
+                    <span className="parent-xp-text">+{step.xpReward} XP</span>
                     {step.completedAt && (
-                      <span>Завершено {formatParentDate(step.completedAt)}</span>
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>Завершено {formatParentDate(step.completedAt)}</span>
+                      </>
                     )}
                   </div>
                 </div>
@@ -161,12 +160,12 @@ function RoadmapTabPanel({ overview }: { overview: ParentChildOverview }) {
       </div>
 
       <aside className="parent-roadmap-aside">
-        <div className="parent-panel parent-roadmap-summary">
+        <div className="parent-summary-panel">
           <div className="parent-roadmap-summary-top">
             <ParentProgressRing
               value={roadmap.completionPercent}
-              size={84}
-              strokeWidth={7}
+              size={72}
+              strokeWidth={5}
               label={`Выполнение маршрута: ${roadmap.completionPercent}%`}
               tone={roadmap.completionPercent >= 100 ? 'success' : 'brand'}
             />
@@ -178,30 +177,30 @@ function RoadmapTabPanel({ overview }: { overview: ParentChildOverview }) {
             </div>
           </div>
 
-          <div className="parent-telemetry-divider" />
+          <div className="parent-hairline" />
 
           <div className="parent-roadmap-kpi-list">
             <div className="parent-roadmap-kpi-row">
               <span>Накоплено опыта</span>
               <strong>
-                <Award size={15} strokeWidth={1.75} aria-hidden="true" />
+                <Award size={14} strokeWidth={1.65} aria-hidden="true" />
                 <span>Набрано {earnedXp} XP</span>
               </strong>
             </div>
             {overview.goalSpecialty && (
               <div className="parent-roadmap-kpi-row">
                 <span>Ориентир СПО</span>
-                <strong>{overview.goalSpecialty.code}</strong>
+                <strong className="parent-mono">{overview.goalSpecialty.code}</strong>
               </div>
             )}
           </div>
 
           {overview.student.gpa !== null && (
             <>
-              <div className="parent-telemetry-divider" />
+              <div className="parent-hairline" />
               <div className="parent-roadmap-gpa">
-                <div className="parent-telemetry-head">
-                  <span className="parent-telemetry-label">Аттестат</span>
+                <div className="parent-instrument-head">
+                  <span className="parent-instrument-label">Средний балл аттестата</span>
                   <strong className="parent-skill-score">{overview.student.gpa.toFixed(2)}</strong>
                 </div>
                 <ParentGpaScale
@@ -254,36 +253,35 @@ function DiagnosticsTabPanel({
 
   return (
     <div className="parent-diagnostics-stack">
-      <div className="parent-panel parent-diagnostics-hero">
+      <div className="parent-diagnostics-lead">
         <div className="parent-section-head">
           <h2>Итоги диагностики</h2>
           <span className="parent-step-meta">
-            <Calendar size={15} strokeWidth={1.75} aria-hidden="true" />
+            <Calendar size={14} strokeWidth={1.65} aria-hidden="true" />
             <span>{formatParentDate(diagnostics.calculatedAt)}</span>
           </span>
         </div>
         <p className="parent-diagnostics-summary">{diagnostics.summary}</p>
         {diagnostics.dominantTracks.length > 0 && (
-          <div className="parent-tracks-block">
-            <span className="parent-tracks-label">Ведущие направления</span>
-            <div className="parent-tracks-list">
-              {diagnostics.dominantTracks.map((track) => (
-                <Badge key={track} tone="brand">
-                  {track}
-                </Badge>
+          <div className="parent-tracks-inline">
+            <span className="parent-instrument-label">Ведущие направления:</span>
+            <span className="parent-tracks-values">
+              {diagnostics.dominantTracks.map((track, idx) => (
+                <span key={track}>
+                  {idx > 0 && <span aria-hidden="true"> · </span>}
+                  <strong>{track}</strong>
+                </span>
               ))}
-            </div>
+            </span>
           </div>
         )}
       </div>
 
-      <div className="parent-diagnostics-grid">
+      <div className="parent-diagnostics-split">
         <div className="parent-diagnostics-col">
           {diagnostics.hardSkills.length > 0 && (
-            <section className="parent-panel parent-section-panel">
-              <div className="parent-section-head">
-                <h3>Профильные навыки</h3>
-              </div>
+            <section className="parent-ledger-block">
+              <h3>Профильные навыки</h3>
               <div className="parent-skill-bars">
                 {diagnostics.hardSkills.map((skill) => (
                   <div key={skill.id} className="parent-skill-row">
@@ -303,17 +301,17 @@ function DiagnosticsTabPanel({
           )}
 
           {diagnostics.softSkills.length > 0 && (
-            <section className="parent-panel parent-section-panel">
-              <div className="parent-section-head">
-                <h3>Гибкие компетенции</h3>
-              </div>
+            <section className="parent-ledger-block">
+              <h3>Гибкие компетенции</h3>
               <ul className="parent-soft-list">
                 {diagnostics.softSkills.map((skill) => (
                   <li key={skill.id} className="parent-soft-row">
                     <div className="parent-soft-head">
                       <strong>{skill.name}</strong>
                       <div className="parent-soft-trailing">
-                        {skill.levelLabel && <Badge tone="info">{skill.levelLabel}</Badge>}
+                        {skill.levelLabel && (
+                          <ParentStatusText tone="info">{skill.levelLabel}</ParentStatusText>
+                        )}
                         <span className="parent-skill-score">{skill.score}%</span>
                       </div>
                     </div>
@@ -328,10 +326,8 @@ function DiagnosticsTabPanel({
 
         {diagnostics.recommendedSpecialties.length > 0 && (
           <aside className="parent-diagnostics-col">
-            <section className="parent-panel parent-section-panel">
-              <div className="parent-section-head">
-                <h3>Рекомендованные специальности СПО ГУАП</h3>
-              </div>
+            <section className="parent-ledger-block">
+              <h3>Рекомендованные специальности СПО ГУАП</h3>
               <ul className="parent-specialty-list">
                 {diagnostics.recommendedSpecialties.map((specialty) => (
                   <li key={specialty.id} className="parent-specialty-item">
@@ -385,18 +381,18 @@ function TrialsTabPanel({
   return (
     <div className="parent-trials-stack">
       <div className="parent-trials-toolbar">
-        <div className="parent-kpi-bar">
-          <div className="parent-kpi-cell">
-            <span>Завершено проб</span>
+        <div className="parent-kpi-ledger">
+          <div className="parent-kpi-item">
             <strong>{completedCount}</strong>
+            <span>Завершено проб</span>
           </div>
-          <div className="parent-kpi-cell">
-            <span>В процессе</span>
+          <div className="parent-kpi-item">
             <strong>{inProgressCount}</strong>
+            <span>В процессе</span>
           </div>
-          <div className="parent-kpi-cell">
-            <span>Всего программ</span>
+          <div className="parent-kpi-item">
             <strong>{trials.length}</strong>
+            <span>Всего программ</span>
           </div>
         </div>
 
@@ -436,14 +432,15 @@ function TrialsTabPanel({
       ) : (
         <div className="parent-trials-grid">
           {visibleTrials.map((trial) => (
-            <article key={trial.id} className="parent-panel parent-trial-card">
+            <article key={trial.id} className="parent-trial-card">
               <div className="parent-trial-head">
                 <span className="parent-trial-org">{trial.organizationName}</span>
-                <div className="parent-trial-badges">
-                  <Badge tone={trial.format === 'ONLINE' ? 'info' : 'warning'}>
+                <div className="parent-trial-inline-meta">
+                  <ParentStatusText tone={trial.format === 'ONLINE' ? 'info' : 'warning'}>
                     {trial.format === 'ONLINE' ? 'Онлайн' : 'Офлайн'}
-                  </Badge>
-                  <TrialStatusBadge status={trial.status} />
+                  </ParentStatusText>
+                  <span aria-hidden="true">·</span>
+                  <TrialStatusLabel status={trial.status} />
                 </div>
               </div>
 
@@ -467,23 +464,17 @@ function TrialsTabPanel({
               <div className="parent-trial-footer">
                 <div className="parent-step-meta">
                   <span>
-                    <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <Clock size={14} strokeWidth={1.65} aria-hidden="true" />
                     <span>{trial.durationHours} ч</span>
                   </span>
                   <span>
-                    <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <BookOpen size={14} strokeWidth={1.65} aria-hidden="true" />
                     <span>{formatLessonsCount(trial.lessonsCount)}</span>
                   </span>
                 </div>
 
                 {trial.skillTags.length > 0 && (
-                  <div className="parent-trial-tags">
-                    {trial.skillTags.map((tag) => (
-                      <span key={tag} className="parent-trial-tag">
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
+                  <span className="parent-trial-tags-inline">{trial.skillTags.join(' · ')}</span>
                 )}
               </div>
             </article>
@@ -570,8 +561,8 @@ export function ParentProgressPage() {
     <div className="parent-workspace">
       <header className="parent-page-head">
         <div>
+          <span className="parent-masthead-kicker">Подготовка к СПО ГУАП</span>
           <h1>Прогресс ребёнка</h1>
-          <p>Маршрут подготовки к поступлению в Колледж ГУАП, диагностика и профпробы</p>
         </div>
       </header>
 

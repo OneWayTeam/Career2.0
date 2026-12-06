@@ -17,7 +17,7 @@ export function ChildSwitcherBar({
 }: ChildSwitcherBarProps) {
   return (
     <section aria-label="Выбор ребёнка" className="parent-switcher-bar">
-      <div className="parent-switcher-dock">
+      <div className="parent-switcher-tabs">
         {childrenList.map((child) => {
           const isSelected = child.studentId === selectedStudentId;
           const stageLabel = formatEducationStage(
@@ -29,25 +29,30 @@ export function ChildSwitcherBar({
             <button
               key={child.studentId}
               type="button"
-              className="parent-child-chip"
+              className="parent-child-tab"
               aria-pressed={isSelected}
               data-active={isSelected ? 'true' : undefined}
               onClick={() => onSelectChild(child.studentId)}
             >
               <Avatar name={child.student.fullName} size="sm" />
-              <span className="parent-child-chip-meta">
+              <span className="parent-child-tab-copy">
                 <strong>{child.student.fullName}</strong>
-                <span>{stageLabel}</span>
+                <span className="parent-child-tab-meta">
+                  {stageLabel}
+                  {child.student.gpa !== null && (
+                    <>
+                      <span aria-hidden="true"> · </span>
+                      <span className="parent-child-gpa-num">{child.student.gpa.toFixed(2)}</span>
+                    </>
+                  )}
+                </span>
               </span>
-              {child.student.gpa !== null && (
-                <span className="parent-child-gpa">{child.student.gpa.toFixed(2)}</span>
-              )}
             </button>
           );
         })}
       </div>
-      <Button variant="secondary" className="parent-switcher-add" onClick={onOpenLinkModal}>
-        <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+      <Button variant="quiet" className="parent-switcher-add" onClick={onOpenLinkModal}>
+        <UserPlus size={16} strokeWidth={1.65} aria-hidden="true" />
         <span>Привязать ребёнка</span>
       </Button>
     </section>

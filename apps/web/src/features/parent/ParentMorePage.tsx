@@ -21,8 +21,9 @@ import {
 import { queryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, useAuthStore } from '@/store/authStore';
-import { Avatar, Badge, Button, Modal, Skeleton, useToast } from '@/ui';
+import { Avatar, Button, Modal, Skeleton, useToast } from '@/ui';
 import { LinkChildModal } from './LinkChildModal';
+import { ParentStatusText } from './ParentVisuals';
 import './parent.css';
 
 function getDemoMoreSummary(): { childrenCount: number; pendingConsentsCount: number } {
@@ -98,14 +99,14 @@ export function ParentMorePage() {
     <div className="parent-workspace parent-more-page">
       <header className="parent-page-head">
         <div>
+          <span className="parent-masthead-kicker">Аккаунт и сервисы</span>
           <h1>Ещё</h1>
-          <p>Отчёты по поступлению, привязанные профили и параметры аккаунта</p>
         </div>
       </header>
 
       <div className="parent-more-grid">
         <aside className="parent-more-aside">
-          <div className="parent-panel parent-profile-card">
+          <div className="parent-summary-panel parent-profile-card">
             <div className="parent-profile-head">
               <Avatar name={displayName} src={user?.avatarUrl} size="lg" />
               <div className="parent-profile-info">
@@ -114,8 +115,8 @@ export function ParentMorePage() {
               </div>
             </div>
 
-            <div className="parent-profile-badges">
-              <Badge tone="brand">Родитель</Badge>
+            <div className="parent-profile-meta">
+              <ParentStatusText tone="brand">Родитель</ParentStatusText>
               {summaryQuery.isPending ? (
                 <Skeleton className="parent-profile-count-skeleton" />
               ) : (
@@ -129,7 +130,7 @@ export function ParentMorePage() {
                 className="parent-profile-link-btn"
                 onClick={() => setLinkOpen(true)}
               >
-                <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+                <UserPlus size={16} strokeWidth={1.65} aria-hidden="true" />
                 <span>Привязать ребёнка</span>
               </Button>
             </div>
@@ -140,7 +141,7 @@ export function ParentMorePage() {
                 className="parent-logout-btn"
                 onClick={() => setLogoutOpen(true)}
               >
-                <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
+                <LogOut size={16} strokeWidth={1.65} aria-hidden="true" />
                 <span>Выйти из аккаунта</span>
               </button>
             </div>
@@ -150,135 +151,146 @@ export function ParentMorePage() {
         <div className="parent-more-main">
           <section className="parent-menu-group" aria-labelledby="parent-more-admission-heading">
             <h2 id="parent-more-admission-heading">Сопровождение поступления в ГУАП</h2>
-            <div className="parent-panel parent-menu-card">
-              <ul className="parent-menu-list">
-                <li className="parent-menu-item">
-                  <Link to="/parent/reports" className="parent-menu-link">
-                    <span className="parent-menu-link-icon" data-tone="info" aria-hidden="true">
-                      <FileBarChart2 size={19} strokeWidth={1.75} />
+            <ul className="parent-menu-list">
+              <li className="parent-menu-item">
+                <Link to="/parent/reports" className="parent-menu-link">
+                  <FileBarChart2
+                    className="parent-menu-bare-icon"
+                    size={18}
+                    strokeWidth={1.65}
+                    aria-hidden="true"
+                  />
+                  <span className="parent-menu-link-copy">
+                    <strong>Сводные отчёты и рекомендации</strong>
+                    <span>Аналитика готовности к СПО, динамика среднего балла и советы</span>
+                  </span>
+                  <ChevronRight
+                    className="parent-menu-link-chevron"
+                    size={17}
+                    strokeWidth={1.65}
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+
+              <li className="parent-menu-item">
+                <Link to="/parent" className="parent-menu-link">
+                  <Users
+                    className="parent-menu-bare-icon"
+                    size={18}
+                    strokeWidth={1.65}
+                    aria-hidden="true"
+                  />
+                  <span className="parent-menu-link-copy">
+                    <strong>Профили детей и привязка по коду</strong>
+                    <span>Переключение между детьми и управление подключением</span>
+                  </span>
+                  <ChevronRight
+                    className="parent-menu-link-chevron"
+                    size={17}
+                    strokeWidth={1.65}
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+
+              <li className="parent-menu-item">
+                <Link to="/parent/consents" className="parent-menu-link">
+                  <ShieldCheck
+                    className="parent-menu-bare-icon"
+                    size={18}
+                    strokeWidth={1.65}
+                    aria-hidden="true"
+                  />
+                  <span className="parent-menu-link-copy">
+                    <strong>Согласия родителей</strong>
+                    <span>
+                      Подписание и проверка документов на участие ребёнка в программах ГУАП
                     </span>
-                    <span className="parent-menu-link-copy">
-                      <strong>Сводные отчёты и рекомендации</strong>
-                      <span>Аналитика готовности к СПО, динамика среднего балла и советы</span>
-                    </span>
+                  </span>
+                  <span className="parent-menu-link-trailing">
+                    {pendingConsentsCount > 0 && (
+                      <ParentStatusText tone="warning">
+                        Ожидают: {pendingConsentsCount}
+                      </ParentStatusText>
+                    )}
                     <ChevronRight
                       className="parent-menu-link-chevron"
-                      size={18}
-                      strokeWidth={1.75}
+                      size={17}
+                      strokeWidth={1.65}
                       aria-hidden="true"
                     />
-                  </Link>
-                </li>
-
-                <li className="parent-menu-item">
-                  <Link to="/parent" className="parent-menu-link">
-                    <span className="parent-menu-link-icon" data-tone="brand" aria-hidden="true">
-                      <Users size={19} strokeWidth={1.75} />
-                    </span>
-                    <span className="parent-menu-link-copy">
-                      <strong>Профили детей и привязка по коду</strong>
-                      <span>Переключение между детьми и управление подключением</span>
-                    </span>
-                    <ChevronRight
-                      className="parent-menu-link-chevron"
-                      size={18}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </li>
-
-                <li className="parent-menu-item">
-                  <Link to="/parent/consents" className="parent-menu-link">
-                    <span className="parent-menu-link-icon" data-tone="success" aria-hidden="true">
-                      <ShieldCheck size={19} strokeWidth={1.75} />
-                    </span>
-                    <span className="parent-menu-link-copy">
-                      <strong>Согласия родителей</strong>
-                      <span>
-                        Подписание и проверка документов на участие ребёнка в программах ГУАП
-                      </span>
-                    </span>
-                    <span className="parent-menu-link-trailing">
-                      {pendingConsentsCount > 0 && (
-                        <Badge tone="warning">Ожидают: {pendingConsentsCount}</Badge>
-                      )}
-                      <ChevronRight
-                        className="parent-menu-link-chevron"
-                        size={18}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </Link>
-                </li>
-              </ul>
-            </div>
+                  </span>
+                </Link>
+              </li>
+            </ul>
           </section>
 
           <section className="parent-menu-group" aria-labelledby="parent-more-account-heading">
             <h2 id="parent-more-account-heading">Параметры аккаунта</h2>
-            <div className="parent-panel parent-menu-card">
-              <ul className="parent-menu-list">
-                <li className="parent-menu-item">
-                  <Link to="/parent/notifications" className="parent-menu-link">
-                    <span className="parent-menu-link-icon" data-tone="warning" aria-hidden="true">
-                      <Bell size={19} strokeWidth={1.75} />
-                    </span>
-                    <span className="parent-menu-link-copy">
-                      <strong>Уведомления</strong>
-                      <span>Оповещения о маршруте, профпробах и сроках приёмной кампании</span>
-                    </span>
-                    <span className="parent-menu-link-trailing">
-                      {unreadNotificationsCount > 0 && (
-                        <span
-                          className="parent-quick-badge"
-                          aria-label={`Непрочитанных уведомлений: ${unreadNotificationsCount}`}
-                        >
-                          {unreadNotificationsCount}
-                        </span>
-                      )}
-                      <ChevronRight
-                        className="parent-menu-link-chevron"
-                        size={18}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </Link>
-                </li>
-
-                <li className="parent-menu-item">
-                  <Link to="/parent/settings" className="parent-menu-link">
-                    <span className="parent-menu-link-icon" data-tone="neutral" aria-hidden="true">
-                      <Settings size={19} strokeWidth={1.75} />
-                    </span>
-                    <span className="parent-menu-link-copy">
-                      <strong>Настройки</strong>
-                      <span>Тема оформления, каналы доставки уведомлений и профиль</span>
-                    </span>
+            <ul className="parent-menu-list">
+              <li className="parent-menu-item">
+                <Link to="/parent/notifications" className="parent-menu-link">
+                  <Bell
+                    className="parent-menu-bare-icon"
+                    size={18}
+                    strokeWidth={1.65}
+                    aria-hidden="true"
+                  />
+                  <span className="parent-menu-link-copy">
+                    <strong>Уведомления</strong>
+                    <span>Оповещения о маршруте, профпробах и сроках приёмной кампании</span>
+                  </span>
+                  <span className="parent-menu-link-trailing">
+                    {unreadNotificationsCount > 0 && (
+                      <span
+                        className="parent-menu-count"
+                        aria-label={`Непрочитанных уведомлений: ${unreadNotificationsCount}`}
+                      >
+                        {unreadNotificationsCount}
+                      </span>
+                    )}
                     <ChevronRight
                       className="parent-menu-link-chevron"
-                      size={18}
-                      strokeWidth={1.75}
+                      size={17}
+                      strokeWidth={1.65}
                       aria-hidden="true"
                     />
-                  </Link>
-                </li>
-              </ul>
-            </div>
+                  </span>
+                </Link>
+              </li>
+
+              <li className="parent-menu-item">
+                <Link to="/parent/settings" className="parent-menu-link">
+                  <Settings
+                    className="parent-menu-bare-icon"
+                    size={18}
+                    strokeWidth={1.65}
+                    aria-hidden="true"
+                  />
+                  <span className="parent-menu-link-copy">
+                    <strong>Настройки</strong>
+                    <span>Тема оформления, каналы доставки уведомлений и профиль</span>
+                  </span>
+                  <ChevronRight
+                    className="parent-menu-link-chevron"
+                    size={17}
+                    strokeWidth={1.65}
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+            </ul>
           </section>
 
           {isDemoMode && (
-            <div className="parent-panel parent-section-panel">
-              <div className="parent-section-head">
-                <h2>Демо-режим</h2>
-              </div>
+            <section className="parent-ledger-block">
+              <h2>Демо-режим</h2>
               <p className="parent-diagnostics-summary">
                 Переключитесь на другой кабинет для просмотра сценариев платформы.
               </p>
               <DemoRolePicker />
-            </div>
+            </section>
           )}
         </div>
       </div>
