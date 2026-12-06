@@ -66,14 +66,26 @@ export const orgTrialsRepository = {
   },
 };
 
-export const demoSpecialties = [
-  { id: 'demo-software', code: '09.02.07', title: 'Информационные системы и программирование' },
+export const trialSpecialtyCatalog = [
+  { code: '09.02.07', title: 'Информационные системы и программирование' },
   {
-    id: 'demo-automation',
-    code: '27.02.07',
-    title: 'Управление качеством продукции, процессов и услуг',
+    code: '10.02.05',
+    title: 'Обеспечение информационной безопасности автоматизированных систем',
   },
+  { code: '09.02.06', title: 'Сетевое и системное администрирование' },
+  {
+    code: '11.02.16',
+    title: 'Монтаж, техническое обслуживание и ремонт электронных приборов и устройств',
+  },
+  { code: '15.02.10', title: 'Мехатроника и робототехника' },
+  { code: '27.02.07', title: 'Управление качеством продукции и систем' },
 ];
+
+export const demoSpecialties = trialSpecialtyCatalog.map((item) => ({
+  ...item,
+  id: `demo-${item.code}`,
+}));
+
 export const demoTrials: OrgTrial[] = [
   {
     id: 'demo-online',
@@ -98,7 +110,7 @@ export const demoTrials: OrgTrial[] = [
     durationHours: 4,
     updatedAt: '2026-09-12T10:00:00Z',
     isProTrial: true,
-    specialties: demoSpecialties.slice(1),
+    specialties: demoSpecialties.slice(-1),
     _count: { lessons: 3 },
   },
 ];

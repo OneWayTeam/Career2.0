@@ -60,61 +60,89 @@ export function OrgCoursesPage() {
     retry: false,
   });
 
-  async function save(values: TrialForm) {
-    if (!demo && !orgId) return;
-    const existing = editor && editor !== 'new' ? editor : undefined;
+  const save = async (values: TrialForm, id?: string): Promise<{ id: string }> => {
     if (demo) {
-      const row: OrgTrial = {
-        ...values,
-        id: existing?.id ?? crypto.randomUUID(),
-        status: existing?.status ?? 'DRAFT',
-        updatedAt: new Date().toISOString(),
-        isProTrial: true,
-        specialties: demoSpecialties.filter(({ id }) => values.specialtyIds.includes(id)),
-        _count: existing?._count ?? { lessons: 0 },
-      };
-      client.setQueryData<OrgTrial[]>(queryKey, (rows) => [
-        row,
-        ...(rows ?? []).filter(({ id }) => id !== row.id),
-      ]);
-    } else {
-      await orgTrialsRepository.save(orgId!, values, existing?.id);
-      await client.invalidateQueries({ queryKey });
-    }
-    showToast({ tone: 'success', message: existing ? 'Профпроба сохранена' : 'Профпроба создана' });
-  }
+      const { specialtyIds, ...metadata } = values;
+      const savedId = id ?? crypto.randomUUID();
+      const now = new Date().toISOString();
+      const specialties = demoSpecialties.filter((s) => specialtyIds.includes(s.id));
 
-  async function togglePublication(trial: OrgTrial) {
-    if (pending || (!demo && !orgId)) return;
-    const publish = trial.status === 'DRAFT';
+      client.setQueryData<OrgTrial[]>(queryKey, (prev = []) => {
+        const existing = id ? prev.find((row) => row.id === id) : undefined;
+        const nextRow: OrgTrial = {
+          ...metadata,
+          id: savedId,
+          status: existing?.status ?? 'DRAFT',
+          updatedAt: now,
+          isProTrial: true,
+          specialties,
+          _count: existing?._count ?? { lessons: 0 },
+        };
+
+        return [nextRow, ...prev.filter((row) => row.id !== savedId)];
+      });
+
+      return { id: savedId };
+    }
+
+    if (!orgId) {
+      throw new Error('Организация не выбрана');
+    }
+
+    const saved = await orgTrialsRepository.save(orgId, values, id);
+    await client.invalidateQueries({ queryKey });
+    return { id: saved.id };
+  };
+
+  const setPublication = async (id: string, publish: boolean) => {
+    let updated: { id: string; status: OrgTrial['status']; updatedAt: string };
+
+    if (demo) {
+      updated = {
+        id,
+        status: publish ? 'PUBLISHED' : 'DRAFT',
+        updatedAt: new Date().toISOString(),
+      };
+    } else {
+      if (!orgId) {
+        throw new Error('Организация не выбрана');
+      }
+      updated = await orgTrialsRepository.publish(orgId, id, publish);
+    }
+
+    await client.cancelQueries({ queryKey });
+    client.setQueryData<OrgTrial[]>(queryKey, (prev) =>
+      prev?.map((row) =>
+        row.id === updated.id
+          ? { ...row, status: updated.status, updatedAt: updated.updatedAt }
+          : row,
+      ),
+    );
+  };
+
+  const togglePublication = async (trial: OrgTrial) => {
+    if (pending) return;
+
+    const nextPublish = trial.status === 'DRAFT';
     setPending(true);
+
     try {
-      const updated = demo
-        ? {
-            status: publish ? ('PUBLISHED' as const) : ('DRAFT' as const),
-            updatedAt: new Date().toISOString(),
-          }
-        : await orgTrialsRepository.publish(orgId!, trial.id, publish);
-      await client.cancelQueries({ queryKey });
-      client.setQueryData<OrgTrial[]>(queryKey, (rows) => [
-        { ...trial, ...updated },
-        ...(rows ?? []).filter(({ id }) => id !== trial.id),
-      ]);
+      await setPublication(trial.id, nextPublish);
       showToast({
         tone: 'success',
-        message: publish ? 'Профпроба опубликована' : 'Профпроба снята с публикации',
+        message: nextPublish ? 'Профпроба опубликована' : 'Профпроба снята с публикации',
       });
     } catch {
       showToast({
         tone: 'error',
-        message: publish
+        message: nextPublish
           ? 'Не удалось опубликовать профпробу'
           : 'Не удалось снять профпробу с публикации',
       });
     } finally {
       setPending(false);
     }
-  }
+  };
 
   const term = search.trim().toLocaleLowerCase('ru');
   const matches = query.data?.filter(
@@ -263,15 +291,17 @@ export function OrgCoursesPage() {
           }))}
         />
       </div>
-      {editor && (
+      {editor ? (
         <OrgTrialEditor
           orgId={orgId ?? ''}
           demo={demo}
           trial={editor === 'new' ? undefined : editor}
           close={() => setEditor(null)}
           save={save}
+          changePublication={setPublication}
+          canPublish={canPublish}
         />
-      )}
+      ) : null}
     </Card>
   );
 }

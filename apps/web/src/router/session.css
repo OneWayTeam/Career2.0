@@ -227,3 +227,10 @@
 .org-trial-fields dd {
   margin: 0;
 }
+
+.org-trial-editor-fields {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
