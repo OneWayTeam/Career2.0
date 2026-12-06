@@ -52,8 +52,7 @@ const ROLE_OPTIONS: readonly RoleOption[] = [
     title: 'Ученик или абитуриент',
     description:
       'Проходите диагностику, пробуйте профессии на практике и оценивайте шансы поступления в ГУАП',
-    outcome:
-      'Сразу после регистрации откроется настройка маршрута по среднему баллу аттестата (3.00–5.00).',
+    outcome: 'Сразу после регистрации откроется настройка маршрута по среднему баллу аттестата.',
     Icon: GraduationCap,
   },
   {
@@ -424,31 +423,24 @@ export function RegisterPage() {
             }}
           >
             <header className="auth-panel-header">
+              <div className="reg-selected-role-bar">
+                <span>
+                  Роль: <strong>{roleNames[selectedRole]}</strong>
+                </span>
+                <button
+                  type="button"
+                  className="auth-inline-action"
+                  onClick={() => {
+                    clearErrors();
+                    setStep('role');
+                  }}
+                >
+                  Сменить роль
+                </button>
+              </div>
               <h1>{ROLE_TITLES[selectedRole]}</h1>
               <p>{ROLE_SUBTITLES[selectedRole]}</p>
             </header>
-
-            <div className="auth-select-field">
-              <label htmlFor="register-role-select">Роль</label>
-              <select
-                id="register-role-select"
-                className="auth-select-control"
-                value={selectedRole}
-                onChange={(event) => {
-                  const value = parseInitialRole(event.currentTarget.value);
-                  if (value) {
-                    clearErrors();
-                    setSelectedRole(value);
-                  }
-                }}
-              >
-                {(['STUDENT', 'PARENT', 'ORGANIZATION'] as const).map((item) => (
-                  <option key={item} value={item}>
-                    {roleNames[item]}
-                  </option>
-                ))}
-              </select>
-            </div>
 
             <div className="auth-fields-group">
               {org ? (

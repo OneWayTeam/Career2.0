@@ -1,16 +1,7 @@
-import {
-  ArrowLeft,
-  Compass,
-  GraduationCap,
-  KeyRound,
-  Mail,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { env } from '@/config/env';
-import { STORY_ASSETS } from '@/features/landing/storyData';
 import { ThemeSelect } from '@/router/ThemeSelect';
 import { BrandLogo } from '@/ui';
 import './auth.css';
@@ -20,37 +11,34 @@ interface AuthShellProps {
   children: ReactNode;
 }
 
-const LOGIN_STAGES = [
+const LOGIN_LEDGER = [
   {
-    Icon: Compass,
-    title: 'Диагностика интересов',
-    detail: 'Живой профиль склонностей без шаблонных анкет',
+    title: 'Диагностика склонностей',
+    detail: 'Адаптивные вопросы без шаблонных тестов и лишних анкет',
   },
   {
-    Icon: Sparkles,
-    title: 'Профпробы в лабораториях',
-    detail: 'Практика по ИТ, беспилотным системам и кибербезопасности',
+    title: 'Практические профпробы',
+    detail: 'Задачи из лабораторий ИТ, беспилотных систем и приборостроения',
   },
   {
-    Icon: GraduationCap,
-    title: 'Поступление в Колледж ГУАП',
-    detail: 'Честный расчёт шансов по среднему баллу аттестата 3.00–5.00',
+    title: 'Конкурс аттестатов СПО',
+    detail: 'Реалистичный ориентир на бюджетные и договорные места Колледжа ГУАП',
   },
 ] as const;
 
 const RECOVERY_STEPS = [
   {
-    Icon: Mail,
+    step: '01',
     title: 'Укажите почту аккаунта',
     detail: 'Ту же электронную почту, с которой вы регистрировались в навигаторе.',
   },
   {
-    Icon: KeyRound,
+    step: '02',
     title: 'Откройте письмо со ссылкой',
     detail: 'Ссылка придёт в течение нескольких минут — загляните во «Входящие» или «Спам».',
   },
   {
-    Icon: ShieldCheck,
+    step: '03',
     title: 'Задайте новый пароль и вернитесь',
     detail: 'Ваш прогресс, результаты профпроб и маршрутные цели останутся на месте.',
   },
@@ -61,18 +49,10 @@ export function AuthShell({ mode, children }: AuthShellProps) {
 
   return (
     <div className="auth-shell" data-auth-mode={mode}>
-      <div className="auth-ambient" aria-hidden="true">
-        <div className="auth-ambient-glow auth-ambient-cobalt" />
-        <div className="auth-ambient-glow auth-ambient-raspberry" />
-        <svg className="auth-ambient-arc" viewBox="0 0 1200 600" preserveAspectRatio="none">
-          <path d="M -40 480 C 260 440, 420 120, 760 220 C 980 280, 1080 120, 1260 60" />
-        </svg>
-      </div>
-
       <header className="auth-topbar">
         <div className="auth-topbar-inner">
           <Link to="/" className="auth-brand">
-            <BrandLogo alt="" size={34} />
+            <BrandLogo alt="" size={32} />
             <span className="auth-brand-copy">
               <strong>{env.appName}</strong>
               <small>Колледж СПО</small>
@@ -100,7 +80,7 @@ export function AuthShell({ mode, children }: AuthShellProps) {
 
           <div className="auth-topbar-actions">
             <Link to="/" className="auth-home-pill">
-              <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
+              <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
               <span>На главную</span>
             </Link>
             <ThemeSelect />
@@ -115,37 +95,22 @@ export function AuthShell({ mode, children }: AuthShellProps) {
               <div className="auth-editorial-copy">
                 <p className="auth-editorial-kicker">Колледж ГУАП · Санкт-Петербург</p>
                 <h2 className="auth-editorial-title">
-                  Продолжайте свой маршрут к инженерной и ИТ-профессии
+                  Единый кабинет для выбора специальности и поступления
                 </h2>
                 <p className="auth-editorial-lead">
-                  Все пройденные пробы, рекомендации по специальностям и прогноз поступления по
-                  среднему баллу аттестата сохраняются в вашем личном пространстве.
+                  Результаты диагностики, выполненные профпробы и персональный маршрут
+                  синхронизированы между веб-платформой и мобильным приложением.
                 </p>
               </div>
 
-              <figure className="auth-editorial-visual">
-                <img
-                  src={STORY_ASSETS.campusHall}
-                  alt="Атриум технологического университета ГУАП"
-                  width={1376}
-                  height={768}
-                  decoding="async"
-                />
-                <div className="auth-editorial-scrim" aria-hidden="true" />
-                <figcaption className="auth-editorial-track">
-                  {LOGIN_STAGES.map(({ Icon, title, detail }) => (
-                    <div key={title} className="auth-track-item">
-                      <span className="auth-track-node" aria-hidden="true">
-                        <Icon size={16} strokeWidth={1.85} />
-                      </span>
-                      <div>
-                        <strong>{title}</strong>
-                        <span>{detail}</span>
-                      </div>
-                    </div>
-                  ))}
-                </figcaption>
-              </figure>
+              <ul className="auth-editorial-ledger">
+                {LOGIN_LEDGER.map(({ title, detail }) => (
+                  <li key={title}>
+                    <strong>{title}</strong>
+                    <span>{detail}</span>
+                  </li>
+                ))}
+              </ul>
             </aside>
 
             <div className="auth-stage-slot">{children}</div>
@@ -166,10 +131,10 @@ export function AuthShell({ mode, children }: AuthShellProps) {
               </p>
 
               <ol className="auth-recovery-steps">
-                {RECOVERY_STEPS.map(({ Icon, title, detail }) => (
-                  <li key={title} className="auth-recovery-step">
-                    <span className="auth-recovery-step-icon" aria-hidden="true">
-                      <Icon size={18} strokeWidth={1.85} />
+                {RECOVERY_STEPS.map(({ step, title, detail }) => (
+                  <li key={step} className="auth-recovery-step">
+                    <span className="auth-recovery-step-num" aria-hidden="true">
+                      {step}
                     </span>
                     <div>
                       <strong>{title}</strong>
