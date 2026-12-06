@@ -26,7 +26,6 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers':
         'authorization,content-type,x-correlation-id,idempotency-key,x-expected-user-id',
-      'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS',
       'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
     };
     if (request.method() === 'OPTIONS') {
