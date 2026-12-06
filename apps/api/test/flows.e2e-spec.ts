@@ -1029,6 +1029,8 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       code: '09.03.04',
       title: 'Программная инженерия',
       instituteName: 'Институт информационных технологий и программирования ГУАП',
+      organizationName: 'ГУАП',
+      level: 'VO_BACHELOR',
       passingGpa: 4.65,
       passingConditions: {
         year: 2025,
@@ -1201,6 +1203,8 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       code: '24.03.01',
       title: 'Ракетные комплексы и космонавтика',
       instituteName: 'Институт аэрокосмических приборов и систем ГУАП',
+      organizationName: 'ГУАП',
+      level: 'VO_BACHELOR',
       passingGpa: null,
       passingConditions: null,
     });
@@ -1314,6 +1318,8 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       code: '15.02.10',
       title: 'Мехатроника и робототехника',
       instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+      organizationName: 'ГУАП',
+      level: 'SPO',
       passingGpa: 3.9,
       passingConditions: {
         year: 2025,
@@ -1322,6 +1328,270 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
         studyForm: 'FULL_TIME',
         placesCount: 40,
       },
+    });
+
+    // 8. Campaign year is resolved BEFORE funding type:
+    // 2026 PAID (without a 2026 BUDGET row) must beat 2025 BUDGET;
+    // explicit BUDGET request returns null if 2026 has only PAID;
+    // all-zero 2026 quotas do NOT fall back to 2025.
+    const campaignStudentId = 'bc000000-0000-4000-8000-000000000020';
+    const paid2026OnlySpecId = 'bd000000-0000-4000-8000-000000000021';
+    const allZero2026SpecId = 'be000000-0000-4000-8000-000000000022';
+    const partnerOrgId = 'bf000000-0000-4000-8000-000000000023';
+    const partnerSpoSpecId = 'bf000000-0000-4000-8000-000000000024';
+
+    await prisma.user.create({
+      data: {
+        id: campaignStudentId,
+        email: 'student.campaign2026@guap.test',
+        passwordHash,
+        fullName: 'Ольга Кампанейская',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: campaignStudentId,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        gradeOrCourse: '9 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('4.40'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'NOT_APPLIED',
+        xp: 200,
+        level: 2,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId,
+        studentId: campaignStudentId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+
+    prisma.specialties.set(paid2026OnlySpecId, {
+      id: paid2026OnlySpecId,
+      organizationId: FLOW_IDS.orgGuap,
+      code: '09.02.06',
+      title: 'Сетевое и системное администрирование',
+      level: 'SPO',
+      directionName: 'Информатика',
+      instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+      durationYears: new Prisma.Decimal('3.8'),
+      description: 'В 2026 году открыт только платный набор.',
+      requiredExams: ['Конкурс аттестатов'],
+      keySkills: ['Сети'],
+      averageJuniorSalaryRub: 75000,
+      isActive: true,
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000201', {
+      id: 'a4000000-0000-4000-8000-000000000201',
+      specialtyId: paid2026OnlySpecId,
+      year: 2025,
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('4.75'),
+      placesCount: 50,
+      tuitionPerYearRub: null,
+    });
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000202', {
+      id: 'a4000000-0000-4000-8000-000000000202',
+      specialtyId: paid2026OnlySpecId,
+      year: 2026,
+      baseGrade: 'GRADE_9',
+      fundingType: 'PAID',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('3.90'),
+      placesCount: 40,
+      tuitionPerYearRub: 155000,
+    });
+
+    const campaignRoadmap = await prisma.careerRoadmap.create({
+      data: {
+        studentId: campaignStudentId,
+        currentGoalTitle: 'Поступление на 09.02.06',
+        currentGoalSpecialtyId: paid2026OnlySpecId,
+        completionPercent: 30,
+        steps: { create: [] },
+      },
+    });
+
+    const paid2026OverviewRes = await request(server)
+      .get(`/api/v1/parent/children/${campaignStudentId}/overview`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(paid2026OverviewRes.status).toBe(200);
+    expect(paid2026OverviewRes.body.data.goalSpecialty).toEqual({
+      id: paid2026OnlySpecId,
+      code: '09.02.06',
+      title: 'Сетевое и системное администрирование',
+      instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+      organizationName: 'ГУАП',
+      level: 'SPO',
+      passingGpa: 3.9,
+      passingConditions: {
+        year: 2026,
+        baseGrade: 'GRADE_9',
+        fundingType: 'PAID',
+        studyForm: 'FULL_TIME',
+        placesCount: 40,
+      },
+    });
+
+    // Explicit BUDGET application must NOT resurrect 2025 BUDGET when 2026 has only PAID
+    await prisma.enrollmentRequest.create({
+      data: {
+        studentId: campaignStudentId,
+        organizationId: FLOW_IDS.orgGuap,
+        specialtyId: paid2026OnlySpecId,
+        baseGrade: 'GRADE_9',
+        fundingType: 'BUDGET',
+        status: 'PENDING',
+        submittedAt: new Date(),
+      },
+    });
+    const explicitBudgetOverviewRes = await request(server)
+      .get(`/api/v1/parent/children/${campaignStudentId}/overview`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(explicitBudgetOverviewRes.status).toBe(200);
+    expect(explicitBudgetOverviewRes.body.data.goalSpecialty.passingGpa).toBeNull();
+    expect(explicitBudgetOverviewRes.body.data.goalSpecialty.passingConditions).toBeNull();
+
+    // All quotas closed in 2026 must NOT fall back to 2025
+    prisma.specialties.set(allZero2026SpecId, {
+      id: allZero2026SpecId,
+      organizationId: FLOW_IDS.orgGuap,
+      code: '11.02.16',
+      title: 'Монтаж, техническое обслуживание и ремонт электронных приборов и устройств',
+      level: 'SPO',
+      directionName: 'Электроника',
+      instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+      durationYears: new Prisma.Decimal('3.8'),
+      description: 'Набор в 2026 году закрыт.',
+      requiredExams: ['Конкурс аттестатов'],
+      keySkills: ['Схемотехника'],
+      averageJuniorSalaryRub: 72000,
+      isActive: true,
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000203', {
+      id: 'a4000000-0000-4000-8000-000000000203',
+      specialtyId: allZero2026SpecId,
+      year: 2025,
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('4.50'),
+      placesCount: 50,
+      tuitionPerYearRub: null,
+    });
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000204', {
+      id: 'a4000000-0000-4000-8000-000000000204',
+      specialtyId: allZero2026SpecId,
+      year: 2026,
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('4.60'),
+      placesCount: 0,
+      tuitionPerYearRub: null,
+    });
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000205', {
+      id: 'a4000000-0000-4000-8000-000000000205',
+      specialtyId: allZero2026SpecId,
+      year: 2026,
+      baseGrade: 'GRADE_9',
+      fundingType: 'PAID',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('3.85'),
+      placesCount: 0,
+      tuitionPerYearRub: 140000,
+    });
+    prisma.careerRoadmaps.set(campaignRoadmap.id, {
+      ...campaignRoadmap,
+      currentGoalSpecialtyId: allZero2026SpecId,
+    });
+
+    const allZero2026OverviewRes = await request(server)
+      .get(`/api/v1/parent/children/${campaignStudentId}/overview`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(allZero2026OverviewRes.status).toBe(200);
+    expect(allZero2026OverviewRes.body.data.goalSpecialty.passingGpa).toBeNull();
+    expect(allZero2026OverviewRes.body.data.goalSpecialty.passingConditions).toBeNull();
+
+    // 9. Diagnostic report returns actual level and organizationName in recommendedSpecialtyIds order
+    prisma.organizations.set(partnerOrgId, {
+      id: partnerOrgId,
+      shortName: 'ИТМО',
+      fullName: 'Национальный исследовательский университет ИТМО',
+      inn: '7813045547',
+      ogrn: null,
+      city: 'Санкт-Петербург',
+      authorityFileId: null,
+      verificationStatus: 'APPROVED',
+      verifiedAt: new Date(),
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.specialties.set(partnerSpoSpecId, {
+      id: partnerSpoSpecId,
+      organizationId: partnerOrgId,
+      code: '09.02.07',
+      title: 'Информационные системы и программирование',
+      level: 'SPO',
+      directionName: 'Информатика',
+      instituteName: 'Факультет СПО',
+      durationYears: new Prisma.Decimal('3.8'),
+      description: 'Программа СПО вуза-партнёра.',
+      requiredExams: ['Конкурс аттестатов'],
+      keySkills: ['Программирование'],
+      averageJuniorSalaryRub: 90000,
+      isActive: true,
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.diagnosticResults.set('c1000000-0000-4000-8000-000000000099', {
+      id: 'c1000000-0000-4000-8000-000000000099',
+      attemptId: 'c2000000-0000-4000-8000-000000000099',
+      studentId: campaignStudentId,
+      summary: 'Смешанные рекомендации ВО и вуза-партнёра',
+      scoresSnapshot: {},
+      dominantTracks: ['ИТ', 'Космонавтика'],
+      recommendedSpecialtyIds: [grade11OnlySpecialtyId, partnerSpoSpecId],
+      recommendedTrialIds: [],
+      calculatedAt: new Date(),
+    });
+
+    const diagReportRes = await request(server)
+      .get(`/api/v1/parent/children/${campaignStudentId}/diagnostic-report`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(diagReportRes.status).toBe(200);
+    expect(diagReportRes.body.data.recommendedSpecialties).toHaveLength(2);
+    expect(diagReportRes.body.data.recommendedSpecialties[0]).toMatchObject({
+      id: grade11OnlySpecialtyId,
+      code: '24.03.01',
+      level: 'VO_BACHELOR',
+      organizationName: 'ГУАП',
+      instituteName: 'Институт аэрокосмических приборов и систем ГУАП',
+    });
+    expect(diagReportRes.body.data.recommendedSpecialties[1]).toMatchObject({
+      id: partnerSpoSpecId,
+      code: '09.02.07',
+      level: 'SPO',
+      organizationName: 'ИТМО',
+      instituteName: 'Факультет СПО',
     });
   });
 });

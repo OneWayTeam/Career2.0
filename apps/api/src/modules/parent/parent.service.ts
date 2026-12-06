@@ -9,6 +9,7 @@ import type {
   AdmissionBaseGrade,
   CourseDeliveryFormat,
   FundingType,
+  SpecialtyLevel,
   StudyForm,
   UserRole,
 } from '@prisma/client';
@@ -89,17 +90,11 @@ function selectPassingScoreForSpecialty(
     return null;
   }
 
-  const latestByCondition = new Map<string, PassingScoreCandidate>();
-  for (const candidate of byGrade) {
-    const key = `${candidate.fundingType}:${candidate.studyForm}`;
-    const existing = latestByCondition.get(key);
-    if (!existing || candidate.year > existing.year) {
-      latestByCondition.set(key, candidate);
-    }
-  }
+  const campaignYear = Math.max(...byGrade.map((candidate) => candidate.year));
+  const inCampaignYear = byGrade.filter((candidate) => candidate.year === campaignYear);
 
   const available: Array<{ candidate: PassingScoreCandidate; passingGpa: number }> = [];
-  for (const candidate of latestByCondition.values()) {
+  for (const candidate of inCampaignYear) {
     if (candidate.placesCount <= 0) {
       continue;
     }
@@ -131,9 +126,6 @@ function selectPassingScoreForSpecialty(
     return null;
   }
 
-  const maxYear = Math.max(...byFunding.map((entry) => entry.candidate.year));
-  const latestYear = byFunding.filter((entry) => entry.candidate.year === maxYear);
-
   const formPriority: StudyForm[] = [
     params.preferredStudyForm ?? 'FULL_TIME',
     'FULL_TIME',
@@ -143,13 +135,13 @@ function selectPassingScoreForSpecialty(
 
   let chosen: { candidate: PassingScoreCandidate; passingGpa: number } | undefined;
   for (const form of formPriority) {
-    const match = latestYear.find((entry) => entry.candidate.studyForm === form);
+    const match = byFunding.find((entry) => entry.candidate.studyForm === form);
     if (match) {
       chosen = match;
       break;
     }
   }
-  chosen ??= latestYear[0];
+  chosen ??= byFunding[0];
   if (!chosen) {
     return null;
   }
@@ -470,7 +462,18 @@ export class ParentService {
         },
         streak: true,
         enrolledSpecialty: {
-          select: { id: true, code: true, title: true, instituteName: true, level: true },
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            instituteName: true,
+            level: true,
+            organization: {
+              select: {
+                shortName: true,
+              },
+            },
+          },
         },
       },
     });
@@ -492,6 +495,11 @@ export class ParentService {
                     title: true,
                     instituteName: true,
                     level: true,
+                    organization: {
+                      select: {
+                        shortName: true,
+                      },
+                    },
                   },
                 },
                 steps: {
@@ -561,7 +569,8 @@ export class ParentService {
       code: string;
       title: string;
       instituteName: string;
-      level: string;
+      level: SpecialtyLevel;
+      organization?: { shortName: string } | null;
     } | null = student.enrolledSpecialty ?? null;
 
     if (!goalSpecialtySource && scope.canViewRoadmap && roadmap?.currentGoalSpecialty) {
@@ -577,6 +586,11 @@ export class ParentService {
           title: true,
           instituteName: true,
           level: true,
+          organization: {
+            select: {
+              shortName: true,
+            },
+          },
         },
       });
     }
@@ -590,6 +604,11 @@ export class ParentService {
           title: true,
           instituteName: true,
           level: true,
+          organization: {
+            select: {
+              shortName: true,
+            },
+          },
         },
       });
     }
@@ -676,6 +695,7 @@ export class ParentService {
               code: student.enrolledSpecialty.code,
               title: student.enrolledSpecialty.title,
               instituteName: student.enrolledSpecialty.instituteName,
+              organizationName: student.enrolledSpecialty.organization?.shortName ?? null,
               level: student.enrolledSpecialty.level,
               passingScore: enrolledPassing?.passingGpa ?? null,
               passingConditions: enrolledPassing?.conditions ?? null,
@@ -692,6 +712,8 @@ export class ParentService {
             code: goalSpecialtySource.code,
             title: goalSpecialtySource.title,
             instituteName: goalSpecialtySource.instituteName,
+            organizationName: goalSpecialtySource.organization?.shortName ?? null,
+            level: goalSpecialtySource.level,
             passingGpa: goalPassing?.passingGpa ?? null,
             passingConditions: goalPassing?.conditions ?? null,
           }
@@ -790,9 +812,21 @@ export class ParentService {
               level: true,
               instituteName: true,
               averageJuniorSalaryRub: true,
+              organization: {
+                select: {
+                  shortName: true,
+                },
+              },
             },
           })
         : [];
+
+    const orderMap = new Map(recommendedIds.map((id, index) => [id, index]));
+    const orderedRecommendedSpecialties = [...rawRecommendedSpecialties].sort(
+      (a, b) =>
+        (orderMap.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+        (orderMap.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+    );
 
     const activeRequests = enrollmentRequests.filter((req) => req.status !== 'REJECTED');
     const studentBaseContext = studentProfile ?? {
@@ -801,14 +835,16 @@ export class ParentService {
     };
 
     const recommendedSpecialties = await Promise.all(
-      rawRecommendedSpecialties.map(async (spec) => {
+      orderedRecommendedSpecialties.map(async (spec) => {
         const resolved = await this.resolvePassingScoreForStudentSpecialty(
           spec.id,
           studentBaseContext,
           activeRequests,
         );
+        const { organization, ...specFields } = spec;
         return {
-          ...spec,
+          ...specFields,
+          organizationName: organization?.shortName ?? null,
           passingGpa: resolved?.passingGpa ?? null,
           passingConditions: resolved?.conditions ?? null,
         };

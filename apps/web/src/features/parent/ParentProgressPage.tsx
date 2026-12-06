@@ -6,6 +6,8 @@ import { useSearchParams } from 'react-router-dom';
 import {
   formatParentDate,
   formatPassingConditions,
+  formatSpecialtyAffiliation,
+  formatSpecialtyLevel,
   type ParentChildOverview,
   type ParentRoadmapStep,
   type ParentTrialItem,
@@ -327,29 +329,38 @@ function DiagnosticsTabPanel({
         {diagnostics.recommendedSpecialties.length > 0 && (
           <aside className="parent-diagnostics-col">
             <section className="parent-ledger-block">
-              <h3>Рекомендованные специальности СПО ГУАП</h3>
+              <h3>Рекомендованные специальности</h3>
               <ul className="parent-specialty-list">
-                {diagnostics.recommendedSpecialties.map((specialty) => (
-                  <li key={specialty.id} className="parent-specialty-item">
-                    <div className="parent-specialty-top">
-                      <span className="parent-specialty-code">{specialty.code}</span>
-                      <span className="parent-specialty-gpa">
-                        {specialty.passingGpa !== null
-                          ? (() => {
-                              const conditionsText = formatPassingConditions(
-                                specialty.passingConditions,
-                              );
-                              return conditionsText
-                                ? `Проходной балл ${specialty.passingGpa.toFixed(2)} · ${conditionsText}`
-                                : `Проходной балл ${specialty.passingGpa.toFixed(2)}`;
-                            })()
-                          : 'Проходной балл не указан'}
-                      </span>
-                    </div>
-                    <strong className="parent-specialty-name">{specialty.title}</strong>
-                    <span className="parent-specialty-inst">{specialty.instituteName}</span>
-                  </li>
-                ))}
+                {diagnostics.recommendedSpecialties.map((specialty) => {
+                  const metaLine = [
+                    formatSpecialtyLevel(specialty.level),
+                    formatSpecialtyAffiliation(specialty.organizationName, specialty.instituteName),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+
+                  return (
+                    <li key={specialty.id} className="parent-specialty-item">
+                      <div className="parent-specialty-top">
+                        <span className="parent-specialty-code">{specialty.code}</span>
+                        <span className="parent-specialty-gpa">
+                          {specialty.passingGpa !== null
+                            ? (() => {
+                                const conditionsText = formatPassingConditions(
+                                  specialty.passingConditions,
+                                );
+                                return conditionsText
+                                  ? `Проходной балл ${specialty.passingGpa.toFixed(2)} · ${conditionsText}`
+                                  : `Проходной балл ${specialty.passingGpa.toFixed(2)}`;
+                              })()
+                            : 'Проходной балл не указан'}
+                        </span>
+                      </div>
+                      <strong className="parent-specialty-name">{specialty.title}</strong>
+                      {metaLine && <span className="parent-specialty-inst">{metaLine}</span>}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           </aside>

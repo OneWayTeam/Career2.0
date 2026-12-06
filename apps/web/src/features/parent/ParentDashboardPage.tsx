@@ -16,6 +16,8 @@ import { Link } from 'react-router-dom';
 import {
   formatEducationStage,
   formatPassingConditions,
+  formatSpecialtyAffiliation,
+  formatSpecialtyLevel,
   type ParentChildOverview,
   type ParentRoadmapStep,
   parentDemoData,
@@ -274,22 +276,41 @@ export function ParentDashboardPage() {
                   </div>
 
                   <div className="parent-showcase-goal">
-                    <span className="parent-showcase-goal-kicker">Целевая специальность СПО</span>
-                    {overview.goalSpecialty ? (
-                      <>
-                        <strong>
-                          {overview.goalSpecialty.code} · {overview.goalSpecialty.title}
-                        </strong>
-                        <span className="parent-showcase-goal-inst">
-                          {overview.goalSpecialty.instituteName}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <strong>Специальность ещё не выбрана</strong>
-                        <span className="parent-showcase-goal-inst">Колледж (ФПТИ) СПО ГУАП</span>
-                      </>
-                    )}
+                    {(() => {
+                      const goalLevelLabel = formatSpecialtyLevel(overview.goalSpecialty?.level);
+                      const goalAffiliation = overview.goalSpecialty
+                        ? formatSpecialtyAffiliation(
+                            overview.goalSpecialty.organizationName,
+                            overview.goalSpecialty.instituteName,
+                          )
+                        : null;
+                      return (
+                        <>
+                          <span className="parent-showcase-goal-kicker">
+                            {goalLevelLabel
+                              ? `Целевая специальность · ${goalLevelLabel}`
+                              : 'Целевая специальность'}
+                          </span>
+                          {overview.goalSpecialty ? (
+                            <>
+                              <strong>
+                                {overview.goalSpecialty.code} · {overview.goalSpecialty.title}
+                              </strong>
+                              {goalAffiliation && (
+                                <span className="parent-showcase-goal-inst">{goalAffiliation}</span>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <strong>Специальность ещё не выбрана</strong>
+                              <span className="parent-showcase-goal-inst">
+                                Колледж (ФПТИ) СПО ГУАП
+                              </span>
+                            </>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
 
                   <div className="parent-showcase-actions">

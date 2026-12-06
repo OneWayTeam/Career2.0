@@ -653,8 +653,14 @@ export class InMemoryPrismaService {
     const enrolledOrganization = profile.enrolledOrganizationId
       ? (this.organizations.get(profile.enrolledOrganizationId) ?? null)
       : null;
-    const enrolledSpecialty = profile.enrolledSpecialtyId
+    const enrolledSpecialtyRaw = profile.enrolledSpecialtyId
       ? (this.specialties.get(profile.enrolledSpecialtyId) ?? null)
+      : null;
+    const enrolledSpecialty = enrolledSpecialtyRaw
+      ? {
+          ...enrolledSpecialtyRaw,
+          organization: this.organizations.get(enrolledSpecialtyRaw.organizationId) ?? null,
+        }
       : null;
     const parentChildLinks = [...this.parentChildLinks.values()]
       .filter((l) => l.studentId === profile.userId && l.status === 'ACTIVE')
@@ -1586,15 +1592,38 @@ export class InMemoryPrismaService {
         const passingScores = [...this.specialtyPassingScores.values()]
           .filter((ps) => ps.specialtyId === s.id)
           .sort((a, b) => b.year - a.year);
-        return { ...s, passingScores };
+        return {
+          ...s,
+          organization: this.organizations.get(s.organizationId) ?? null,
+          passingScores,
+        };
       }
       return null;
     },
-    findMany: async () => {
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where;
       return [...this.specialties.values()]
-        .filter((s) => s.isActive && s.deletedAt === null)
+        .filter((s) => {
+          if (!where) return s.isActive && s.deletedAt === null;
+          if (where.deletedAt === null && s.deletedAt !== null) return false;
+          if (where.isActive !== undefined && s.isActive !== where.isActive) return false;
+          if (typeof where.id === 'string' && s.id !== where.id) return false;
+          if (
+            isObjectRecord(where.id) &&
+            Array.isArray(where.id.in) &&
+            !where.id.in.includes(s.id)
+          ) {
+            return false;
+          }
+          if (where.level !== undefined && s.level !== where.level) return false;
+          if (where.organizationId !== undefined && s.organizationId !== where.organizationId) {
+            return false;
+          }
+          return true;
+        })
         .map((s) => ({
           ...s,
+          organization: this.organizations.get(s.organizationId) ?? null,
           passingScores: [...this.specialtyPassingScores.values()].filter(
             (ps) => ps.specialtyId === s.id,
           ),
@@ -1830,8 +1859,14 @@ export class InMemoryPrismaService {
       const steps = [...this.roadmapSteps.values()]
         .filter((s) => s.roadmapId === found.id)
         .sort((a, b) => a.orderIndex - b.orderIndex);
-      const currentGoalSpecialty = found.currentGoalSpecialtyId
+      const currentGoalSpecialtyRaw = found.currentGoalSpecialtyId
         ? (this.specialties.get(found.currentGoalSpecialtyId) ?? null)
+        : null;
+      const currentGoalSpecialty = currentGoalSpecialtyRaw
+        ? {
+            ...currentGoalSpecialtyRaw,
+            organization: this.organizations.get(currentGoalSpecialtyRaw.organizationId) ?? null,
+          }
         : null;
       return {
         ...found,
@@ -1878,8 +1913,14 @@ export class InMemoryPrismaService {
         }
       }
       createdSteps.sort((a, b) => a.orderIndex - b.orderIndex);
-      const currentGoalSpecialty = record.currentGoalSpecialtyId
+      const currentGoalSpecialtyRaw = record.currentGoalSpecialtyId
         ? (this.specialties.get(record.currentGoalSpecialtyId) ?? null)
+        : null;
+      const currentGoalSpecialty = currentGoalSpecialtyRaw
+        ? {
+            ...currentGoalSpecialtyRaw,
+            organization: this.organizations.get(currentGoalSpecialtyRaw.organizationId) ?? null,
+          }
         : null;
       return {
         ...record,

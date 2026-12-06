@@ -512,7 +512,7 @@ describe('ParentProgressPage 3 tabs & Онлайн/Офлайн badges (3.1.4)',
     expect(within(diagnosticsPanel).getByText('Командная работа')).toBeVisible();
     expect(
       within(diagnosticsPanel).getByRole('heading', {
-        name: 'Рекомендованные специальности СПО ГУАП',
+        name: 'Рекомендованные специальности',
       }),
     ).toBeVisible();
     expect(within(diagnosticsPanel).getByText('09.02.07')).toBeVisible();
@@ -924,5 +924,72 @@ describe('Review regression checks: slow listChildren cache sync, demo errors & 
       screen.getByText('Проходной ориентир: 3.90 · 9 кл., платное, очно-заочная, 2025'),
     ).toBeVisible();
     view.unmount();
+  });
+
+  it('displays actual education level and organization affiliation for VO and partner programs', async () => {
+    authenticateParent('api');
+    const { alexey, alexeyOverview } = getTwoChildrenFixtures();
+    const overviewWithMixedPrograms: ParentChildOverview = {
+      ...alexeyOverview,
+      goalSpecialty: {
+        id: 'spec-vo-guap',
+        code: '24.03.01',
+        title: 'Ракетные комплексы и космонавтика',
+        instituteName: 'Институт аэрокосмических приборов и систем ГУАП',
+        organizationName: 'ГУАП',
+        level: 'VO_BACHELOR',
+        passingGpa: null,
+      },
+      gpaReadinessPercent: null,
+      diagnostics: alexeyOverview.diagnostics
+        ? {
+            ...alexeyOverview.diagnostics,
+            recommendedSpecialties: [
+              {
+                id: 'spec-vo-guap',
+                code: '24.03.01',
+                title: 'Ракетные комплексы и космонавтика',
+                instituteName: 'Институт аэрокосмических приборов и систем ГУАП',
+                organizationName: 'ГУАП',
+                level: 'VO_BACHELOR',
+                passingGpa: null,
+              },
+              {
+                id: 'spec-spo-itmo',
+                code: '09.02.07',
+                title: 'Информационные системы и программирование',
+                instituteName: 'Факультет СПО',
+                organizationName: 'ИТМО',
+                level: 'SPO',
+                passingGpa: 4.4,
+              },
+            ],
+          }
+        : null,
+    };
+
+    vi.spyOn(parentRepository, 'listChildren').mockResolvedValue([alexey]);
+    vi.spyOn(parentRepository, 'getChildOverview').mockResolvedValue(overviewWithMixedPrograms);
+
+    const dashboardView = renderWithProviders(<ParentDashboardPage />);
+    expect(await screen.findByText('Целевая специальность · ВО (бакалавриат)')).toBeVisible();
+    expect(screen.getByText('Институт аэрокосмических приборов и систем ГУАП')).toBeVisible();
+    dashboardView.unmount();
+
+    const progressView = renderWithProviders(<ParentProgressPage />, {
+      initialEntries: ['/parent/progress?tab=diagnostics'],
+    });
+    const diagnosticsPanel = await screen.findByRole('tabpanel', { name: 'Диагностика' });
+    expect(
+      within(diagnosticsPanel).getByRole('heading', { name: 'Рекомендованные специальности' }),
+    ).toBeVisible();
+    expect(
+      within(diagnosticsPanel).getByText(
+        'ВО (бакалавриат) · Институт аэрокосмических приборов и систем ГУАП',
+      ),
+    ).toBeVisible();
+    expect(within(diagnosticsPanel).getByText('СПО · ИТМО · Факультет СПО')).toBeVisible();
+    expect(diagnosticsPanel.textContent ?? '').not.toContain('СПО ГУАП');
+    progressView.unmount();
   });
 });

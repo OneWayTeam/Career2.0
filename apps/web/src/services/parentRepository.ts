@@ -44,11 +44,15 @@ export interface ParentPassingConditions {
   placesCount: number;
 }
 
+export type ParentSpecialtyLevel = 'SPO' | 'VO_BACHELOR' | 'VO_SPECIALIST';
+
 export interface ParentGoalSpecialty {
   id: string;
   code: string;
   title: string;
   instituteName: string;
+  organizationName?: string | null;
+  level?: ParentSpecialtyLevel | null;
   passingGpa: number | null;
   passingConditions?: ParentPassingConditions | null;
 }
@@ -152,6 +156,8 @@ const rawSpecialtySchema = z.object({
   code: z.string(),
   title: z.string(),
   instituteName: z.string().nullable().optional(),
+  organizationName: z.string().nullable().optional(),
+  level: z.enum(['SPO', 'VO_BACHELOR', 'VO_SPECIALIST']).nullable().optional(),
   passingGpa: z.number().nullable().optional(),
   passingScore: z.union([z.number(), z.string()]).nullable().optional(),
   passingConditions: rawPassingConditionsSchema.nullable().optional(),
@@ -311,6 +317,36 @@ export function calculateGpaReadiness(
   return Math.min(100, Math.max(12, Math.round(ratio * 100)));
 }
 
+export function formatSpecialtyLevel(
+  level: ParentSpecialtyLevel | null | undefined,
+): string | null {
+  switch (level) {
+    case 'SPO':
+      return 'СПО';
+    case 'VO_BACHELOR':
+      return 'ВО (бакалавриат)';
+    case 'VO_SPECIALIST':
+      return 'ВО (специалитет)';
+    default:
+      return null;
+  }
+}
+
+export function formatSpecialtyAffiliation(
+  organizationName: string | null | undefined,
+  instituteName: string | null | undefined,
+): string | null {
+  const org = organizationName?.trim() ?? '';
+  const inst = instituteName?.trim() ?? '';
+  if (org && inst) {
+    if (inst.toLowerCase().includes(org.toLowerCase())) {
+      return inst;
+    }
+    return `${org} · ${inst}`;
+  }
+  return inst || org || null;
+}
+
 export function formatPassingConditions(
   conditions: ParentPassingConditions | null | undefined,
 ): string | null {
@@ -422,7 +458,9 @@ function mapSpecialty(raw: z.infer<typeof rawSpecialtySchema>): ParentGoalSpecia
     id: raw.id,
     code: raw.code,
     title: raw.title,
-    instituteName: raw.instituteName?.trim() || 'Колледж (ФПТИ) СПО ГУАП',
+    instituteName: raw.instituteName?.trim() || '',
+    organizationName: raw.organizationName?.trim() || null,
+    level: raw.level ?? null,
     passingGpa: normalizeGpa(raw.passingGpa ?? raw.passingScore),
     passingConditions: raw.passingConditions ?? null,
   };
@@ -515,6 +553,8 @@ const DEMO_OVERVIEWS: Record<string, ParentChildOverview> = {
       code: '09.02.07',
       title: 'Информационные системы и программирование',
       instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+      organizationName: 'ГУАП',
+      level: 'SPO',
       passingGpa: 4.55,
       passingConditions: {
         year: 2025,
@@ -610,6 +650,8 @@ const DEMO_OVERVIEWS: Record<string, ParentChildOverview> = {
           code: '09.02.07',
           title: 'Информационные системы и программирование',
           instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+          organizationName: 'ГУАП',
+          level: 'SPO',
           passingGpa: 4.55,
         },
         {
@@ -617,6 +659,8 @@ const DEMO_OVERVIEWS: Record<string, ParentChildOverview> = {
           code: '10.02.05',
           title: 'Обеспечение информационной безопасности автоматизированных систем',
           instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+          organizationName: 'ГУАП',
+          level: 'SPO',
           passingGpa: 4.62,
         },
       ],
@@ -660,6 +704,8 @@ const DEMO_OVERVIEWS: Record<string, ParentChildOverview> = {
       code: '10.02.05',
       title: 'Обеспечение информационной безопасности автоматизированных систем',
       instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+      organizationName: 'ГУАП',
+      level: 'SPO',
       passingGpa: 4.62,
       passingConditions: {
         year: 2025,
@@ -728,6 +774,8 @@ const DEMO_OVERVIEWS: Record<string, ParentChildOverview> = {
           code: '10.02.05',
           title: 'Обеспечение информационной безопасности автоматизированных систем',
           instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+          organizationName: 'ГУАП',
+          level: 'SPO',
           passingGpa: 4.62,
         },
       ],
