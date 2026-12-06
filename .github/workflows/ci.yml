@@ -68,14 +68,17 @@ jobs:
         run: npm run web:e2e
       - name: Run API HTTP end-to-end tests
         run: npm test --workspace=@career-nav/api -- --config test/jest-e2e.json --runInBand
-      - name: Validate, migrate and seed PostgreSQL
+      - name: Validate, seed and test PostgreSQL
         env:
           DATABASE_URL: postgresql://career_ci:career_ci@127.0.0.1:${{ job.services.postgres.ports[5432] }}/career_ci
         run: |
+          export ORG_STUDENT_INTEGRATION_PASSWORD="$(openssl rand -hex 16)"
+          export SEED_DEFAULT_PASSWORD="$ORG_STUDENT_INTEGRATION_PASSWORD"
           npm run db:validate --workspace=@career-nav/api
           npm run db:migrate
           npm run db:seed
           npm run db:seed
+          ORG_STUDENT_INTEGRATION_DATABASE_URL="$DATABASE_URL" npm test --workspace=@career-nav/api -- org-student.integration.spec.ts --runInBand
 
   build:
     name: Build

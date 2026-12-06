@@ -244,6 +244,7 @@ export class LearningService {
         skillTags: course.skillTags,
         hasCertificate: course.hasCertificate,
         isProTrial: course.isProTrial,
+        deliveryFormat: course.deliveryFormat,
         publishedAt: course.publishedAt,
         lessonsCount: course._count.lessons,
         specialties: course.courseSpecialties.map((cs) => cs.specialty),
@@ -308,6 +309,7 @@ export class LearningService {
       status: course.status,
       hasCertificate: course.hasCertificate,
       isProTrial: course.isProTrial,
+      deliveryFormat: course.deliveryFormat,
       publishedAt: course.publishedAt,
       specialties: course.courseSpecialties.map((cs) => cs.specialty),
       lessons: course.lessons.map((l) => ({
