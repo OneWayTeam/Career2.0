@@ -284,3 +284,48 @@
   border-radius: var(--cn-radius-md);
   padding: var(--cn-space-12);
 }
+
+.org-lesson-content-editor {
+  display: grid;
+  gap: var(--cn-space-12);
+  border: 1px solid var(--cn-border);
+  border-radius: var(--cn-radius-md);
+  padding: var(--cn-space-12);
+}
+
+.org-lesson-markdown-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cn-space-4);
+}
+
+.ui-field textarea {
+  min-inline-size: 0;
+  width: 100%;
+  min-block-size: 6rem;
+  padding: var(--cn-space-8) var(--cn-space-12);
+  border: 1px solid var(--cn-text-secondary);
+  border-radius: var(--cn-radius-md);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  font: inherit;
+  resize: vertical;
+}
+
+.org-lesson-preview {
+  overflow-wrap: anywhere;
+}
+
+.org-lesson-preview pre {
+  overflow-x: auto;
+  padding: var(--cn-space-12);
+  border-radius: var(--cn-radius-md);
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-primary);
+}
+
+.org-lesson-preview blockquote {
+  margin-inline: 0;
+  border-inline-start: 3px solid var(--cn-primary);
+  padding-inline-start: var(--cn-space-12);
+}

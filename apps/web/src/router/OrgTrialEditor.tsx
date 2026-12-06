@@ -12,6 +12,7 @@ import { Button, FilterChips, Input, Modal, useToast } from '@/ui';
 import { useCourseEditorActions, type CourseEditorNotice } from './useCourseEditorActions';
 import { OrgTrialLessons } from './OrgTrialLessons';
 import type { OrgTrialLesson } from '@/services/orgTrialsRepository';
+import { LessonContentEditor } from './LessonContentEditor';
 
 const successMessages = {
   saved: 'Профпроба сохранена',
@@ -40,9 +41,6 @@ export function OrgTrialEditor({
   const [courseId, setCourseId] = useState(trial?.id);
   const [lessonCount, setLessonCount] = useState(trial?._count.lessons ?? 0);
   const [editingLesson, setEditingLesson] = useState<OrgTrialLesson | null>(null);
-  const [lessonTitle, setLessonTitle] = useState('');
-  const [lessonType, setLessonType] = useState<OrgTrialLesson['type']>('THEORY');
-  const [lessonMinutes, setLessonMinutes] = useState(15);
   const [lessonBusy, setLessonBusy] = useState(false);
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -225,105 +223,39 @@ export function OrgTrialEditor({
           {!programs.size && (demo || query.isSuccess) && (
             <p>У организации пока нет активных специальностей СПО</p>
           )}
-          <OrgTrialLessons
-            orgId={orgId}
-            courseId={courseId}
-            demo={demo}
-            initialLessonCount={trial?._count.lessons ?? 0}
-            disabled={busy}
-            onLessonCount={setLessonCount}
-            onEdit={(lesson) => {
-              setEditingLesson(lesson);
-              setLessonTitle(lesson.title);
-              setLessonType(lesson.type);
-              setLessonMinutes(lesson.durationMinutes);
-            }}
-          />
-          {editingLesson && (
-            <section
-              className="org-lesson-inline-editor"
-              aria-label={`Редактор урока ${editingLesson.title}`}
-            >
-              <h3>Редактор урока</h3>
-              <Input
-                label="Название урока"
-                value={lessonTitle}
-                onChange={(event) => setLessonTitle(event.currentTarget.value)}
-              />
-              <div className="ui-field">
-                <label htmlFor={`${id}-lesson-type`}>Тип урока</label>
-                <select
-                  id={`${id}-lesson-type`}
-                  className="ui-theme-select"
-                  value={lessonType}
-                  onChange={(event) =>
-                    setLessonType(event.currentTarget.value as OrgTrialLesson['type'])
-                  }
-                >
-                  <option value="THEORY">Теория</option>
-                  <option value="VIDEO">Видео</option>
-                  <option value="CHECKLIST">Практика</option>
-                </select>
-              </div>
-              <Input
-                label="Длительность, минут"
-                type="number"
-                min="1"
-                max="600"
-                value={lessonMinutes}
-                onChange={(event) => setLessonMinutes(event.currentTarget.valueAsNumber)}
-              />
-              <div className="org-staff-actions">
-                <Button
-                  disabled={
-                    lessonBusy ||
-                    !lessonTitle.trim() ||
-                    !Number.isInteger(lessonMinutes) ||
-                    lessonMinutes < 1
-                  }
-                  onClick={() => {
-                    setLessonBusy(true);
-                    const done = () => {
-                      showToast({ tone: 'success', message: 'Урок сохранён.' });
-                      setEditingLesson(null);
-                    };
-                    if (demo) {
-                      done();
-                      setLessonBusy(false);
-                      return;
-                    }
-                    void orgTrialsRepository
-                      .updateLesson(orgId, editingLesson.id, {
-                        title: lessonTitle.trim(),
-                        type: lessonType,
-                        durationMinutes: lessonMinutes,
-                      })
-                      .then(async () => {
-                        await queryClient.invalidateQueries({
-                          queryKey: ['org-trial-course', orgId, courseId],
-                        });
-                        done();
-                      })
-                      .catch(() =>
-                        showToast({ tone: 'error', message: 'Не удалось сохранить урок.' }),
-                      )
-                      .finally(() => setLessonBusy(false));
-                  }}
-                >
-                  Сохранить урок
-                </Button>
-                <Button
-                  variant="quiet"
-                  disabled={lessonBusy}
-                  onClick={() => setEditingLesson(null)}
-                >
-                  Закрыть
-                </Button>
-              </div>
-            </section>
-          )}
         </fieldset>
       </form>
+      <OrgTrialLessons
+        orgId={orgId}
+        courseId={courseId}
+        demo={demo}
+        initialLessonCount={trial?._count.lessons ?? 0}
+        disabled={busy}
+        onLessonCount={setLessonCount}
+        onEdit={setEditingLesson}
+      />
+      {editingLesson && (
+        <LessonContentEditor
+          lesson={editingLesson}
+          busy={lessonBusy}
+          onClose={() => setEditingLesson(null)}
+          onSave={async (content) => {
+            setLessonBusy(true);
+            try {
+              if (!demo) {
+                await orgTrialsRepository.updateLesson(orgId, editingLesson.id, content);
+                await queryClient.invalidateQueries({
+                  queryKey: ['org-trial-course', orgId, courseId],
+                });
+              }
+              showToast({ tone: 'success', message: 'Урок сохранён.' });
+              setEditingLesson(null);
+            } finally {
+              setLessonBusy(false);
+            }
+          }}
+        />
+      )}
     </Modal>
   );
 }

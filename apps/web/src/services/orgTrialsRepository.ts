@@ -31,6 +31,8 @@ const lesson = z.object({
   orderIndex: z.number().int(),
   description: z.string().nullable(),
   theoryMarkdown: z.string().nullable(),
+  videoUrl: z.string().nullable(),
+  videoTranscript: z.string().nullable(),
   imageUrls: z.array(z.string()).default([]),
   attachments: z
     .array(z.object({ id: z.string().optional(), name: z.string(), url: z.string() }))
@@ -48,6 +50,8 @@ export interface OrgTrialLesson {
   orderIndex: number;
   description: string | null;
   theoryMarkdown: string | null;
+  videoUrl: string | null;
+  videoTranscript: string | null;
   imageUrls?: string[];
   attachments?: { id?: string; name: string; url: string }[] | null;
   attachmentsJson?: unknown;
@@ -113,7 +117,16 @@ export const orgTrialsRepository = {
   updateLesson(
     orgId: string,
     lessonId: string,
-    values: Pick<OrgTrialLesson, 'title' | 'type' | 'durationMinutes'>,
+    values: Pick<
+      OrgTrialLesson,
+      | 'title'
+      | 'type'
+      | 'durationMinutes'
+      | 'description'
+      | 'theoryMarkdown'
+      | 'videoUrl'
+      | 'videoTranscript'
+    >,
   ) {
     return apiClient.request(
       `/org/${encodeURIComponent(orgId)}/lessons/${encodeURIComponent(lessonId)}`,
