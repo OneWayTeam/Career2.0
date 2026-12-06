@@ -171,7 +171,7 @@ test('трёхшаговая регистрация проверяет роли,
   await user.click(screen.getByRole('button', { name: 'Продолжить' }));
   expect(screen.getByRole('heading', { name: 'Регистрация организации' })).toBeVisible();
   expect(screen.getByLabelText('ИНН')).toBeVisible();
-  expect(screen.getByLabelText('Роль в организации')).toBeVisible();
+  expect(screen.queryByLabelText('Роль в организации')).not.toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/152\s*-?\s*ФЗ/i);
 
   await user.click(screen.getByRole('button', { name: 'Сменить роль' }));
@@ -220,7 +220,7 @@ test('восстановление пароля отправляет запро�
   await user.click(screen.getByRole('button', { name: 'Отправить ссылку' }));
 
   await waitFor(() => {
-    expect(screen.getByRole('heading', { name: 'Письмо отправлено' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Проверьте почту' })).toBeVisible();
   });
   expect(document.body.textContent).toContain('student@guap.ru');
 
@@ -234,6 +234,48 @@ test('восстановление пароля отправляет запро�
     expect(screen.getByLabelText('Текущий URL').textContent).toBe('/login');
   });
   expect(screen.getByLabelText('Электронная почта')).toHaveValue('student@guap.ru');
+});
+
+test('страница сброса пароля валидирует токен и новый пароль, вызывает /auth/reset-password и ведёт ко входу', async () => {
+  backendFetch.mockImplementation(async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    if (path === '/api/v1/auth/reset-password' && init?.method === 'POST') {
+      return Response.json({ success: true, data: { passwordReset: true } }, { status: 200 });
+    }
+    return Response.json({ success: false, error: { message: 'Not found' } }, { status: 404 });
+  });
+
+  const user = userEvent.setup();
+  const invalidView = renderAt('/reset-password');
+  expect(screen.getByRole('heading', { name: 'Ссылка недействительна' })).toBeVisible();
+  invalidView.unmount();
+
+  renderAt('/reset-password?token=valid-reset-token-1234567890');
+  expect(screen.getByRole('heading', { name: 'Новый пароль' })).toBeVisible();
+
+  await user.type(screen.getByLabelText('Новый пароль'), 'NewGuapPass2026');
+  await user.type(screen.getByLabelText('Подтверждение пароля'), 'DifferentPass2026');
+  await user.click(screen.getByRole('button', { name: 'Сохранить новый пароль' }));
+  expect(screen.getByText('Пароли не совпадают')).toBeVisible();
+  expect(backendFetch).not.toHaveBeenCalled();
+
+  await user.clear(screen.getByLabelText('Подтверждение пароля'));
+  await user.type(screen.getByLabelText('Подтверждение пароля'), 'NewGuapPass2026');
+  await user.click(screen.getByRole('button', { name: 'Сохранить новый пароль' }));
+
+  await waitFor(() => {
+    expect(screen.getByLabelText('Текущий URL').textContent).toBe('/login');
+  });
+
+  const resetCall = backendFetch.mock.calls.find(
+    ([url, init]) =>
+      new URL(String(url)).pathname === '/api/v1/auth/reset-password' && init?.method === 'POST',
+  );
+  expect(resetCall).toBeDefined();
+  expect(JSON.parse(String(resetCall?.[1]?.body))).toEqual({
+    token: 'valid-reset-token-1234567890',
+    newPassword: 'NewGuapPass2026',
+  });
 });
 
 test('вход оператора требует 6-значный код 2FA и отправляет запрос на /auth/operator/login', async () => {

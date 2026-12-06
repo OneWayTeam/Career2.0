@@ -19,6 +19,7 @@ import {
   verifyTotpCode,
 } from '../../../common';
 import { PrismaService } from '../../../database/prisma.service';
+import { EmailAdapter } from '../../../integrations/email/email.adapter';
 import { AuditService } from '../../audit/audit.service';
 import { getEnvConfig } from '../../../config/env.config';
 import { AuthService } from '../auth.service';
@@ -470,6 +471,51 @@ describe('Auth & RBAC Security Suite', () => {
       expect(opRes.mfaVerified).toBe(true);
       expect(opRes.idleTimeoutMinutes).toBe(30);
       expect(opRes.accessToken).toBeTruthy();
+    });
+
+    it('sends password reset link via EmailAdapter and rotates previous unconsumed tokens', async () => {
+      const mockPrisma = {
+        user: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'student-reset-1',
+            email: 'student.reset@guap.ru',
+            fullName: 'Артём Соколов',
+          }),
+        },
+        verificationToken: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          create: jest.fn().mockResolvedValue({ id: 'vt-1' }),
+          update: jest.fn().mockResolvedValue({ id: 'vt-1' }),
+        },
+      };
+      const mockAudit = { log: jest.fn().mockResolvedValue(undefined) };
+      const emailAdapter = new EmailAdapter();
+      const jwtService = new JwtService({
+        secret: getEnvConfig().JWT_ACCESS_SECRET,
+      });
+      const authService = new AuthService(
+        mockPrisma as unknown as PrismaService,
+        jwtService,
+        mockAudit as unknown as AuditService,
+        emailAdapter,
+      );
+
+      await authService.forgotPassword(
+        { email: 'Student.Reset@GUAP.ru' },
+        { origin: 'http://localhost:3001' },
+      );
+
+      expect(mockPrisma.verificationToken.updateMany).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.verificationToken.create).toHaveBeenCalledTimes(1);
+      const sent = emailAdapter.getLatestFallbackEmail('student.reset@guap.ru');
+      expect(sent).toBeDefined();
+      expect(sent?.textBody).toContain('http://localhost:3001/reset-password?token=');
+      expect(mockAudit.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorUserId: 'student-reset-1',
+          action: 'AUTH_PASSWORD_RESET_REQUESTED',
+        }),
+      );
     });
   });
 });

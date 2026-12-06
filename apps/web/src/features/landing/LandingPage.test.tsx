@@ -89,8 +89,10 @@ test('повествование следует от Hero к проблеме, �
     expect(screen.getByRole('heading', { level: 3, name: checkpoint.title })).toBeVisible();
   }
 
-  // Interactive GPA estimator (zero ЕГЭ)
+  // Interactive GPA estimator (consistent with 09.02.07 >= 4.68 table, zero ЕГЭ)
   const slider = screen.getByLabelText('Средний балл аттестата');
+  expect(screen.getByText('Уверенный конкурс')).toBeVisible();
+  expect(screen.getByText(/Демонстрационный пример на основе ориентиров/i)).toBeVisible();
   fireEvent.change(slider, { target: { value: '3.45' } });
   expect(screen.getByText('Точка роста к зачислению')).toBeVisible();
   fireEvent.change(slider, { target: { value: '4.85' } });
@@ -125,6 +127,61 @@ test('плавающая кнопка входа скрывается при а�
     vi.advanceTimersByTime(320);
   });
   expect(floatingLogin).toHaveAttribute('data-scroll-visible', 'true');
+});
+
+test('плавающая кнопка входа не скрывается при клавиатурном фокусе и реагирует на изменение prefers-reduced-motion', () => {
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+  const mockMql = {
+    matches: false,
+    media: '(prefers-reduced-motion: reduce)',
+    addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+      listeners.add(listener);
+    },
+    removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+      listeners.delete(listener);
+    },
+  };
+  vi.stubGlobal('matchMedia', () => mockMql);
+
+  renderLanding();
+  const floatingLogin = document.querySelector<HTMLElement>('.story-floating-auth');
+  expect(floatingLogin).not.toBeNull();
+
+  // Focus keeps button visible during wheel/scroll
+  act(() => {
+    floatingLogin?.focus();
+  });
+  expect(document.activeElement).toBe(floatingLogin);
+  act(() => {
+    window.dispatchEvent(new Event('wheel'));
+  });
+  expect(floatingLogin).toHaveAttribute('data-scroll-visible', 'true');
+  expect(floatingLogin).not.toHaveAttribute('aria-hidden');
+  expect(document.activeElement).toBe(floatingLogin);
+
+  act(() => {
+    floatingLogin?.blur();
+  });
+
+  // Enabling prefers-reduced-motion live via matchMedia keeps button visible without reload
+  act(() => {
+    mockMql.matches = true;
+    for (const listener of listeners) {
+      listener({ matches: true } as MediaQueryListEvent);
+    }
+    window.dispatchEvent(new Event('wheel'));
+  });
+  expect(floatingLogin).toHaveAttribute('data-scroll-visible', 'true');
+
+  // Disabling prefers-reduced-motion restores scroll-hide behavior
+  act(() => {
+    mockMql.matches = false;
+    for (const listener of listeners) {
+      listener({ matches: false } as MediaQueryListEvent);
+    }
+    window.dispatchEvent(new Event('wheel'));
+  });
+  expect(floatingLogin).toHaveAttribute('data-scroll-visible', 'false');
 });
 
 test('авторизованный пользователь на главной видит ссылку входа в свой кабинет', () => {

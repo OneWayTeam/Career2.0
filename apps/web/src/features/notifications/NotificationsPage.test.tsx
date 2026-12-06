@@ -164,3 +164,105 @@ test('центр уведомлений фильтрует непрочитан�
     'Все уведомления прочитаны',
   );
 });
+
+test('центр уведомлений использует серверный unreadCount, учитывает ACTION_REQUIRED и подгружает следующие страницы', async () => {
+  const page1 = [
+    {
+      id: 'p1-read',
+      category: 'SYSTEM',
+      status: 'READ',
+      title: 'Старое прочитанное сообщение',
+      body: 'Уже просмотрено ранее',
+      createdAt: '2026-12-05T12:00:00.000Z',
+      readAt: '2026-12-05T12:05:00.000Z',
+    },
+  ];
+  let page2: Array<{
+    id: string;
+    category: string;
+    status: string;
+    title: string;
+    body: string;
+    createdAt: string;
+    readAt: string | null;
+  }> = [
+    {
+      id: 'p2-action',
+      category: 'PARENT_CONSENT',
+      status: 'ACTION_REQUIRED',
+      title: 'Подтвердите участие в профпробе',
+      body: 'Требуется подтверждение родителя',
+      createdAt: '2026-12-04T10:00:00.000Z',
+      readAt: null,
+    },
+    {
+      id: 'p2-unread',
+      category: 'LEARNING',
+      status: 'UNREAD',
+      title: 'Новый комментарий рецензента',
+      body: 'Проверьте замечания к заданию',
+      createdAt: '2026-12-03T10:00:00.000Z',
+      readAt: null,
+    },
+  ];
+
+  const getServerUnread = () => page2.filter((item) => item.status !== 'READ').length;
+
+  backendFetch.mockImplementation(async (url, init) => {
+    const parsed = new URL(String(url));
+    if (parsed.pathname === '/api/v1/notifications' && parsed.searchParams.get('limit') === '1') {
+      return Response.json({ success: true, data: { unreadCount: getServerUnread() } });
+    }
+    if (parsed.pathname === '/api/v1/notifications') {
+      const pageNum = Number(parsed.searchParams.get('page') ?? '1');
+      return Response.json({
+        success: true,
+        data: {
+          items: pageNum === 1 ? page1 : page2,
+          unreadCount: getServerUnread(),
+          pagination: { page: pageNum, limit: 20, total: 3, totalPages: 2 },
+        },
+      });
+    }
+    if (parsed.pathname === '/api/v1/notifications/p2-action/read' && init?.method === 'PATCH') {
+      page2 = page2.map((item) =>
+        item.id === 'p2-action'
+          ? { ...item, status: 'READ', readAt: '2026-12-06T09:00:00.000Z' }
+          : item,
+      );
+      return Response.json({ success: true, data: page2[0] });
+    }
+    if (parsed.pathname === '/api/v1/notifications/read-all' && init?.method === 'POST') {
+      page2 = page2.map((item) => ({ ...item, status: 'READ' }));
+      return Response.json({ success: true, data: { updatedCount: 1 } });
+    }
+    return Response.json({ success: false, error: { message: 'Not found' } }, { status: 404 });
+  });
+
+  const user = userEvent.setup();
+  renderNotifications();
+
+  await waitFor(() => {
+    expect(screen.getByText('Непрочитанных: 2')).toBeVisible();
+  });
+  expect(useAppStore.getState().unreadNotificationsCount).toBe(2);
+  expect(screen.getByRole('button', { name: 'Прочитать все' })).toBeEnabled();
+
+  await user.click(screen.getByRole('button', { name: 'Показать ещё' }));
+  await waitFor(() => {
+    expect(screen.getByText('Подтвердите участие в профпробе')).toBeVisible();
+  });
+  expect(screen.getByText('Новый комментарий рецензента')).toBeVisible();
+
+  await user.click(
+    screen.getByRole('button', { name: 'Непрочитано: Подтвердите участие в профпробе' }),
+  );
+  await waitFor(() => {
+    expect(useAppStore.getState().unreadNotificationsCount).toBe(1);
+  });
+
+  await user.click(screen.getByRole('button', { name: 'Прочитать все' }));
+  await waitFor(() => {
+    expect(useAppStore.getState().unreadNotificationsCount).toBe(0);
+  });
+});

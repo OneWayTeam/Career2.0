@@ -206,3 +206,74 @@ test('SettingsPage переключает тему, каналы уведомл�
   });
   expect(queryClient.getQueryData(['student', 'profile'])).toBeUndefined();
 });
+
+test('SettingsPage сохраняет оба выбора при обратном порядке ответов сервера для разных каналов', async () => {
+  const initialPrefs = {
+    learning: true,
+    admission: true,
+    parentConsent: true,
+    system: true,
+    pushEnabled: true,
+    emailEnabled: true,
+  };
+
+  let resolveFirstPatch!: (response: Response) => void;
+  let resolveSecondPatch!: (response: Response) => void;
+  let patchCount = 0;
+
+  backendFetch.mockImplementation(async (url, init) => {
+    const pathname = new URL(String(url)).pathname;
+    if (pathname === '/api/v1/notifications/preferences' && init?.method === 'PATCH') {
+      patchCount += 1;
+      if (patchCount === 1) {
+        return new Promise<Response>((resolve) => {
+          resolveFirstPatch = resolve;
+        });
+      }
+      return new Promise<Response>((resolve) => {
+        resolveSecondPatch = resolve;
+      });
+    }
+    if (pathname === '/api/v1/notifications/preferences') {
+      return Response.json({ success: true, data: initialPrefs });
+    }
+    return Response.json({ success: true, data: { unreadCount: 0 } });
+  });
+
+  const user = userEvent.setup();
+  renderSettings('STUDENT', '/student/settings');
+
+  const pushSwitch = await screen.findByRole('switch', { name: 'Push-уведомления' });
+  const emailSwitch = screen.getByRole('switch', { name: 'Письма на электронную почту' });
+  expect(pushSwitch).toBeChecked();
+  expect(emailSwitch).toBeChecked();
+
+  await user.click(pushSwitch);
+  await user.click(emailSwitch);
+  expect(pushSwitch).not.toBeChecked();
+  expect(emailSwitch).not.toBeChecked();
+
+  // Second request resolves first (server snapshot still has pushEnabled: true)
+  resolveSecondPatch(
+    Response.json({
+      success: true,
+      data: { ...initialPrefs, pushEnabled: true, emailEnabled: false },
+    }),
+  );
+  await waitFor(() => {
+    expect(emailSwitch).not.toBeChecked();
+  });
+  expect(pushSwitch).not.toBeChecked();
+
+  // First request resolves later with a stale snapshot (emailEnabled: true)
+  resolveFirstPatch(
+    Response.json({
+      success: true,
+      data: { ...initialPrefs, pushEnabled: false, emailEnabled: true },
+    }),
+  );
+  await waitFor(() => {
+    expect(pushSwitch).not.toBeChecked();
+    expect(emailSwitch).not.toBeChecked();
+  });
+});

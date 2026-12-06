@@ -35,7 +35,7 @@ function CurrentPath() {
   return <output aria-label="Текущий URL">{pathname}</output>;
 }
 
-function renderOnboarding() {
+function renderOnboarding(onboardingCompleted = false) {
   const student: User = {
     id: 'student-1',
     role: 'STUDENT',
@@ -49,7 +49,7 @@ function renderOnboarding() {
   };
   useAuthStore.setState({
     user: student,
-    session: { user: student, source: 'api', onboardingCompleted: false },
+    session: { user: student, source: 'api', onboardingCompleted },
     status: 'authenticated',
   });
 
@@ -81,7 +81,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('онбординг валидирует границы среднего балла аттестата, принимает запятую 4,75 и не упоминает ЕГЭ', async () => {
+test('онбординг требует явного ввода полей, валидирует границы балла аттестата, принимает запятую 4,75 и не упоминает ЕГЭ', async () => {
   backendFetch.mockImplementation(async (url) => {
     const path = new URL(String(url)).pathname;
     if (path === '/api/v1/student/profile') {
@@ -94,7 +94,7 @@ test('онбординг валидирует границы среднего б
           city: 'Санкт-Петербург',
           region: 'Санкт-Петербург',
           gpaOrExamScore: 4.75,
-          interests: ['Программная инженерия', 'Беспилотные авиационные системы'],
+          interests: ['Кибербезопасность'],
           onboardingCompleted: true,
           xp: 100,
           level: 1,
@@ -108,13 +108,23 @@ test('онбординг валидирует границы среднего б
   renderOnboarding();
 
   expect(document.body.textContent).not.toMatch(/ЕГЭ/i);
+  expect(screen.getByLabelText('Дата рождения')).toHaveValue('');
+  expect(screen.getByLabelText('Город')).toHaveValue('');
+  expect(screen.getByLabelText('Регион')).toHaveValue('');
+
+  await user.click(screen.getByRole('button', { name: 'Далее' }));
+  expect(screen.getByRole('heading', { name: 'Карьерный маршрут' })).toBeVisible();
+
+  await user.type(screen.getByLabelText('Дата рождения'), '2010-05-14');
+  await user.click(screen.getByRole('button', { name: 'Санкт-Петербург' }));
   await user.click(screen.getByRole('button', { name: 'Далее' }));
 
   const gpaInput = screen.getByLabelText('Средний балл аттестата');
   expect(document.body.textContent).not.toMatch(/ЕГЭ/i);
   expect(document.body.textContent).not.toMatch(/3\.00\s*[–-]\s*5\.00/);
+  expect(gpaInput).toHaveValue('');
 
-  await user.clear(gpaInput);
+  await user.click(screen.getByRole('button', { name: '9 класс' }));
   await user.type(gpaInput, '2.99');
   await user.click(screen.getByRole('button', { name: 'Далее' }));
   expect(screen.getByText('Минимальный средний балл аттестата — 3.00')).toBeVisible();
@@ -146,10 +156,64 @@ test('онбординг валидирует границы среднего б
   expect(profileCall).toBeDefined();
   const payload = JSON.parse(String(profileCall?.[1]?.body));
   expect(payload).toMatchObject({
+    birthDate: '2010-05-14',
+    city: 'Санкт-Петербург',
+    region: 'Санкт-Петербург',
     educationStage: 'SCHOOL_9',
     gradeOrCourse: '9 класс',
     gpaOrExamScore: 4.75,
+    interests: ['Кибербезопасность'],
     onboardingCompleted: true,
   });
   expect(useAuthStore.getState().session?.onboardingCompleted).toBe(true);
+});
+
+test('кнопка «Пропустить» завершает шаг онбординга без записи вымышленных данных профиля', async () => {
+  backendFetch.mockImplementation(async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    if (path === '/api/v1/student/profile' && init?.method === 'PATCH') {
+      return Response.json({
+        success: true,
+        data: {
+          birthDate: null,
+          educationStage: 'SCHOOL_10_11',
+          gradeOrCourse: null,
+          city: null,
+          region: null,
+          gpaOrExamScore: 0,
+          interests: [],
+          onboardingCompleted: true,
+          xp: 0,
+          level: 1,
+        },
+      });
+    }
+    return Response.json({ success: true, data: { unreadCount: 0 } });
+  });
+
+  const user = userEvent.setup();
+  renderOnboarding(false);
+
+  await user.click(screen.getByRole('button', { name: 'Пропустить' }));
+
+  await waitFor(() => {
+    expect(screen.getByLabelText('Текущий URL').textContent).toBe('/student');
+  });
+
+  const profileCall = backendFetch.mock.calls.find(
+    ([url, init]) =>
+      new URL(String(url)).pathname === '/api/v1/student/profile' && init?.method === 'PATCH',
+  );
+  expect(profileCall).toBeDefined();
+  expect(JSON.parse(String(profileCall?.[1]?.body))).toEqual({ onboardingCompleted: true });
+  expect(useAuthStore.getState().session?.onboardingCompleted).toBe(true);
+});
+
+test('повторный вход в пройденный онбординг перенаправляет ученика в кабинет', () => {
+  backendFetch.mockImplementation(async () =>
+    Response.json({ success: true, data: { unreadCount: 0 } }),
+  );
+  renderOnboarding(true);
+  expect(screen.getByLabelText('Текущий URL').textContent).toBe('/student');
+  expect(screen.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
 });
