@@ -26,6 +26,8 @@ import {
   acceptAddressedInviteSchema,
   AddressedInviteDto,
   CreateCuratorNoteDto,
+  UpdateCuratorNoteDto,
+  updateCuratorNoteSchema,
   createCuratorNoteSchema,
   CreateOrgInviteDto,
   createOrgInviteSchema,
@@ -208,10 +210,11 @@ export class OrganizationsController {
   @Get('groups/:id/students')
   @OrgSubRoles('CURATOR', 'ORG_ADMIN')
   async listGroupStudents(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('orgId', ParseUUIDPipe) orgId: string,
     @Param('id', ParseUUIDPipe) groupId: string,
   ) {
-    return this.organizationsService.listGroupStudents(orgId, groupId);
+    return this.organizationsService.listGroupStudents(orgId, groupId, user.id);
   }
 
   @Get('students/:studentId/progress')
@@ -221,6 +224,17 @@ export class OrganizationsController {
     @Param('studentId', ParseUUIDPipe) studentId: string,
   ) {
     return this.organizationsService.getOrgStudentProgress(orgId, studentId);
+  }
+
+  @Patch('students/:studentId/note')
+  @OrgSubRoles('CURATOR', 'ORG_ADMIN')
+  async updateStudentNote(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @Body(new ZodValidationPipe(updateCuratorNoteSchema)) dto: UpdateCuratorNoteDto,
+  ) {
+    return this.organizationsService.updateStudentCuratorNote(orgId, studentId, user.id, dto);
   }
 
   @Post('students/:studentId/notes')

@@ -82,3 +82,9 @@ export const createCuratorNoteSchema = z
   .strict();
 
 export type CreateCuratorNoteDto = z.infer<typeof createCuratorNoteSchema>;
+
+export const updateCuratorNoteSchema = createCuratorNoteSchema.extend({
+  groupId: z.string().uuid(),
+  noteId: z.string().uuid(),
+});
+export type UpdateCuratorNoteDto = z.infer<typeof updateCuratorNoteSchema>;

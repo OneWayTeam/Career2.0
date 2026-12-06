@@ -483,6 +483,32 @@ export class StorageService implements OnModuleDestroy {
       }
     }
 
+    if (
+      user.role === 'ORG_MEMBER' &&
+      asset.storageKey.startsWith('assignment_attachment/') &&
+      asset.status === 'UPLOADED'
+    ) {
+      const orgIds =
+        user.memberships
+          ?.filter(
+            ({ status, subRole }) =>
+              status === 'ACTIVE' && (subRole === 'TEACHER_REVIEWER' || subRole === 'ORG_ADMIN'),
+          )
+          .map(({ organizationId }) => organizationId) ?? [];
+      if (orgIds.length && asset.ownerUserId) {
+        const submission = await this.prisma.assignmentSubmission.findFirst({
+          where: {
+            organizationId: { in: orgIds },
+            studentId: asset.ownerUserId,
+            status: { not: 'DRAFT' },
+            attachmentFileIds: { array_contains: [asset.id] },
+          },
+          select: { id: true },
+        });
+        if (submission) return;
+      }
+    }
+
     throw new ForbiddenException('Access denied: you do not own this private file asset');
   }
 
