@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   formatEducationStage,
+  formatPassingConditions,
   type ParentChildOverview,
   type ParentRoadmapStep,
   parentDemoData,
@@ -313,7 +314,9 @@ export function ParentDashboardPage() {
                         Готовность: {overview.gpaReadinessPercent}%
                       </ParentStatusText>
                     ) : (
-                      <ParentStatusText tone="neutral">Порог не задан</ParentStatusText>
+                      <ParentStatusText tone="neutral">
+                        {overview.student.gpa === null ? 'Балл не указан' : 'Порог не задан'}
+                      </ParentStatusText>
                     )}
                   </div>
                   <div className="parent-instrument-readout">
@@ -325,7 +328,14 @@ export function ParentDashboardPage() {
                     <span className="parent-instrument-caption">
                       {overview.goalSpecialty
                         ? overview.goalSpecialty.passingGpa !== null
-                          ? `Проходной ориентир: ${overview.goalSpecialty.passingGpa.toFixed(2)}`
+                          ? (() => {
+                              const conditionsText = formatPassingConditions(
+                                overview.goalSpecialty.passingConditions,
+                              );
+                              return conditionsText
+                                ? `Проходной ориентир: ${overview.goalSpecialty.passingGpa.toFixed(2)} · ${conditionsText}`
+                                : `Проходной ориентир: ${overview.goalSpecialty.passingGpa.toFixed(2)}`;
+                            })()
                           : 'Проходной балл не указан'
                         : 'Ориентир появится после выбора специальности'}
                     </span>

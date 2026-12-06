@@ -34,16 +34,10 @@ function normalizeStudentGpa(raw: unknown): number | null {
     return null;
   }
   const num = Number(raw);
-  if (!Number.isFinite(num)) {
+  if (!Number.isFinite(num) || num < 2 || num > 5) {
     return null;
   }
-  if (num >= 2 && num <= 5) {
-    return Number(num.toFixed(2));
-  }
-  if (num > 5) {
-    return Math.min(5, Math.max(3, Number((3 + ((num - 150) / 150) * 2).toFixed(2))));
-  }
-  return null;
+  return Number(num.toFixed(2));
 }
 
 function inferStudentBaseGrade(
@@ -66,36 +60,79 @@ interface PassingScoreCandidate {
   fundingType: FundingType;
   studyForm: StudyForm;
   passingScore: unknown;
+  placesCount: number;
 }
 
-function selectPassingGpaForSpecialty(
+export interface PassingScoreConditions {
+  year: number;
+  baseGrade: AdmissionBaseGrade;
+  fundingType: FundingType;
+  studyForm: StudyForm;
+  placesCount: number;
+}
+
+export interface ResolvedPassingScore {
+  passingGpa: number;
+  conditions: PassingScoreConditions;
+}
+
+function selectPassingScoreForSpecialty(
   passingScores: ReadonlyArray<PassingScoreCandidate>,
   params: {
     baseGrade: AdmissionBaseGrade;
     explicitFundingType?: FundingType;
     preferredStudyForm?: StudyForm;
   },
-): number | null {
+): ResolvedPassingScore | null {
   const byGrade = passingScores.filter((ps) => ps.baseGrade === params.baseGrade);
   if (byGrade.length === 0) {
     return null;
   }
 
-  let byFunding: PassingScoreCandidate[];
+  const latestByCondition = new Map<string, PassingScoreCandidate>();
+  for (const candidate of byGrade) {
+    const key = `${candidate.fundingType}:${candidate.studyForm}`;
+    const existing = latestByCondition.get(key);
+    if (!existing || candidate.year > existing.year) {
+      latestByCondition.set(key, candidate);
+    }
+  }
+
+  const available: Array<{ candidate: PassingScoreCandidate; passingGpa: number }> = [];
+  for (const candidate of latestByCondition.values()) {
+    if (candidate.placesCount <= 0) {
+      continue;
+    }
+    const passingGpa = normalizeStudentGpa(candidate.passingScore);
+    if (passingGpa === null) {
+      continue;
+    }
+    available.push({ candidate, passingGpa });
+  }
+
+  if (available.length === 0) {
+    return null;
+  }
+
+  let byFunding: Array<{ candidate: PassingScoreCandidate; passingGpa: number }>;
   if (params.explicitFundingType) {
-    byFunding = byGrade.filter((ps) => ps.fundingType === params.explicitFundingType);
+    byFunding = available.filter(
+      (entry) => entry.candidate.fundingType === params.explicitFundingType,
+    );
   } else {
-    const budgetMatches = byGrade.filter((ps) => ps.fundingType === 'BUDGET');
+    const budgetMatches = available.filter((entry) => entry.candidate.fundingType === 'BUDGET');
     byFunding =
-      budgetMatches.length > 0 ? budgetMatches : byGrade.filter((ps) => ps.fundingType === 'PAID');
+      budgetMatches.length > 0
+        ? budgetMatches
+        : available.filter((entry) => entry.candidate.fundingType === 'PAID');
   }
 
   if (byFunding.length === 0) {
     return null;
   }
 
-  const maxYear = Math.max(...byFunding.map((ps) => ps.year));
-  const latestYear = byFunding.filter((ps) => ps.year === maxYear);
+  const maxYear = Math.max(...byFunding.map((entry) => entry.candidate.year));
+  const latestYear = byFunding.filter((entry) => entry.candidate.year === maxYear);
 
   const formPriority: StudyForm[] = [
     params.preferredStudyForm ?? 'FULL_TIME',
@@ -104,17 +141,29 @@ function selectPassingGpaForSpecialty(
     'EXTRAMURAL',
   ];
 
-  let chosen: PassingScoreCandidate | undefined;
+  let chosen: { candidate: PassingScoreCandidate; passingGpa: number } | undefined;
   for (const form of formPriority) {
-    const match = latestYear.find((ps) => ps.studyForm === form);
+    const match = latestYear.find((entry) => entry.candidate.studyForm === form);
     if (match) {
       chosen = match;
       break;
     }
   }
   chosen ??= latestYear[0];
+  if (!chosen) {
+    return null;
+  }
 
-  return normalizeStudentGpa(chosen?.passingScore);
+  return {
+    passingGpa: chosen.passingGpa,
+    conditions: {
+      year: chosen.candidate.year,
+      baseGrade: chosen.candidate.baseGrade,
+      fundingType: chosen.candidate.fundingType,
+      studyForm: chosen.candidate.studyForm,
+      placesCount: chosen.candidate.placesCount,
+    },
+  };
 }
 
 function normalizeDeliveryFormat(
@@ -386,7 +435,7 @@ export class ParentService {
     return { activeChildId: studentId };
   }
 
-  private async resolvePassingGpaForStudentSpecialty(
+  private async resolvePassingScoreForStudentSpecialty(
     specialtyId: string,
     student: { educationStage: string; gradeOrCourse: string | null },
     activeRequests: ReadonlyArray<{
@@ -394,7 +443,7 @@ export class ParentService {
       baseGrade: AdmissionBaseGrade;
       fundingType: FundingType;
     }>,
-  ): Promise<number | null> {
+  ): Promise<ResolvedPassingScore | null> {
     const passingScores = await this.prisma.specialtyPassingScore.findMany({
       where: { specialtyId },
     });
@@ -403,7 +452,7 @@ export class ParentService {
       matchingRequest?.baseGrade ??
       inferStudentBaseGrade(student.educationStage, student.gradeOrCourse);
 
-    return selectPassingGpaForSpecialty(passingScores, {
+    return selectPassingScoreForSpecialty(passingScores, {
       baseGrade,
       explicitFundingType: matchingRequest?.fundingType,
       preferredStudyForm: 'FULL_TIME',
@@ -545,18 +594,18 @@ export class ParentService {
       });
     }
 
-    const enrolledPassingGpa = student.enrolledSpecialty
-      ? await this.resolvePassingGpaForStudentSpecialty(
+    const enrolledPassing = student.enrolledSpecialty
+      ? await this.resolvePassingScoreForStudentSpecialty(
           student.enrolledSpecialty.id,
           student,
           activeRequests,
         )
       : null;
 
-    const goalPassingGpa = goalSpecialtySource
+    const goalPassing = goalSpecialtySource
       ? goalSpecialtySource.id === student.enrolledSpecialty?.id
-        ? enrolledPassingGpa
-        : await this.resolvePassingGpaForStudentSpecialty(
+        ? enrolledPassing
+        : await this.resolvePassingScoreForStudentSpecialty(
             goalSpecialtySource.id,
             student,
             activeRequests,
@@ -628,7 +677,8 @@ export class ParentService {
               title: student.enrolledSpecialty.title,
               instituteName: student.enrolledSpecialty.instituteName,
               level: student.enrolledSpecialty.level,
-              passingScore: enrolledPassingGpa,
+              passingScore: enrolledPassing?.passingGpa ?? null,
+              passingConditions: enrolledPassing?.conditions ?? null,
             }
           : null,
         xp: student.xp,
@@ -642,7 +692,8 @@ export class ParentService {
             code: goalSpecialtySource.code,
             title: goalSpecialtySource.title,
             instituteName: goalSpecialtySource.instituteName,
-            passingGpa: goalPassingGpa,
+            passingGpa: goalPassing?.passingGpa ?? null,
+            passingConditions: goalPassing?.conditions ?? null,
           }
         : null,
       roadmap: roadmap
@@ -750,14 +801,18 @@ export class ParentService {
     };
 
     const recommendedSpecialties = await Promise.all(
-      rawRecommendedSpecialties.map(async (spec) => ({
-        ...spec,
-        passingGpa: await this.resolvePassingGpaForStudentSpecialty(
+      rawRecommendedSpecialties.map(async (spec) => {
+        const resolved = await this.resolvePassingScoreForStudentSpecialty(
           spec.id,
           studentBaseContext,
           activeRequests,
-        ),
-      })),
+        );
+        return {
+          ...spec,
+          passingGpa: resolved?.passingGpa ?? null,
+          passingConditions: resolved?.conditions ?? null,
+        };
+      }),
     );
 
     return {

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   formatParentDate,
+  formatPassingConditions,
   type ParentChildOverview,
   type ParentRoadmapStep,
   type ParentTrialItem,
@@ -334,7 +335,14 @@ function DiagnosticsTabPanel({
                       <span className="parent-specialty-code">{specialty.code}</span>
                       <span className="parent-specialty-gpa">
                         {specialty.passingGpa !== null
-                          ? `Проходной балл ${specialty.passingGpa.toFixed(2)}`
+                          ? (() => {
+                              const conditionsText = formatPassingConditions(
+                                specialty.passingConditions,
+                              );
+                              return conditionsText
+                                ? `Проходной балл ${specialty.passingGpa.toFixed(2)} · ${conditionsText}`
+                                : `Проходной балл ${specialty.passingGpa.toFixed(2)}`;
+                            })()
                           : 'Проходной балл не указан'}
                       </span>
                     </div>

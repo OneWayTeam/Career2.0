@@ -22,71 +22,73 @@ async function main() {
 
   console.log('[reset-parent-demo] Resetting demo parent link state and GUAP26 invite code...');
 
-  await prisma.parentChildLink.deleteMany({
-    where: {
-      parentId: parentUserId,
-      studentId: student2UserId,
-    },
-  });
+  await prisma.$transaction(async (tx) => {
+    await tx.parentChildLink.deleteMany({
+      where: {
+        parentId: parentUserId,
+        studentId: student2UserId,
+      },
+    });
 
-  await prisma.parentProfile.upsert({
-    where: { userId: parentUserId },
-    update: { activeChildId: studentUserId },
-    create: {
-      userId: parentUserId,
-      activeChildId: studentUserId,
-    },
-  });
+    await tx.parentProfile.upsert({
+      where: { userId: parentUserId },
+      update: { activeChildId: studentUserId },
+      create: {
+        userId: parentUserId,
+        activeChildId: studentUserId,
+      },
+    });
 
-  await prisma.parentChildLink.upsert({
-    where: {
-      parentId_studentId: {
+    await tx.parentChildLink.upsert({
+      where: {
+        parentId_studentId: {
+          parentId: parentUserId,
+          studentId: studentUserId,
+        },
+      },
+      update: {
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+      create: {
+        id: deterministicUuid('parent-link:demo'),
         parentId: parentUserId,
         studentId: studentUserId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
       },
-    },
-    update: {
-      status: 'ACTIVE',
-      canViewDiagnostics: true,
-      canViewTrials: true,
-      canViewRoadmap: true,
-    },
-    create: {
-      id: deterministicUuid('parent-link:demo'),
-      parentId: parentUserId,
-      studentId: studentUserId,
-      status: 'ACTIVE',
-      canViewDiagnostics: true,
-      canViewTrials: true,
-      canViewRoadmap: true,
-    },
-  });
+    });
 
-  await prisma.parentAccessCode.upsert({
-    where: { code: 'GUAP26' },
-    update: {
-      studentId: student2UserId,
-      expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-      usedAt: null,
-      usedByParentId: null,
-      revokedAt: null,
-      visibilityScope: {
-        canViewDiagnostics: true,
-        canViewTrials: true,
-        canViewRoadmap: true,
+    await tx.parentAccessCode.upsert({
+      where: { code: 'GUAP26' },
+      update: {
+        studentId: student2UserId,
+        expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+        usedAt: null,
+        usedByParentId: null,
+        revokedAt: null,
+        visibilityScope: {
+          canViewDiagnostics: true,
+          canViewTrials: true,
+          canViewRoadmap: true,
+        },
       },
-    },
-    create: {
-      id: deterministicUuid('parent-access-code:GUAP26'),
-      code: 'GUAP26',
-      studentId: student2UserId,
-      expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-      visibilityScope: {
-        canViewDiagnostics: true,
-        canViewTrials: true,
-        canViewRoadmap: true,
+      create: {
+        id: deterministicUuid('parent-access-code:GUAP26'),
+        code: 'GUAP26',
+        studentId: student2UserId,
+        expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+        visibilityScope: {
+          canViewDiagnostics: true,
+          canViewTrials: true,
+          canViewRoadmap: true,
+        },
       },
-    },
+    });
   });
 
   console.log('[reset-parent-demo] Done.');

@@ -8,6 +8,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { notificationsRepository } from '@/services/notificationsRepository';
 import {
+  calculateGpaReadiness,
+  normalizeGpa,
   type ParentChildOverview,
   type ParentChildSummary,
   parentDemoData,
@@ -876,5 +878,51 @@ describe('Review regression checks: slow listChildren cache sync, demo errors & 
     expect(await screen.findByText('Проходной балл не указан')).toBeVisible();
     expect(document.body.textContent ?? '').not.toContain('4.55');
     progressView.unmount();
+  });
+
+  it('does not scale exam scores > 5 into fake GPA and renders passingConditions explicitly', async () => {
+    expect(normalizeGpa(245)).toBeNull();
+    expect(normalizeGpa(1.5)).toBeNull();
+    expect(normalizeGpa(4.68)).toBe(4.68);
+    expect(calculateGpaReadiness(null, 4.65)).toBeNull();
+
+    authenticateParent('api');
+    const { alexey, alexeyOverview } = getTwoChildrenFixtures();
+    const overviewWithExamOnly: ParentChildOverview = {
+      ...alexeyOverview,
+      student: {
+        ...alexeyOverview.student,
+        gpa: null,
+      },
+      goalSpecialty: {
+        id: 'spec-paid-part-time',
+        code: '15.02.10',
+        title: 'Мехатроника и робототехника',
+        instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+        passingGpa: 3.9,
+        passingConditions: {
+          year: 2025,
+          baseGrade: 'GRADE_9',
+          fundingType: 'PAID',
+          studyForm: 'PART_TIME',
+          placesCount: 40,
+        },
+      },
+      gpaReadinessPercent: null,
+    };
+
+    vi.spyOn(parentRepository, 'listChildren').mockResolvedValue([
+      { ...alexey, student: { ...alexey.student, gpa: null } },
+    ]);
+    vi.spyOn(parentRepository, 'getChildOverview').mockResolvedValue(overviewWithExamOnly);
+
+    const view = renderWithProviders(<ParentDashboardPage />);
+    expect(await screen.findByText('Не указан')).toBeVisible();
+    expect(screen.getByText('Балл не указан')).toBeVisible();
+    expect(screen.queryByText(/Готовность:/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Проходной ориентир: 3.90 · 9 кл., платное, очно-заочная, 2025'),
+    ).toBeVisible();
+    view.unmount();
   });
 });

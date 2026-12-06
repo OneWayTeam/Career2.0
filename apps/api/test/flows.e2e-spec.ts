@@ -1030,6 +1030,13 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       title: 'Программная инженерия',
       instituteName: 'Институт информационных технологий и программирования ГУАП',
       passingGpa: 4.65,
+      passingConditions: {
+        year: 2025,
+        baseGrade: 'GRADE_9',
+        fundingType: 'BUDGET',
+        studyForm: 'FULL_TIME',
+        placesCount: 50,
+      },
     });
     expect(overviewRes.body.data.roadmap.steps[0].order).toBe(1);
     expect(overviewRes.body.data.skillProfile).toMatchObject({
@@ -1195,6 +1202,126 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       title: 'Ракетные комплексы и космонавтика',
       instituteName: 'Институт аэрокосмических приборов и систем ГУАП',
       passingGpa: null,
+      passingConditions: null,
+    });
+
+    // 7. Exam score > 5 is NOT scaled into fake GPA, and closed budget quota (placesCount: 0 in latest year)
+    // is skipped without resurrecting an older year's budget quota
+    const examStudentId = 'ba000000-0000-4000-8000-000000000010';
+    const closedBudgetSpecId = 'bb000000-0000-4000-8000-000000000011';
+    await prisma.user.create({
+      data: {
+        id: examStudentId,
+        email: 'student.examscore@guap.test',
+        passwordHash,
+        fullName: 'Павел Экзаменов',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: examStudentId,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        gradeOrCourse: '9 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('245.00'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'NOT_APPLIED',
+        xp: 120,
+        level: 2,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId,
+        studentId: examStudentId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+    prisma.specialties.set(closedBudgetSpecId, {
+      id: closedBudgetSpecId,
+      organizationId: FLOW_IDS.orgGuap,
+      code: '15.02.10',
+      title: 'Мехатроника и робототехника',
+      level: 'SPO',
+      directionName: 'Мехатроника',
+      instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+      durationYears: new Prisma.Decimal('3.8'),
+      description: 'Специальность с закрытым бюджетом в последнем году.',
+      requiredExams: ['Конкурс аттестатов'],
+      keySkills: ['Робототехника'],
+      averageJuniorSalaryRub: 82000,
+      isActive: true,
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000101', {
+      id: 'a4000000-0000-4000-8000-000000000101',
+      specialtyId: closedBudgetSpecId,
+      year: 2024,
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('4.75'),
+      placesCount: 50,
+      tuitionPerYearRub: null,
+    });
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000102', {
+      id: 'a4000000-0000-4000-8000-000000000102',
+      specialtyId: closedBudgetSpecId,
+      year: 2025,
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('4.80'),
+      placesCount: 0,
+      tuitionPerYearRub: null,
+    });
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000103', {
+      id: 'a4000000-0000-4000-8000-000000000103',
+      specialtyId: closedBudgetSpecId,
+      year: 2025,
+      baseGrade: 'GRADE_9',
+      fundingType: 'PAID',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('3.90'),
+      placesCount: 40,
+      tuitionPerYearRub: 145000,
+    });
+    await prisma.careerRoadmap.create({
+      data: {
+        studentId: examStudentId,
+        currentGoalTitle: 'Поступление на 15.02.10',
+        currentGoalSpecialtyId: closedBudgetSpecId,
+        completionPercent: 20,
+        steps: { create: [] },
+      },
+    });
+
+    const examOverviewRes = await request(server)
+      .get(`/api/v1/parent/children/${examStudentId}/overview`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(examOverviewRes.status).toBe(200);
+    expect(examOverviewRes.body.data.student.gpaOrExamScore).toBe(245);
+    expect(examOverviewRes.body.data.student.gpa).toBeNull();
+    expect(examOverviewRes.body.data.goalSpecialty).toEqual({
+      id: closedBudgetSpecId,
+      code: '15.02.10',
+      title: 'Мехатроника и робототехника',
+      instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+      passingGpa: 3.9,
+      passingConditions: {
+        year: 2025,
+        baseGrade: 'GRADE_9',
+        fundingType: 'PAID',
+        studyForm: 'FULL_TIME',
+        placesCount: 40,
+      },
     });
   });
 });

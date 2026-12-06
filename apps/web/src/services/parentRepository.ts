@@ -36,12 +36,21 @@ export interface ParentChildSummary {
   };
 }
 
+export interface ParentPassingConditions {
+  year: number;
+  baseGrade: 'GRADE_9' | 'GRADE_11';
+  fundingType: 'BUDGET' | 'PAID';
+  studyForm: 'FULL_TIME' | 'PART_TIME' | 'EXTRAMURAL';
+  placesCount: number;
+}
+
 export interface ParentGoalSpecialty {
   id: string;
   code: string;
   title: string;
   instituteName: string;
   passingGpa: number | null;
+  passingConditions?: ParentPassingConditions | null;
 }
 
 export interface ParentRoadmapStep {
@@ -130,6 +139,14 @@ const rawChildSchema = z.object({
   }),
 });
 
+const rawPassingConditionsSchema = z.object({
+  year: z.number().int(),
+  baseGrade: z.enum(['GRADE_9', 'GRADE_11']),
+  fundingType: z.enum(['BUDGET', 'PAID']),
+  studyForm: z.enum(['FULL_TIME', 'PART_TIME', 'EXTRAMURAL']),
+  placesCount: z.number().int().nonnegative(),
+});
+
 const rawSpecialtySchema = z.object({
   id: z.string(),
   code: z.string(),
@@ -137,6 +154,7 @@ const rawSpecialtySchema = z.object({
   instituteName: z.string().nullable().optional(),
   passingGpa: z.number().nullable().optional(),
   passingScore: z.union([z.number(), z.string()]).nullable().optional(),
+  passingConditions: rawPassingConditionsSchema.nullable().optional(),
 });
 
 const rawOverviewSchema = z.object({
@@ -271,21 +289,41 @@ const rawConsentsSchema = z.object({
 export function normalizeGpa(raw: number | string | null | undefined): number | null {
   if (raw === null || raw === undefined) return null;
   const num = typeof raw === 'string' ? Number(raw) : raw;
-  if (!Number.isFinite(num) || num <= 0) return null;
-  if (num <= 5) {
-    return Math.min(5, Math.max(3, Number(num.toFixed(2))));
-  }
-  const scaled = 3 + ((num - 150) / 150) * 2;
-  return Math.min(5, Math.max(3, Number(scaled.toFixed(2))));
+  if (!Number.isFinite(num) || num < 2 || num > 5) return null;
+  return Number(num.toFixed(2));
 }
 
 export function calculateGpaReadiness(
   gpa: number | null,
   passingGpa: number | null,
 ): number | null {
-  if (gpa === null || passingGpa === null || passingGpa < 3 || passingGpa > 5) return null;
+  if (
+    gpa === null ||
+    passingGpa === null ||
+    gpa < 3 ||
+    gpa > 5 ||
+    passingGpa < 3 ||
+    passingGpa > 5
+  ) {
+    return null;
+  }
   const ratio = (gpa - 3) / Math.max(0.2, passingGpa - 3);
   return Math.min(100, Math.max(12, Math.round(ratio * 100)));
+}
+
+export function formatPassingConditions(
+  conditions: ParentPassingConditions | null | undefined,
+): string | null {
+  if (!conditions) return null;
+  const gradeLabel = conditions.baseGrade === 'GRADE_9' ? '9 кл.' : '11 кл.';
+  const fundingLabel = conditions.fundingType === 'BUDGET' ? 'бюджет' : 'платное';
+  const formLabel =
+    conditions.studyForm === 'FULL_TIME'
+      ? 'очная'
+      : conditions.studyForm === 'PART_TIME'
+        ? 'очно-заочная'
+        : 'заочная';
+  return `${gradeLabel}, ${fundingLabel}, ${formLabel}, ${conditions.year}`;
 }
 
 export function formatParentDate(iso: string | null | undefined): string {
@@ -386,6 +424,7 @@ function mapSpecialty(raw: z.infer<typeof rawSpecialtySchema>): ParentGoalSpecia
     title: raw.title,
     instituteName: raw.instituteName?.trim() || 'Колледж (ФПТИ) СПО ГУАП',
     passingGpa: normalizeGpa(raw.passingGpa ?? raw.passingScore),
+    passingConditions: raw.passingConditions ?? null,
   };
 }
 
@@ -477,6 +516,13 @@ const DEMO_OVERVIEWS: Record<string, ParentChildOverview> = {
       title: 'Информационные системы и программирование',
       instituteName: 'Колледж (ФПТИ) СПО ГУАП',
       passingGpa: 4.55,
+      passingConditions: {
+        year: 2025,
+        baseGrade: 'GRADE_9',
+        fundingType: 'BUDGET',
+        studyForm: 'FULL_TIME',
+        placesCount: 75,
+      },
     },
     gpaReadinessPercent: 100,
     roadmap: {
@@ -615,6 +661,13 @@ const DEMO_OVERVIEWS: Record<string, ParentChildOverview> = {
       title: 'Обеспечение информационной безопасности автоматизированных систем',
       instituteName: 'Колледж (ФПТИ) СПО ГУАП',
       passingGpa: 4.62,
+      passingConditions: {
+        year: 2025,
+        baseGrade: 'GRADE_9',
+        fundingType: 'BUDGET',
+        studyForm: 'FULL_TIME',
+        placesCount: 50,
+      },
     },
     gpaReadinessPercent: 100,
     roadmap: {
