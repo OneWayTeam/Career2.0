@@ -397,4 +397,153 @@ describe('ParentConsentsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Показать все согласия' }));
     expect(screen.getByText('Правила обработки данных профиля абитуриента')).toBeInTheDocument();
   });
+
+  it('signs a PENDING consent via Sign Modal with checkbox gate, updates counts immediately, and shows Toast', async () => {
+    authenticateParent('api');
+    const bundle = parentDemoData.getConsents();
+    const pendingItem = bundle.consents.find((item) => item.status === 'PENDING')!;
+    const signedResponse = {
+      ...pendingItem,
+      id: 'signed-consent-uuid-1',
+      status: 'SIGNED' as const,
+      signedAt: '2026-09-18T12:00:00.000Z',
+      revokedAt: null,
+      withdrawalReason: null,
+      updatedAt: '2026-09-18T12:00:00.000Z',
+    };
+
+    const listSpy = vi
+      .spyOn(parentRepository, 'listConsents')
+      .mockResolvedValueOnce(bundle)
+      .mockResolvedValue({
+        consents: bundle.consents.map((item) =>
+          item.id === pendingItem.id ? signedResponse : item,
+        ),
+        counts: { all: 3, pending: 0, signed: 2, revoked: 1 },
+      });
+    const signSpy = vi.spyOn(parentRepository, 'signConsent').mockResolvedValue(signedResponse);
+
+    const { container } = renderReportsPage(<ParentConsentsPage />);
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Подписать' }));
+
+    const submitBtn = screen.getByRole('button', { name: 'Подписать согласие' });
+    expect(submitBtn).toBeDisabled();
+    expect(container.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: 'Я ознакомился(ась) с условиями и подтверждаю согласие законного представителя',
+      }),
+    );
+    expect(submitBtn).toBeEnabled();
+
+    await user.click(submitBtn);
+
+    await waitFor(() => {
+      expect(signSpy).toHaveBeenCalledWith(
+        { id: pendingItem.id, subjectUserId: pendingItem.subjectUserId },
+        false,
+      );
+    });
+    expect((await screen.findAllByText('Согласие подписано')).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByRole('tab', { name: /Ожидают\s*\(0\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Подписаны\s*\(2\)/ })).toBeInTheDocument();
+    expect(listSpy).toHaveBeenCalled();
+  });
+
+  it('withdraws a SIGNED consent via Withdraw Modal with consequences warning, updates counts, and shows Toast', async () => {
+    authenticateParent('api');
+    const bundle = parentDemoData.getConsents();
+    const signedItem = bundle.consents.find((item) => item.status === 'SIGNED')!;
+    const revokedResponse = {
+      ...signedItem,
+      status: 'REVOKED' as const,
+      revokedAt: '2026-09-19T14:00:00.000Z',
+      withdrawalReason: 'Временно приостанавливаем участие',
+      updatedAt: '2026-09-19T14:00:00.000Z',
+    };
+
+    vi.spyOn(parentRepository, 'listConsents')
+      .mockResolvedValueOnce(bundle)
+      .mockResolvedValue({
+        consents: bundle.consents.map((item) =>
+          item.id === signedItem.id ? revokedResponse : item,
+        ),
+        counts: { all: 3, pending: 1, signed: 0, revoked: 2 },
+      });
+    const withdrawSpy = vi
+      .spyOn(parentRepository, 'withdrawConsent')
+      .mockResolvedValue(revokedResponse);
+
+    const { container } = renderReportsPage(<ParentConsentsPage />);
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Отозвать' }));
+
+    expect(screen.getByText('Последствия отзыва согласия')).toBeInTheDocument();
+    expect(screen.getByText(/профпробы Колледжа ГУАП/i)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+
+    const reasonInput = screen.getByLabelText('Причина отзыва (необязательно)');
+    await user.type(reasonInput, 'Временно приостанавливаем участие');
+    await user.click(screen.getByRole('button', { name: 'Отозвать согласие' }));
+
+    await waitFor(() => {
+      expect(withdrawSpy).toHaveBeenCalledWith(
+        signedItem.id,
+        'Временно приостанавливаем участие',
+        false,
+      );
+    });
+    expect((await screen.findAllByText('Согласие отозвано')).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByRole('tab', { name: /Подписаны\s*\(0\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Отозваны\s*\(2\)/ })).toBeInTheDocument();
+    expect(screen.getByText('Причина: Временно приостанавливаем участие')).toBeInTheDocument();
+  });
+
+  it('re-signs a REVOKED consent in demo mode via «Подписать снова» and updates demo state', async () => {
+    authenticateParent('mock');
+    const { container } = renderReportsPage(<ParentConsentsPage />);
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Подписать снова' }));
+
+    const submitBtn = screen.getByRole('button', { name: 'Подписать согласие' });
+    expect(submitBtn).toBeDisabled();
+
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: 'Я ознакомился(ась) с условиями и подтверждаю согласие законного представителя',
+      }),
+    );
+    await user.click(submitBtn);
+
+    expect((await screen.findAllByText('Согласие подписано')).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByRole('tab', { name: /Отозваны\s*\(0\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Подписаны\s*\(2\)/ })).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+  });
+
+  it('shows error Toast and inline alert when signConsent fails on server', async () => {
+    authenticateParent('api');
+    const bundle = parentDemoData.getConsents();
+    vi.spyOn(parentRepository, 'listConsents').mockResolvedValue(bundle);
+    vi.spyOn(parentRepository, 'signConsent').mockRejectedValue(new Error('Network error'));
+
+    renderReportsPage(<ParentConsentsPage />);
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Подписать' }));
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: 'Я ознакомился(ась) с условиями и подтверждаю согласие законного представителя',
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Подписать согласие' }));
+
+    const alerts = await screen.findAllByText('Не удалось подписать согласие. Попробуйте ещё раз.');
+    expect(alerts.length).toBeGreaterThanOrEqual(1);
+  });
 });

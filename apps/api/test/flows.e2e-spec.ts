@@ -2561,17 +2561,113 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     expect(serialized).not.toContain(lawPhrase);
     expect(serialized).not.toContain(articlePhrase);
 
-    // Signing a synthesized pending:<docId>:<subjectId> consent works cleanly
+    // Signing a synthesized pending:<docId>:<subjectId> consent works cleanly and returns enriched sanitized data
     const signSyntheticRes = await request(server)
       .post(`/api/v1/parent/consents/pending:${docMinorId}:${child2Id}/sign`)
       .set('Authorization', `Bearer ${parentToken}`)
-      .send({});
+      .send({ studentId: child2Id });
     expect([200, 201]).toContain(signSyntheticRes.status);
     expect(signSyntheticRes.body.data).toMatchObject({
       documentId: docMinorId,
       subjectUserId: child2Id,
+      subjectName: 'Дарья Соколова',
       status: 'SIGNED',
+      isRequired: true,
+      friendlyTitle: expect.any(String),
+      purpose: expect.any(String),
+      documentBody: expect.any(String),
     });
+    expect(signSyntheticRes.body.data.signedAt).toBeTruthy();
+    const signedConsentId = String(signSyntheticRes.body.data.id);
+
+    const signSerialized = JSON.stringify(signSyntheticRes.body.data);
+    expect(signSerialized).not.toContain(fzTagA);
+    expect(signSerialized).not.toContain(fzTagB);
+    expect(signSerialized).not.toContain(lawPhrase);
+    expect(signSerialized).not.toContain(articlePhrase);
+
+    // Verify GET /parent/consents reflects updated SIGNED state & counts
+    const afterSignListRes = await request(server)
+      .get('/api/v1/parent/consents')
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(afterSignListRes.status).toBe(200);
+    expect(afterSignListRes.body.data.counts).toEqual({
+      all: 5,
+      pending: 2,
+      signed: 2,
+      revoked: 1,
+    });
+
+    // Withdraw via /withdraw alias with custom reason
+    const withdrawRes = await request(server)
+      .post(`/api/v1/parent/consents/${signedConsentId}/withdraw`)
+      .set('Authorization', `Bearer ${parentToken}`)
+      .send({ reason: 'Откладываем участие в очных профпробах' });
+    expect([200, 201]).toContain(withdrawRes.status);
+    expect(withdrawRes.body.data).toMatchObject({
+      id: signedConsentId,
+      documentId: docMinorId,
+      subjectUserId: child2Id,
+      status: 'REVOKED',
+      withdrawalReason: 'Откладываем участие в очных профпробах',
+      friendlyTitle: expect.any(String),
+      purpose: expect.any(String),
+      documentBody: expect.any(String),
+    });
+    expect(withdrawRes.body.data.revokedAt).toBeTruthy();
+
+    const withdrawSerialized = JSON.stringify(withdrawRes.body.data);
+    expect(withdrawSerialized).not.toContain(fzTagA);
+    expect(withdrawSerialized).not.toContain(fzTagB);
+    expect(withdrawSerialized).not.toContain(lawPhrase);
+    expect(withdrawSerialized).not.toContain(articlePhrase);
+
+    // Repeating withdraw on already-withdrawn consent returns 409 Conflict
+    const repeatWithdrawRes = await request(server)
+      .post(`/api/v1/parent/consents/${signedConsentId}/withdraw`)
+      .set('Authorization', `Bearer ${parentToken}`)
+      .send({});
+    expect(repeatWithdrawRes.status).toBe(409);
+
+    // Verify GET /parent/consents reflects REVOKED count & withdrawalReason
+    const afterWithdrawListRes = await request(server)
+      .get('/api/v1/parent/consents')
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(afterWithdrawListRes.status).toBe(200);
+    expect(afterWithdrawListRes.body.data.counts).toEqual({
+      all: 5,
+      pending: 2,
+      signed: 1,
+      revoked: 2,
+    });
+    const withdrawnItem = (
+      afterWithdrawListRes.body.data.consents as Array<Record<string, unknown>>
+    ).find((c) => c.id === signedConsentId);
+    expect(withdrawnItem).toMatchObject({
+      status: 'REVOKED',
+      withdrawalReason: 'Откладываем участие в очных профпробах',
+    });
+
+    // Re-sign previously withdrawn consent via real UUID -> SIGNED again
+    const resignRes = await request(server)
+      .post(`/api/v1/parent/consents/${signedConsentId}/sign`)
+      .set('Authorization', `Bearer ${parentToken}`)
+      .send({});
+    expect([200, 201]).toContain(resignRes.status);
+    expect(resignRes.body.data).toMatchObject({
+      id: signedConsentId,
+      status: 'SIGNED',
+      revokedAt: null,
+      withdrawalReason: null,
+    });
+
+    // Unlinked child -> 403 Forbidden on sign
+    const unlinkedChildId = 'e1000000-0000-4000-8000-000000000099';
+    const unlinkedSignRes = await request(server)
+      .post(`/api/v1/parent/consents/pending:${docMinorId}:${unlinkedChildId}/sign`)
+      .set('Authorization', `Bearer ${parentToken}`)
+      .send({});
+    expect(unlinkedSignRes.status).toBe(403);
 
     // Invalid non-UUID non-synthetic consent id still returns 400
     const invalidSignRes = await request(server)

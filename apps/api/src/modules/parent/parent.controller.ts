@@ -140,4 +140,22 @@ export class ParentController {
       correlationId: req.correlationId ?? null,
     });
   }
+
+  @Post('consents/:id/withdraw')
+  @Roles('PARENT')
+  async withdrawConsent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(revokeParentConsentSchema)) dto: RevokeParentConsentDto,
+    @Req() req: RequestWithUser,
+  ) {
+    const ipAddress = req.ip ?? req.socket?.remoteAddress ?? null;
+    const rawUserAgent = req.headers['user-agent'];
+    const userAgent = Array.isArray(rawUserAgent) ? rawUserAgent[0] : rawUserAgent;
+    return this.parentService.revokeConsent(user.id, id, dto, {
+      ipAddress,
+      userAgent: userAgent ?? null,
+      correlationId: req.correlationId ?? null,
+    });
+  }
 }

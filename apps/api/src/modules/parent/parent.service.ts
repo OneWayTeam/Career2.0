@@ -2042,8 +2042,13 @@ export class ParentService {
         throw new NotFoundException('Consent or legal document not found');
       }
 
-      let subjectUserId = dto.studentId ?? syntheticSubjectUserId ?? parentUserId;
-      if (!dto.studentId && !syntheticSubjectUserId && legalDoc.type === 'MINOR_DATA_CONSENT') {
+      const requestedSubjectId = dto.studentId ?? dto.subjectUserId;
+      let subjectUserId = syntheticSubjectUserId ?? requestedSubjectId ?? parentUserId;
+      if (
+        !syntheticSubjectUserId &&
+        !requestedSubjectId &&
+        legalDoc.type === 'MINOR_DATA_CONSENT'
+      ) {
         const parentProfile = await this.prisma.parentProfile.findUnique({
           where: { userId: parentUserId },
           select: { activeChildId: true },
@@ -2102,7 +2107,7 @@ export class ParentService {
       },
     });
 
-    return signedConsent;
+    return this.buildEnrichedConsentResponse(signedConsent);
   }
 
   async revokeConsent(
@@ -2119,20 +2124,29 @@ export class ParentService {
       throw new NotFoundException('Consent record not found');
     }
 
-    if (existingConsent.signerUserId !== parentUserId) {
-      await this.assertCanManageSubjectConsent(parentUserId, existingConsent.subjectUserId);
+    await this.assertCanManageSubjectConsent(parentUserId, existingConsent.subjectUserId);
+
+    if (existingConsent.status === 'WITHDRAWN') {
+      throw new ConflictException('Consent has already been withdrawn');
+    }
+    if (existingConsent.status !== 'SIGNED') {
+      throw new ConflictException('Only signed consents can be withdrawn');
     }
 
     const now = new Date();
     const ipHash = meta.ipAddress ? sha256Hash(meta.ipAddress) : existingConsent.ipHash;
     const userAgent = meta.userAgent ? meta.userAgent.slice(0, 512) : existingConsent.userAgent;
+    const rawReason = dto.reason ?? dto.withdrawalReason;
+    const withdrawalReason = rawReason
+      ? sanitizeLegalBody(rawReason, existingConsent.documentType)
+      : 'Отозвано родителем / законным представителем';
 
     const revoked = await this.prisma.consent.update({
       where: { id: consentId },
       data: {
         status: 'WITHDRAWN',
         withdrawnAt: now,
-        withdrawalReason: dto.reason ?? 'Отозвано родителем / законным представителем',
+        withdrawalReason,
         ipHash,
         userAgent,
       },
@@ -2155,7 +2169,81 @@ export class ParentService {
       },
     });
 
-    return revoked;
+    return this.buildEnrichedConsentResponse(revoked);
+  }
+
+  private async buildEnrichedConsentResponse(consent: {
+    id: string;
+    documentId: string;
+    documentType: LegalDocType;
+    documentVersion: string;
+    subjectUserId: string;
+    signerUserId: string;
+    status: string;
+    signedAt: Date | null;
+    withdrawnAt: Date | null;
+    withdrawalReason: string | null;
+    updatedAt: Date;
+  }) {
+    const [docRecord, subjectUser] = await Promise.all([
+      this.prisma.legalDocument.findUnique({
+        where: { id: consent.documentId },
+        select: {
+          id: true,
+          type: true,
+          version: true,
+          title: true,
+          contentMarkdown: true,
+          effectiveFrom: true,
+        },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: consent.subjectUserId },
+        select: { id: true, fullName: true, role: true },
+      }),
+    ]);
+
+    const meta = getLegalDocMetadata(consent.documentType);
+    const sanitizedTitle = sanitizeLegalTitle(
+      docRecord?.title ?? meta.friendlyTitle,
+      consent.documentType,
+    );
+    const sanitizedBody = sanitizeLegalBody(docRecord?.contentMarkdown, consent.documentType);
+    const normalizedStatus = normalizeConsentApiStatus(consent.status);
+    const subjectName = subjectUser?.fullName ?? 'Ребёнок';
+
+    return {
+      id: consent.id,
+      documentId: consent.documentId,
+      documentType: consent.documentType,
+      documentVersion: consent.documentVersion,
+      subjectUserId: consent.subjectUserId,
+      signerUserId: consent.signerUserId,
+      status: normalizedStatus,
+      signedAt: consent.signedAt,
+      revokedAt: consent.withdrawnAt ?? null,
+      withdrawnAt: consent.withdrawnAt ?? null,
+      withdrawalReason: consent.withdrawalReason
+        ? sanitizeLegalBody(consent.withdrawalReason, consent.documentType)
+        : null,
+      updatedAt: consent.updatedAt,
+      friendlyTitle: meta.friendlyTitle,
+      purpose: meta.purpose,
+      isRequired: meta.isRequired,
+      documentBody: sanitizedBody,
+      subjectName,
+      document: docRecord
+        ? {
+            id: docRecord.id,
+            type: docRecord.type,
+            version: docRecord.version,
+            title: sanitizedTitle,
+            contentMarkdown: sanitizedBody,
+            effectiveFrom: docRecord.effectiveFrom,
+          }
+        : null,
+      subjectUser: subjectUser ?? null,
+    };
   }
 
   private async assertCanManageSubjectConsent(

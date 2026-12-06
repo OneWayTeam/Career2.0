@@ -2931,6 +2931,42 @@ export class InMemoryPrismaService {
     },
   };
 
+  private hydrateConsent(
+    row: ConsentRecord,
+    include?: { document?: unknown; subjectUser?: unknown },
+  ) {
+    const doc = this.legalDocuments.get(row.documentId) ?? null;
+    const subjectUser = this.users.get(row.subjectUserId) ?? null;
+    return {
+      ...row,
+      ...(include?.document
+        ? {
+            document: doc
+              ? {
+                  id: doc.id,
+                  type: doc.type,
+                  version: doc.version,
+                  title: doc.title,
+                  contentMarkdown: doc.contentMarkdown,
+                  effectiveFrom: doc.effectiveFrom,
+                }
+              : null,
+          }
+        : {}),
+      ...(include?.subjectUser
+        ? {
+            subjectUser: subjectUser
+              ? {
+                  id: subjectUser.id,
+                  fullName: subjectUser.fullName,
+                  role: subjectUser.role,
+                }
+              : null,
+          }
+        : {}),
+    };
+  }
+
   readonly consent = {
     findMany: async (args?: {
       where?: {
@@ -2972,42 +3008,19 @@ export class InMemoryPrismaService {
         });
       }
       rows.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-      return rows.map((row) => {
-        const doc = this.legalDocuments.get(row.documentId) ?? null;
-        const subjectUser = this.users.get(row.subjectUserId) ?? null;
-        return {
-          ...row,
-          ...(args?.include?.document
-            ? {
-                document: doc
-                  ? {
-                      id: doc.id,
-                      type: doc.type,
-                      version: doc.version,
-                      title: doc.title,
-                      contentMarkdown: doc.contentMarkdown,
-                      effectiveFrom: doc.effectiveFrom,
-                    }
-                  : null,
-              }
-            : {}),
-          ...(args?.include?.subjectUser
-            ? {
-                subjectUser: subjectUser
-                  ? {
-                      id: subjectUser.id,
-                      fullName: subjectUser.fullName,
-                      role: subjectUser.role,
-                    }
-                  : null,
-              }
-            : {}),
-        };
-      });
+      return rows.map((row) => this.hydrateConsent(row, args?.include));
     },
-    findUnique: async (args: { where: { id?: string } }) =>
-      args.where.id ? (this.consents.get(args.where.id) ?? null) : null,
-    create: async (args: { data: Record<string, unknown> }) => {
+    findUnique: async (args: {
+      where: { id?: string };
+      include?: { document?: unknown; subjectUser?: unknown };
+    }) => {
+      const found = args.where.id ? (this.consents.get(args.where.id) ?? null) : null;
+      return found ? this.hydrateConsent(found, args.include) : null;
+    },
+    create: async (args: {
+      data: Record<string, unknown>;
+      include?: { document?: unknown; subjectUser?: unknown };
+    }) => {
       const now = new Date();
       const record: ConsentRecord = {
         id: (args.data.id as string | undefined) ?? randomUUID(),
@@ -3026,9 +3039,13 @@ export class InMemoryPrismaService {
         updatedAt: now,
       };
       this.consents.set(record.id, record);
-      return record;
+      return this.hydrateConsent(record, args.include);
     },
-    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+    update: async (args: {
+      where: { id: string };
+      data: Record<string, unknown>;
+      include?: { document?: unknown; subjectUser?: unknown };
+    }) => {
       const existing = this.consents.get(args.where.id);
       if (!existing) throw new Error('Consent not found');
       const updated: ConsentRecord = {
@@ -3037,7 +3054,7 @@ export class InMemoryPrismaService {
         updatedAt: new Date(),
       };
       this.consents.set(updated.id, updated);
-      return updated;
+      return this.hydrateConsent(updated, args.include);
     },
     upsert: async (args: {
       where: {
@@ -3050,6 +3067,7 @@ export class InMemoryPrismaService {
       };
       update: Record<string, unknown>;
       create: Record<string, unknown>;
+      include?: { document?: unknown; subjectUser?: unknown };
     }) => {
       let existing: ConsentRecord | undefined;
       if (args.where.id) {
@@ -3070,9 +3088,9 @@ export class InMemoryPrismaService {
           updatedAt: new Date(),
         };
         this.consents.set(updated.id, updated);
-        return updated;
+        return this.hydrateConsent(updated, args.include);
       }
-      return this.consent.create({ data: args.create });
+      return this.consent.create({ data: args.create, include: args.include });
     },
   };
 }

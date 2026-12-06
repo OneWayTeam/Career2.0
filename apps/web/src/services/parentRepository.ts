@@ -483,6 +483,7 @@ const rawEnrichedConsentSchema = z.object({
   documentBody: z.string().nullable().optional(),
   signedAt: z.string().nullable().optional(),
   revokedAt: z.string().nullable().optional(),
+  withdrawnAt: z.string().nullable().optional(),
   withdrawalReason: z.string().nullable().optional(),
   updatedAt: z.string().optional(),
   document: z
@@ -512,6 +513,13 @@ const rawConsentsBundleSchema = z.object({
     })
     .optional(),
 });
+
+const rawConsentMutationResponseSchema = z.union([
+  rawEnrichedConsentSchema,
+  z.object({
+    consent: rawEnrichedConsentSchema,
+  }),
+]);
 
 const rawReportQuotaSlotSchema = z.object({
   year: z.number().int(),
@@ -1455,47 +1463,81 @@ function fallbackConsentMeta(documentType: string): {
   }
 }
 
-function mapConsentsBundle(raw: z.infer<typeof rawConsentsBundleSchema>): ParentConsentsBundle {
-  const consents: ParentConsentItem[] = (raw.consents ?? []).map((item) => {
-    const fallback = fallbackConsentMeta(item.documentType);
-    const titleCandidate = sanitizeConsentText(item.friendlyTitle ?? item.document?.title);
-    const purposeCandidate = sanitizeConsentText(item.purpose);
-    const bodyCandidate = sanitizeConsentText(
-      item.documentBody ?? item.document?.contentMarkdown,
-      true,
-    );
-    const reasonCandidate = sanitizeConsentText(item.withdrawalReason);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-    return {
-      id: item.id,
-      documentId: item.documentId,
-      documentType: item.documentType,
-      subjectUserId: item.subjectUserId,
-      subjectName:
-        item.subjectName?.trim() || item.subjectUser?.fullName?.trim() || 'Профиль ребёнка',
-      status: mapConsentStatus(item.status),
-      friendlyTitle: titleCandidate || fallback.title,
-      purpose: purposeCandidate || fallback.purpose,
-      isRequired: item.isRequired ?? fallback.isRequired,
-      documentVersion: item.documentVersion?.trim() || item.document?.version?.trim() || '1.0',
-      documentBody: bodyCandidate || fallback.purpose,
-      signedAt: item.signedAt ?? null,
-      revokedAt: item.revokedAt ?? null,
-      withdrawalReason: reasonCandidate || null,
-      updatedAt: item.updatedAt ?? item.signedAt ?? item.revokedAt ?? new Date().toISOString(),
-    };
-  });
+function mapConsentItem(item: z.infer<typeof rawEnrichedConsentSchema>): ParentConsentItem {
+  const fallback = fallbackConsentMeta(item.documentType);
+  const titleCandidate = sanitizeConsentText(item.friendlyTitle ?? item.document?.title);
+  const purposeCandidate = sanitizeConsentText(item.purpose);
+  const bodyCandidate = sanitizeConsentText(
+    item.documentBody ?? item.document?.contentMarkdown,
+    true,
+  );
+  const reasonCandidate = sanitizeConsentText(item.withdrawalReason);
+  const revokedAt = item.revokedAt ?? item.withdrawnAt ?? null;
 
-  const computedCounts: ParentConsentsCounts = {
+  return {
+    id: item.id,
+    documentId: item.documentId,
+    documentType: item.documentType,
+    subjectUserId: item.subjectUserId,
+    subjectName:
+      item.subjectName?.trim() || item.subjectUser?.fullName?.trim() || 'Профиль ребёнка',
+    status: mapConsentStatus(item.status),
+    friendlyTitle: titleCandidate || fallback.title,
+    purpose: purposeCandidate || fallback.purpose,
+    isRequired: item.isRequired ?? fallback.isRequired,
+    documentVersion: item.documentVersion?.trim() || item.document?.version?.trim() || '1.0',
+    documentBody: bodyCandidate || fallback.purpose,
+    signedAt: item.signedAt ?? null,
+    revokedAt,
+    withdrawalReason: reasonCandidate || null,
+    updatedAt: item.updatedAt ?? item.signedAt ?? revokedAt ?? new Date().toISOString(),
+  };
+}
+
+function computeConsentsCounts(consents: readonly ParentConsentItem[]): ParentConsentsCounts {
+  return {
     all: consents.length,
     pending: consents.filter((c) => c.status === 'PENDING').length,
     signed: consents.filter((c) => c.status === 'SIGNED').length,
     revoked: consents.filter((c) => c.status === 'REVOKED').length,
   };
+}
 
+function mapConsentsBundle(raw: z.infer<typeof rawConsentsBundleSchema>): ParentConsentsBundle {
+  const consents: ParentConsentItem[] = (raw.consents ?? []).map(mapConsentItem);
   return {
     consents,
-    counts: raw.counts ?? computedCounts,
+    counts: raw.counts ?? computeConsentsCounts(consents),
+  };
+}
+
+export function applyConsentUpdateToBundle(
+  bundle: ParentConsentsBundle | undefined,
+  updated: ParentConsentItem,
+  previousConsentId: string,
+): ParentConsentsBundle | undefined {
+  if (!bundle) return bundle;
+  let replaced = false;
+  const nextConsents = bundle.consents.map((item) => {
+    if (item.id === previousConsentId || item.id === updated.id) {
+      replaced = true;
+      return {
+        ...item,
+        ...updated,
+        subjectName: updated.subjectName || item.subjectName,
+        friendlyTitle: updated.friendlyTitle || item.friendlyTitle,
+        purpose: updated.purpose || item.purpose,
+        documentBody: updated.documentBody || item.documentBody,
+      };
+    }
+    return item;
+  });
+  const finalConsents = replaced ? nextConsents : [updated, ...nextConsents];
+  return {
+    consents: finalConsents,
+    counts: computeConsentsCounts(finalConsents),
   };
 }
 
@@ -1503,6 +1545,7 @@ let demoChildrenState: ParentChildSummary[] = [INITIAL_DEMO_CHILD_1];
 
 export function resetDemoParentState(): void {
   demoChildrenState = [INITIAL_DEMO_CHILD_1];
+  demoConsentsState = INITIAL_DEMO_CONSENTS.map((item) => ({ ...item }));
 }
 
 const DEMO_REPORTS: Record<string, ParentChildReport> = {
@@ -1947,7 +1990,7 @@ const DEMO_REPORTS: Record<string, ParentChildReport> = {
   },
 };
 
-const DEMO_CONSENTS: ParentConsentItem[] = [
+const INITIAL_DEMO_CONSENTS: ParentConsentItem[] = [
   {
     id: 'demo-consent-alexey-minor',
     documentId: 'doc-minor-data-v2',
@@ -2007,6 +2050,8 @@ const DEMO_CONSENTS: ParentConsentItem[] = [
   },
 ];
 
+let demoConsentsState: ParentConsentItem[] = INITIAL_DEMO_CONSENTS.map((item) => ({ ...item }));
+
 export const parentDemoData = {
   getChildren: (): ParentChildSummary[] => [...demoChildrenState],
   getOverview: (studentId: string): ParentChildOverview =>
@@ -2014,16 +2059,53 @@ export const parentDemoData = {
   getReport: (studentId: string): ParentChildReport =>
     DEMO_REPORTS[studentId] ?? DEMO_REPORTS['demo-student-alexey']!,
   getConsents: (): ParentConsentsBundle => {
-    const consents = DEMO_CONSENTS.map((item) => ({ ...item }));
+    const consents = demoConsentsState.map((item) => ({ ...item }));
     return {
       consents,
-      counts: {
-        all: consents.length,
-        pending: consents.filter((c) => c.status === 'PENDING').length,
-        signed: consents.filter((c) => c.status === 'SIGNED').length,
-        revoked: consents.filter((c) => c.status === 'REVOKED').length,
-      },
+      counts: computeConsentsCounts(consents),
     };
+  },
+  signConsent: (consentId: string): ParentConsentItem => {
+    const existing = demoConsentsState.find((item) => item.id === consentId);
+    if (!existing) {
+      throw new ApiError({
+        code: 'NOT_FOUND',
+        statusCode: 404,
+        message: 'Согласие не найдено',
+      });
+    }
+    const nowIso = new Date().toISOString();
+    const updated: ParentConsentItem = {
+      ...existing,
+      status: 'SIGNED',
+      signedAt: nowIso,
+      revokedAt: null,
+      withdrawalReason: null,
+      updatedAt: nowIso,
+    };
+    demoConsentsState = demoConsentsState.map((item) => (item.id === consentId ? updated : item));
+    return updated;
+  },
+  withdrawConsent: (consentId: string, reason?: string): ParentConsentItem => {
+    const existing = demoConsentsState.find((item) => item.id === consentId);
+    if (!existing) {
+      throw new ApiError({
+        code: 'NOT_FOUND',
+        statusCode: 404,
+        message: 'Согласие не найдено',
+      });
+    }
+    const nowIso = new Date().toISOString();
+    const cleanedReason = sanitizeConsentText(reason);
+    const updated: ParentConsentItem = {
+      ...existing,
+      status: 'REVOKED',
+      revokedAt: nowIso,
+      withdrawalReason: cleanedReason || 'Отозвано родителем в веб-кабинете',
+      updatedAt: nowIso,
+    };
+    demoConsentsState = demoConsentsState.map((item) => (item.id === consentId ? updated : item));
+    return updated;
   },
   linkByCode: (rawCode: string): ParentChildSummary => {
     const normalized = normalizeAccessCode(rawCode);
@@ -2188,6 +2270,54 @@ export const parentRepository = {
   async listConsents(signal?: AbortSignal): Promise<ParentConsentsBundle> {
     const raw = await apiClient.request('/parent/consents', rawConsentsBundleSchema, { signal });
     return mapConsentsBundle(raw);
+  },
+
+  async signConsent(
+    consent: Pick<ParentConsentItem, 'id' | 'subjectUserId'>,
+    demo = false,
+    signal?: AbortSignal,
+  ): Promise<ParentConsentItem> {
+    if (demo) {
+      return parentDemoData.signConsent(consent.id);
+    }
+    const encodedId = encodeURIComponent(consent.id);
+    const body = UUID_RE.test(consent.subjectUserId) ? { studentId: consent.subjectUserId } : {};
+    const raw = await apiClient.request(
+      `/parent/consents/${encodedId}/sign`,
+      rawConsentMutationResponseSchema,
+      {
+        method: 'POST',
+        body,
+        signal,
+      },
+    );
+    const item = 'consent' in raw ? raw.consent : raw;
+    return mapConsentItem(item);
+  },
+
+  async withdrawConsent(
+    consentId: string,
+    reason?: string,
+    demo = false,
+    signal?: AbortSignal,
+  ): Promise<ParentConsentItem> {
+    if (demo) {
+      return parentDemoData.withdrawConsent(consentId, reason);
+    }
+    const encodedId = encodeURIComponent(consentId);
+    const trimmed = reason?.trim() ?? '';
+    const body = trimmed.length > 0 ? { reason: trimmed } : {};
+    const raw = await apiClient.request(
+      `/parent/consents/${encodedId}/withdraw`,
+      rawConsentMutationResponseSchema,
+      {
+        method: 'POST',
+        body,
+        signal,
+      },
+    );
+    const item = 'consent' in raw ? raw.consent : raw;
+    return mapConsentItem(item);
   },
 
   async getMoreSummary(
