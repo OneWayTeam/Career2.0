@@ -20,6 +20,39 @@ const trial = z.object({
 });
 
 export type OrgTrial = z.infer<typeof trial>;
+
+const lesson = z.object({
+  id: z.string(),
+  title: z.string(),
+  type: z.enum(['THEORY', 'VIDEO', 'CHECKLIST', 'ASSIGNMENT']),
+  durationMinutes: z.number().int(),
+  moduleOrder: z.number().int(),
+  moduleTitle: z.string().nullable(),
+  orderIndex: z.number().int(),
+  description: z.string().nullable(),
+  theoryMarkdown: z.string().nullable(),
+  imageUrls: z.array(z.string()).default([]),
+  attachments: z
+    .array(z.object({ id: z.string().optional(), name: z.string(), url: z.string() }))
+    .nullable()
+    .optional(),
+  assignment: z.unknown().nullable().optional(),
+});
+export interface OrgTrialLesson {
+  id: string;
+  title: string;
+  type: 'THEORY' | 'VIDEO' | 'CHECKLIST' | 'ASSIGNMENT';
+  durationMinutes: number;
+  moduleOrder: number;
+  moduleTitle: string | null;
+  orderIndex: number;
+  description: string | null;
+  theoryMarkdown: string | null;
+  imageUrls?: string[];
+  attachments?: { id?: string; name: string; url: string }[] | null;
+  attachmentsJson?: unknown;
+  assignment?: unknown;
+}
 export const trialFormSchema = z.object({
   title: z.string().trim().min(3, 'Введите название от трёх символов').max(255),
   shortDescription: z.string().trim().min(10, 'Введите описание от десяти символов').max(4000),
@@ -45,6 +78,55 @@ export const orgTrialsRepository = {
       query: { organizationId: orgId, level: 'SPO', limit: 100 },
       signal,
     });
+  },
+  course(orgId: string, courseId: string, signal: AbortSignal) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/courses/${encodeURIComponent(courseId)}`,
+      z.object({ lessons: z.array(lesson) }),
+      { signal },
+    );
+  },
+  createLesson(orgId: string, courseId: string, orderIndex: number) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/courses/${encodeURIComponent(courseId)}/lessons`,
+      lesson,
+      {
+        method: 'POST',
+        body: {
+          moduleOrder: 1,
+          moduleTitle: 'Модуль 1',
+          orderIndex,
+          title: 'Новый урок',
+          type: 'THEORY',
+          durationMinutes: 15,
+        },
+      },
+    );
+  },
+  updateLessonOrder(orgId: string, lessonId: string, orderIndex: number) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/lessons/${encodeURIComponent(lessonId)}`,
+      lesson,
+      { method: 'PATCH', body: { orderIndex } },
+    );
+  },
+  updateLesson(
+    orgId: string,
+    lessonId: string,
+    values: Pick<OrgTrialLesson, 'title' | 'type' | 'durationMinutes'>,
+  ) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/lessons/${encodeURIComponent(lessonId)}`,
+      lesson,
+      { method: 'PATCH', body: values },
+    );
+  },
+  deleteLesson(orgId: string, lessonId: string) {
+    return apiClient.request(
+      `/org/${encodeURIComponent(orgId)}/lessons/${encodeURIComponent(lessonId)}`,
+      z.object({ id: z.string(), deleted: z.literal(true) }),
+      { method: 'DELETE' },
+    );
   },
   save(orgId: string, values: TrialForm, id?: string) {
     return apiClient.request(
