@@ -69,6 +69,13 @@ async function seedOrganizationsAndUsers() {
       phone: '+79110000001',
     },
     {
+      key: 'user:student-2',
+      email: 'student2@guap-demo.ru',
+      fullName: 'Мария Соколова',
+      role: 'STUDENT' as const,
+      phone: '+79110000010',
+    },
+    {
       key: 'user:parent',
       email: 'parent@guap-demo.ru',
       fullName: 'Елена Соколова',
@@ -152,6 +159,7 @@ async function seedOrganizationsAndUsers() {
   }
 
   const studentUserId = userIds['user:student']!;
+  const student2UserId = userIds['user:student-2']!;
   const parentUserId = userIds['user:parent']!;
   const adminUserId = userIds['user:platform-admin']!;
 
@@ -180,7 +188,7 @@ async function seedOrganizationsAndUsers() {
       gradeOrCourse: '9 класс',
       city: 'Санкт-Петербург',
       region: 'Санкт-Петербург',
-      gpaOrExamScore: new Prisma.Decimal('4.65'),
+      gpaOrExamScore: new Prisma.Decimal('4.68'),
       onboardingCompleted: true,
     },
     create: {
@@ -191,12 +199,66 @@ async function seedOrganizationsAndUsers() {
       gradeOrCourse: '9 класс',
       city: 'Санкт-Петербург',
       region: 'Санкт-Петербург',
-      gpaOrExamScore: new Prisma.Decimal('4.65'),
+      gpaOrExamScore: new Prisma.Decimal('4.68'),
       interests: ['Программирование', 'Кибербезопасность', 'Аэрокосмические системы'],
       onboardingCompleted: true,
       enrollmentStatus: 'NOT_APPLIED',
       xp: 250,
       level: 2,
+    },
+  });
+
+  await prisma.studentProfile.upsert({
+    where: { userId: student2UserId },
+    update: {
+      educationStage: 'SCHOOL_9',
+      gradeOrCourse: '9 класс',
+      city: 'Санкт-Петербург',
+      region: 'Санкт-Петербург',
+      gpaOrExamScore: new Prisma.Decimal('4.82'),
+      onboardingCompleted: true,
+    },
+    create: {
+      userId: student2UserId,
+      birthDate: new Date('2010-09-20'),
+      isMinor: true,
+      educationStage: 'SCHOOL_9',
+      gradeOrCourse: '9 класс',
+      city: 'Санкт-Петербург',
+      region: 'Санкт-Петербург',
+      gpaOrExamScore: new Prisma.Decimal('4.82'),
+      interests: ['Информационная безопасность', 'Сетевые технологии', 'Анализ данных'],
+      onboardingCompleted: true,
+      enrollmentStatus: 'NOT_APPLIED',
+      xp: 420,
+      level: 3,
+    },
+  });
+
+  await prisma.parentAccessCode.upsert({
+    where: { code: 'GUAP26' },
+    update: {
+      studentId: student2UserId,
+      expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      usedAt: null,
+      usedByParentId: null,
+      revokedAt: null,
+      visibilityScope: {
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    },
+    create: {
+      id: deterministicUuid('parent-access-code:GUAP26'),
+      code: 'GUAP26',
+      studentId: student2UserId,
+      expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      visibilityScope: {
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
     },
   });
 
@@ -232,6 +294,13 @@ async function seedOrganizationsAndUsers() {
       canViewDiagnostics: true,
       canViewTrials: true,
       canViewRoadmap: true,
+    },
+  });
+
+  await prisma.parentChildLink.deleteMany({
+    where: {
+      parentId: parentUserId,
+      studentId: student2UserId,
     },
   });
 
@@ -332,6 +401,7 @@ async function seedOrganizationsAndUsers() {
     partnerOrgId,
     userIds,
     studentUserId,
+    student2UserId,
     adminUserId: userIds['user:platform-admin']!,
     methodistUserId: userIds['user:org-methodist']!,
   };
@@ -907,12 +977,16 @@ async function seedCoursesAndAssignments(
       },
     });
   }
+
+  return { trialCourseId, algoCourseId };
 }
 
 async function seedRoadmapGamificationLegalAiAndMarket(
   studentUserId: string,
+  student2UserId: string,
   adminUserId: string,
   specialtyIdByCode: Record<string, string>,
+  courseIds: { trialCourseId: string; algoCourseId: string },
 ) {
   // Career Roadmap (3 units, 6 nodes)
   const roadmapId = deterministicUuid(`roadmap:${studentUserId}`);
@@ -1049,6 +1123,207 @@ async function seedRoadmapGamificationLegalAiAndMarket(
       currentStreakDays: 3,
       longestStreakDays: 5,
       lastActivityDate: new Date('2026-12-04'),
+    },
+  });
+
+  // 2nd demo student (Мария Соколова) roadmap, streak & trial enrollment
+  const student2RoadmapId = deterministicUuid(`roadmap:${student2UserId}`);
+  await prisma.careerRoadmap.upsert({
+    where: { studentId: student2UserId },
+    update: {
+      currentGoalTitle: 'Поступление в Колледж ГУАП (10.02.05)',
+      currentGoalSpecialtyId: specialtyIdByCode['10.02.05'] ?? null,
+    },
+    create: {
+      id: student2RoadmapId,
+      studentId: student2UserId,
+      currentGoalTitle: 'Поступление в Колледж ГУАП (10.02.05)',
+      currentGoalSpecialtyId: specialtyIdByCode['10.02.05'] ?? null,
+      completionPercent: 67,
+    },
+  });
+
+  const student2RoadmapSteps = [
+    {
+      unitOrder: 1,
+      unitTitle: 'Этап 1. Самопознание',
+      orderIndex: 1,
+      title: 'Пройти диагностику компетенций ГУАП',
+      description: 'Выявлен высокий потенциал в информационной безопасности и сетевых системах.',
+      category: 'DIAGNOSTIC' as const,
+      status: 'COMPLETED' as const,
+      targetRoute: '/diagnostics',
+      xpReward: 120,
+    },
+    {
+      unitOrder: 2,
+      unitTitle: 'Этап 2. Практика и выбор',
+      orderIndex: 2,
+      title: 'Пройти практическую профпробу ГУАП',
+      description: 'Освоить базовые инженерные задачи на лабораторном стенде.',
+      category: 'TRIAL' as const,
+      status: 'COMPLETED' as const,
+      targetRoute: '/trials',
+      xpReward: 150,
+    },
+    {
+      unitOrder: 3,
+      unitTitle: 'Этап 3. Поступление и карьера',
+      orderIndex: 3,
+      title: 'Подать заявку в Колледж ГУАП на 10.02.05',
+      description: 'Подтвердить статус заявки и средний балл аттестата в приёмной комиссии.',
+      category: 'ADMISSION' as const,
+      status: 'ACTIVE' as const,
+      targetRoute: '/career/admission',
+      xpReward: 200,
+    },
+  ];
+
+  for (const step of student2RoadmapSteps) {
+    await prisma.roadmapStep.upsert({
+      where: {
+        roadmapId_orderIndex: { roadmapId: student2RoadmapId, orderIndex: step.orderIndex },
+      },
+      update: { title: step.title, unitTitle: step.unitTitle, unitOrder: step.unitOrder },
+      create: {
+        id: deterministicUuid(`roadmap-step:${student2RoadmapId}:${step.orderIndex}`),
+        roadmapId: student2RoadmapId,
+        unitOrder: step.unitOrder,
+        unitTitle: step.unitTitle,
+        orderIndex: step.orderIndex,
+        title: step.title,
+        description: step.description,
+        category: step.category,
+        status: step.status,
+        targetRoute: step.targetRoute,
+        xpReward: step.xpReward,
+        completedAt: step.status === 'COMPLETED' ? new Date('2026-09-10T12:00:00.000Z') : null,
+      },
+    });
+  }
+
+  await prisma.studentStreak.upsert({
+    where: { studentId: student2UserId },
+    update: {},
+    create: {
+      studentId: student2UserId,
+      currentStreakDays: 11,
+      longestStreakDays: 14,
+      lastActivityDate: new Date('2026-12-04'),
+    },
+  });
+
+  await prisma.courseEnrollment.upsert({
+    where: {
+      studentId_courseId: {
+        studentId: student2UserId,
+        courseId: courseIds.trialCourseId,
+      },
+    },
+    update: {
+      status: 'COMPLETED',
+      progressPercent: 100,
+      completedAt: new Date('2026-09-15T14:00:00.000Z'),
+    },
+    create: {
+      id: deterministicUuid(`enrollment:${student2UserId}:${courseIds.trialCourseId}`),
+      studentId: student2UserId,
+      courseId: courseIds.trialCourseId,
+      status: 'COMPLETED',
+      progressPercent: 100,
+      completedAt: new Date('2026-09-15T14:00:00.000Z'),
+    },
+  });
+
+  await prisma.courseEnrollment.upsert({
+    where: {
+      studentId_courseId: {
+        studentId: student2UserId,
+        courseId: courseIds.algoCourseId,
+      },
+    },
+    update: {
+      status: 'IN_PROGRESS',
+      progressPercent: 60,
+    },
+    create: {
+      id: deterministicUuid(`enrollment:${student2UserId}:${courseIds.algoCourseId}`),
+      studentId: student2UserId,
+      courseId: courseIds.algoCourseId,
+      status: 'IN_PROGRESS',
+      progressPercent: 60,
+    },
+  });
+
+  const student2HardSkills = [
+    {
+      skillId: deterministicUuid('skill:CYBERSEC'),
+      code: 'CYBERSEC',
+      name: 'Информационная безопасность',
+      category: 'Кибербезопасность',
+      score: 91,
+    },
+    {
+      skillId: deterministicUuid('skill:PROG'),
+      code: 'PROG',
+      name: 'Программирование и разработка ПО',
+      category: 'ИТ и разработка',
+      score: 86,
+    },
+    {
+      skillId: deterministicUuid('skill:DATA_AI'),
+      code: 'DATA_AI',
+      name: 'Анализ данных и искусственный интеллект',
+      category: 'Данные и ИИ',
+      score: 82,
+    },
+    {
+      skillId: deterministicUuid('skill:ALGO'),
+      code: 'ALGO',
+      name: 'Алгоритмы и системная архитектура',
+      category: 'ИТ и разработка',
+      score: 79,
+    },
+  ];
+
+  const student2SoftSkills = [
+    {
+      skillId: deterministicUuid('skill:ANALYTICAL'),
+      code: 'ANALYTICAL',
+      name: 'Критическое и аналитическое мышление',
+      category: 'Гибкие навыки',
+      score: 89,
+    },
+    {
+      skillId: deterministicUuid('skill:TEAMWORK'),
+      code: 'TEAMWORK',
+      name: 'Командное взаимодействие',
+      category: 'Гибкие навыки',
+      score: 84,
+    },
+    {
+      skillId: deterministicUuid('skill:COMMUNICATION'),
+      code: 'COMMUNICATION',
+      name: 'Деловая коммуникация и презентация',
+      category: 'Гибкие навыки',
+      score: 78,
+    },
+  ];
+
+  const student2DominantTracks = ['Кибербезопасность', 'ИТ и разработка', 'Данные и ИИ'];
+
+  await prisma.studentSkillProfile.upsert({
+    where: { studentId: student2UserId },
+    update: {
+      hardSkills: student2HardSkills,
+      softSkills: student2SoftSkills,
+      dominantTracks: student2DominantTracks,
+    },
+    create: {
+      studentId: student2UserId,
+      hardSkills: student2HardSkills,
+      softSkills: student2SoftSkills,
+      dominantTracks: student2DominantTracks,
     },
   });
 
@@ -1336,14 +1611,20 @@ async function seedRoadmapGamificationLegalAiAndMarket(
 
 async function main() {
   console.log('[seed] Starting idempotent Career Navigator 2.0 database seed...');
-  const { guapOrgId, studentUserId, adminUserId, methodistUserId } =
+  const { guapOrgId, studentUserId, student2UserId, adminUserId, methodistUserId } =
     await seedOrganizationsAndUsers();
   const { questionCount } = await seedSkillsAndDiagnostics();
   const specialtyIdByCode = await seedSpecialties(guapOrgId);
-  await seedCoursesAndAssignments(guapOrgId, methodistUserId, specialtyIdByCode);
-  await seedRoadmapGamificationLegalAiAndMarket(studentUserId, adminUserId, specialtyIdByCode);
+  const courseIds = await seedCoursesAndAssignments(guapOrgId, methodistUserId, specialtyIdByCode);
+  await seedRoadmapGamificationLegalAiAndMarket(
+    studentUserId,
+    student2UserId,
+    adminUserId,
+    specialtyIdByCode,
+    courseIds,
+  );
   console.log(
-    `[seed] Completed successfully! Seeded 2 organizations, 9 demo accounts (all 4 roles + 5 org sub-roles), ${SEED_GUAP_SPECIALTIES.length} GUAP specialties, and ${questionCount} diagnostic questions.`,
+    `[seed] Completed successfully! Seeded 2 organizations, 10 demo accounts (all 4 roles + 5 org sub-roles + 2nd demo student with GUAP26 invite code), ${SEED_GUAP_SPECIALTIES.length} GUAP specialties, and ${questionCount} diagnostic questions.`,
   );
 }
 

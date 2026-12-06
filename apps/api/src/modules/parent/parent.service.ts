@@ -23,6 +23,44 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function normalizeStudentGpa(raw: unknown): number | null {
+  if (raw === null || raw === undefined) {
+    return null;
+  }
+  const num = Number(raw);
+  if (!Number.isFinite(num)) {
+    return null;
+  }
+  if (num >= 2 && num <= 5) {
+    return Number(num.toFixed(2));
+  }
+  if (num > 5) {
+    return Math.min(5, Math.max(3, Number((3 + ((num - 150) / 150) * 2).toFixed(2))));
+  }
+  return null;
+}
+
+function inferEnrollmentFormat(
+  title: string,
+  shortDescription: string | null | undefined,
+): 'ONLINE' | 'OFFLINE' {
+  const combined = `${title} ${shortDescription ?? ''}`;
+  if (/очн|лаборатор|кампус|стенд/i.test(combined)) {
+    return 'OFFLINE';
+  }
+  return 'ONLINE';
+}
+
+function normalizeTrialStatus(status: string): 'COMPLETED' | 'IN_PROGRESS' | 'NOT_STARTED' {
+  if (status === 'COMPLETED') return 'COMPLETED';
+  if (status === 'IN_PROGRESS') return 'IN_PROGRESS';
+  return 'NOT_STARTED';
+}
+
+function extractStringTags(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((tag): tag is string => typeof tag === 'string') : [];
+}
+
 @Injectable()
 export class ParentService {
   constructor(
@@ -62,6 +100,23 @@ export class ParentService {
 
       if (codeRecord.expiresAt.getTime() <= now.getTime()) {
         throw new BadRequestException('Parent invite code has expired');
+      }
+
+      const existingLink =
+        typeof tx.parentChildLink?.findUnique === 'function'
+          ? await tx.parentChildLink.findUnique({
+              where: {
+                parentId_studentId: {
+                  parentId: parentUserId,
+                  studentId: codeRecord.studentId,
+                },
+              },
+              select: { status: true },
+            })
+          : null;
+
+      if (existingLink && existingLink.status === 'ACTIVE') {
+        throw new ConflictException('Child profile is already linked to this parent account');
       }
 
       const redeemed = await tx.parentAccessCode.updateMany({
@@ -171,6 +226,11 @@ export class ParentService {
         gradeOrCourse: result.student.gradeOrCourse,
         city: result.student.city,
         isMinor: result.student.isMinor,
+        gpaOrExamScore:
+          result.student.gpaOrExamScore !== null && result.student.gpaOrExamScore !== undefined
+            ? Number(result.student.gpaOrExamScore)
+            : null,
+        gpa: normalizeStudentGpa(result.student.gpaOrExamScore),
         enrollmentStatus: result.student.enrollmentStatus,
         xp: result.student.xp,
         level: result.student.level,
@@ -215,11 +275,43 @@ export class ParentService {
         gradeOrCourse: link.student.gradeOrCourse,
         city: link.student.city,
         isMinor: link.student.isMinor,
+        gpaOrExamScore:
+          link.student.gpaOrExamScore !== null && link.student.gpaOrExamScore !== undefined
+            ? Number(link.student.gpaOrExamScore)
+            : null,
+        gpa: normalizeStudentGpa(link.student.gpaOrExamScore),
         enrollmentStatus: link.student.enrollmentStatus,
         xp: link.student.xp,
         level: link.student.level,
       },
     }));
+  }
+
+  async setActiveChild(parentUserId: string, studentId: string) {
+    const link = await this.prisma.parentChildLink.findUnique({
+      where: {
+        parentId_studentId: {
+          parentId: parentUserId,
+          studentId,
+        },
+      },
+      select: { status: true },
+    });
+
+    if (!link || link.status !== 'ACTIVE') {
+      throw new ForbiddenException('Child is not linked to this parent account');
+    }
+
+    await this.prisma.parentProfile.upsert({
+      where: { userId: parentUserId },
+      update: { activeChildId: studentId },
+      create: {
+        userId: parentUserId,
+        activeChildId: studentId,
+      },
+    });
+
+    return { activeChildId: studentId };
   }
 
   async getChildOverview(parentUserId: string, actorRole: UserRole, studentId: string) {
@@ -233,7 +325,7 @@ export class ParentService {
         },
         streak: true,
         enrolledSpecialty: {
-          select: { id: true, code: true, title: true, level: true },
+          select: { id: true, code: true, title: true, instituteName: true, level: true },
         },
       },
     });
@@ -242,78 +334,309 @@ export class ParentService {
       throw new NotFoundException('Student profile not found');
     }
 
-    const [roadmap, enrollments, certificates, latestDiagnostic] = await Promise.all([
-      scope.canViewRoadmap
-        ? this.prisma.careerRoadmap.findUnique({
-            where: { studentId },
-            include: {
-              steps: {
-                orderBy: { orderIndex: 'asc' },
-              },
-            },
-          })
-        : Promise.resolve(null),
-      scope.canViewTrials
-        ? this.prisma.courseEnrollment.findMany({
-            where: { studentId },
-            orderBy: { startedAt: 'desc' },
-            include: {
-              course: {
-                select: {
-                  id: true,
-                  title: true,
-                  isProTrial: true,
-                  durationHours: true,
-                  hasCertificate: true,
+    const [roadmap, enrollments, proTrialCourses, certificates, latestDiagnostic, skillProfile] =
+      await Promise.all([
+        scope.canViewRoadmap
+          ? this.prisma.careerRoadmap.findUnique({
+              where: { studentId },
+              include: {
+                currentGoalSpecialty: {
+                  select: {
+                    id: true,
+                    code: true,
+                    title: true,
+                    instituteName: true,
+                    level: true,
+                  },
+                },
+                steps: {
+                  orderBy: { orderIndex: 'asc' },
                 },
               },
-            },
-          })
-        : Promise.resolve(null),
-      scope.canViewTrials
-        ? this.prisma.certificate.findMany({
-            where: { studentId },
-            orderBy: { issuedAt: 'desc' },
-          })
-        : Promise.resolve(null),
-      scope.canViewDiagnostics
-        ? this.prisma.diagnosticResult.findFirst({
-            where: { studentId },
-            orderBy: { calculatedAt: 'desc' },
-          })
-        : Promise.resolve(null),
-    ]);
+            })
+          : Promise.resolve(null),
+        scope.canViewTrials
+          ? this.prisma.courseEnrollment.findMany({
+              where: { studentId },
+              orderBy: { startedAt: 'desc' },
+              include: {
+                course: {
+                  select: {
+                    id: true,
+                    title: true,
+                    shortDescription: true,
+                    isProTrial: true,
+                    durationHours: true,
+                    hasCertificate: true,
+                    skillTags: true,
+                    organization: {
+                      select: {
+                        shortName: true,
+                      },
+                    },
+                    _count: {
+                      select: {
+                        lessons: { where: { deletedAt: null } },
+                      },
+                    },
+                  },
+                },
+              },
+            })
+          : Promise.resolve(null),
+        scope.canViewTrials
+          ? this.prisma.course.findMany({
+              where: {
+                isProTrial: true,
+                status: 'PUBLISHED',
+                deletedAt: null,
+              },
+              orderBy: { publishedAt: 'desc' },
+              select: {
+                id: true,
+                title: true,
+                shortDescription: true,
+                isProTrial: true,
+                durationHours: true,
+                skillTags: true,
+                organization: {
+                  select: {
+                    shortName: true,
+                  },
+                },
+                _count: {
+                  select: {
+                    lessons: { where: { deletedAt: null } },
+                  },
+                },
+              },
+            })
+          : Promise.resolve(null),
+        scope.canViewTrials
+          ? this.prisma.certificate.findMany({
+              where: { studentId },
+              orderBy: { issuedAt: 'desc' },
+            })
+          : Promise.resolve(null),
+        scope.canViewDiagnostics
+          ? this.prisma.diagnosticResult.findFirst({
+              where: { studentId },
+              orderBy: { calculatedAt: 'desc' },
+            })
+          : Promise.resolve(null),
+        scope.canViewDiagnostics
+          ? this.prisma.studentSkillProfile.findUnique({
+              where: { studentId },
+            })
+          : Promise.resolve(null),
+      ]);
+
+    const topRecommendedSpecialtyId =
+      latestDiagnostic && Array.isArray(latestDiagnostic.recommendedSpecialtyIds)
+        ? latestDiagnostic.recommendedSpecialtyIds.find(
+            (id): id is string => typeof id === 'string' && id.trim().length > 0,
+          )
+        : undefined;
+
+    let goalSpecialtySource: {
+      id: string;
+      code: string;
+      title: string;
+      instituteName: string;
+      level: string;
+    } | null = student.enrolledSpecialty ?? null;
+
+    if (!goalSpecialtySource && topRecommendedSpecialtyId) {
+      goalSpecialtySource = await this.prisma.specialty.findFirst({
+        where: { id: topRecommendedSpecialtyId, deletedAt: null },
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          instituteName: true,
+          level: true,
+        },
+      });
+    }
+
+    if (!goalSpecialtySource && roadmap?.currentGoalSpecialty) {
+      goalSpecialtySource = roadmap.currentGoalSpecialty;
+    }
+
+    if (!goalSpecialtySource && roadmap?.currentGoalSpecialtyId) {
+      goalSpecialtySource = await this.prisma.specialty.findFirst({
+        where: { id: roadmap.currentGoalSpecialtyId, deletedAt: null },
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          instituteName: true,
+          level: true,
+        },
+      });
+    }
+
+    if (!goalSpecialtySource) {
+      goalSpecialtySource =
+        (await this.prisma.specialty.findFirst({
+          where: { level: 'SPO', isActive: true, deletedAt: null },
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            instituteName: true,
+            level: true,
+          },
+        })) ??
+        (await this.prisma.specialty.findFirst({
+          where: { isActive: true, deletedAt: null },
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            instituteName: true,
+            level: true,
+          },
+        }));
+    }
+
+    const latestPassingScore = goalSpecialtySource
+      ? await this.prisma.specialtyPassingScore.findFirst({
+          where: { specialtyId: goalSpecialtySource.id },
+          orderBy: { year: 'desc' },
+        })
+      : null;
+
+    const resolvedPassingGpa = normalizeStudentGpa(latestPassingScore?.passingScore) ?? 4.55;
+
+    const trials: Array<{
+      id: string;
+      courseId: string;
+      title: string;
+      shortDescription: string;
+      organizationName: string;
+      format: 'ONLINE' | 'OFFLINE';
+      status: 'COMPLETED' | 'IN_PROGRESS' | 'NOT_STARTED';
+      progressPercent: number;
+      durationHours: number | null;
+      lessonsCount: number;
+      skillTags: string[];
+    }> = [];
+    const seenCourseIds = new Set<string>();
+
+    if (enrollments) {
+      for (const e of enrollments) {
+        if (seenCourseIds.has(e.courseId)) continue;
+        seenCourseIds.add(e.courseId);
+        trials.push({
+          id: e.id,
+          courseId: e.courseId,
+          title: e.course.title,
+          shortDescription: e.course.shortDescription ?? '',
+          organizationName: e.course.organization?.shortName ?? 'Колледж ГУАП',
+          format: inferEnrollmentFormat(e.course.title, e.course.shortDescription),
+          status: normalizeTrialStatus(e.status),
+          progressPercent: e.progressPercent,
+          durationHours:
+            e.course.durationHours !== null && e.course.durationHours !== undefined
+              ? Number(e.course.durationHours)
+              : null,
+          lessonsCount: e.course._count?.lessons ?? 0,
+          skillTags: extractStringTags(e.course.skillTags),
+        });
+      }
+    }
+
+    if (proTrialCourses) {
+      for (const course of proTrialCourses) {
+        if (seenCourseIds.has(course.id)) continue;
+        seenCourseIds.add(course.id);
+        trials.push({
+          id: course.id,
+          courseId: course.id,
+          title: course.title,
+          shortDescription: course.shortDescription ?? '',
+          organizationName: course.organization?.shortName ?? 'Колледж ГУАП',
+          format: inferEnrollmentFormat(course.title, course.shortDescription),
+          status: 'NOT_STARTED',
+          progressPercent: 0,
+          durationHours:
+            course.durationHours !== null && course.durationHours !== undefined
+              ? Number(course.durationHours)
+              : null,
+          lessonsCount: course._count?.lessons ?? 0,
+          skillTags: extractStringTags(course.skillTags),
+        });
+      }
+    }
 
     return {
       student: {
         id: student.userId,
         fullName: student.user.fullName,
+        email: student.user.email,
         educationStage: student.educationStage,
         gradeOrCourse: student.gradeOrCourse,
         city: student.city,
         isMinor: student.isMinor,
+        gpaOrExamScore:
+          student.gpaOrExamScore !== null && student.gpaOrExamScore !== undefined
+            ? Number(student.gpaOrExamScore)
+            : null,
+        gpa: normalizeStudentGpa(student.gpaOrExamScore),
         enrollmentStatus: student.enrollmentStatus,
-        enrolledSpecialty: student.enrolledSpecialty,
+        enrolledSpecialty: student.enrolledSpecialty
+          ? {
+              id: student.enrolledSpecialty.id,
+              code: student.enrolledSpecialty.code,
+              title: student.enrolledSpecialty.title,
+              instituteName: student.enrolledSpecialty.instituteName,
+              level: student.enrolledSpecialty.level,
+              passingScore: resolvedPassingGpa,
+            }
+          : null,
         xp: student.xp,
         level: student.level,
         streakDays: student.streak?.currentStreakDays ?? 0,
       },
       visibilityScope: scope,
+      goalSpecialty: goalSpecialtySource
+        ? {
+            id: goalSpecialtySource.id,
+            code: goalSpecialtySource.code,
+            title: goalSpecialtySource.title,
+            instituteName: goalSpecialtySource.instituteName,
+            passingGpa: resolvedPassingGpa,
+          }
+        : null,
       roadmap: roadmap
         ? {
             id: roadmap.id,
             currentGoalTitle: roadmap.currentGoalTitle,
             completionPercent: roadmap.completionPercent,
-            steps: roadmap.steps,
+            steps: roadmap.steps.map((step) => ({
+              ...step,
+              order: step.orderIndex,
+            })),
           }
         : null,
+      trials,
       learning: enrollments
         ? {
             enrollments: enrollments.map((e) => ({
               id: e.id,
               courseId: e.courseId,
               title: e.course.title,
+              shortDescription: e.course.shortDescription ?? '',
               isProTrial: e.course.isProTrial,
+              durationHours:
+                e.course.durationHours !== null && e.course.durationHours !== undefined
+                  ? Number(e.course.durationHours)
+                  : null,
+              lessonsCount: e.course._count?.lessons ?? 0,
+              skillTags: extractStringTags(e.course.skillTags),
+              organizationName: e.course.organization?.shortName ?? 'Колледж ГУАП',
+              format: inferEnrollmentFormat(e.course.title, e.course.shortDescription),
               status: e.status,
               progressPercent: e.progressPercent,
               startedAt: e.startedAt,
@@ -330,6 +653,7 @@ export class ParentService {
             calculatedAt: latestDiagnostic.calculatedAt,
           }
         : null,
+      skillProfile: skillProfile ?? null,
     };
   }
 

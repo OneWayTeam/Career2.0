@@ -714,4 +714,322 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     expect(acceptReInvite.body.data.subRoles).toEqual(['CURATOR']);
     expect(acceptReInvite.body.data.activeSubRole).toBe('CURATOR');
   });
+
+  it('Parent flow: POST /parent/children/link (GUAP26), duplicate link 409, PATCH /parent/active-child, GET /parent/children & enriched overview', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('ParentFlowPass123!');
+
+    const parentId = 'b1000000-0000-4000-8000-000000000001';
+    const student2Id = 'b2000000-0000-4000-8000-000000000002';
+    const unlinkedStudentId = 'b3000000-0000-4000-8000-000000000003';
+    const offlineLabCourseId = 'b4000000-0000-4000-8000-000000000004';
+    const secondCodeId = 'b5000000-0000-4000-8000-000000000005';
+    const unenrolledTrialCourseId = 'b6000000-0000-4000-8000-000000000006';
+
+    await prisma.user.create({
+      data: {
+        id: parentId,
+        email: 'parent.guap26@guap.test',
+        passwordHash,
+        fullName: 'Елена Соколова (Тест)',
+        role: 'PARENT',
+      },
+    });
+    await prisma.parentProfile.create({
+      data: {
+        userId: parentId,
+        activeChildId: null,
+      },
+    });
+
+    await prisma.user.create({
+      data: {
+        id: student2Id,
+        email: 'student2.guap26@guap.test',
+        passwordHash,
+        fullName: 'Мария Соколова',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: student2Id,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        gradeOrCourse: '9 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('4.82'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'NOT_APPLIED',
+        xp: 420,
+        level: 3,
+      },
+    });
+
+    await prisma.careerRoadmap.create({
+      data: {
+        studentId: student2Id,
+        currentGoalTitle: 'Поступление в Колледж ГУАП (09.03.04)',
+        currentGoalSpecialtyId: FLOW_IDS.specialtySoftware,
+        completionPercent: 67,
+        steps: {
+          create: [
+            {
+              unitOrder: 1,
+              unitTitle: 'Этап 1',
+              orderIndex: 1,
+              title: 'Пройти диагностику',
+              description: 'Диагностика завершена',
+              category: 'DIAGNOSTIC',
+              status: 'COMPLETED',
+              targetRoute: '/diagnostics',
+              xpReward: 120,
+            },
+          ],
+        },
+      },
+    });
+
+    // Offline laboratory trial course + un-enrolled published pro-trial + online trial enrollment
+    prisma.courses.set(offlineLabCourseId, {
+      id: offlineLabCourseId,
+      organizationId: FLOW_IDS.orgGuap,
+      createdByUserId: FLOW_IDS.admissionsOfficer,
+      title: 'Очная лаборатория: Киберполигон ГУАП',
+      shortDescription: 'Практикум на стенде в учебном корпусе ГУАП.',
+      level: 'SCHOOL_9',
+      durationHours: new Prisma.Decimal('6.0'),
+      skillTags: ['Кибербезопасность', 'Практикум'],
+      status: 'PUBLISHED',
+      hasCertificate: true,
+      isProTrial: true,
+      publishedAt: new Date(),
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    await prisma.lesson.create({
+      data: {
+        courseId: offlineLabCourseId,
+        orderIndex: 1,
+        title: 'Вводный инструктаж по стенду',
+        type: 'THEORY',
+        durationMinutes: 15,
+      },
+    });
+    await prisma.lesson.create({
+      data: {
+        courseId: offlineLabCourseId,
+        orderIndex: 2,
+        title: 'Практика на стенде',
+        type: 'ASSIGNMENT',
+        durationMinutes: 45,
+      },
+    });
+
+    prisma.courses.set(unenrolledTrialCourseId, {
+      id: unenrolledTrialCourseId,
+      organizationId: FLOW_IDS.orgGuap,
+      createdByUserId: FLOW_IDS.admissionsOfficer,
+      title: 'Профпроба: Облачная аналитика данных',
+      shortDescription: 'Онлайн-практикум по построению аналитических дашбордов.',
+      level: 'SCHOOL_9',
+      durationHours: new Prisma.Decimal('3.5'),
+      skillTags: ['SQL', 'Analytics'],
+      status: 'PUBLISHED',
+      hasCertificate: true,
+      isProTrial: true,
+      publishedAt: new Date(),
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    await prisma.courseEnrollment.create({
+      data: {
+        studentId: student2Id,
+        courseId: FLOW_IDS.trialCourse,
+        status: 'COMPLETED',
+        progressPercent: 100,
+      },
+    });
+    await prisma.courseEnrollment.create({
+      data: {
+        studentId: student2Id,
+        courseId: offlineLabCourseId,
+        status: 'IN_PROGRESS',
+        progressPercent: 50,
+      },
+    });
+
+    prisma.studentSkillProfiles.set(student2Id, {
+      studentId: student2Id,
+      hardSkills: [{ code: 'CYBERSEC', name: 'Информационная безопасность', score: 91 }],
+      softSkills: [{ code: 'ANALYTICAL', name: 'Аналитическое мышление', score: 88 }],
+      dominantTracks: ['Кибербезопасность'],
+      lastResultId: null,
+      updatedAt: new Date(),
+    });
+
+    await prisma.parentAccessCode.create({
+      data: {
+        code: 'GUAP26',
+        studentId: student2Id,
+        expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+        visibilityScope: {
+          canViewDiagnostics: true,
+          canViewTrials: true,
+          canViewRoadmap: true,
+        },
+      },
+    });
+
+    await prisma.parentAccessCode.create({
+      data: {
+        id: secondCodeId,
+        code: 'GUAP27',
+        studentId: student2Id,
+        expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+        visibilityScope: {
+          canViewDiagnostics: true,
+          canViewTrials: true,
+          canViewRoadmap: true,
+        },
+      },
+    });
+
+    const parentToken = await signAccessToken({
+      id: parentId,
+      email: 'parent.guap26@guap.test',
+      role: 'PARENT',
+    });
+
+    // 1. Link child via alias POST /api/v1/parent/children/link with GUAP26
+    const linkRes = await request(server)
+      .post('/api/v1/parent/children/link')
+      .set('Authorization', `Bearer ${parentToken}`)
+      .send({ code: 'GUAP26' });
+    expect(linkRes.status).toBe(201);
+    expect(linkRes.body.success).toBe(true);
+    expect(linkRes.body.data.studentId).toBe(student2Id);
+    expect(linkRes.body.data.student.gpaOrExamScore).toBe(4.82);
+    expect(linkRes.body.data.student.gpa).toBe(4.82);
+
+    // 2. Attempting to link already-linked child with another unused code returns 409 and does NOT burn the code
+    const dupLinkRes = await request(server)
+      .post('/api/v1/parent/children/link')
+      .set('Authorization', `Bearer ${parentToken}`)
+      .send({ code: 'GUAP27' });
+    expect(dupLinkRes.status).toBe(409);
+    expect(prisma.parentAccessCodes.get(secondCodeId)?.usedAt).toBeNull();
+
+    // 3. PATCH /api/v1/parent/active-child rejects unlinked child (403) and succeeds for linked child (200)
+    const forbiddenActiveRes = await request(server)
+      .patch('/api/v1/parent/active-child')
+      .set('Authorization', `Bearer ${parentToken}`)
+      .send({ studentId: unlinkedStudentId });
+    expect(forbiddenActiveRes.status).toBe(403);
+
+    const activeChildRes = await request(server)
+      .patch('/api/v1/parent/active-child')
+      .set('Authorization', `Bearer ${parentToken}`)
+      .send({ studentId: student2Id });
+    expect(activeChildRes.status).toBe(200);
+    expect(activeChildRes.body.data).toEqual({ activeChildId: student2Id });
+    expect(prisma.parentProfiles.get(parentId)?.activeChildId).toBe(student2Id);
+
+    // 4. GET /api/v1/parent/children returns linked child with gpaOrExamScore
+    const childrenRes = await request(server)
+      .get('/api/v1/parent/children')
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(childrenRes.status).toBe(200);
+    expect(Array.isArray(childrenRes.body.data)).toBe(true);
+    expect(childrenRes.body.data).toHaveLength(1);
+    expect(childrenRes.body.data[0].student.gpaOrExamScore).toBe(4.82);
+    expect(childrenRes.body.data[0].student.gpa).toBe(4.82);
+
+    // 5. GET /api/v1/parent/children/:id/overview contains gpa, goalSpecialty, roadmap.steps[].order, trials, learning.enrollments with format, and skillProfile
+    const overviewRes = await request(server)
+      .get(`/api/v1/parent/children/${student2Id}/overview`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(overviewRes.status).toBe(200);
+    expect(overviewRes.body.success).toBe(true);
+    expect(overviewRes.body.data.student.gpaOrExamScore).toBe(4.82);
+    expect(overviewRes.body.data.student.gpa).toBe(4.82);
+    expect(overviewRes.body.data.goalSpecialty).toEqual({
+      id: FLOW_IDS.specialtySoftware,
+      code: '09.03.04',
+      title: 'Программная инженерия',
+      instituteName: 'Институт информационных технологий и программирования ГУАП',
+      passingGpa: 4.55,
+    });
+    expect(overviewRes.body.data.roadmap.steps[0].order).toBe(1);
+    expect(overviewRes.body.data.skillProfile).toMatchObject({
+      studentId: student2Id,
+      dominantTracks: ['Кибербезопасность'],
+    });
+
+    const trials = overviewRes.body.data.trials as Array<{
+      id: string;
+      courseId: string;
+      format: 'ONLINE' | 'OFFLINE';
+      status: 'COMPLETED' | 'IN_PROGRESS' | 'NOT_STARTED';
+      progressPercent: number;
+      durationHours: number | null;
+      lessonsCount: number;
+      organizationName: string;
+      skillTags: string[];
+    }>;
+    expect(Array.isArray(trials)).toBe(true);
+    expect(new Set(trials.map((t) => t.courseId)).size).toBe(trials.length);
+    expect(trials.find((t) => t.courseId === FLOW_IDS.trialCourse)).toMatchObject({
+      format: 'ONLINE',
+      status: 'COMPLETED',
+      progressPercent: 100,
+      durationHours: 4.5,
+      organizationName: 'ГУАП',
+    });
+    expect(trials.find((t) => t.courseId === offlineLabCourseId)).toMatchObject({
+      format: 'OFFLINE',
+      status: 'IN_PROGRESS',
+      progressPercent: 50,
+      durationHours: 6,
+      lessonsCount: 2,
+      organizationName: 'ГУАП',
+    });
+    expect(trials.find((t) => t.courseId === unenrolledTrialCourseId)).toMatchObject({
+      format: 'ONLINE',
+      status: 'NOT_STARTED',
+      progressPercent: 0,
+      durationHours: 3.5,
+      lessonsCount: 0,
+      skillTags: ['SQL', 'Analytics'],
+    });
+
+    const enrollments = overviewRes.body.data.learning.enrollments as Array<{
+      courseId: string;
+      format: string;
+      organizationName: string;
+      shortDescription: string;
+      durationHours: number;
+      skillTags: string[];
+    }>;
+    expect(enrollments).toHaveLength(2);
+    const onlineEnrollment = enrollments.find((e) => e.courseId === FLOW_IDS.trialCourse);
+    const offlineEnrollment = enrollments.find((e) => e.courseId === offlineLabCourseId);
+    expect(onlineEnrollment).toMatchObject({
+      format: 'ONLINE',
+      organizationName: 'ГУАП',
+      durationHours: 4.5,
+      skillTags: ['TypeScript', 'NestJS', 'PostgreSQL'],
+    });
+    expect(offlineEnrollment).toMatchObject({
+      format: 'OFFLINE',
+      organizationName: 'ГУАП',
+      durationHours: 6,
+      skillTags: ['Кибербезопасность', 'Практикум'],
+    });
+  });
 });
