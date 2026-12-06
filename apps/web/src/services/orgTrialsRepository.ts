@@ -29,7 +29,7 @@ const assignment = z.object({
   autoTestSchema: z.unknown().nullable().optional(),
   rubric: assignmentRubric.nullable().optional(),
 });
-const assignmentInput = z.object({
+export const assignmentInput = z.object({
   title: z.string(),
   instructions: z.string(),
   evaluationMode: z.enum(['AUTO', 'AI_RUBRIC', 'MANUAL']),
