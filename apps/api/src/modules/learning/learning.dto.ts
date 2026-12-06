@@ -227,7 +227,7 @@ export const evaluateSubmissionSchema = z
   .object({
     decision: z.enum(['ACCEPTED', 'REVISION_REQUIRED']),
     totalScore: z.number().min(0).max(1000).optional(),
-    feedbackComment: z.string().trim().min(2).max(5000),
+    feedbackComment: z.string().trim().max(5000),
     rubricScores: z
       .array(
         z.object({
@@ -238,6 +238,10 @@ export const evaluateSubmissionSchema = z
       )
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => value.decision !== 'REVISION_REQUIRED' || value.feedbackComment.length >= 2, {
+    path: ['feedbackComment'],
+    message: 'Укажите причину возврата на доработку',
+  });
 
 export type EvaluateSubmissionDto = z.infer<typeof evaluateSubmissionSchema>;
