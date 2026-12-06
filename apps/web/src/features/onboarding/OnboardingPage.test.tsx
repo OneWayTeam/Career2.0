@@ -110,8 +110,9 @@ test('онбординг валидирует границы среднего б
   expect(document.body.textContent).not.toMatch(/ЕГЭ/i);
   await user.click(screen.getByRole('button', { name: 'Далее' }));
 
-  const gpaInput = screen.getByLabelText('Средний балл аттестата (3.00–5.00)');
+  const gpaInput = screen.getByLabelText('Средний балл аттестата');
   expect(document.body.textContent).not.toMatch(/ЕГЭ/i);
+  expect(document.body.textContent).not.toMatch(/3\.00\s*[–-]\s*5\.00/);
 
   await user.clear(gpaInput);
   await user.type(gpaInput, '2.99');
@@ -128,6 +129,10 @@ test('онбординг валидирует границы среднего б
   await user.click(screen.getByRole('button', { name: 'Далее' }));
 
   expect(screen.getByRole('heading', { name: 'Направления интересов' })).toBeVisible();
+  const cyberTile = screen.getByRole('button', { name: /Кибербезопасность/ });
+  expect(cyberTile).toHaveAttribute('aria-pressed', 'false');
+  await user.click(cyberTile);
+  expect(cyberTile).toHaveAttribute('aria-pressed', 'true');
   await user.click(screen.getByRole('button', { name: 'Сохранить и начать' }));
 
   await waitFor(() => {

@@ -79,6 +79,13 @@ test('форма входа скрывает тестовые аккаунты, 
 
   expect(screen.queryByText(/Тестовые аккаунты/i)).not.toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/\bJWT\b|\bRBAC\b/i);
+  expect(document.body.textContent).not.toMatch(/3\.00\s*[–-]\s*5\.00/);
+
+  // Icon theme toggle switches light <-> dark cleanly
+  await user.click(screen.getByRole('button', { name: 'Переключить на тёмную тему' }));
+  expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+  await user.click(screen.getByRole('button', { name: 'Переключить на светлую тему' }));
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light');
 
   await user.click(screen.getByRole('button', { name: /^Войти$/ }));
   expect(screen.getByText('Введите электронную почту')).toBeVisible();
@@ -145,24 +152,31 @@ test('трёхшаговая регистрация проверяет роли,
   expect(screen.getByRole('heading', { name: 'Кто вы' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Продолжить' }));
 
-  // Stage 2: Role-specific identity details
+  // Stage 2: Role-specific identity details (NO duplicate role dropdown)
   expect(screen.getByRole('heading', { name: 'Регистрация ученика' })).toBeVisible();
+  expect(screen.queryByLabelText('Роль')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Продолжить' }));
   expect(screen.getByText('Введите имя и фамилию')).toBeVisible();
   expect(screen.getByText('Введите электронную почту')).toBeVisible();
 
-  await user.selectOptions(screen.getByLabelText('Роль'), 'PARENT');
+  await user.click(screen.getByRole('button', { name: 'Сменить роль' }));
+  await user.click(screen.getByRole('button', { name: /Родитель/ }));
+  await user.click(screen.getByRole('button', { name: 'Продолжить' }));
   expect(screen.getByRole('heading', { name: 'Регистрация родителя' })).toBeVisible();
   expect(screen.getByLabelText('Код связи с ребёнком')).toBeVisible();
   expect(document.body.textContent).not.toMatch(/152\s*-?\s*ФЗ/i);
 
-  await user.selectOptions(screen.getByLabelText('Роль'), 'ORGANIZATION');
+  await user.click(screen.getByRole('button', { name: 'Сменить роль' }));
+  await user.click(screen.getByRole('button', { name: /Организация или партнёр/ }));
+  await user.click(screen.getByRole('button', { name: 'Продолжить' }));
   expect(screen.getByRole('heading', { name: 'Регистрация организации' })).toBeVisible();
   expect(screen.getByLabelText('ИНН')).toBeVisible();
   expect(screen.getByLabelText('Роль в организации')).toBeVisible();
   expect(document.body.textContent).not.toMatch(/152\s*-?\s*ФЗ/i);
 
-  await user.selectOptions(screen.getByLabelText('Роль'), 'STUDENT');
+  await user.click(screen.getByRole('button', { name: 'Сменить роль' }));
+  await user.click(screen.getByRole('button', { name: /Ученик или абитуриент/ }));
+  await user.click(screen.getByRole('button', { name: 'Продолжить' }));
   await user.type(screen.getByLabelText('Имя и фамилия'), 'Артём Соколов');
   await user.type(screen.getByLabelText('Электронная почта'), 'artem.new@guap.ru');
   await user.click(screen.getByRole('button', { name: 'Продолжить' }));
