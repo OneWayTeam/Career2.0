@@ -12,6 +12,12 @@ import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage';
 import { ProfileSetupPage } from '@/features/onboarding/ProfileSetupPage';
+import {
+  ParentDashboardPage,
+  ParentLayout,
+  ParentMorePage,
+  ParentProgressPage,
+} from '@/features/parent';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
@@ -105,6 +111,7 @@ function WorkspaceLayout({ children, role }: { children: ReactNode; role: Worksp
   const { pathname } = useLocation();
 
   if (role === 'ORGANIZATION') return <OrgLayout>{children}</OrgLayout>;
+  if (role === 'PARENT') return <ParentLayout>{children}</ParentLayout>;
 
   const normalizedPath = pathname.replace(/\/$/, '') || '/';
   const home = homeFor(role);
@@ -258,6 +265,39 @@ function Workspace({ role }: { role: WorkspaceRole }) {
   }
   if (role === 'STUDENT' && normalizedPath === '/student/profile-setup') {
     return <ProfileSetupPage />;
+  }
+  if (role === 'PARENT') {
+    if (normalizedPath === '/parent' || normalizedPath === '/parent/overview') {
+      return <ParentDashboardPage />;
+    }
+    if (normalizedPath === '/parent/progress') {
+      return <ParentProgressPage />;
+    }
+    if (normalizedPath === '/parent/more') {
+      return <ParentMorePage />;
+    }
+    if (normalizedPath === '/parent/consents') {
+      return (
+        <Card>
+          <EmptyState
+            title="Согласия родителей"
+            description="Раздел подписания и отзыва согласий подключается на следующем этапе развития кабинета."
+            action={<Link to="/parent">Вернуться на главную</Link>}
+          />
+        </Card>
+      );
+    }
+    if (normalizedPath === '/parent/reports') {
+      return (
+        <Card>
+          <EmptyState
+            title="Сводные отчёты"
+            description="Расширенные отчёты по выбранному ребёнку скоро появятся. Сейчас ключевая сводка доступна в разделе прогресса."
+            action={<Link to="/parent/progress">Перейти к прогрессу</Link>}
+          />
+        </Card>
+      );
+    }
   }
 
   const section =
