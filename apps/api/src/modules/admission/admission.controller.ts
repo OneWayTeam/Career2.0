@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Req,
@@ -25,6 +26,10 @@ import {
   admissionChanceQuerySchema,
   ConfirmEnrollmentDto,
   confirmEnrollmentSchema,
+  ListApplicationsDto,
+  listApplicationsSchema,
+  UpdateApplicationDto,
+  updateApplicationSchema,
   ListOrgAdmissionsQueryDto,
   listOrgAdmissionsQuerySchema,
   SubmitEnrollmentDto,
@@ -82,6 +87,30 @@ export class AdmissionController {
     @Query(new ZodValidationPipe(listOrgAdmissionsQuerySchema)) query: ListOrgAdmissionsQueryDto,
   ) {
     return this.admissionService.listOrgAdmissions(orgId, query);
+  }
+
+  @Get('org/:orgId/applications')
+  @UseGuards(RolesGuard, OrgMembershipGuard)
+  @Roles('ORG_MEMBER', 'PLATFORM_ADMIN')
+  @OrgSubRoles('ADMISSIONS_CAREER', 'ORG_ADMIN')
+  async listApplications(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Query(new ZodValidationPipe(listApplicationsSchema)) query: ListApplicationsDto,
+  ) {
+    return this.admissionService.listApplications(orgId, query);
+  }
+
+  @Patch('org/:orgId/applications/:id')
+  @UseGuards(RolesGuard, OrgMembershipGuard)
+  @Roles('ORG_MEMBER', 'PLATFORM_ADMIN')
+  @OrgSubRoles('ADMISSIONS_CAREER', 'ORG_ADMIN')
+  async updateApplication(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateApplicationSchema)) dto: UpdateApplicationDto,
+  ) {
+    return this.admissionService.updateApplication(orgId, id, user.id, dto);
   }
 
   @Post('org/:orgId/admissions/confirm')

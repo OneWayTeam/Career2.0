@@ -12,6 +12,8 @@ import { GamificationService } from '../gamification/gamification.service';
 import type {
   AdmissionChanceQueryDto,
   ConfirmEnrollmentDto,
+  ListApplicationsDto,
+  UpdateApplicationDto,
   ListOrgAdmissionsQueryDto,
   SubmitEnrollmentDto,
 } from './admission.dto';
@@ -284,7 +286,7 @@ export class AdmissionService {
       throw new NotFoundException('Specialty not found');
     }
 
-    const rawGpa = dto.gpa ?? dto.certificateGpa ?? dto.examScore ?? 3;
+    const rawGpa = dto.certificateGpa ?? dto.gpa ?? dto.examScore ?? 3;
     const effectiveGpa = round2(
       Math.min(5, clamp(rawGpa, 3, 5) + (dto.honorsCertificate ? HONORS_GPA_BONUS : 0)),
     );
@@ -299,7 +301,7 @@ export class AdmissionService {
       const existingPending = await tx.enrollmentRequest.findFirst({
         where: {
           studentId,
-          status: 'PENDING',
+          status: { in: ['PENDING', 'IN_REVIEW', 'RECOMMENDED'] },
         },
       });
 
@@ -318,6 +320,7 @@ export class AdmissionService {
           baseGrade: effectiveBaseGrade,
           fundingType: dto.fundingType,
           examScore: new Prisma.Decimal(effectiveGpa.toFixed(2)),
+          certificateGpa: new Prisma.Decimal(rawGpa.toFixed(2)),
           documentFileId: dto.documentFileId ?? null,
           status: 'PENDING',
           reviewerComment: dto.comment ?? null,
@@ -406,7 +409,11 @@ export class AdmissionService {
     const pagination = parsePagination(query, 20, 100);
     const where: Prisma.EnrollmentRequestWhereInput = {
       organizationId: orgId,
-      ...(query.status ? { status: query.status } : {}),
+      ...(query.status === 'PENDING'
+        ? { status: { in: ['PENDING', 'IN_REVIEW', 'RECOMMENDED'] } }
+        : query.status
+          ? { status: query.status }
+          : {}),
     };
 
     const [total, items] = await Promise.all([
@@ -438,6 +445,8 @@ export class AdmissionService {
     return {
       data: items.map((item) => ({
         ...item,
+        status:
+          item.status === 'IN_REVIEW' || item.status === 'RECOMMENDED' ? 'PENDING' : item.status,
         examScore: Number(item.examScore),
         gpa: Number(item.examScore),
         student: item.student
@@ -452,6 +461,105 @@ export class AdmissionService {
         unknown
       >,
     };
+  }
+
+  async listApplications(orgId: string, query: ListApplicationsDto) {
+    const { skip, take } = parsePagination(query, 20, 20);
+    const where: Prisma.EnrollmentRequestWhereInput = {
+      organizationId: orgId,
+      specialty: { level: 'SPO' },
+      status: query.status,
+      specialtyId: query.specialtyId,
+      ...(query.search
+        ? { student: { user: { fullName: { contains: query.search, mode: 'insensitive' } } } }
+        : {}),
+    };
+    const [total, items] = await this.prisma.$transaction([
+      this.prisma.enrollmentRequest.count({ where }),
+      this.prisma.enrollmentRequest.findMany({
+        where,
+        skip,
+        take,
+        orderBy: [{ submittedAt: 'desc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          status: true,
+          fundingType: true,
+          examScore: true,
+          certificateGpa: true,
+          reviewerComment: true,
+          specialty: { select: { id: true, code: true, title: true } },
+          student: {
+            select: {
+              user: { select: { fullName: true } },
+              courseEnrollments: {
+                where: {
+                  status: 'COMPLETED',
+                  course: { organizationId: orgId, isProTrial: true, deletedAt: null },
+                },
+                orderBy: { updatedAt: 'desc' },
+                select: { course: { select: { id: true, title: true } } },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+    return {
+      total,
+      items: items.map(({ student, examScore, certificateGpa, ...application }) => ({
+        ...application,
+        fullName: student.user.fullName,
+        gpa: Number(examScore),
+        certificateGpa: certificateGpa === null ? null : Number(certificateGpa),
+        completedTrials: student.courseEnrollments.map(({ course }) => course),
+      })),
+    };
+  }
+
+  async updateApplication(
+    orgId: string,
+    id: string,
+    reviewerUserId: string,
+    dto: UpdateApplicationDto,
+  ) {
+    const labels = {
+      PENDING: 'Новая',
+      IN_REVIEW: 'На рассмотрении',
+      RECOMMENDED: 'Рекомендована',
+      REJECTED: 'Отклонена',
+    } as const;
+
+    return this.prisma.$transaction(async (tx) => {
+      const where = { id, organizationId: orgId, specialty: { level: 'SPO' as const } };
+      const application = await tx.enrollmentRequest.findFirst({
+        where,
+        select: { studentId: true, specialty: { select: { title: true } } },
+      });
+      if (!application) throw new NotFoundException('Application not found in this organization');
+      if (dto.status === dto.expectedStatus) throw new BadRequestException('Select a new status');
+      const result = await tx.enrollmentRequest.updateMany({
+        where: { ...where, status: dto.expectedStatus },
+        data: {
+          status: dto.status,
+          reviewerUserId,
+          reviewerComment: dto.comment,
+          decidedAt: dto.status === 'RECOMMENDED' || dto.status === 'REJECTED' ? new Date() : null,
+        },
+      });
+      if (!result.count) throw new ConflictException('Application status has changed');
+
+      await tx.notification.create({
+        data: {
+          userId: application.studentId,
+          category: 'ADMISSION',
+          title: 'Статус заявки изменён',
+          body: `${application.specialty.title}. ${labels[dto.status]}. ${dto.comment}`,
+          metadata: { applicationId: id, status: dto.status },
+        },
+      });
+      return { id, status: dto.status, reviewerComment: dto.comment };
+    });
   }
 
   async confirmEnrollment(
@@ -523,7 +631,7 @@ export class AdmissionService {
             studentId: targetStudentId,
             organizationId: orgId,
             specialtyId: specialty.id,
-            status: 'PENDING',
+            status: { in: ['PENDING', 'IN_REVIEW', 'RECOMMENDED'] },
           },
           orderBy: { submittedAt: 'desc' },
         });

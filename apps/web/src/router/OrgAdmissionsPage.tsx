@@ -15,10 +15,12 @@ import {
   ErrorState,
   Input,
   Modal,
+  SegmentedTabs,
   Skeleton,
   StatTile,
   useToast,
 } from '@/ui';
+import { OrgApplicationsQueue } from './OrgApplicationsQueue';
 import './org-admissions.css';
 
 const number = new Intl.NumberFormat('ru-RU');
@@ -299,17 +301,37 @@ function AdmissionWorkspace({ orgId, userId }: { orgId: string; userId: string }
 
 export function OrgAdmissionsPage() {
   const { session, activeOrgSubRole } = useAuthStore();
+  const [section, setSection] = useState('quotas');
   const orgId = session?.user.organizationId;
   const allowed = activeOrgSubRole === 'ORG_ADMIN' || activeOrgSubRole === 'ADMISSIONS_CAREER';
   return (
     <section className="org-admissions-stack org-admissions-page">
       <h1>Поступление в колледж</h1>
       {allowed && orgId && session && session.source !== 'mock' ? (
-        <AdmissionWorkspace
-          key={`${orgId}:${session.user.id}`}
-          orgId={orgId}
-          userId={session.user.id}
-        />
+        <>
+          <SegmentedTabs
+            label="Раздел приёмной комиссии"
+            tabs={[
+              { value: 'quotas', label: 'Параметры приёма' },
+              { value: 'applications', label: 'Заявки' },
+            ]}
+            value={section}
+            onChange={setSection}
+          />
+          {section === 'applications' ? (
+            <OrgApplicationsQueue
+              key={`${orgId}:${session.user.id}`}
+              orgId={orgId}
+              userId={session.user.id}
+            />
+          ) : (
+            <AdmissionWorkspace
+              key={`${orgId}:${session.user.id}`}
+              orgId={orgId}
+              userId={session.user.id}
+            />
+          )}
+        </>
       ) : (
         <EmptyState
           title="Параметры приёма недоступны"
