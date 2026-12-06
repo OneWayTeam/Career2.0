@@ -24,14 +24,14 @@ describe('Database Schema & Seed Integrity', () => {
   const schemaContent = readFileSync(schemaPath, 'utf-8');
   const migrationContent = readFileSync(migrationPath, 'utf-8');
 
-  it('defines all 63 normalized Prisma models and 38 PostgreSQL enums', () => {
+  it('defines all 63 normalized Prisma models and 39 PostgreSQL enums', () => {
     const modelMatches = schemaContent.match(/^model\s+\w+\s+\{/gm) ?? [];
     const enumMatches = schemaContent.match(/^enum\s+\w+\s+\{/gm) ?? [];
 
     expect(modelMatches).toHaveLength(63);
-    expect(enumMatches).toHaveLength(38);
+    expect(enumMatches).toHaveLength(39);
     expect(Prisma.dmmf.datamodel.models).toHaveLength(63);
-    expect(Prisma.dmmf.datamodel.enums).toHaveLength(38);
+    expect(Prisma.dmmf.datamodel.enums).toHaveLength(39);
   });
 
   it('uses UUID primary keys across all 63 models', () => {
