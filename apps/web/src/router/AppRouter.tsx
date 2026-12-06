@@ -19,6 +19,7 @@ import { SessionEffects } from '@/store/SessionEffects';
 import { AppLayout, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
 import { DemoRolePicker } from './AuthPages';
 import { homeFor, roleHomes, subRoleNames } from './roles';
+import { OrgAdmissionsPage } from './OrgAdmissionsPage';
 import { OrgDashboardPage, PendingVerification } from './OrgDashboardPage';
 import { OrgCoursesPage } from './OrgCoursesPage';
 import { OrgStaffPage } from './OrgStaffPage';
@@ -266,6 +267,7 @@ function Workspace({ role }: { role: WorkspaceRole }) {
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
       : undefined;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/courses') return <OrgCoursesPage />;
+  if (role === 'ORGANIZATION' && normalizedPath === '/org/admissions') return <OrgAdmissionsPage />;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/team') return <OrgStaffPage />;
   const isHome = normalizedPath === roleHomes[role] || section?.id === 'dashboard';
 
