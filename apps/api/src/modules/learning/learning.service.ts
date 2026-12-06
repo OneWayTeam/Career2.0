@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, SubmissionStatus } from '@prisma/client';
 import { AuthenticatedUser, buildPaginationMeta, parsePagination } from '../../common';
+import { StorageService } from '../../storage/storage.service';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { GamificationService } from '../gamification/gamification.service';
@@ -140,12 +141,30 @@ export function gradeAutoAssignment(params: {
   };
 }
 
+const lessonFileReference =
+  /^asset:\/\/lesson-file\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i;
+
+function normalizeLessonImage(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (!parsed.searchParams.has('X-Amz-Signature')) return url;
+    const match = /\/lesson_media\/[^/]+\/([0-9a-f-]{36})-/i.exec(parsed.pathname);
+    if (match && lessonFileReference.test(`asset://lesson-file/${match[1]}`)) {
+      return `asset://lesson-file/${match[1]}`;
+    }
+  } catch {
+    return url;
+  }
+  return url;
+}
+
 @Injectable()
 export class LearningService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly gamificationService: GamificationService,
+    private readonly storage?: StorageService,
   ) {}
 
   // ===========================================================================
@@ -529,6 +548,28 @@ export class LearningService {
       throw new ForbiddenException('Lesson belongs to an unpublished course');
     }
 
+    const attachments = Array.isArray(lesson.attachmentsJson) ? lesson.attachmentsJson : [];
+    const images = (lesson.imageUrls ?? []).map(normalizeLessonImage);
+    const fileIds = [
+      ...new Set(
+        [
+          ...images,
+          ...attachments.flatMap((item) =>
+            item &&
+            typeof item === 'object' &&
+            !Array.isArray(item) &&
+            typeof item.fileId === 'string'
+              ? [`asset://lesson-file/${item.fileId}`]
+              : [],
+          ),
+        ].flatMap((value) => {
+          const match = lessonFileReference.exec(value);
+          return match ? [match[1]!] : [];
+        }),
+      ),
+    ];
+    const urls = await this.storage?.resolveLessonMedia(lesson.course.organizationId, fileIds);
+
     return {
       id: lesson.id,
       courseId: lesson.courseId,
@@ -543,8 +584,24 @@ export class LearningService {
       videoUrl: lesson.videoUrl,
       videoTranscript: lesson.videoTranscript,
       checklistItems: lesson.checklistItems,
-      imageUrls: lesson.imageUrls ?? [],
-      attachments: Array.isArray(lesson.attachmentsJson) ? lesson.attachmentsJson : [],
+      imageUrls: images.flatMap((url) => {
+        const match = lessonFileReference.exec(url);
+        if (!match) return [url];
+        const signed = urls?.get(match[1]!);
+        return signed ? [signed] : [];
+      }),
+      attachments: attachments.flatMap((item) => {
+        if (
+          !item ||
+          typeof item !== 'object' ||
+          Array.isArray(item) ||
+          typeof item.fileId !== 'string'
+        ) {
+          return [item];
+        }
+        const signed = urls?.get(item.fileId);
+        return signed ? [{ ...item, url: signed }] : [];
+      }),
       assignment: lesson.assignment
         ? {
             id: lesson.assignment.id,
@@ -1117,6 +1174,30 @@ export class LearningService {
     return {
       ...course,
       durationHours: Number(course.durationHours),
+      lessons: course.lessons.map(({ assignment, ...lesson }) => {
+        const rubric = assignment?.rubrics[0];
+        return {
+          ...lesson,
+          imageUrls: lesson.imageUrls.map(normalizeLessonImage),
+          attachments: Array.isArray(lesson.attachmentsJson) ? lesson.attachmentsJson : [],
+          assignment: assignment
+            ? {
+                ...assignment,
+                maxScore: Number(assignment.maxScore),
+                passingScore: Number(assignment.passingScore),
+                rubric: rubric
+                  ? {
+                      ...rubric,
+                      criteria: rubric.criteria.map((criterion) => ({
+                        ...criterion,
+                        maxScore: Number(criterion.maxScore),
+                      })),
+                    }
+                  : null,
+              }
+            : null,
+        };
+      }),
     };
   }
 
@@ -1132,6 +1213,7 @@ export class LearningService {
           skillTags: dto.skillTags as Prisma.InputJsonValue,
           hasCertificate: dto.hasCertificate,
           isProTrial: dto.isProTrial,
+          deliveryFormat: dto.deliveryFormat,
           status: 'DRAFT',
           createdByUserId: actorUserId,
         },
@@ -1184,6 +1266,7 @@ export class LearningService {
             : {}),
           ...(dto.hasCertificate !== undefined ? { hasCertificate: dto.hasCertificate } : {}),
           ...(dto.isProTrial !== undefined ? { isProTrial: dto.isProTrial } : {}),
+          ...(dto.deliveryFormat !== undefined ? { deliveryFormat: dto.deliveryFormat } : {}),
         },
       });
 
@@ -1268,6 +1351,33 @@ export class LearningService {
       ...published,
       durationHours: Number(published.durationHours),
     };
+  }
+
+  async unpublishOrgCourse(orgId: string, courseId: string, actorUserId: string) {
+    const where = { id: courseId, organizationId: orgId, deletedAt: null };
+    const select = { id: true, status: true, updatedAt: true } as const;
+    const [changed] = await this.prisma.course.updateManyAndReturn({
+      where: { ...where, status: 'PUBLISHED' },
+      data: { status: 'DRAFT', publishedAt: null },
+      select,
+    });
+    if (changed) {
+      await this.auditService.log({
+        actorUserId,
+        organizationId: orgId,
+        action: 'COURSE_UNPUBLISHED',
+        entityType: 'Course',
+        entityId: courseId,
+      });
+      return changed;
+    }
+
+    const course = await this.prisma.course.findFirst({ where, select });
+    if (!course) throw new NotFoundException('Course not found in this organization');
+    if (course.status !== 'DRAFT') {
+      throw new ConflictException('Only a published course can be unpublished');
+    }
+    return course;
   }
 
   async listOrgCourseModules(orgId: string, courseId: string) {
@@ -1494,29 +1604,47 @@ export class LearningService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const assignment = await tx.assignment.create({
-        data: {
-          courseId,
-          lessonId: lesson.id,
-          title: dto.title,
-          instructions: dto.instructions,
-          evaluationMode: dto.evaluationMode,
-          maxScore: new Prisma.Decimal(dto.maxScore.toFixed(2)),
-          passingScore: new Prisma.Decimal(dto.passingScore.toFixed(2)),
-          allowFileUpload: dto.allowFileUpload,
-          autoTestSchema:
-            dto.autoTestSchema !== undefined && dto.autoTestSchema !== null
-              ? (dto.autoTestSchema as Prisma.InputJsonValue)
-              : Prisma.JsonNull,
-        },
-      });
+      const existing = await tx.assignment.findUnique({ where: { lessonId: lesson.id } });
+      if (existing && !existing.deletedAt) {
+        throw new ConflictException('Lesson already has an assignment');
+      }
+
+      const data = {
+        deletedAt: null,
+        title: dto.title,
+        instructions: dto.instructions,
+        evaluationMode: dto.evaluationMode,
+        maxScore: new Prisma.Decimal(dto.maxScore.toFixed(2)),
+        passingScore: new Prisma.Decimal(dto.passingScore.toFixed(2)),
+        allowFileUpload: dto.allowFileUpload,
+        autoTestSchema:
+          dto.autoTestSchema !== undefined && dto.autoTestSchema !== null
+            ? (dto.autoTestSchema as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
+      };
+      const assignment = existing
+        ? await tx.assignment.update({ where: { id: existing.id, deletedAt: { not: null } }, data })
+        : await tx.assignment.create({ data: { ...data, courseId, lessonId: lesson.id } });
+
+      const previousVersion = existing
+        ? await tx.rubric.aggregate({
+            where: { assignmentId: assignment.id },
+            _max: { version: true },
+          })
+        : null;
+      if (existing) {
+        await tx.rubric.updateMany({
+          where: { assignmentId: assignment.id, isActive: true },
+          data: { isActive: false },
+        });
+      }
 
       let createdRubric = null;
       if (dto.rubric) {
         createdRubric = await tx.rubric.create({
           data: {
             assignmentId: assignment.id,
-            version: 1,
+            version: (previousVersion?._max.version ?? 0) + 1,
             aiSystemPrompt: dto.rubric.aiSystemPrompt ?? null,
             isActive: true,
             criteria: {
@@ -1536,7 +1664,15 @@ export class LearningService {
         ...assignment,
         maxScore: Number(assignment.maxScore),
         passingScore: Number(assignment.passingScore),
-        rubric: createdRubric,
+        rubric: createdRubric
+          ? {
+              ...createdRubric,
+              criteria: createdRubric.criteria.map((criterion) => ({
+                ...criterion,
+                maxScore: Number(criterion.maxScore),
+              })),
+            }
+          : null,
       };
     });
   }
