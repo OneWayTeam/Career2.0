@@ -33,12 +33,12 @@ export function ProfileSetupPage() {
   const markOnboardingCompleted = useAuthStore((state) => state.markOnboardingCompleted);
 
   const [values, setValues] = useState<OnboardingFormFields>({
-    birthDate: '2009-05-14',
-    city: 'Санкт-Петербург',
-    region: 'Санкт-Петербург',
-    gradeOrCourse: '9 класс',
-    gpaText: '4.55',
-    interests: ['Программная инженерия', 'Беспилотные авиационные системы'],
+    birthDate: '',
+    city: '',
+    region: '',
+    gradeOrCourse: '',
+    gpaText: '',
+    interests: [],
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -52,16 +52,17 @@ export function ProfileSetupPage() {
     setLoadError(null);
     try {
       const profile = await studentRepository.getProfile();
+      const hasValidGpa =
+        Number.isFinite(profile.gpaOrExamScore) &&
+        profile.gpaOrExamScore >= 3 &&
+        profile.gpaOrExamScore <= 5;
       setValues({
-        birthDate: profile.birthDate ? profile.birthDate.slice(0, 10) : '2009-05-14',
-        city: profile.city ?? 'Санкт-Петербург',
-        region: profile.region ?? 'Санкт-Петербург',
-        gradeOrCourse: profile.gradeOrCourse ?? '9 класс',
-        gpaText: (profile.gpaOrExamScore || 4.55).toFixed(2),
-        interests:
-          profile.interests.length > 0
-            ? profile.interests
-            : ['Программная инженерия', 'Беспилотные авиационные системы'],
+        birthDate: profile.birthDate ? profile.birthDate.slice(0, 10) : '',
+        city: profile.city ?? '',
+        region: profile.region ?? '',
+        gradeOrCourse: profile.gradeOrCourse ?? '',
+        gpaText: hasValidGpa ? profile.gpaOrExamScore.toFixed(2) : '',
+        interests: profile.interests,
       });
     } catch (error) {
       setLoadError(error instanceof ApiError ? error.message : 'Не удалось загрузить профиль');
@@ -185,6 +186,9 @@ export function ProfileSetupPage() {
                     value={values.gradeOrCourse}
                     onChange={(event) => updateField('gradeOrCourse', event.currentTarget.value)}
                   >
+                    <option value="" disabled>
+                      Выберите класс или курс
+                    </option>
                     {PROFILE_SETUP_GRADE_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}

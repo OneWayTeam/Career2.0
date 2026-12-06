@@ -116,4 +116,19 @@ export const studentRepository = {
       body,
     });
   },
+
+  async skipOnboarding(): Promise<StudentProfileData> {
+    if (useAuthStore.getState().session?.source === 'mock') {
+      mockStudentProfile = {
+        ...mockStudentProfile,
+        onboardingCompleted: true,
+      };
+      return { ...mockStudentProfile, interests: [...mockStudentProfile.interests] };
+    }
+
+    return apiClient.request('/student/profile', studentProfileDataSchema, {
+      method: 'PATCH',
+      body: { onboardingCompleted: true },
+    });
+  },
 };

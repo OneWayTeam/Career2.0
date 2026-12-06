@@ -216,7 +216,7 @@ function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNod
 }
 
 function Workspace({ role }: { role: WorkspaceRole }) {
-  const { user, activeOrgSubRole } = useAuthStore();
+  const { user, activeOrgSubRole, session } = useAuthStore();
   const { pathname } = useLocation();
   const unread = useAppStore((state) => state.unreadNotificationsCount);
   const unreadSynced = useAppStore((state) => state.hasSyncedUnreadCount);
@@ -233,6 +233,9 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     return <SettingsPage />;
   }
   if (role === 'STUDENT' && normalizedPath === '/student/onboarding') {
+    if (session?.onboardingCompleted === true) {
+      return <Navigate to="/student" replace />;
+    }
     return <OnboardingPage />;
   }
   if (role === 'STUDENT' && normalizedPath === '/student/profile-setup') {

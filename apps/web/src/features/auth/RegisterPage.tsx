@@ -1,4 +1,3 @@
-import type { OrgSubRole } from '@career-nav/shared-types';
 import {
   childAccessCodeSchema,
   emailSchema,
@@ -30,7 +29,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
 import { Button, Input, PasswordInput, useToast } from '@/ui';
-import { formatAuthError, ORG_SUB_ROLE_DESCRIPTIONS, ORG_SUB_ROLES } from './demoAccounts';
+import { formatAuthError } from './demoAccounts';
 import { evaluatePassword } from './passwordStrength';
 import './auth.css';
 
@@ -104,7 +103,6 @@ interface RegistrationFields {
   password: string;
   confirmPassword: string;
   childAccessCode: string;
-  subRole: OrgSubRole;
   privacyAccepted: boolean;
 }
 
@@ -144,13 +142,11 @@ export function RegisterPage() {
       password: '',
       confirmPassword: '',
       childAccessCode: '',
-      subRole: 'ORG_ADMIN',
       privacyAccepted: false,
     },
   });
 
   const org = selectedRole === 'ORGANIZATION';
-  const currentSubRole = watch('subRole') ?? 'ORG_ADMIN';
   const currentPassword = watch('password') ?? '';
   const currentEmail = watch('email') ?? '';
   const currentFullName = watch('fullName') ?? '';
@@ -469,22 +465,6 @@ export function RegisterPage() {
                     error={errors.email?.message}
                     {...register('email')}
                   />
-
-                  <div className="auth-select-field">
-                    <label htmlFor="register-subrole">Роль в организации</label>
-                    <select
-                      id="register-subrole"
-                      className="auth-select-control"
-                      {...register('subRole')}
-                    >
-                      {ORG_SUB_ROLES.map((item) => (
-                        <option key={item.value} value={item.value}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                    <p className="auth-select-hint">{ORG_SUB_ROLE_DESCRIPTIONS[currentSubRole]}</p>
-                  </div>
                 </>
               ) : (
                 <>

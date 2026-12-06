@@ -10,7 +10,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import {
   mapGradeToBackendStage,
   parseCertificateGpa,
@@ -29,13 +29,13 @@ import {
 } from './onboardingConstants';
 import './onboarding.css';
 
-const DEFAULT_VALUES: OnboardingFormFields = {
-  birthDate: '2010-05-14',
-  city: 'Санкт-Петербург',
-  region: 'Санкт-Петербург',
-  gradeOrCourse: '9 класс',
-  gpaText: '4.65',
-  interests: ['Программная инженерия', 'Беспилотные авиационные системы'],
+const EMPTY_ONBOARDING_VALUES: OnboardingFormFields = {
+  birthDate: '',
+  city: '',
+  region: '',
+  gradeOrCourse: '',
+  gpaText: '',
+  interests: [],
 };
 
 const CITY_PRESETS = [
@@ -50,14 +50,19 @@ const STEP_SHORT_TITLES = ['Данные', 'Аттестат', 'Направле
 export function OnboardingPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const session = useAuthStore((state) => state.session);
   const markOnboardingCompleted = useAuthStore((state) => state.markOnboardingCompleted);
 
   const [stepIndex, setStepIndex] = useState(0);
-  const [values, setValues] = useState<OnboardingFormFields>(DEFAULT_VALUES);
+  const [values, setValues] = useState<OnboardingFormFields>(EMPTY_ONBOARDING_VALUES);
   const [errors, setErrors] = useState<
     Partial<Record<keyof OnboardingFormFields | 'root', string>>
   >({});
   const [isSaving, setIsSaving] = useState(false);
+
+  if (session?.onboardingCompleted === true && !isSaving) {
+    return <Navigate to="/student" replace />;
+  }
 
   const currentStep = ONBOARDING_STEPS[stepIndex] ?? ONBOARDING_STEPS[0];
   if (!currentStep) return null;
@@ -158,6 +163,28 @@ export function OnboardingPage() {
     }
   }
 
+  async function handleSkip() {
+    if (isSaving) return;
+    setIsSaving(true);
+    setErrors({});
+    try {
+      await studentRepository.skipOnboarding();
+      markOnboardingCompleted();
+      showToast({
+        tone: 'info',
+        message: 'Настройку профиля можно завершить позже в разделе «Настройки»',
+      });
+      navigate('/student', { replace: true });
+    } catch (error) {
+      const message =
+        error instanceof ApiError ? error.message : 'Не удалось пропустить шаг онбординга';
+      setErrors({ root: message });
+      showToast({ tone: 'error', message });
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   return (
     <div className="onboarding-shell onboarding-layout">
       <div className="onboarding-main-col">
@@ -168,16 +195,14 @@ export function OnboardingPage() {
                 Шаг {stepIndex + 1} из {ONBOARDING_STEPS.length}
               </span>
 
-              {!isLastStep && (
-                <button
-                  type="button"
-                  className="onboarding-skip-btn"
-                  disabled={isSaving}
-                  onClick={() => void handleSubmit()}
-                >
-                  Пропустить
-                </button>
-              )}
+              <button
+                type="button"
+                className="onboarding-skip-btn"
+                disabled={isSaving}
+                onClick={() => void handleSkip()}
+              >
+                Пропустить
+              </button>
             </div>
 
             <ol className="onboarding-rail" aria-label="Этапы настройки профиля">
@@ -276,7 +301,7 @@ export function OnboardingPage() {
                 <div className="onboarding-block">
                   <div className="onboarding-row-header">
                     <span>Класс</span>
-                    <output>{values.gradeOrCourse}</output>
+                    <output>{values.gradeOrCourse || 'Не выбран'}</output>
                   </div>
                   <div role="group" aria-label="Выбор класса" className="onboarding-grade-grid">
                     {ONBOARDING_GRADE_OPTIONS.map((option) => {
