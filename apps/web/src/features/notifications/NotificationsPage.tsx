@@ -48,10 +48,17 @@ function formatDate(iso: string): string {
   }).format(parsed);
 }
 
+const PAGE_SIZE = 20;
+
 export function NotificationsPage() {
   const session = useAuthStore((state) => state.session);
   const { showToast } = useToast();
   const [items, setItems] = useState<WebNotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState<FilterKind>('all');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL');
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -60,11 +67,13 @@ export function NotificationsPage() {
 
   const syncUnread = useCallback(
     (count: number) => {
-      useAppStore.getState().setUnreadCount(count);
+      const normalized = Math.max(0, count);
+      setUnreadCount(normalized);
+      useAppStore.getState().setUnreadCount(normalized);
       if (session) {
         queryClient.setQueryData(
           ['notifications', 'unread', session.user.id, session.source],
-          count,
+          normalized,
         );
       }
     },
@@ -75,9 +84,15 @@ export function NotificationsPage() {
     setStatus('loading');
     setErrorMessage('');
     try {
-      const response = await notificationsRepository.listNotifications({ page: 1, limit: 100 });
+      const response = await notificationsRepository.listNotifications({
+        page: 1,
+        limit: PAGE_SIZE,
+      });
       setItems(response.items);
-      syncUnread(response.items.filter((item) => item.status !== 'READ').length);
+      setPage(response.pagination?.page ?? 1);
+      setTotalPages(response.pagination?.totalPages ?? 1);
+      setTotalCount(response.pagination?.total ?? response.items.length);
+      syncUnread(response.unreadCount);
       setStatus('ready');
     } catch (error) {
       setErrorMessage(
@@ -91,21 +106,45 @@ export function NotificationsPage() {
     void load();
   }, [load]);
 
-  const unreadCount = items.filter((item) => item.status !== 'READ').length;
+  const hasMore = page < totalPages;
   const visibleItems = items.filter((item) => {
     if (filter === 'unread' && item.status === 'READ') return false;
     if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
     return true;
   });
 
+  async function handleLoadMore() {
+    if (!hasMore || loadingMore || busy) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = page + 1;
+      const response = await notificationsRepository.listNotifications({
+        page: nextPage,
+        limit: PAGE_SIZE,
+      });
+      setItems((prev) => {
+        const seen = new Set(prev.map((entry) => entry.id));
+        const appended = response.items.filter((entry) => !seen.has(entry.id));
+        return [...prev, ...appended];
+      });
+      setPage(response.pagination?.page ?? nextPage);
+      setTotalPages(response.pagination?.totalPages ?? nextPage);
+      setTotalCount(response.pagination?.total ?? items.length + response.items.length);
+      syncUnread(response.unreadCount);
+    } catch {
+      showToast({ tone: 'error', message: 'Не удалось загрузить следующие уведомления' });
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   async function handleMarkAsRead(item: WebNotificationItem) {
     if (item.status === 'READ' || busy) return;
     setBusy(true);
     try {
       const updated = await notificationsRepository.markAsRead(item.id);
-      const next = items.map((current) => (current.id === updated.id ? updated : current));
-      setItems(next);
-      syncUnread(next.filter((entry) => entry.status !== 'READ').length);
+      setItems((prev) => prev.map((current) => (current.id === updated.id ? updated : current)));
+      syncUnread(unreadCount - 1);
     } catch {
       showToast({ tone: 'error', message: 'Не удалось отметить уведомление' });
     } finally {
@@ -119,8 +158,7 @@ export function NotificationsPage() {
     try {
       await notificationsRepository.markAllAsRead();
       const now = new Date().toISOString();
-      const next = items.map((item) => ({ ...item, status: 'READ' as const, readAt: now }));
-      setItems(next);
+      setItems((prev) => prev.map((item) => ({ ...item, status: 'READ' as const, readAt: now })));
       syncUnread(0);
       showToast({ tone: 'success', message: 'Все уведомления прочитаны' });
     } catch {
@@ -182,7 +220,7 @@ export function NotificationsPage() {
                 aria-pressed={filter === 'all'}
                 onClick={() => setFilter('all')}
               >
-                Все ({items.length})
+                Все ({totalCount})
               </button>
               <button
                 type="button"
@@ -214,10 +252,28 @@ export function NotificationsPage() {
           {visibleItems.length === 0 ? (
             <Card>
               <EmptyState
-                title={filter === 'unread' ? 'Непрочитанных нет' : 'Уведомлений пока нет'}
-                description="Новые сообщения о проверках, поступлении и обучении появятся здесь"
+                title={
+                  filter === 'unread' && hasMore
+                    ? 'На загруженных страницах непрочитанных нет'
+                    : filter === 'unread'
+                      ? 'Непрочитанных нет'
+                      : 'Уведомлений пока нет'
+                }
+                description={
+                  hasMore
+                    ? 'Загрузите более ранние уведомления, чтобы увидеть оставшиеся записи'
+                    : 'Новые сообщения о проверках, поступлении и обучении появятся здесь'
+                }
                 action={
-                  hasActiveFilter ? (
+                  hasMore ? (
+                    <Button
+                      variant="secondary"
+                      disabled={loadingMore || busy}
+                      onClick={() => void handleLoadMore()}
+                    >
+                      {loadingMore ? 'Загружаем…' : 'Показать ещё'}
+                    </Button>
+                  ) : hasActiveFilter ? (
                     <Button
                       variant="secondary"
                       onClick={() => {
@@ -267,6 +323,17 @@ export function NotificationsPage() {
                   );
                 })}
               </ul>
+              {hasMore && (
+                <div className="notifications-pagination-footer">
+                  <Button
+                    variant="secondary"
+                    disabled={loadingMore || busy}
+                    onClick={() => void handleLoadMore()}
+                  >
+                    {loadingMore ? 'Загружаем…' : 'Показать ещё'}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </>

@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { homeFor } from '@/router/roles';
 import { useAuthStore } from '@/store/authStore';
@@ -10,7 +11,8 @@ interface FloatingAuthButtonProps {
 
 export function FloatingAuthButton({ suppressed = false }: FloatingAuthButtonProps) {
   const idleVisible = useScrollIdleVisibility(280);
-  const visible = !suppressed && idleVisible;
+  const [hasFocus, setHasFocus] = useState(false);
+  const visible = !suppressed && (idleVisible || hasFocus);
   const user = useAuthStore((state) => state.user);
   const hasRouter = useInRouterContext();
   const target = user ? homeFor(user.role) : '/login';
@@ -28,6 +30,8 @@ export function FloatingAuthButton({ suppressed = false }: FloatingAuthButtonPro
     'data-scroll-visible': visible ? 'true' : 'false',
     tabIndex: visible ? 0 : -1,
     'aria-hidden': visible ? undefined : true,
+    onFocus: () => setHasFocus(true),
+    onBlur: () => setHasFocus(false),
   } as const;
 
   if (hasRouter) {

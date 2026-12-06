@@ -24,9 +24,18 @@ export const notificationSchema = z.object({
 });
 export type WebNotificationItem = z.infer<typeof notificationSchema>;
 
+export const notificationsPaginationSchema = z.object({
+  page: z.number().int().positive(),
+  limit: z.number().int().positive(),
+  total: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+});
+export type WebNotificationsPagination = z.infer<typeof notificationsPaginationSchema>;
+
 export const notificationsListSchema = z.object({
   items: z.array(notificationSchema),
   unreadCount: z.number().int().nonnegative(),
+  pagination: notificationsPaginationSchema.optional(),
 });
 
 export const notificationPreferencesSchema = z.object({
@@ -137,16 +146,23 @@ export const notificationsRepository = {
   },
 
   async listNotifications(params: { page?: number; limit?: number } = {}) {
+    const page = params.page ?? 1;
+    const limit = params.limit ?? 20;
     if (isMockSession()) {
+      const start = (page - 1) * limit;
+      const pagedItems = mockNotifications.slice(start, start + limit).map((item) => ({ ...item }));
+      const total = mockNotifications.length;
+      const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
       return {
-        items: mockNotifications.map((item) => ({ ...item })),
+        items: pagedItems,
         unreadCount: mockNotifications.filter((item) => item.status !== 'READ').length,
+        pagination: { page, limit, total, totalPages },
       };
     }
     return apiClient.request('/notifications', notificationsListSchema, {
       query: {
-        page: params.page ?? 1,
-        limit: params.limit ?? 100,
+        page,
+        limit,
       },
     });
   },

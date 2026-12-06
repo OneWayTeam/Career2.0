@@ -45,21 +45,32 @@ const CHECKPOINT_ICONS = [
 ] as const;
 
 function describeChance(gpa: number): { label: string; detail: string } {
-  if (gpa >= 4.65) {
+  const coveredBudget = SPO_PROGRAMS.filter((program) => gpa >= Number(program.gpa));
+  if (coveredBudget.length === SPO_PROGRAMS.length) {
     return {
       label: 'Высокий шанс на бюджет СПО',
-      detail: 'Средний балл покрывает проходной ориентир по ИТ и беспилотным системам ГУАП',
+      detail:
+        'Пример расчёта: балл покрывает ориентир всех 4 программ таблицы, включая 09.02.07 (от 4.68).',
     };
   }
-  if (gpa >= 4.25) {
+  if (coveredBudget.length > 0) {
+    const codes = coveredBudget.map((program) => program.code).join(', ');
     return {
       label: 'Уверенный конкурс',
-      detail: 'Доступны инженерные профили колледжа и резерв по договорным местам',
+      detail: `Пример расчёта: покрывает ориентир ${coveredBudget.length} из ${SPO_PROGRAMS.length} бюджетных программ (${codes}); для 09.02.07 ориентир — от 4.68.`,
+    };
+  }
+  if (gpa >= 3.6) {
+    return {
+      label: 'Точка роста к зачислению',
+      detail:
+        'Пример расчёта: ориентир договорных мест — от 3.60; маршрут подскажет предметы и профпробы для усиления балла на бюджет.',
     };
   }
   return {
     label: 'Точка роста к зачислению',
-    detail: 'Маршрут подскажет предметы и профпробы для укрепления балла аттестата',
+    detail:
+      'Пример расчёта: маршрут подскажет предметы и профпробы для укрепления среднего балла аттестата.',
   };
 }
 
@@ -135,8 +146,8 @@ function CheckpointVisual({ checkpoint }: { checkpoint: StoryCheckpoint }) {
     return (
       <div className="story-chance-threshold">
         <div className="story-chance-row">
-          <span>Бюджетные профили СПО</span>
-          <strong>от 4.45 аттестата</strong>
+          <span>Бюджетные профили СПО (база 9 кл., очно)</span>
+          <strong>от 4.18 до 4.68</strong>
         </div>
         <div className="story-chance-row">
           <span>Договорная форма обучения</span>
@@ -427,6 +438,10 @@ export function LandingPage() {
                   <strong>{chanceVerdict.label}</strong>
                   <span>{chanceVerdict.detail}</span>
                 </div>
+                <p className="story-gpa-note">
+                  Демонстрационный пример на основе ориентиров очного приёма СПО ГУАП на базе 9
+                  классов (конкурс предыдущей приёмной кампании).
+                </p>
               </div>
             </div>
           </div>

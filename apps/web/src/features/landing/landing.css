@@ -951,6 +951,13 @@
   font: var(--cn-type-caption-font);
 }
 
+.story-gpa-note {
+  margin: var(--cn-space-4) 0 0;
+  color: rgba(148, 163, 184, 0.86);
+  font: var(--cn-type-caption-font);
+  line-height: 1.45;
+}
+
 /* Checkpoint 9 subtle readiness lines */
 .story-readiness-lines {
   display: grid;
@@ -1280,5 +1287,6 @@
     opacity: 1;
     transform: none;
     pointer-events: auto;
+    visibility: visible;
   }
 }

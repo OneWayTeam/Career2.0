@@ -238,6 +238,14 @@
   line-height: 1.5;
 }
 
+.notifications-pagination-footer {
+  display: flex;
+  justify-content: center;
+  padding: var(--cn-space-12) var(--cn-space-16);
+  border-block-start: 1px solid var(--cn-border);
+  background: var(--cn-surface-subtle);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .notifications-row,
   .notifications-status-tabs button,

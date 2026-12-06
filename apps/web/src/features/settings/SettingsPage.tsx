@@ -1,6 +1,6 @@
 import { ApiError } from '@career-nav/api-contracts';
 import { ChevronRight, LogOut, SlidersHorizontal } from 'lucide-react';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { subRoleNames } from '@/router/roles';
 import {
@@ -42,12 +42,16 @@ export function SettingsPage() {
   const [prefsStatus, setPrefsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [prefsError, setPrefsError] = useState('');
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const committedPrefsRef = useRef<WebNotificationPreferences | null>(null);
+  const fieldSeqRef = useRef<Partial<Record<keyof WebNotificationPreferences, number>>>({});
 
   const loadPreferences = useCallback(async () => {
     setPrefsStatus('loading');
     setPrefsError('');
     try {
       const data = await notificationsRepository.getPreferences();
+      committedPrefsRef.current = data;
+      fieldSeqRef.current = {};
       setPrefs(data);
       setPrefsStatus('ready');
     } catch (error) {
@@ -66,14 +70,21 @@ export function SettingsPage() {
 
   async function handleToggleChannel(key: keyof WebNotificationPreferences, value: boolean) {
     if (!prefs) return;
-    const previous = prefs;
-    const next = { ...prefs, [key]: value };
-    setPrefs(next);
+    const nextSeq = (fieldSeqRef.current[key] ?? 0) + 1;
+    fieldSeqRef.current[key] = nextSeq;
+    setPrefs((current) => (current ? { ...current, [key]: value } : current));
     try {
       const saved = await notificationsRepository.updatePreferences({ [key]: value });
-      setPrefs(saved);
+      if (fieldSeqRef.current[key] !== nextSeq) return;
+      const confirmedValue = saved[key];
+      committedPrefsRef.current = committedPrefsRef.current
+        ? { ...committedPrefsRef.current, [key]: confirmedValue }
+        : { ...saved };
+      setPrefs((current) => (current ? { ...current, [key]: confirmedValue } : current));
     } catch {
-      setPrefs(previous);
+      if (fieldSeqRef.current[key] !== nextSeq) return;
+      const fallbackValue = committedPrefsRef.current?.[key] ?? !value;
+      setPrefs((current) => (current ? { ...current, [key]: fallbackValue } : current));
       showToast({ tone: 'error', message: 'Не удалось сохранить настройки уведомлений' });
     }
   }
