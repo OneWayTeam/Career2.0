@@ -168,6 +168,13 @@ export const authRepository = {
       body: { email },
     });
   },
+  async resetPassword(input: { token: string; newPassword: string }) {
+    await apiClient.request('/auth/reset-password', z.unknown(), {
+      method: 'POST',
+      public: true,
+      body: input,
+    });
+  },
   async logout() {
     await apiClient.request('/auth/logout', z.unknown(), {
       method: 'POST',

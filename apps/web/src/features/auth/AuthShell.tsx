@@ -7,7 +7,7 @@ import { BrandLogo } from '@/ui';
 import './auth.css';
 
 interface AuthShellProps {
-  mode: 'login' | 'operator' | 'register' | 'forgot';
+  mode: 'login' | 'operator' | 'register' | 'forgot' | 'reset';
   children: ReactNode;
 }
 
@@ -121,7 +121,7 @@ export function AuthShell({ mode, children }: AuthShellProps) {
 
         {mode === 'register' && <div className="auth-register-layout">{children}</div>}
 
-        {mode === 'forgot' && (
+        {(mode === 'forgot' || mode === 'reset') && (
           <div className="auth-forgot-layout">
             <aside className="auth-recovery-guide" aria-label="Как проходит восстановление">
               <p className="auth-editorial-kicker">Поддержка доступа</p>

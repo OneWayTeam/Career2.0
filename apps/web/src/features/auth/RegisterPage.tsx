@@ -31,6 +31,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
 import { Button, Input, PasswordInput, useToast } from '@/ui';
 import { formatAuthError, ORG_SUB_ROLE_DESCRIPTIONS, ORG_SUB_ROLES } from './demoAccounts';
+import { evaluatePassword } from './passwordStrength';
 import './auth.css';
 
 type PublicRole = 'STUDENT' | 'PARENT' | 'ORGANIZATION';
@@ -110,37 +111,6 @@ interface RegistrationFields {
 function parseInitialRole(raw: string | null): PublicRole | null {
   if (raw === 'STUDENT' || raw === 'PARENT' || raw === 'ORGANIZATION') return raw;
   return null;
-}
-
-function evaluatePassword(password: string) {
-  const hasLength = password.length >= 8;
-  const hasLetter = /[A-Za-zА-Яа-я]/.test(password);
-  const hasDigit = /\d/.test(password);
-  const hasExtra =
-    password.length >= 12 || (/[A-ZА-Я]/.test(password) && /[^A-Za-zА-Яа-я0-9]/.test(password));
-  const metCount = Number(hasLength) + Number(hasLetter) + Number(hasDigit);
-
-  let level: 'empty' | 'weak' | 'medium' | 'strong' = 'empty';
-  let label = 'Введите пароль';
-  let bars = 0;
-
-  if (password.length > 0) {
-    if (metCount <= 1) {
-      level = 'weak';
-      label = 'Слабый';
-      bars = 1;
-    } else if (metCount === 2 || (metCount === 3 && !hasExtra)) {
-      level = metCount === 3 ? 'strong' : 'medium';
-      label = metCount === 3 ? 'Надёжный' : 'Средний';
-      bars = metCount === 3 ? 3 : 2;
-    } else {
-      level = 'strong';
-      label = 'Отличный';
-      bars = 3;
-    }
-  }
-
-  return { hasLength, hasLetter, hasDigit, level, label, bars };
 }
 
 export function RegisterPage() {

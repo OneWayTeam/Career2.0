@@ -78,6 +78,9 @@ export function formatAuthError(error: unknown): string {
   if (error.code === 'CONFLICT') return 'Эта почта или организация уже зарегистрирована';
   if (error.code === 'RATE_LIMITED') return 'Слишком много попыток. Попробуйте позже';
   if (error.statusCode === 401 || error.statusCode === 403) return 'Проверьте данные для входа';
+  if (error.statusCode === 400 && /reset token/i.test(error.message)) {
+    return 'Ссылка для сброса пароля недействительна или устарела';
+  }
   if (error.statusCode === 400) {
     return 'Проверьте данные формы, включая код связи, если он указан';
   }

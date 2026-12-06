@@ -34,6 +34,7 @@ interface AuthState {
   operatorLogin: (input: OperatorLoginInput) => Promise<void>;
   register: (input: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
+  clearLocalSession: () => void;
   switchDemoRole: (role: SignedInRole, subRole?: OrgSubRole) => void;
   markOnboardingCompleted: () => void;
 }
@@ -146,6 +147,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } finally {
       set({ isBusy: false });
     }
+  },
+  clearLocalSession() {
+    clearSession();
   },
   switchDemoRole(role, subRole) {
     if (!isDemoMode || get().isBusy) throw unavailableAction();

@@ -8,6 +8,7 @@ import { AuthShell } from '@/features/auth/AuthShell';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
+import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage';
 import { ProfileSetupPage } from '@/features/onboarding/ProfileSetupPage';
@@ -34,12 +35,12 @@ function SessionLoading() {
   );
 }
 
-function AuthPage({ page }: { page: 'login' | 'register' | 'operator' | 'forgot' }) {
+function AuthPage({ page }: { page: 'login' | 'register' | 'operator' | 'forgot' | 'reset' }) {
   const { status, user, session, activeOrgSubRole } = useAuthStore();
   const location = useLocation();
 
-  if (status === 'idle' || status === 'loading') return <SessionLoading />;
-  if (user) {
+  if (page !== 'reset' && (status === 'idle' || status === 'loading')) return <SessionLoading />;
+  if (user && page !== 'reset') {
     if (user.role === 'STUDENT' && session?.onboardingCompleted === false) {
       return <Navigate to="/student/onboarding" replace />;
     }
@@ -63,6 +64,8 @@ function AuthPage({ page }: { page: 'login' | 'register' | 'operator' | 'forgot'
         <RegisterPage />
       ) : page === 'forgot' ? (
         <ForgotPasswordPage />
+      ) : page === 'reset' ? (
+        <ResetPasswordPage />
       ) : (
         <LoginPage key={page} operator={page === 'operator'} />
       )}
@@ -313,6 +316,7 @@ export function AppRouter() {
         <Route path="/login" element={<AuthPage page="login" />} />
         <Route path="/register" element={<AuthPage page="register" />} />
         <Route path="/forgot-password" element={<AuthPage page="forgot" />} />
+        <Route path="/reset-password" element={<AuthPage page="reset" />} />
         <Route path="/operator/login" element={<AuthPage page="operator" />} />
         {workspaces.map((role) => (
           <Route

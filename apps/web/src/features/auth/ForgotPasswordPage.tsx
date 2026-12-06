@@ -46,7 +46,7 @@ export function ForgotPasswordPage() {
       if (isResend) {
         setResendCount((prev) => prev + 1);
       }
-      showToast({ tone: 'success', message: 'Письмо с инструкцией отправлено' });
+      showToast({ tone: 'success', message: 'Запрос отправлен. Проверьте электронную почту' });
     } catch (error) {
       const message = formatAuthError(error);
       setError('root', { message });
@@ -76,15 +76,24 @@ export function ForgotPasswordPage() {
                   <MailCheck size={22} strokeWidth={1.9} />
                 </span>
                 <div>
-                  <h2>Письмо отправлено</h2>
+                  <h2>Проверьте почту</h2>
                   <p className="auth-sent-address">{sentToEmail}</p>
                 </div>
               </div>
 
               <p className="auth-sent-note">
-                Инструкция по смене пароля направлена на указанный адрес. Если письмо не появилось в
-                течение пары минут, проверьте папку «Спам».
+                Если аккаунт с этим адресом зарегистрирован, мы направили ссылку для сброса пароля.
+                Если письмо не появилось в течение пары минут, проверьте папку «Спам».
               </p>
+
+              {isDemoMode && (
+                <Link
+                  to="/reset-password?token=demo-reset-token-guap-2026"
+                  className="auth-inline-action"
+                >
+                  Открыть страницу смены пароля (демо)
+                </Link>
+              )}
 
               <div className="auth-sent-meta">
                 {resendCount > 0 && (
