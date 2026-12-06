@@ -29,6 +29,8 @@ import {
   createLessonSchema,
   EvaluateSubmissionDto,
   evaluateSubmissionSchema,
+  ListOrgReviewsQueryDto,
+  listOrgReviewsQuerySchema,
   ListOrgSubmissionsQueryDto,
   listOrgSubmissionsQuerySchema,
   SubmissionCommentDto,
@@ -230,6 +232,15 @@ export class LearningOrgController {
     @Query(new ZodValidationPipe(listOrgSubmissionsQuerySchema)) query: ListOrgSubmissionsQueryDto,
   ) {
     return this.learningService.listOrgSubmissions(orgId, query);
+  }
+
+  @Get('reviews')
+  @OrgSubRoles('TEACHER_REVIEWER', 'ORG_ADMIN')
+  async listReviews(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Query(new ZodValidationPipe(listOrgReviewsQuerySchema)) query: ListOrgReviewsQueryDto,
+  ) {
+    return this.learningService.listOrgReviews(orgId, query);
   }
 
   @Get('submissions/:id')

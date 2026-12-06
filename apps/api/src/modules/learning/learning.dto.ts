@@ -202,11 +202,32 @@ export const listOrgSubmissionsQuerySchema = z.object({
 
 export type ListOrgSubmissionsQueryDto = z.infer<typeof listOrgSubmissionsQuerySchema>;
 
+export const reviewQueueGroupSchema = z.enum([
+  'all',
+  'reviewing',
+  'appeals',
+  'ai',
+  'accepted',
+  'revision',
+]);
+
+export type ReviewQueueGroup = z.infer<typeof reviewQueueGroupSchema>;
+
+export const listOrgReviewsQuerySchema = z.object({
+  group: reviewQueueGroupSchema.optional(),
+  courseId: z.string().uuid().optional(),
+  search: z.string().trim().max(200).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export type ListOrgReviewsQueryDto = z.infer<typeof listOrgReviewsQuerySchema>;
+
 export const evaluateSubmissionSchema = z
   .object({
     decision: z.enum(['ACCEPTED', 'REVISION_REQUIRED']),
     totalScore: z.number().min(0).max(1000).optional(),
-    feedbackComment: z.string().trim().min(2).max(5000),
+    feedbackComment: z.string().trim().max(5000),
     rubricScores: z
       .array(
         z.object({
@@ -217,6 +238,10 @@ export const evaluateSubmissionSchema = z
       )
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => value.decision !== 'REVISION_REQUIRED' || value.feedbackComment.length >= 2, {
+    path: ['feedbackComment'],
+    message: 'Укажите причину возврата на доработку',
+  });
 
 export type EvaluateSubmissionDto = z.infer<typeof evaluateSubmissionSchema>;

@@ -733,6 +733,165 @@ html:has(.ui-dialog[open]) {
   align-items: center;
   gap: var(--cn-space-8);
 }
+
+.org-reviews-page {
+  display: grid;
+  gap: var(--cn-space-20);
+  min-inline-size: 0;
+}
+.org-reviews-heading h1 {
+  margin: 0;
+  font: var(--cn-type-title-font);
+}
+.org-reviews-eyebrow {
+  margin: 0 0 var(--cn-space-4);
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+}
+.org-reviews-stats {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--cn-space-12);
+}
+.org-reviews-stat {
+  min-inline-size: 0;
+}
+.org-reviews-stat .ui-card {
+  block-size: 100%;
+}
+.org-reviews-stat--appeal,
+.org-review-row--appeal {
+  border-color: color-mix(in srgb, var(--cn-brand-raspberry) 56%, var(--cn-border));
+}
+.org-reviews-stat--appeal .ui-card {
+  border-color: color-mix(in srgb, var(--cn-brand-raspberry) 56%, var(--cn-border));
+  box-shadow: inset 3px 0 var(--cn-brand-raspberry);
+}
+.org-reviews-filters {
+  display: grid;
+  gap: var(--cn-space-16);
+}
+.org-reviews-tabs {
+  min-inline-size: 0;
+  overflow-x: auto;
+}
+.org-reviews-tabs .ui-tabs {
+  flex-wrap: nowrap;
+  inline-size: max-content;
+  min-inline-size: 100%;
+}
+.org-reviews-filter-fields {
+  display: grid;
+  gap: var(--cn-space-12);
+}
+.org-reviews-course-label {
+  align-self: end;
+  font: var(--cn-type-label-font);
+}
+.org-reviews-course-select {
+  min-block-size: var(--cn-control-input-height);
+  inline-size: 100%;
+  padding: var(--cn-space-8) var(--cn-space-12);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: var(--cn-radius-sm);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+}
+.org-reviews-list {
+  display: grid;
+  gap: var(--cn-space-12);
+}
+.org-review-row {
+  display: grid;
+  gap: var(--cn-space-16);
+  align-items: center;
+}
+.org-review-row--appeal {
+  box-shadow: inset 3px 0 var(--cn-brand-raspberry);
+}
+.org-review-primary {
+  min-inline-size: 0;
+}
+.org-review-primary h2 {
+  margin: var(--cn-space-8) 0 0;
+  font: var(--cn-type-section-font);
+}
+.org-review-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cn-space-8);
+}
+.org-review-trial,
+.org-review-email {
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+}
+.org-review-email {
+  margin: var(--cn-space-4) 0 0;
+  overflow-wrap: anywhere;
+}
+.org-review-assignment {
+  margin: var(--cn-space-8) 0 0;
+}
+.org-review-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cn-space-12);
+  margin: 0;
+}
+.org-review-meta dt {
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+}
+.org-review-meta dd {
+  margin: var(--cn-space-4) 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.org-review-open {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-block-size: var(--cn-control-button-height);
+  padding: var(--cn-space-8) var(--cn-space-16);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: var(--cn-radius-sm);
+  color: var(--cn-text-primary);
+  text-decoration: none;
+}
+.org-review-open:hover {
+  background: var(--cn-surface-subtle);
+}
+.org-reviews-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--cn-space-12);
+}
+.org-reviews-pagination span {
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+}
+@media (min-width: 42rem) {
+  .org-reviews-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .org-reviews-filter-fields {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: end;
+  }
+  .org-reviews-course-label {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .org-reviews-course-select {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .org-review-row {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, auto) auto;
+  }
+}
 .ui-sidebar {
   display: none;
 }
