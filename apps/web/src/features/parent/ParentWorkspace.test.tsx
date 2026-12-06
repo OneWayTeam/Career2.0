@@ -360,11 +360,7 @@ describe('ParentDashboardPage empty state, LinkChildModal & child switching (3.1
 
   it.each([
     [404, 'NOT_FOUND', 'Код доступа не найден. Проверьте код в профиле школьника'],
-    [
-      409,
-      'CONFLICT',
-      'Код уже использован или профиль ребёнка уже привязан к вашему аккаунту',
-    ],
+    [409, 'CONFLICT', 'Код уже использован или профиль ребёнка уже привязан к вашему аккаунту'],
     [
       400,
       'VALIDATION_ERROR',
@@ -736,5 +732,149 @@ describe('ParentMorePage unread sync, logout confirmation & zero 152-ФЗ (3.1.4
     expect(overviewSpy).toHaveBeenCalled();
     expect(document.body.textContent ?? '').not.toMatch(/152-ФЗ/i);
     moreView.unmount();
+  });
+});
+
+describe('Review regression checks: slow listChildren cache sync, demo errors & null passingGpa', () => {
+  it('keeps newly linked child selected on ParentProgressPage while a slow listChildren refetch is pending', async () => {
+    const user = userEvent.setup();
+    authenticateParent('api');
+    const { alexey, maria, alexeyOverview, mariaOverview } = getTwoChildrenFixtures();
+
+    let resolveSlowRefetch: ((children: ParentChildSummary[]) => void) | null = null;
+    const listSpy = vi
+      .spyOn(parentRepository, 'listChildren')
+      .mockResolvedValueOnce([alexey])
+      .mockImplementationOnce(
+        () =>
+          new Promise<ParentChildSummary[]>((resolve) => {
+            resolveSlowRefetch = resolve;
+          }),
+      );
+    vi.spyOn(parentRepository, 'linkChildByCode').mockResolvedValue(maria);
+    vi.spyOn(parentRepository, 'setActiveChild').mockResolvedValue(undefined);
+    vi.spyOn(parentRepository, 'getChildOverview').mockImplementation(async (studentId) =>
+      studentId === maria.studentId ? mariaOverview : alexeyOverview,
+    );
+
+    renderWithProviders(<ParentProgressPage />, { initialEntries: ['/parent/progress'] });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Поступление в Колледж ГУАП на 09.02.07' }),
+    ).toBeVisible();
+    expect(useAppStore.getState().selectedChildId).toBe(alexey.studentId);
+
+    const switcher = within(screen.getByRole('region', { name: 'Выбор ребёнка' }));
+    await user.click(switcher.getByRole('button', { name: 'Привязать ребёнка' }));
+
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('Код доступа из профиля ученика'), 'guap26');
+    await user.click(dialog.getByRole('button', { name: 'Привязать профиль' }));
+
+    await waitFor(() => {
+      expect(useAppStore.getState().selectedChildId).toBe(maria.studentId);
+      expect(
+        screen.getByRole('heading', { name: 'Поступление в Колледж ГУАП на 10.02.05' }),
+      ).toBeVisible();
+    });
+
+    expect(listSpy).toHaveBeenCalledTimes(2);
+    expect(useAppStore.getState().selectedChildId).toBe(maria.studentId);
+
+    await act(async () => {
+      resolveSlowRefetch?.([alexey, maria]);
+    });
+
+    await waitFor(() => {
+      expect(useAppStore.getState().selectedChildId).toBe(maria.studentId);
+      expect(
+        screen.getByRole('heading', { name: 'Поступление в Колледж ГУАП на 10.02.05' }),
+      ).toBeVisible();
+    });
+  });
+
+  it('shows 404 for unknown code and 409 for duplicate link in demo mode', async () => {
+    const user = userEvent.setup();
+    authenticateParent('mock');
+    const onClose = vi.fn();
+
+    const firstModal = renderWithProviders(<LinkChildModal open onClose={onClose} demo />);
+    const dialog = within(screen.getByRole('dialog'));
+    const input = dialog.getByLabelText('Код доступа из профиля ученика');
+    const submit = dialog.getByRole('button', { name: 'Привязать профиль' });
+
+    await user.type(input, 'WRONG1');
+    await user.click(submit);
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'Код доступа не найден. Проверьте код в профиле школьника',
+    );
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.clear(input);
+    await user.type(input, 'guap26');
+    await user.click(submit);
+
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+    firstModal.unmount();
+
+    const onCloseSecond = vi.fn();
+    renderWithProviders(<LinkChildModal open onClose={onCloseSecond} demo />);
+    const secondDialog = within(screen.getByRole('dialog'));
+    await user.type(secondDialog.getByLabelText('Код доступа из профиля ученика'), 'GUAP26');
+    await user.click(secondDialog.getByRole('button', { name: 'Привязать профиль' }));
+
+    expect(await secondDialog.findByRole('alert')).toHaveTextContent(
+      'Код уже использован или профиль ребёнка уже привязан к вашему аккаунту',
+    );
+    expect(onCloseSecond).not.toHaveBeenCalled();
+  });
+
+  it('renders cleanly without 4.55 fallback when goalSpecialty or passingGpa is null', async () => {
+    authenticateParent('api');
+    const { alexey, alexeyOverview } = getTwoChildrenFixtures();
+    const overviewWithoutThreshold: ParentChildOverview = {
+      ...alexeyOverview,
+      goalSpecialty: {
+        id: 'spec-no-cutoff',
+        code: '24.03.01',
+        title: 'Ракетные комплексы и космонавтика',
+        instituteName: 'Институт аэрокосмических приборов и систем ГУАП',
+        passingGpa: null,
+      },
+      gpaReadinessPercent: null,
+      diagnostics: alexeyOverview.diagnostics
+        ? {
+            ...alexeyOverview.diagnostics,
+            recommendedSpecialties: [
+              {
+                id: 'spec-no-cutoff',
+                code: '24.03.01',
+                title: 'Ракетные комплексы и космонавтика',
+                instituteName: 'Институт аэрокосмических приборов и систем ГУАП',
+                passingGpa: null,
+              },
+            ],
+          }
+        : null,
+    };
+
+    vi.spyOn(parentRepository, 'listChildren').mockResolvedValue([alexey]);
+    vi.spyOn(parentRepository, 'getChildOverview').mockResolvedValue(overviewWithoutThreshold);
+
+    const dashboardView = renderWithProviders(<ParentDashboardPage />);
+    expect(await screen.findByText('Порог не задан')).toBeVisible();
+    expect(screen.getByText('Проходной балл не указан')).toBeVisible();
+    expect(document.body.textContent ?? '').not.toContain('4.55');
+    dashboardView.unmount();
+
+    const progressView = renderWithProviders(<ParentProgressPage />, {
+      initialEntries: ['/parent/progress?tab=diagnostics'],
+    });
+    expect(await screen.findByText('Проходной балл не указан')).toBeVisible();
+    expect(document.body.textContent ?? '').not.toContain('4.55');
+    progressView.unmount();
   });
 });

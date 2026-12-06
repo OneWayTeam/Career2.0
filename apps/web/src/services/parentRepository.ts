@@ -1,6 +1,14 @@
+import { ApiError } from '@career-nav/api-contracts';
 import { normalizeAccessCode } from '@career-nav/domain';
 import { z } from 'zod';
 import { apiClient } from './apiClient';
+
+export const parentQueryKeys = {
+  children: ['parent-children'] as const,
+  overviewAll: ['parent-overview'] as const,
+  overview: (studentId: string | null) => ['parent-overview', studentId] as const,
+  moreSummary: ['parent-more-summary'] as const,
+};
 
 export interface ParentVisibilityScope {
   canViewDiagnostics: boolean;
@@ -33,7 +41,7 @@ export interface ParentGoalSpecialty {
   code: string;
   title: string;
   instituteName: string;
-  passingGpa: number;
+  passingGpa: number | null;
 }
 
 export interface ParentRoadmapStep {
@@ -81,7 +89,7 @@ export interface ParentChildOverview {
   student: ParentChildSummary['student'] & { streakDays: number };
   visibilityScope: ParentVisibilityScope;
   goalSpecialty: ParentGoalSpecialty | null;
-  gpaReadinessPercent: number;
+  gpaReadinessPercent: number | null;
   roadmap: {
     id: string;
     currentGoalTitle: string;
@@ -271,10 +279,12 @@ export function normalizeGpa(raw: number | string | null | undefined): number | 
   return Math.min(5, Math.max(3, Number(scaled.toFixed(2))));
 }
 
-export function calculateGpaReadiness(gpa: number | null, passingGpa: number | null): number {
-  if (gpa === null) return 0;
-  const target = passingGpa && passingGpa >= 3 && passingGpa <= 5 ? passingGpa : 4.5;
-  const ratio = (gpa - 3) / Math.max(0.2, target - 3);
+export function calculateGpaReadiness(
+  gpa: number | null,
+  passingGpa: number | null,
+): number | null {
+  if (gpa === null || passingGpa === null || passingGpa < 3 || passingGpa > 5) return null;
+  const ratio = (gpa - 3) / Math.max(0.2, passingGpa - 3);
   return Math.min(100, Math.max(12, Math.round(ratio * 100)));
 }
 
@@ -375,7 +385,7 @@ function mapSpecialty(raw: z.infer<typeof rawSpecialtySchema>): ParentGoalSpecia
     code: raw.code,
     title: raw.title,
     instituteName: raw.instituteName?.trim() || 'Колледж (ФПТИ) СПО ГУАП',
-    passingGpa: normalizeGpa(raw.passingGpa ?? raw.passingScore) ?? 4.55,
+    passingGpa: normalizeGpa(raw.passingGpa ?? raw.passingScore),
   };
 }
 
@@ -714,15 +724,21 @@ export const parentDemoData = {
     DEMO_OVERVIEWS[studentId] ?? DEMO_OVERVIEWS['demo-student-alexey']!,
   linkByCode: (rawCode: string): ParentChildSummary => {
     const normalized = normalizeAccessCode(rawCode);
-    if (
-      normalized === 'GUAP26' ||
-      !demoChildrenState.some((c) => c.studentId === DEMO_CHILD_2.studentId)
-    ) {
-      if (!demoChildrenState.some((c) => c.studentId === DEMO_CHILD_2.studentId)) {
-        demoChildrenState = [...demoChildrenState, DEMO_CHILD_2];
-      }
-      return DEMO_CHILD_2;
+    if (normalized !== 'GUAP26') {
+      throw new ApiError({
+        code: 'NOT_FOUND',
+        statusCode: 404,
+        message: 'Код доступа не найден',
+      });
     }
+    if (demoChildrenState.some((c) => c.studentId === DEMO_CHILD_2.studentId)) {
+      throw new ApiError({
+        code: 'CONFLICT',
+        statusCode: 409,
+        message: 'Профиль ребёнка уже привязан',
+      });
+    }
+    demoChildrenState = [...demoChildrenState, DEMO_CHILD_2];
     return DEMO_CHILD_2;
   },
 };
@@ -764,11 +780,7 @@ export const parentRepository = {
     ]);
 
     const gpa = normalizeGpa(overviewRaw.student.gpa ?? overviewRaw.student.gpaOrExamScore);
-    const rawGoal =
-      overviewRaw.goalSpecialty ??
-      overviewRaw.student.enrolledSpecialty ??
-      diagnosticRaw?.recommendedSpecialties?.[0] ??
-      null;
+    const rawGoal = overviewRaw.goalSpecialty ?? overviewRaw.student.enrolledSpecialty ?? null;
     const goalSpecialty = rawGoal ? mapSpecialty(rawGoal) : null;
     const gpaReadinessPercent = calculateGpaReadiness(gpa, goalSpecialty?.passingGpa ?? null);
 

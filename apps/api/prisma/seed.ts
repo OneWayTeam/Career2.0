@@ -237,18 +237,7 @@ async function seedOrganizationsAndUsers() {
 
   await prisma.parentAccessCode.upsert({
     where: { code: 'GUAP26' },
-    update: {
-      studentId: student2UserId,
-      expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-      usedAt: null,
-      usedByParentId: null,
-      revokedAt: null,
-      visibilityScope: {
-        canViewDiagnostics: true,
-        canViewTrials: true,
-        canViewRoadmap: true,
-      },
-    },
+    update: {},
     create: {
       id: deterministicUuid('parent-access-code:GUAP26'),
       code: 'GUAP26',
@@ -264,9 +253,7 @@ async function seedOrganizationsAndUsers() {
 
   await prisma.parentProfile.upsert({
     where: { userId: parentUserId },
-    update: {
-      activeChildId: studentUserId,
-    },
+    update: {},
     create: {
       userId: parentUserId,
       activeChildId: studentUserId,
@@ -280,12 +267,7 @@ async function seedOrganizationsAndUsers() {
         studentId: studentUserId,
       },
     },
-    update: {
-      status: 'ACTIVE',
-      canViewDiagnostics: true,
-      canViewTrials: true,
-      canViewRoadmap: true,
-    },
+    update: {},
     create: {
       id: deterministicUuid('parent-link:demo'),
       parentId: parentUserId,
@@ -294,13 +276,6 @@ async function seedOrganizationsAndUsers() {
       canViewDiagnostics: true,
       canViewTrials: true,
       canViewRoadmap: true,
-    },
-  });
-
-  await prisma.parentChildLink.deleteMany({
-    where: {
-      parentId: parentUserId,
-      studentId: student2UserId,
     },
   });
 
@@ -664,13 +639,14 @@ async function seedCoursesAndAssignments(
   methodistUserId: string,
   specialtyIdByCode: Record<string, string>,
 ) {
-  // 1. Professional Trial with AI_RUBRIC assignment
+  // 1. Professional Trial with AI_RUBRIC assignment (ONLINE)
   const trialCourseId = deterministicUuid('course:guap-telemetry-trial');
   await prisma.course.upsert({
     where: { id: trialCourseId },
     update: {
       title: 'Профпроба: Инженер-разработчик систем телеметрии ГУАП',
       status: 'PUBLISHED',
+      deliveryFormat: 'ONLINE',
       isProTrial: true,
     },
     create: {
@@ -684,11 +660,82 @@ async function seedCoursesAndAssignments(
       skillTags: ['PROG', 'AERO_NAV', 'EMBEDDED'],
       status: 'PUBLISHED',
       hasCertificate: true,
+      deliveryFormat: 'ONLINE',
       isProTrial: true,
       createdByUserId: methodistUserId,
       publishedAt: new Date('2026-02-10T10:00:00.000Z'),
     },
   });
+
+  // 1b. Offline Laboratory Professional Trial (OFFLINE)
+  const offlineTrialCourseId = deterministicUuid('course:guap-cyberpolygon-offline');
+  await prisma.course.upsert({
+    where: { id: offlineTrialCourseId },
+    update: {
+      title: 'Очная лаборатория: Киберполигон и сетевые стенды ГУАП',
+      status: 'PUBLISHED',
+      deliveryFormat: 'OFFLINE',
+      isProTrial: true,
+    },
+    create: {
+      id: offlineTrialCourseId,
+      organizationId: guapOrgId,
+      title: 'Очная лаборатория: Киберполигон и сетевые стенды ГУАП',
+      shortDescription:
+        'Очная практическая проба в кампусе Колледжа ГУАП: настройка защищённого сетевого стенда и разбор инцидентов с преподавателем.',
+      level: 'SCHOOL_9',
+      durationHours: new Prisma.Decimal('8.0'),
+      skillTags: ['CYBERSEC', 'NETWORK', 'PRACTICE'],
+      status: 'PUBLISHED',
+      hasCertificate: true,
+      deliveryFormat: 'OFFLINE',
+      isProTrial: true,
+      createdByUserId: methodistUserId,
+      publishedAt: new Date('2026-02-11T10:00:00.000Z'),
+    },
+  });
+
+  const offlineTrialLessons = [
+    {
+      id: deterministicUuid('lesson:offline-trial:1'),
+      moduleOrder: 1,
+      moduleTitle: 'Модуль 1. Введение в лабораторный стенд',
+      orderIndex: 1,
+      title: 'Инструктаж и архитектура сетевого стенда ГУАП',
+      type: 'THEORY' as const,
+      durationMinutes: 20,
+      theoryMarkdown:
+        '# Лабораторный стенд киберполигона\n\nНа очной практике разбираются маршрутизация, фильтрация трафика и диагностика сетевых узлов.',
+    },
+    {
+      id: deterministicUuid('lesson:offline-trial:2'),
+      moduleOrder: 1,
+      moduleTitle: 'Модуль 1. Введение в лабораторный стенд',
+      orderIndex: 2,
+      title: 'Практический разбор сетевого инцидента на стенде',
+      type: 'ASSIGNMENT' as const,
+      durationMinutes: 45,
+      theoryMarkdown:
+        '# Практическое задание\n\nПроведите аудит журналов и зафиксируйте меры защиты сетевого сегмента.',
+    },
+  ];
+  for (const lesson of offlineTrialLessons) {
+    await prisma.lesson.upsert({
+      where: { id: lesson.id },
+      update: { title: lesson.title, moduleTitle: lesson.moduleTitle },
+      create: {
+        id: lesson.id,
+        courseId: offlineTrialCourseId,
+        moduleOrder: lesson.moduleOrder,
+        moduleTitle: lesson.moduleTitle,
+        orderIndex: lesson.orderIndex,
+        title: lesson.title,
+        type: lesson.type,
+        durationMinutes: lesson.durationMinutes,
+        theoryMarkdown: lesson.theoryMarkdown,
+      },
+    });
+  }
 
   // 2. Educational Course with AUTO and MANUAL assignments
   const algoCourseId = deterministicUuid('course:guap-algo-cybersec');
@@ -697,6 +744,7 @@ async function seedCoursesAndAssignments(
     update: {
       title: 'Курс: Алгоритмы, архитектура ПО и основы кибербезопасности',
       status: 'PUBLISHED',
+      deliveryFormat: 'ONLINE',
       isProTrial: false,
     },
     create: {
@@ -710,6 +758,7 @@ async function seedCoursesAndAssignments(
       skillTags: ['ALGO', 'PROG', 'CYBERSEC'],
       status: 'PUBLISHED',
       hasCertificate: true,
+      deliveryFormat: 'ONLINE',
       isProTrial: false,
       createdByUserId: methodistUserId,
       publishedAt: new Date('2026-02-12T10:00:00.000Z'),
@@ -720,6 +769,8 @@ async function seedCoursesAndAssignments(
   const links: Array<{ courseId: string; specCode: string }> = [
     { courseId: trialCourseId, specCode: '24.02.01' },
     { courseId: trialCourseId, specCode: '09.02.06' },
+    { courseId: offlineTrialCourseId, specCode: '10.02.05' },
+    { courseId: offlineTrialCourseId, specCode: '09.02.07' },
     { courseId: algoCourseId, specCode: '09.02.07' },
     { courseId: algoCourseId, specCode: '10.02.05' },
   ];
@@ -1018,7 +1069,7 @@ async function seedCoursesAndAssignments(
     });
   }
 
-  return { trialCourseId, algoCourseId };
+  return { trialCourseId, offlineTrialCourseId, algoCourseId };
 }
 
 async function seedRoadmapGamificationLegalAiAndMarket(
@@ -1026,7 +1077,7 @@ async function seedRoadmapGamificationLegalAiAndMarket(
   student2UserId: string,
   adminUserId: string,
   specialtyIdByCode: Record<string, string>,
-  courseIds: { trialCourseId: string; algoCourseId: string },
+  courseIds: { trialCourseId: string; offlineTrialCourseId: string; algoCourseId: string },
 ) {
   // Career Roadmap (3 units, 6 nodes)
   const roadmapId = deterministicUuid(`roadmap:${studentUserId}`);
@@ -1166,6 +1217,40 @@ async function seedRoadmapGamificationLegalAiAndMarket(
     },
   });
 
+  await prisma.courseEnrollment.upsert({
+    where: {
+      studentId_courseId: {
+        studentId: studentUserId,
+        courseId: courseIds.trialCourseId,
+      },
+    },
+    update: {},
+    create: {
+      id: deterministicUuid(`enrollment:${studentUserId}:${courseIds.trialCourseId}`),
+      studentId: studentUserId,
+      courseId: courseIds.trialCourseId,
+      status: 'IN_PROGRESS',
+      progressPercent: 60,
+    },
+  });
+
+  await prisma.courseEnrollment.upsert({
+    where: {
+      studentId_courseId: {
+        studentId: studentUserId,
+        courseId: courseIds.offlineTrialCourseId,
+      },
+    },
+    update: {},
+    create: {
+      id: deterministicUuid(`enrollment:${studentUserId}:${courseIds.offlineTrialCourseId}`),
+      studentId: studentUserId,
+      courseId: courseIds.offlineTrialCourseId,
+      status: 'NOT_STARTED',
+      progressPercent: 0,
+    },
+  });
+
   // 2nd demo student (Мария Соколова) roadmap, streak & trial enrollment
   const student2RoadmapId = deterministicUuid(`roadmap:${student2UserId}`);
   await prisma.careerRoadmap.upsert({
@@ -1260,11 +1345,7 @@ async function seedRoadmapGamificationLegalAiAndMarket(
         courseId: courseIds.trialCourseId,
       },
     },
-    update: {
-      status: 'COMPLETED',
-      progressPercent: 100,
-      completedAt: new Date('2026-09-15T14:00:00.000Z'),
-    },
+    update: {},
     create: {
       id: deterministicUuid(`enrollment:${student2UserId}:${courseIds.trialCourseId}`),
       studentId: student2UserId,
@@ -1279,13 +1360,27 @@ async function seedRoadmapGamificationLegalAiAndMarket(
     where: {
       studentId_courseId: {
         studentId: student2UserId,
+        courseId: courseIds.offlineTrialCourseId,
+      },
+    },
+    update: {},
+    create: {
+      id: deterministicUuid(`enrollment:${student2UserId}:${courseIds.offlineTrialCourseId}`),
+      studentId: student2UserId,
+      courseId: courseIds.offlineTrialCourseId,
+      status: 'IN_PROGRESS',
+      progressPercent: 50,
+    },
+  });
+
+  await prisma.courseEnrollment.upsert({
+    where: {
+      studentId_courseId: {
+        studentId: student2UserId,
         courseId: courseIds.algoCourseId,
       },
     },
-    update: {
-      status: 'IN_PROGRESS',
-      progressPercent: 60,
-    },
+    update: {},
     create: {
       id: deterministicUuid(`enrollment:${student2UserId}:${courseIds.algoCourseId}`),
       studentId: student2UserId,

@@ -1,12 +1,13 @@
 import { ApiError } from '@career-nav/api-contracts';
 import { isValidAccessCode, normalizeAccessCode } from '@career-nav/domain';
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import {
   type ParentChildSummary,
   parentDemoData,
+  parentQueryKeys,
   parentRepository,
 } from '@/services/parentRepository';
-import { queryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
 import { Button, Input, Modal, useToast } from '@/ui';
 
@@ -39,6 +40,7 @@ function mapLinkError(error: unknown): string {
 }
 
 export function LinkChildModal({ open, onClose, demo, onLinked }: LinkChildModalProps) {
+  const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -68,15 +70,18 @@ export function LinkChildModal({ open, onClose, demo, onLinked }: LinkChildModal
         ? parentDemoData.linkByCode(normalized)
         : await parentRepository.linkChildByCode(normalized);
 
-      if (!demo) {
-        queryClient.setQueryData<ParentChildSummary[]>(['parent-children'], (previous) => {
-          const list = previous ?? [];
-          return [linked, ...list.filter((item) => item.studentId !== linked.studentId)];
-        });
-      }
+      await queryClient.cancelQueries({ queryKey: parentQueryKeys.children });
+      queryClient.setQueryData<ParentChildSummary[]>(parentQueryKeys.children, (previous) => {
+        const list = previous ?? [];
+        return [linked, ...list.filter((item) => item.studentId !== linked.studentId)];
+      });
       useAppStore.getState().setSelectedChild(linked.studentId);
-      void queryClient.invalidateQueries({ queryKey: ['parent-children'] });
-      void queryClient.invalidateQueries({ queryKey: ['parent-overview'] });
+      if (!demo) {
+        void parentRepository.setActiveChild(linked.studentId).catch(() => undefined);
+      }
+      void queryClient.invalidateQueries({ queryKey: parentQueryKeys.children });
+      void queryClient.invalidateQueries({ queryKey: parentQueryKeys.overviewAll });
+      void queryClient.invalidateQueries({ queryKey: parentQueryKeys.moreSummary });
       onLinked?.(linked);
       showToast({ tone: 'success', message: `Профиль привязан: ${linked.student.fullName}` });
       setCode('');

@@ -16,9 +16,9 @@ import { Link } from 'react-router-dom';
 import {
   formatEducationStage,
   type ParentChildOverview,
-  type ParentChildSummary,
   type ParentRoadmapStep,
   parentDemoData,
+  parentQueryKeys,
   parentRepository,
 } from '@/services/parentRepository';
 import { useAppStore } from '@/store/appStore';
@@ -79,54 +79,51 @@ export function ParentDashboardPage() {
 
   const demo = session?.source === 'mock';
   const [linkModalOpen, setLinkModalOpen] = useState(false);
-  const [demoChildren, setDemoChildren] = useState<ParentChildSummary[]>(() =>
-    demo ? parentDemoData.getChildren() : [],
-  );
-
-  useEffect(() => {
-    if (demo) {
-      setDemoChildren(parentDemoData.getChildren());
-    }
-  }, [demo]);
 
   const childrenQuery = useQuery({
-    queryKey: ['parent-children'],
-    queryFn: ({ signal }) => parentRepository.listChildren(signal),
-    enabled: !demo,
+    queryKey: parentQueryKeys.children,
+    queryFn: ({ signal }) =>
+      demo ? Promise.resolve(parentDemoData.getChildren()) : parentRepository.listChildren(signal),
     retry: false,
   });
 
-  const childrenList = demo ? demoChildren : (childrenQuery.data ?? []);
+  const childrenList = childrenQuery.data ?? [];
   const hasSelectedInList =
     selectedChildId !== null && childrenList.some((child) => child.studentId === selectedChildId);
   const activeStudentId = hasSelectedInList
     ? selectedChildId
-    : (childrenList[0]?.studentId ?? null);
+    : selectedChildId !== null && (childrenQuery.isPending || childrenQuery.isFetching)
+      ? selectedChildId
+      : (childrenList[0]?.studentId ?? null);
 
   useEffect(() => {
-    if (!demo && childrenQuery.isPending) return;
+    if (childrenQuery.isPending || childrenQuery.isFetching) return;
     if (activeStudentId !== selectedChildId) {
       setSelectedChild(activeStudentId);
     }
-  }, [activeStudentId, childrenQuery.isPending, demo, selectedChildId, setSelectedChild]);
+  }, [
+    activeStudentId,
+    childrenQuery.isFetching,
+    childrenQuery.isPending,
+    selectedChildId,
+    setSelectedChild,
+  ]);
 
   const overviewQuery = useQuery({
-    queryKey: ['parent-overview', activeStudentId],
+    queryKey: parentQueryKeys.overview(activeStudentId),
     queryFn: ({ signal }) => {
       if (!activeStudentId) {
         throw new Error('Не выбран профиль ребёнка');
       }
-      return parentRepository.getChildOverview(activeStudentId, signal);
+      return demo
+        ? Promise.resolve(parentDemoData.getOverview(activeStudentId))
+        : parentRepository.getChildOverview(activeStudentId, signal);
     },
-    enabled: !demo && Boolean(activeStudentId),
+    enabled: Boolean(activeStudentId),
     retry: false,
   });
 
-  const overview: ParentChildOverview | null = demo
-    ? activeStudentId
-      ? parentDemoData.getOverview(activeStudentId)
-      : null
-    : (overviewQuery.data ?? null);
+  const overview: ParentChildOverview | null = overviewQuery.data ?? null;
 
   function handleSelectChild(studentId: string) {
     if (studentId === activeStudentId) return;
@@ -136,16 +133,9 @@ export function ParentDashboardPage() {
     }
   }
 
-  function handleLinked(linked: ParentChildSummary) {
-    if (demo) {
-      setDemoChildren(parentDemoData.getChildren());
-    }
-    setSelectedChild(linked.studentId);
-  }
-
   const isLoading =
-    !demo && (childrenQuery.isPending || (Boolean(activeStudentId) && overviewQuery.isPending));
-  const isError = !demo && (childrenQuery.isError || overviewQuery.isError);
+    childrenQuery.isPending || (Boolean(activeStudentId) && overviewQuery.isPending);
+  const isError = childrenQuery.isError || overviewQuery.isError;
 
   const roadmapSteps = overview?.roadmap?.steps ?? [];
   const totalSteps = roadmapSteps.length;
@@ -165,12 +155,12 @@ export function ParentDashboardPage() {
       )
     : [];
 
+  const passingGpa = overview?.goalSpecialty?.passingGpa ?? null;
   const gpaAboveCutoff =
     overview?.student.gpa !== null &&
     overview?.student.gpa !== undefined &&
-    overview?.goalSpecialty !== null &&
-    overview?.goalSpecialty !== undefined &&
-    overview.student.gpa >= overview.goalSpecialty.passingGpa;
+    passingGpa !== null &&
+    overview.student.gpa >= passingGpa;
 
   return (
     <div className="parent-page">
@@ -318,9 +308,13 @@ export function ParentDashboardPage() {
                 <div className="parent-metric-instrument">
                   <div className="parent-instrument-head">
                     <span className="parent-instrument-label">Средний балл аттестата</span>
-                    <ParentStatusText tone={gpaAboveCutoff ? 'success' : 'brand'}>
-                      Готовность: {overview.gpaReadinessPercent}%
-                    </ParentStatusText>
+                    {overview.gpaReadinessPercent !== null ? (
+                      <ParentStatusText tone={gpaAboveCutoff ? 'success' : 'brand'}>
+                        Готовность: {overview.gpaReadinessPercent}%
+                      </ParentStatusText>
+                    ) : (
+                      <ParentStatusText tone="neutral">Порог не задан</ParentStatusText>
+                    )}
                   </div>
                   <div className="parent-instrument-readout">
                     <span className="parent-instrument-figure">
@@ -330,7 +324,9 @@ export function ParentDashboardPage() {
                     </span>
                     <span className="parent-instrument-caption">
                       {overview.goalSpecialty
-                        ? `Проходной ориентир: ${overview.goalSpecialty.passingGpa.toFixed(2)}`
+                        ? overview.goalSpecialty.passingGpa !== null
+                          ? `Проходной ориентир: ${overview.goalSpecialty.passingGpa.toFixed(2)}`
+                          : 'Проходной балл не указан'
                         : 'Ориентир появится после выбора специальности'}
                     </span>
                   </div>
@@ -532,12 +528,7 @@ export function ParentDashboardPage() {
         )
       )}
 
-      <LinkChildModal
-        open={linkModalOpen}
-        onClose={() => setLinkModalOpen(false)}
-        demo={demo}
-        onLinked={handleLinked}
-      />
+      <LinkChildModal open={linkModalOpen} onClose={() => setLinkModalOpen(false)} demo={demo} />
     </div>
   );
 }

@@ -726,6 +726,43 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     const offlineLabCourseId = 'b4000000-0000-4000-8000-000000000004';
     const secondCodeId = 'b5000000-0000-4000-8000-000000000005';
     const unenrolledTrialCourseId = 'b6000000-0000-4000-8000-000000000006';
+    const regularCourseId = 'b7000000-0000-4000-8000-000000000007';
+    const noGoalStudentId = 'b8000000-0000-4000-8000-000000000008';
+    const grade11OnlySpecialtyId = 'b9000000-0000-4000-8000-000000000009';
+
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000014', {
+      id: 'a4000000-0000-4000-8000-000000000014',
+      specialtyId: FLOW_IDS.specialtySoftware,
+      year: 2025,
+      baseGrade: 'GRADE_9',
+      fundingType: 'PAID',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('3.85'),
+      placesCount: 40,
+      tuitionPerYearRub: 155000,
+    });
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000015', {
+      id: 'a4000000-0000-4000-8000-000000000015',
+      specialtyId: FLOW_IDS.specialtySoftware,
+      year: 2025,
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      studyForm: 'PART_TIME',
+      passingScore: new Prisma.Decimal('4.20'),
+      placesCount: 25,
+      tuitionPerYearRub: null,
+    });
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000016', {
+      id: 'a4000000-0000-4000-8000-000000000016',
+      specialtyId: FLOW_IDS.specialtySoftware,
+      year: 2025,
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('4.65'),
+      placesCount: 50,
+      tuitionPerYearRub: null,
+    });
 
     await prisma.user.create({
       data: {
@@ -791,18 +828,19 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       },
     });
 
-    // Offline laboratory trial course + un-enrolled published pro-trial + online trial enrollment
+    // Offline laboratory trial course (deliveryFormat = OFFLINE) + un-enrolled trial + regular non-trial course
     prisma.courses.set(offlineLabCourseId, {
       id: offlineLabCourseId,
       organizationId: FLOW_IDS.orgGuap,
       createdByUserId: FLOW_IDS.admissionsOfficer,
-      title: 'Очная лаборатория: Киберполигон ГУАП',
-      shortDescription: 'Практикум на стенде в учебном корпусе ГУАП.',
+      title: 'Профпроба: Сетевой практикум ГУАП',
+      shortDescription: 'Практический трек по диагностике сетевых узлов.',
       level: 'SCHOOL_9',
       durationHours: new Prisma.Decimal('6.0'),
       skillTags: ['Кибербезопасность', 'Практикум'],
       status: 'PUBLISHED',
       hasCertificate: true,
+      deliveryFormat: 'OFFLINE',
       isProTrial: true,
       publishedAt: new Date(),
       deletedAt: null,
@@ -840,7 +878,27 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       skillTags: ['SQL', 'Analytics'],
       status: 'PUBLISHED',
       hasCertificate: true,
+      deliveryFormat: 'ONLINE',
       isProTrial: true,
+      publishedAt: new Date(),
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    prisma.courses.set(regularCourseId, {
+      id: regularCourseId,
+      organizationId: FLOW_IDS.orgGuap,
+      createdByUserId: FLOW_IDS.admissionsOfficer,
+      title: 'Обычный курс: Алгоритмы и структуры данных',
+      shortDescription: 'Подготовительный курс (не профпроба).',
+      level: 'SCHOOL_9',
+      durationHours: new Prisma.Decimal('10.0'),
+      skillTags: ['Алгоритмы'],
+      status: 'PUBLISHED',
+      hasCertificate: true,
+      deliveryFormat: 'ONLINE',
+      isProTrial: false,
       publishedAt: new Date(),
       deletedAt: null,
       createdAt: new Date(),
@@ -861,6 +919,14 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
         courseId: offlineLabCourseId,
         status: 'IN_PROGRESS',
         progressPercent: 50,
+      },
+    });
+    await prisma.courseEnrollment.create({
+      data: {
+        studentId: student2Id,
+        courseId: regularCourseId,
+        status: 'IN_PROGRESS',
+        progressPercent: 40,
       },
     });
 
@@ -963,7 +1029,7 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       code: '09.03.04',
       title: 'Программная инженерия',
       instituteName: 'Институт информационных технологий и программирования ГУАП',
-      passingGpa: 4.55,
+      passingGpa: 4.65,
     });
     expect(overviewRes.body.data.roadmap.steps[0].order).toBe(1);
     expect(overviewRes.body.data.skillProfile).toMatchObject({
@@ -983,6 +1049,7 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       skillTags: string[];
     }>;
     expect(Array.isArray(trials)).toBe(true);
+    expect(trials).toHaveLength(2);
     expect(new Set(trials.map((t) => t.courseId)).size).toBe(trials.length);
     expect(trials.find((t) => t.courseId === FLOW_IDS.trialCourse)).toMatchObject({
       format: 'ONLINE',
@@ -999,14 +1066,8 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       lessonsCount: 2,
       organizationName: 'ГУАП',
     });
-    expect(trials.find((t) => t.courseId === unenrolledTrialCourseId)).toMatchObject({
-      format: 'ONLINE',
-      status: 'NOT_STARTED',
-      progressPercent: 0,
-      durationHours: 3.5,
-      lessonsCount: 0,
-      skillTags: ['SQL', 'Analytics'],
-    });
+    expect(trials.find((t) => t.courseId === unenrolledTrialCourseId)).toBeUndefined();
+    expect(trials.find((t) => t.courseId === regularCourseId)).toBeUndefined();
 
     const enrollments = overviewRes.body.data.learning.enrollments as Array<{
       courseId: string;
@@ -1016,7 +1077,7 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       durationHours: number;
       skillTags: string[];
     }>;
-    expect(enrollments).toHaveLength(2);
+    expect(enrollments).toHaveLength(3);
     const onlineEnrollment = enrollments.find((e) => e.courseId === FLOW_IDS.trialCourse);
     const offlineEnrollment = enrollments.find((e) => e.courseId === offlineLabCourseId);
     expect(onlineEnrollment).toMatchObject({
@@ -1030,6 +1091,110 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       organizationName: 'ГУАП',
       durationHours: 6,
       skillTags: ['Кибербезопасность', 'Практикум'],
+    });
+
+    // 6. Student without chosen goal receives goalSpecialty: null (never arbitrary/recommended specialty),
+    // and specialty without GRADE_9 passing score receives passingGpa: null (never 4.55)
+    await prisma.user.create({
+      data: {
+        id: noGoalStudentId,
+        email: 'student.nogoal@guap.test',
+        passwordHash,
+        fullName: 'Иван Безцели',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: noGoalStudentId,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        gradeOrCourse: '9 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('4.50'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'NOT_APPLIED',
+        xp: 100,
+        level: 1,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId,
+        studentId: noGoalStudentId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+    prisma.diagnosticResults.set('c1000000-0000-4000-8000-000000000001', {
+      id: 'c1000000-0000-4000-8000-000000000001',
+      attemptId: 'c2000000-0000-4000-8000-000000000001',
+      studentId: noGoalStudentId,
+      summary: 'Диагностика пройдена',
+      scoresSnapshot: {},
+      dominantTracks: ['ИТ'],
+      recommendedSpecialtyIds: [FLOW_IDS.specialtySoftware],
+      recommendedTrialIds: [],
+      calculatedAt: new Date(),
+    });
+
+    const noGoalOverviewRes = await request(server)
+      .get(`/api/v1/parent/children/${noGoalStudentId}/overview`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(noGoalOverviewRes.status).toBe(200);
+    expect(noGoalOverviewRes.body.data.goalSpecialty).toBeNull();
+
+    prisma.specialties.set(grade11OnlySpecialtyId, {
+      id: grade11OnlySpecialtyId,
+      organizationId: FLOW_IDS.orgGuap,
+      code: '24.03.01',
+      title: 'Ракетные комплексы и космонавтика',
+      level: 'VO_BACHELOR',
+      directionName: 'Авиационная и ракетно-космическая техника',
+      instituteName: 'Институт аэрокосмических приборов и систем ГУАП',
+      durationYears: new Prisma.Decimal('4.0'),
+      description: 'Специальность только после 11 класса.',
+      requiredExams: ['Математика', 'Физика', 'Русский язык'],
+      keySkills: ['Физика'],
+      averageJuniorSalaryRub: 120000,
+      isActive: true,
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.specialtyPassingScores.set('a4000000-0000-4000-8000-000000000099', {
+      id: 'a4000000-0000-4000-8000-000000000099',
+      specialtyId: grade11OnlySpecialtyId,
+      year: 2025,
+      baseGrade: 'GRADE_11',
+      fundingType: 'BUDGET',
+      studyForm: 'FULL_TIME',
+      passingScore: new Prisma.Decimal('4.70'),
+      placesCount: 30,
+      tuitionPerYearRub: null,
+    });
+    await prisma.careerRoadmap.create({
+      data: {
+        studentId: noGoalStudentId,
+        currentGoalTitle: 'Цель без порога для 9 класса',
+        currentGoalSpecialtyId: grade11OnlySpecialtyId,
+        completionPercent: 10,
+        steps: { create: [] },
+      },
+    });
+
+    const nullPassingOverviewRes = await request(server)
+      .get(`/api/v1/parent/children/${noGoalStudentId}/overview`)
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(nullPassingOverviewRes.status).toBe(200);
+    expect(nullPassingOverviewRes.body.data.goalSpecialty).toEqual({
+      id: grade11OnlySpecialtyId,
+      code: '24.03.01',
+      title: 'Ракетные комплексы и космонавтика',
+      instituteName: 'Институт аэрокосмических приборов и систем ГУАП',
+      passingGpa: null,
     });
   });
 });

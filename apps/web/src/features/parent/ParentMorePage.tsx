@@ -13,12 +13,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DemoRolePicker } from '@/router/AuthPages';
 import { notificationsRepository } from '@/services/notificationsRepository';
-import {
-  type ParentChildSummary,
-  parentDemoData,
-  parentRepository,
-} from '@/services/parentRepository';
-import { queryClient } from '@/services/queryClient';
+import { parentDemoData, parentQueryKeys, parentRepository } from '@/services/parentRepository';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, useAuthStore } from '@/store/authStore';
 import { Avatar, Button, Modal, Skeleton, useToast } from '@/ui';
@@ -65,7 +60,7 @@ export function ParentMorePage() {
   }, [hasSyncedUnreadCount, session?.source]);
 
   const summaryQuery = useQuery({
-    queryKey: ['parent-more-summary', isDemo],
+    queryKey: parentQueryKeys.moreSummary,
     queryFn: ({ signal }) =>
       isDemo ? Promise.resolve(getDemoMoreSummary()) : parentRepository.getMoreSummary(signal),
   });
@@ -75,14 +70,6 @@ export function ParentMorePage() {
 
   const displayName = user?.fullName ?? 'Родитель';
   const displayEmail = user?.email ?? 'parent@guap.ru';
-
-  function handleChildLinked(linked: ParentChildSummary) {
-    useAppStore.getState().setSelectedChild(linked.studentId);
-    void queryClient.invalidateQueries({ queryKey: ['parent-children'] });
-    void queryClient.invalidateQueries({ queryKey: ['parent-overview'] });
-    void queryClient.invalidateQueries({ queryKey: ['parent-more-summary'] });
-    void summaryQuery.refetch();
-  }
 
   async function handleConfirmLogout() {
     try {
@@ -318,12 +305,7 @@ export function ParentMorePage() {
         </div>
       </Modal>
 
-      <LinkChildModal
-        open={linkOpen}
-        demo={isDemo}
-        onClose={() => setLinkOpen(false)}
-        onLinked={handleChildLinked}
-      />
+      <LinkChildModal open={linkOpen} demo={isDemo} onClose={() => setLinkOpen(false)} />
     </div>
   );
 }

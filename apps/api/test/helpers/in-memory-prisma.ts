@@ -332,6 +332,7 @@ export interface CourseRecord {
   skillTags: Prisma.JsonValue;
   status: CourseStatus;
   hasCertificate: boolean;
+  deliveryFormat?: 'ONLINE' | 'OFFLINE';
   isProTrial: boolean;
   publishedAt: Date | null;
   deletedAt: Date | null;
@@ -2211,6 +2212,7 @@ export class InMemoryPrismaService {
             course: existingCourse
               ? {
                   ...existingCourse,
+                  deliveryFormat: existingCourse.deliveryFormat ?? 'ONLINE',
                   organization: this.organizations.get(existingCourse.organizationId) ?? null,
                   _count: {
                     lessons: [...this.lessons.values()].filter(
@@ -2222,7 +2224,9 @@ export class InMemoryPrismaService {
                   id: ce.courseId,
                   title: 'Профпроба ГУАП',
                   shortDescription: '',
+                  deliveryFormat: 'ONLINE' as const,
                   isProTrial: true,
+                  deletedAt: null,
                   durationHours: new Prisma.Decimal('4.0'),
                   hasCertificate: true,
                   skillTags: [],

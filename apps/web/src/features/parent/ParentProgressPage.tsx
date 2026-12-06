@@ -6,13 +6,12 @@ import { useSearchParams } from 'react-router-dom';
 import {
   formatParentDate,
   type ParentChildOverview,
-  type ParentChildSummary,
   type ParentRoadmapStep,
   type ParentTrialItem,
   parentDemoData,
+  parentQueryKeys,
   parentRepository,
 } from '@/services/parentRepository';
-import { queryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
 import { Button, Card, EmptyState, ErrorState, FilterChips, SegmentedTabs, Skeleton } from '@/ui';
@@ -334,7 +333,9 @@ function DiagnosticsTabPanel({
                     <div className="parent-specialty-top">
                       <span className="parent-specialty-code">{specialty.code}</span>
                       <span className="parent-specialty-gpa">
-                        Проходной балл {specialty.passingGpa.toFixed(2)}
+                        {specialty.passingGpa !== null
+                          ? `Проходной балл ${specialty.passingGpa.toFixed(2)}`
+                          : 'Проходной балл не указан'}
                       </span>
                     </div>
                     <strong className="parent-specialty-name">{specialty.title}</strong>
@@ -417,8 +418,8 @@ function TrialsTabPanel({
             title="Профпроб по выбранному фильтру нет"
             description={
               filter === 'enrolled' && trials.length > 0
-                ? 'У ребёнка пока нет начатых или завершённых профпроб. Переключите фильтр, чтобы увидеть все доступные программы.'
-                : 'Школьник ещё не приступил к профессиональным пробам Колледжа ГУАП.'
+                ? 'У ребёнка пока нет начатых или завершённых профпроб. Переключите фильтр, чтобы увидеть все записанные профпробы.'
+                : 'Школьник ещё не записан на профессиональные пробы Колледжа ГУАП.'
             }
             action={
               filter === 'enrolled' && trials.length > 0 ? (
@@ -497,7 +498,7 @@ export function ParentProgressPage() {
   const activeTab = parseProgressTab(searchParams.get('tab'));
 
   const childrenQuery = useQuery({
-    queryKey: ['parent-children', isDemo],
+    queryKey: parentQueryKeys.children,
     queryFn: ({ signal }) =>
       isDemo
         ? Promise.resolve(parentDemoData.getChildren())
@@ -505,18 +506,29 @@ export function ParentProgressPage() {
   });
 
   const childrenList = childrenQuery.data ?? [];
-  const activeChild: ParentChildSummary | null =
-    childrenList.find((child) => child.studentId === selectedChildId) ?? childrenList[0] ?? null;
-  const activeStudentId = activeChild?.studentId ?? null;
+  const hasSelectedInList =
+    selectedChildId !== null && childrenList.some((child) => child.studentId === selectedChildId);
+  const activeStudentId = hasSelectedInList
+    ? selectedChildId
+    : selectedChildId !== null && (childrenQuery.isPending || childrenQuery.isFetching)
+      ? selectedChildId
+      : (childrenList[0]?.studentId ?? null);
 
   useEffect(() => {
-    if (activeStudentId && selectedChildId !== activeStudentId) {
+    if (childrenQuery.isPending || childrenQuery.isFetching) return;
+    if (activeStudentId !== selectedChildId) {
       setSelectedChild(activeStudentId);
     }
-  }, [activeStudentId, selectedChildId, setSelectedChild]);
+  }, [
+    activeStudentId,
+    childrenQuery.isFetching,
+    childrenQuery.isPending,
+    selectedChildId,
+    setSelectedChild,
+  ]);
 
   const overviewQuery = useQuery({
-    queryKey: ['parent-overview', activeStudentId, isDemo],
+    queryKey: parentQueryKeys.overview(activeStudentId),
     enabled: Boolean(activeStudentId),
     queryFn: ({ signal }) => {
       if (!activeStudentId) {
@@ -545,16 +557,6 @@ export function ParentProgressPage() {
     if (!isDemo) {
       void parentRepository.setActiveChild(studentId).catch(() => undefined);
     }
-  }
-
-  function handleChildLinked(linked: ParentChildSummary) {
-    setSelectedChild(linked.studentId);
-    if (!isDemo) {
-      void parentRepository.setActiveChild(linked.studentId).catch(() => undefined);
-    }
-    void queryClient.invalidateQueries({ queryKey: ['parent-children'] });
-    void queryClient.invalidateQueries({ queryKey: ['parent-overview'] });
-    void childrenQuery.refetch();
   }
 
   return (
@@ -660,12 +662,7 @@ export function ParentProgressPage() {
         </>
       )}
 
-      <LinkChildModal
-        open={linkOpen}
-        demo={isDemo}
-        onClose={() => setLinkOpen(false)}
-        onLinked={handleChildLinked}
-      />
+      <LinkChildModal open={linkOpen} demo={isDemo} onClose={() => setLinkOpen(false)} />
     </div>
   );
 }
