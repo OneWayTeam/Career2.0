@@ -330,7 +330,7 @@ const ORG_WEB_NAV_CANDIDATES: readonly WebNavItem[] = [
   },
   {
     id: 'courses',
-    label: 'Профпробы и курсы',
+    label: 'Профпробы',
     href: '/org/courses',
     icon: 'BookOpen',
     permission: 'org:read_courses',

@@ -477,6 +477,37 @@ async function seedSkillsAndDiagnostics() {
   return { diagnosticId, questionCount: questions.length };
 }
 
+const additionalTrialSpecialties = [
+  {
+    code: '15.02.10',
+    title: 'Мехатроника и робототехника',
+    instituteName: 'Факультет СПО — Колледж ГУАП',
+    durationYears: 4,
+    requiredExams: ['Конкурс аттестатов (средний балл 3.00–5.00)'],
+    keySkills: [
+      'Мехатроника и робототехника',
+      'Электроника и навигация',
+      'Алгоритмы и программирование',
+      'Системное проектирование',
+    ],
+    averageJuniorSalaryRub: 82000,
+  },
+  {
+    code: '27.02.07',
+    title: 'Управление качеством продукции и систем',
+    instituteName: 'Факультет СПО — Колледж ГУАП',
+    durationYears: 3,
+    requiredExams: ['Конкурс аттестатов (средний балл 3.00–5.00)'],
+    keySkills: [
+      'Управление качеством',
+      'Аналитическое мышление',
+      'Командная работа',
+      'Системное проектирование',
+    ],
+    averageJuniorSalaryRub: 72000,
+  },
+];
+
 async function seedSpecialties(guapOrgId: string) {
   const specialtyIdByCode: Record<string, string> = {};
 
@@ -544,6 +575,15 @@ async function seedSpecialties(guapOrgId: string) {
         },
       });
     }
+  }
+
+  for (const specialty of additionalTrialSpecialties) {
+    const where = { organizationId: guapOrgId, code: specialty.code, level: 'SPO' as const };
+    if (await prisma.specialty.findFirst({ where, select: { id: true } })) continue;
+    await prisma.specialty.createMany({
+      data: { ...specialty, ...where, id: deterministicUuid(`specialty:guap:${specialty.code}`) },
+      skipDuplicates: true,
+    });
   }
 
   return specialtyIdByCode;
@@ -1343,7 +1383,7 @@ async function main() {
   await seedCoursesAndAssignments(guapOrgId, methodistUserId, specialtyIdByCode);
   await seedRoadmapGamificationLegalAiAndMarket(studentUserId, adminUserId, specialtyIdByCode);
   console.log(
-    `[seed] Completed successfully! Seeded 2 organizations, 9 demo accounts (all 4 roles + 5 org sub-roles), ${SEED_GUAP_SPECIALTIES.length} GUAP specialties, and ${questionCount} diagnostic questions.`,
+    `[seed] Completed successfully! Seeded 2 organizations, 9 demo accounts (all 4 roles + 5 org sub-roles), ${SEED_GUAP_SPECIALTIES.length + additionalTrialSpecialties.length} GUAP specialties, and ${questionCount} diagnostic questions.`,
   );
 }
 

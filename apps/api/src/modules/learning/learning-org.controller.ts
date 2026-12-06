@@ -108,6 +108,16 @@ export class LearningOrgController {
     return this.learningService.publishOrgCourse(orgId, courseId, user.id);
   }
 
+  @Post('courses/:id/unpublish')
+  @OrgSubRoles('METHODIST', 'ORG_ADMIN')
+  async unpublishOrgCourse(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Param('id', ParseUUIDPipe) courseId: string,
+  ) {
+    return this.learningService.unpublishOrgCourse(orgId, courseId, user.id);
+  }
+
   @Get('courses/:id/modules')
   @OrgSubRoles('METHODIST', 'ORG_ADMIN')
   async listCourseModules(
