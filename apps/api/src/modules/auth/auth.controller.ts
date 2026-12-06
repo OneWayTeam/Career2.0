@@ -36,9 +36,11 @@ export const REFRESH_COOKIE_NAME = 'cn_refresh_token';
 
 function extractContext(req: RequestWithUser): AuthRequestContext {
   const userAgentHeader = req.headers?.['user-agent'];
+  const originHeader = req.headers?.origin;
   return {
     ipAddress: req.ip ?? req.socket?.remoteAddress,
     userAgent: Array.isArray(userAgentHeader) ? userAgentHeader[0] : userAgentHeader,
+    origin: Array.isArray(originHeader) ? originHeader[0] : originHeader,
     correlationId: req.correlationId,
   };
 }
@@ -205,8 +207,11 @@ export class AuthController {
   @Public()
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
-  async forgotPassword(@Body(new ZodValidationPipe(forgotPasswordSchema)) dto: ForgotPasswordDto) {
-    return this.authService.forgotPassword(dto);
+  async forgotPassword(
+    @Body(new ZodValidationPipe(forgotPasswordSchema)) dto: ForgotPasswordDto,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.authService.forgotPassword(dto, extractContext(req));
   }
 
   @Public()

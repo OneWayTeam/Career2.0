@@ -44,6 +44,18 @@ const profileSchema = z.object({
   updatedAt: z.string(),
   phone: z.string().nullish(),
   emailVerifiedAt: z.string().nullish(),
+  studentProfile: z
+    .object({
+      birthDate: z.string().nullable().optional(),
+      educationStage: z.string().nullable().optional(),
+      gradeOrCourse: z.string().nullable().optional(),
+      city: z.string().nullable().optional(),
+      region: z.string().nullable().optional(),
+      onboardingCompleted: z.boolean().optional(),
+      xp: z.number().optional(),
+      level: z.number().optional(),
+    })
+    .nullish(),
   parentProfile: z.object({ activeChildId: z.string().nullable() }).nullish(),
   orgMemberships: z.array(
     z.object({
@@ -90,6 +102,8 @@ function mapProfile(profile: z.infer<typeof profileSchema>) {
   return {
     user,
     organizationVerification: membership?.organization.verificationStatus,
+    onboardingCompleted:
+      user.role === 'STUDENT' ? (profile.studentProfile?.onboardingCompleted ?? true) : true,
     selectedChildId: user.role === 'PARENT' ? (profile.parentProfile?.activeChildId ?? null) : null,
   };
 }
@@ -145,6 +159,20 @@ export const authRepository = {
       fullName: payload.fullName,
       role: payload.role,
       ...(payload.role === 'PARENT' && { childLinkCode: payload.childAccessCode }),
+    });
+  },
+  async requestPasswordReset(email: string) {
+    await apiClient.request('/auth/forgot-password', z.unknown(), {
+      method: 'POST',
+      public: true,
+      body: { email },
+    });
+  },
+  async resetPassword(input: { token: string; newPassword: string }) {
+    await apiClient.request('/auth/reset-password', z.unknown(), {
+      method: 'POST',
+      public: true,
+      body: input,
     });
   },
   async logout() {

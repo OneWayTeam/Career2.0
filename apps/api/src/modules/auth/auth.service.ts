@@ -4,6 +4,8 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -20,6 +22,7 @@ import type { AuthenticatedUser, JwtAccessPayload } from '../../common';
 import { assertSessionAccount } from '../../common/utils/session-account';
 import { getEnvConfig } from '../../config/env.config';
 import { PrismaService } from '../../database/prisma.service';
+import { EmailAdapter } from '../../integrations/email/email.adapter';
 import { AuditService } from '../audit/audit.service';
 import type {
   ForgotPasswordDto,
@@ -34,6 +37,7 @@ import type {
 export interface AuthRequestContext {
   ipAddress?: string;
   userAgent?: string;
+  origin?: string;
   correlationId?: string;
   expectedUserId?: string | string[];
 }
@@ -72,6 +76,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly auditService: AuditService,
+    @Optional() private readonly emailAdapter?: EmailAdapter,
   ) {}
 
   async register(dto: RegisterDto, ctx: AuthRequestContext = {}): Promise<AuthTokensResponse> {
@@ -731,25 +736,84 @@ export class AuthService {
     return { revokedSessions: result.count };
   }
 
-  async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {
+  async forgotPassword(
+    dto: ForgotPasswordDto,
+    ctx: AuthRequestContext = {},
+  ): Promise<{ message: string }> {
+    const env = getEnvConfig();
     const normalizedEmail = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findFirst({
       where: { email: normalizedEmail, deletedAt: null },
-      select: { id: true },
+      select: { id: true, email: true, fullName: true },
     });
 
     if (user) {
+      const now = new Date();
       const token = generateOpaqueToken(32);
       const tokenHash = sha256Hash(token);
-      const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+      const expiresAt = new Date(now.getTime() + 60 * 60 * 1000);
 
-      await this.prisma.verificationToken.create({
+      await this.prisma.verificationToken.updateMany({
+        where: {
+          userId: user.id,
+          type: 'PASSWORD_RESET',
+          consumedAt: null,
+        },
+        data: { consumedAt: now },
+      });
+
+      const createdToken = await this.prisma.verificationToken.create({
         data: {
           userId: user.id,
           type: 'PASSWORD_RESET',
           tokenHash,
           expiresAt,
         },
+        select: { id: true },
+      });
+
+      const allowedOrigins = env.CORS_ORIGINS.split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+      const rawBaseUrl =
+        ctx.origin && allowedOrigins.includes(ctx.origin) ? ctx.origin : env.WEB_APP_URL;
+      const baseWebUrl = rawBaseUrl.replace(/\/+$/, '');
+      const resetUrl = `${baseWebUrl}/reset-password?token=${encodeURIComponent(token)}`;
+
+      if (this.emailAdapter) {
+        const delivery = await this.emailAdapter.sendEmail({
+          to: user.email,
+          subject: 'Восстановление пароля — Карьерный навигатор ГУАП',
+          textBody: [
+            `Здравствуйте, ${user.fullName}!`,
+            '',
+            'Вы запросили восстановление пароля в «Карьерном навигаторе ГУАП».',
+            'Перейдите по ссылке ниже, чтобы задать новый пароль (ссылка действует 60 минут):',
+            resetUrl,
+            '',
+            'Если вы не запрашивали смену пароля, просто проигнорируйте это письмо.',
+          ].join('\n'),
+        });
+
+        if (
+          !delivery.delivered ||
+          (env.NODE_ENV === 'production' && delivery.provider !== 'smtp')
+        ) {
+          await this.prisma.verificationToken.update({
+            where: { id: createdToken.id },
+            data: { consumedAt: new Date() },
+          });
+          throw new ServiceUnavailableException('Email delivery service is unavailable');
+        }
+      }
+
+      await this.auditService.log({
+        actorUserId: user.id,
+        action: 'AUTH_PASSWORD_RESET_REQUESTED',
+        entityType: 'User',
+        entityId: user.id,
+        ipAddress: ctx.ipAddress,
+        correlationId: ctx.correlationId,
       });
     }
 

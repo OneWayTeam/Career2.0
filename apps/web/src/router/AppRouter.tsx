@@ -1,13 +1,23 @@
 import { canAccessRoute, getVisibleWebNav } from '@career-nav/domain';
+import { Bell, House, Settings } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { App } from '@/App';
 import { env } from '@/config/env';
+import { AuthShell } from '@/features/auth/AuthShell';
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
+import { LoginPage } from '@/features/auth/LoginPage';
+import { RegisterPage } from '@/features/auth/RegisterPage';
+import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
+import { NotificationsPage } from '@/features/notifications/NotificationsPage';
+import { OnboardingPage } from '@/features/onboarding/OnboardingPage';
+import { ProfileSetupPage } from '@/features/onboarding/ProfileSetupPage';
+import { SettingsPage } from '@/features/settings/SettingsPage';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
 import { SessionEffects } from '@/store/SessionEffects';
 import { AppLayout, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
-import { DemoRolePicker, LoginForm, RegistrationForm } from './AuthPages';
+import { DemoRolePicker } from './AuthPages';
 import { homeFor, roleHomes, subRoleNames } from './roles';
 import { OrgDashboardPage, PendingVerification } from './OrgDashboardPage';
 import { OrgStaffPage } from './OrgStaffPage';
@@ -29,16 +39,21 @@ function SessionLoading() {
   );
 }
 
-function AuthPage({ page }: { page: 'login' | 'register' | 'operator' }) {
-  const { status, user, activeOrgSubRole } = useAuthStore();
+function AuthPage({ page }: { page: 'login' | 'register' | 'operator' | 'forgot' | 'reset' }) {
+  const { status, user, session, activeOrgSubRole } = useAuthStore();
   const location = useLocation();
 
-  if (status === 'idle' || status === 'loading') return <SessionLoading />;
-  if (user) {
-    const home = homeFor(user.role);
+  if (page !== 'reset' && (status === 'idle' || status === 'loading')) return <SessionLoading />;
+  if (user && page !== 'reset') {
     const requested: unknown = location.state?.returnTo;
+    if (typeof requested === 'string' && invitationPath.test(requested)) {
+      return <Navigate to={requested} replace />;
+    }
+    if (user.role === 'STUDENT' && session?.onboardingCompleted === false) {
+      return <Navigate to="/student/onboarding" replace />;
+    }
+    const home = homeFor(user.role);
     if (typeof requested === 'string') {
-      if (invitationPath.test(requested)) return <Navigate to={requested} replace />;
       const path = requested.split(/[?#]/, 1)[0] ?? '';
       if (
         (path === home || path.startsWith(`${home}/`)) &&
@@ -51,24 +66,17 @@ function AuthPage({ page }: { page: 'login' | 'register' | 'operator' }) {
   }
 
   return (
-    <AppLayout
-      appName={env.appName}
-      navItems={[{ href: '/', label: 'На главную' }]}
-      actions={<ThemeSelect />}
-    >
-      <div className="session-panel">
-        {isDemoMode ? (
-          <Card>
-            <h1>Демо-вход</h1>
-            <DemoRolePicker />
-          </Card>
-        ) : page === 'register' ? (
-          <RegistrationForm />
-        ) : (
-          <LoginForm key={page} operator={page === 'operator'} />
-        )}
-      </div>
-    </AppLayout>
+    <AuthShell mode={page}>
+      {page === 'register' ? (
+        <RegisterPage />
+      ) : page === 'forgot' ? (
+        <ForgotPasswordPage />
+      ) : page === 'reset' ? (
+        <ResetPasswordPage />
+      ) : (
+        <LoginPage key={page} operator={page === 'operator'} />
+      )}
+    </AuthShell>
   );
 }
 
@@ -93,27 +101,69 @@ function AccessRestricted({
 function WorkspaceLayout({ children, role }: { children: ReactNode; role: WorkspaceRole }) {
   const { logout, isBusy } = useAuthStore();
   const { showToast } = useToast();
+  const unread = useAppStore((state) => state.unreadNotificationsCount);
+  const { pathname } = useLocation();
+
   if (role === 'ORGANIZATION') return <OrgLayout>{children}</OrgLayout>;
+
+  const normalizedPath = pathname.replace(/\/$/, '') || '/';
+  const home = homeFor(role);
+  const notificationsPath = `${home}/notifications`;
+  const settingsPath = `${home}/settings`;
 
   return (
     <AppLayout
       appName={env.appName}
-      navItems={[{ href: homeFor(role), label: 'Личный кабинет' }]}
-      actions={<ThemeSelect />}
+      navItems={[
+        {
+          href: home,
+          label: 'Личный кабинет',
+          icon: <House size={20} strokeWidth={1.75} />,
+          current: normalizedPath === home ? 'page' : undefined,
+        },
+        {
+          href: notificationsPath,
+          label: 'Уведомления',
+          icon: <Bell size={20} strokeWidth={1.75} />,
+          badge: unread > 0 ? unread : undefined,
+          current: normalizedPath === notificationsPath ? 'page' : undefined,
+        },
+        {
+          href: settingsPath,
+          label: 'Настройки аккаунта',
+          icon: <Settings size={20} strokeWidth={1.75} />,
+          current: normalizedPath === settingsPath ? 'page' : undefined,
+        },
+      ]}
+      actions={
+        <>
+          <Link
+            to={notificationsPath}
+            className="session-bell-link"
+            aria-label={unread > 0 ? `Центр уведомлений (${unread})` : 'Центр уведомлений'}
+          >
+            <Bell size={20} strokeWidth={1.75} aria-hidden="true" />
+            {unread > 0 && <span className="session-bell-badge">{unread}</span>}
+          </Link>
+          <ThemeSelect />
+        </>
+      }
     >
-      <div className="session-panel">
+      <div className={normalizedPath === home ? 'session-panel' : 'session-workspace'}>
         {children}
-        <Button
-          variant="secondary"
-          disabled={isBusy}
-          onClick={() => {
-            void logout().catch(() =>
-              showToast({ tone: 'error', message: 'Не удалось выйти. Попробуйте ещё раз' }),
-            );
-          }}
-        >
-          Выйти
-        </Button>
+        {normalizedPath === home && (
+          <Button
+            variant="secondary"
+            disabled={isBusy}
+            onClick={() => {
+              void logout().catch(() =>
+                showToast({ tone: 'error', message: 'Не удалось выйти. Попробуйте ещё раз' }),
+              );
+            }}
+          >
+            Выйти
+          </Button>
+        )}
       </div>
     </AppLayout>
   );
@@ -181,7 +231,7 @@ function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNod
 }
 
 function Workspace({ role }: { role: WorkspaceRole }) {
-  const { user, activeOrgSubRole } = useAuthStore();
+  const { user, activeOrgSubRole, session } = useAuthStore();
   const { pathname } = useLocation();
   const unread = useAppStore((state) => state.unreadNotificationsCount);
   const unreadSynced = useAppStore((state) => state.hasSyncedUnreadCount);
@@ -189,35 +239,32 @@ function Workspace({ role }: { role: WorkspaceRole }) {
   if (!user) return null;
 
   const normalizedPath = pathname.replace(/\/$/, '');
+  const home = homeFor(role);
+  if (normalizedPath === `${home}/notifications`) {
+    return <NotificationsPage />;
+  }
+  const settingsPath = role === 'ORGANIZATION' ? '/org/profile' : `${home}/settings`;
+  if (
+    normalizedPath === settingsPath ||
+    (role === 'ORGANIZATION' && normalizedPath === '/org/settings')
+  ) {
+    return <SettingsPage />;
+  }
+  if (role === 'STUDENT' && normalizedPath === '/student/onboarding') {
+    if (session?.onboardingCompleted === true) {
+      return <Navigate to="/student" replace />;
+    }
+    return <OnboardingPage />;
+  }
+  if (role === 'STUDENT' && normalizedPath === '/student/profile-setup') {
+    return <ProfileSetupPage />;
+  }
+
   const section =
     role === 'ORGANIZATION'
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
       : undefined;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/team') return <OrgStaffPage />;
-  if (role === 'ORGANIZATION' && normalizedPath === '/org/profile') {
-    return (
-      <Card>
-        <h1>Настройки аккаунта</h1>
-        <p>{user.fullName}</p>
-        <p>{user.email}</p>
-        <ThemeSelect />
-      </Card>
-    );
-  }
-  if (role === 'ORGANIZATION' && normalizedPath === '/org/notifications') {
-    return (
-      <Card>
-        <h1>Уведомления</h1>
-        <p>
-          {unreadSynced
-            ? `Непрочитанных: ${unread}`
-            : offline
-              ? 'Нет подключения к сети'
-              : 'Счётчик пока недоступен'}
-        </p>
-      </Card>
-    );
-  }
   const isHome = normalizedPath === roleHomes[role] || section?.id === 'dashboard';
 
   if (role === 'ORGANIZATION' && isHome) return <OrgDashboardPage />;
@@ -292,6 +339,8 @@ export function AppRouter() {
         <Route path="/" element={<App />} />
         <Route path="/login" element={<AuthPage page="login" />} />
         <Route path="/register" element={<AuthPage page="register" />} />
+        <Route path="/forgot-password" element={<AuthPage page="forgot" />} />
+        <Route path="/reset-password" element={<AuthPage page="reset" />} />
         <Route path="/operator/login" element={<AuthPage page="operator" />} />
         <Route path="/org-invitation" element={<OrgInvitationPage />} />
         {workspaces.map((role) => (

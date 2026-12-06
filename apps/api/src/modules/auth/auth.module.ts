@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { getEnvConfig } from '../../config/env.config';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 
 @Module({
   imports: [
+    NotificationsModule,
     JwtModule.registerAsync({
       useFactory: () => {
         const env = getEnvConfig();

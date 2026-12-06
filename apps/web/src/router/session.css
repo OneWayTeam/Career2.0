@@ -5,8 +5,59 @@
   margin-inline: auto;
 }
 
-.session-panel > .ui-button {
+.session-panel > .ui-button,
+.session-workspace > .ui-button {
   justify-self: start;
+}
+
+.session-workspace {
+  display: grid;
+  gap: var(--cn-space-16);
+  max-inline-size: 64rem;
+  margin-inline: auto;
+}
+
+.session-workspace:has(.onboarding-shell) {
+  max-inline-size: 66rem;
+}
+
+.session-bell-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid var(--cn-border-strong);
+  border-radius: 0.5rem;
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  text-decoration: none;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.session-bell-link:hover {
+  background: var(--cn-secondary-hover);
+  border-color: var(--cn-primary);
+}
+
+.session-bell-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.25rem;
+  block-size: 1.25rem;
+  padding-inline: var(--cn-space-4);
+  border-radius: var(--cn-radius-full);
+  background: var(--cn-accent);
+  color: var(--cn-text-inverse);
+  font: var(--cn-type-caption-font);
+  font-variant-numeric: tabular-nums;
 }
 
 .session-panel h1 {

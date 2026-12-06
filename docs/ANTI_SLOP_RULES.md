@@ -69,6 +69,17 @@ Every screen and component must reinforce a single, recognizable product identit
 - **Consistent curve & duration:** One ease-out curve and compact durations (`120–180ms` for press/state feedback, `200–280ms` for transitions/sheets).
 - **Accessibility:** Respect system Reduced Motion (`AccessibilityInfo.isReduceMotionEnabled`).
 
+### 2.8 Web Landing Anti-Slop (запрещённые шаблонные паттерны)
+Зафиксировано по итогам визуального разбора шаблонных/AI-сгенерированных антипаттернов для `apps/web`:
+- **Никаких плавающих капсул-кикеров с разделителями:** Запрещены закруглённые полупрозрачные «таблетки» над заголовками в стиле `Колледж СПО ГУАП · Навигатор 2.0`.
+- **Никаких нумерованных ALL CAPS отбивок секций:** Запрещены шаблонные отбивки вроде `02 / ПРОБЛЕМА И ИДЕЯ ПРОЕКТА`, `03 / ВОЗМОЖНОСТИ ПЛАТФОРМЫ` на пустых однотонных отступах между блоками.
+- **Никаких декоративных белых пилюль-подписей с иконками:** Запрещены округлые белые плашки вроде `Адаптивная ветвящаяся модель` под/поверх фото.
+- **Никаких россыпей обведённых микро-тегов:** Запрещены наборы равнозначных тёмных/светлых чипов вроде `Онлайн-тренажёры 24/7`, `Очные смены в Колледже ГУАП`, `Комментарий рецензента`.
+- **Никаких цветных пилюль для кодов и пунктов меню:** Коды специальностей (`09.02.07`) и ссылки не оформляются в виде мягких голубых «конфетных» бейджей; используются чистая табличная типографика и сдержанные текстовые акценты.
+- **Никаких фальшивых окон браузера и псевдо-скриншотов дашбордов:** Запрещено вставлять нарисованные окна с тремя точками или фейковые интерфейсы вместо живого визуального повествования.
+- **Никакого шаблонного верхнего хедера на сторителлинг-лендинге:** Запрещена стандартная связка «логотип слева + ссылки по центру + CTA справа» поверх скролл-истории. Допускается минимальная контекстная кнопка «Войти», плавно скрывающаяся во время прокрутки и возвращающаяся при её остановке.
+- **Органичная интеграция фотографий:** Фотографии включаются в поток через маски, обрезку, масштабирование и скролл-трансформации как часть единой сцены, а не как одинаковые прямоугольные карточки или разрозненные баннеры.
+
 ---
 
 ## 3. Code & Architecture Anti-Slop Rules
@@ -121,6 +132,7 @@ Before any commit or PR is considered complete:
 - [ ] All spacing on 4px grid; touch targets >= 44x44pt; safe areas handled
 - [ ] Zero emoji used as UI icons; single consistent icon set and stroke
 - [ ] Zero hue gradients, glows, neon borders, or decorative blobs
+- [ ] **Web Landing:** Zero pill eyebrow tags, zero ALL CAPS numbered section kickers, zero fake browser/dashboard mockups, zero repetitive uniform cards, and single continuous scroll story without a traditional fixed navbar
 - [ ] Sentence case copy, no exclamation marks, no hype words, tabular numbers
 - [ ] Zero `any`, zero `@ts-ignore`, `tsc --noEmit` and lint pass cleanly
 - [ ] Zero dead buttons; Loading, Empty, Error, and Populated states implemented
