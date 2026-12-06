@@ -5,7 +5,6 @@ const uploadUrl = z.object({ fileId: z.string().uuid(), uploadUrl: z.string().ur
 const downloadUrl = z.object({ downloadUrl: z.string().url() });
 const uploadedFile = z.object({
   fileId: z.string().uuid(),
-  url: z.string().url(),
   name: z.string(),
   mimeType: z.string(),
   sizeBytes: z.number().int(),
@@ -18,6 +17,14 @@ function encodeBase64(bytes: Uint8Array) {
 }
 
 export const storageRepository = {
+  async lessonFileUrl(fileId: string, signal?: AbortSignal) {
+    const file = await apiClient.request(
+      `/storage/files/${encodeURIComponent(fileId)}/download-url`,
+      downloadUrl,
+      { signal },
+    );
+    return file.downloadUrl;
+  },
   async uploadLessonFile(file: File, organizationId: string) {
     if (!file.size) throw new Error('Файл пустой.');
     if (file.size > 20 * 1024 * 1024) throw new Error('Размер файла не должен превышать 20 МБ.');
@@ -55,13 +62,8 @@ export const storageRepository = {
       method: 'POST',
       body: { headerBytesBase64: headerBytes },
     });
-    const download = await apiClient.request(
-      `/storage/files/${signed.fileId}/download-url`,
-      downloadUrl,
-    );
     return uploadedFile.parse({
       fileId: signed.fileId,
-      url: download.downloadUrl,
       name: file.name,
       mimeType: file.type,
       sizeBytes: file.size,

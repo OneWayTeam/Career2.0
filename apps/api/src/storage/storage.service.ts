@@ -272,6 +272,29 @@ export class StorageService implements OnModuleDestroy {
     return this.serializeAsset(updated);
   }
 
+  async resolveLessonMedia(organizationId: string, fileIds: string[]) {
+    if (!fileIds.length) return new Map<string, string>();
+    const assets = await this.prisma.fileAsset.findMany({
+      where: {
+        id: { in: fileIds },
+        organizationId,
+        storageKey: { startsWith: 'lesson_media/' },
+        status: 'UPLOADED',
+        deletedAt: null,
+      },
+    });
+    const urls = await Promise.all(
+      assets.map(async (asset) => {
+        const command = new GetObjectCommand({
+          Bucket: asset.bucket,
+          Key: asset.storageKey,
+        });
+        return [asset.id, await getSignedUrl(this.s3Signer, command, { expiresIn: 300 })] as const;
+      }),
+    );
+    return new Map(urls);
+  }
+
   async getPresignedDownloadUrl(
     user: AuthenticatedUser,
     fileId: string,

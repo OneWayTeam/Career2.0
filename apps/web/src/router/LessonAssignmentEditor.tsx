@@ -180,7 +180,16 @@ export function LessonAssignmentEditor({
           </Button>
         </div>
       ) : (
-        <p>Вопросы для автотеста настраиваются отдельно.</p>
+        <Input
+          label="Максимальный балл"
+          type="number"
+          min="1"
+          max="1000"
+          step="0.1"
+          value={Number.isFinite(value.maxScore) ? value.maxScore : ''}
+          disabled={disabled}
+          onChange={(event) => update({ maxScore: event.currentTarget.valueAsNumber })}
+        />
       )}
 
       <Input

@@ -596,10 +596,6 @@
 .org-lesson-media {
   display: grid;
   gap: var(--cn-space-12);
-  border: 1px solid var(--cn-border);
-  border-radius: var(--cn-radius-md);
-  padding: var(--cn-space-12);
-  background: var(--cn-surface-subtle);
 }
 
 .org-lesson-media h4 {
@@ -693,10 +689,6 @@
 .org-assignment-editor {
   display: grid;
   gap: var(--cn-space-12);
-  border: 1px solid var(--cn-border);
-  border-radius: var(--cn-radius-md);
-  padding: var(--cn-space-12);
-  background: var(--cn-surface-subtle);
 }
 
 .org-assignment-editor h4,
@@ -728,10 +720,8 @@
   display: grid;
   gap: var(--cn-space-8);
   min-inline-size: 0;
-  border: 1px solid var(--cn-border);
-  border-radius: var(--cn-radius-sm);
-  padding: var(--cn-space-12);
-  background: var(--cn-surface);
+  border-block-start: 1px solid var(--cn-border);
+  padding-block-start: var(--cn-space-12);
 }
 
 .org-assignment-file-option {
