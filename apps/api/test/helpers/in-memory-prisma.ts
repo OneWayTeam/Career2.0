@@ -27,6 +27,7 @@ import {
   type OrgVerificationStatus,
   type RoadmapStepCategory,
   type RoadmapStepStatus,
+  type SkillKind,
   type SpecialtyLevel,
   type StudentEnrollmentStatus,
   type StudyForm,
@@ -241,11 +242,21 @@ export interface EnrollmentRequestRecord {
   decidedAt: Date | null;
 }
 
+export interface SkillRecord {
+  id: string;
+  code: string;
+  name: string;
+  kind: SkillKind;
+  category: string;
+  description: string | null;
+  createdAt: Date;
+}
+
 export interface DiagnosticRecord {
   id: string;
   slug: string;
   title: string;
-  version: number;
+  version: number | string;
   estimatedMinutes: number;
   isActive: boolean;
   updatedAt: Date;
@@ -267,6 +278,30 @@ export interface DiagnosticQuestionRecord {
   isPublished: boolean;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface DiagnosticOptionRecord {
+  id: string;
+  questionId: string;
+  orderIndex: number;
+  label: string;
+  description: string | null;
+}
+
+export interface DiagnosticWeightMatrixRecord {
+  id: string;
+  optionId: string;
+  skillId: string;
+  weight: Prisma.Decimal;
+}
+
+export interface DiagnosticAnswerRecord {
+  id: string;
+  attemptId: string;
+  questionId: string;
+  selectedOptionIds: Prisma.JsonValue | null;
+  scaleValue: number | null;
+  answeredAt: Date;
 }
 
 export interface LegalDocumentRecord {
@@ -716,8 +751,12 @@ export class InMemoryPrismaService {
   readonly specialties = new Map<string, SpecialtyRecord>();
   readonly specialtyPassingScores = new Map<string, SpecialtyPassingScoreRecord>();
   readonly enrollmentRequests = new Map<string, EnrollmentRequestRecord>();
+  readonly skills = new Map<string, SkillRecord>();
   readonly diagnostics = new Map<string, DiagnosticRecord>();
   readonly diagnosticQuestions = new Map<string, DiagnosticQuestionRecord>();
+  readonly diagnosticOptions = new Map<string, DiagnosticOptionRecord>();
+  readonly diagnosticWeights = new Map<string, DiagnosticWeightMatrixRecord>();
+  readonly diagnosticAnswers = new Map<string, DiagnosticAnswerRecord>();
   readonly legalDocuments = new Map<string, LegalDocumentRecord>();
   readonly diagnosticAttempts = new Map<string, DiagnosticAttemptRecord>();
   readonly diagnosticResults = new Map<string, DiagnosticResultRecord>();
@@ -2062,7 +2101,171 @@ export class InMemoryPrismaService {
     },
   };
 
+  private matchesSkillWhere(skill: SkillRecord, where: Record<string, unknown>): boolean {
+    if (where.id !== undefined && !matchesStringFilter(skill.id, where.id)) return false;
+    if (where.code !== undefined && !matchesStringFilter(skill.code, where.code)) return false;
+    if (where.name !== undefined && !matchesStringFilter(skill.name, where.name)) return false;
+    if (where.category !== undefined && !matchesStringFilter(skill.category, where.category)) {
+      return false;
+    }
+    if (where.kind !== undefined && !matchesStringFilter(skill.kind, where.kind)) return false;
+    if (Array.isArray(where.OR)) {
+      const matched = where.OR.some(
+        (clause) => isObjectRecord(clause) && this.matchesSkillWhere(skill, clause),
+      );
+      if (!matched) return false;
+    }
+    return true;
+  }
+
+  private matchesDiagnosticQuestionWhere(
+    q: DiagnosticQuestionRecord,
+    where: Record<string, unknown>,
+  ): boolean {
+    if (where.id !== undefined && !matchesStringFilter(q.id, where.id)) return false;
+    if (
+      where.diagnosticId !== undefined &&
+      !matchesStringFilter(q.diagnosticId, where.diagnosticId)
+    ) {
+      return false;
+    }
+    if (where.category !== undefined && !matchesStringFilter(q.category, where.category)) {
+      return false;
+    }
+    if (where.type !== undefined && !matchesStringFilter(q.type, where.type)) {
+      return false;
+    }
+    if (where.isPublished !== undefined && q.isPublished !== where.isPublished) return false;
+    if (where.orderIndex !== undefined && q.orderIndex !== where.orderIndex) return false;
+    if (where.primarySkillId !== undefined) {
+      if (where.primarySkillId === null && q.primarySkillId !== null) return false;
+      if (typeof where.primarySkillId === 'string' && q.primarySkillId !== where.primarySkillId) {
+        return false;
+      }
+    }
+    if (where.prompt !== undefined && !matchesStringFilter(q.prompt, where.prompt)) return false;
+    if (where.caseContext !== undefined) {
+      if (q.caseContext === null || !matchesStringFilter(q.caseContext, where.caseContext)) {
+        return false;
+      }
+    }
+    if (isObjectRecord(where.primarySkill)) {
+      const skill = q.primarySkillId ? (this.skills.get(q.primarySkillId) ?? null) : null;
+      if (!skill || !this.matchesSkillWhere(skill, where.primarySkill)) return false;
+    }
+    if (Array.isArray(where.OR)) {
+      const matched = where.OR.some(
+        (clause) => isObjectRecord(clause) && this.matchesDiagnosticQuestionWhere(q, clause),
+      );
+      if (!matched) return false;
+    }
+    if (Array.isArray(where.AND)) {
+      const matched = where.AND.every(
+        (clause) => isObjectRecord(clause) && this.matchesDiagnosticQuestionWhere(q, clause),
+      );
+      if (!matched) return false;
+    }
+    return true;
+  }
+
+  private hydrateDiagnosticQuestion(q: DiagnosticQuestionRecord) {
+    const primarySkill = q.primarySkillId ? (this.skills.get(q.primarySkillId) ?? null) : null;
+    const options = [...this.diagnosticOptions.values()]
+      .filter((opt) => opt.questionId === q.id)
+      .sort((a, b) => a.orderIndex - b.orderIndex)
+      .map((opt) => ({
+        ...opt,
+        weights: [...this.diagnosticWeights.values()]
+          .filter((w) => w.optionId === opt.id)
+          .map((w) => ({
+            ...w,
+            skill: this.skills.get(w.skillId) ?? null,
+          })),
+      }));
+
+    return {
+      ...q,
+      primarySkill,
+      options,
+    };
+  }
+
+  private createNestedDiagnosticOptions(questionId: string, optionsArg: unknown): void {
+    if (!isObjectRecord(optionsArg) || !Array.isArray(optionsArg.create)) {
+      return;
+    }
+    for (const rawOpt of optionsArg.create) {
+      if (!isObjectRecord(rawOpt)) continue;
+      const optionId = (rawOpt.id as string | undefined) ?? randomUUID();
+      const optionRecord: DiagnosticOptionRecord = {
+        id: optionId,
+        questionId,
+        orderIndex: Number(rawOpt.orderIndex ?? 0),
+        label: String(rawOpt.label ?? ''),
+        description: (rawOpt.description as string | null | undefined) ?? null,
+      };
+      this.diagnosticOptions.set(optionId, optionRecord);
+
+      if (isObjectRecord(rawOpt.weights) && Array.isArray(rawOpt.weights.create)) {
+        for (const rawWeight of rawOpt.weights.create) {
+          if (!isObjectRecord(rawWeight)) continue;
+          const weightId = (rawWeight.id as string | undefined) ?? randomUUID();
+          this.diagnosticWeights.set(weightId, {
+            id: weightId,
+            optionId,
+            skillId: String(rawWeight.skillId),
+            weight: new Prisma.Decimal(Number(rawWeight.weight ?? 0)),
+          });
+        }
+      }
+    }
+  }
+
+  readonly skill = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: SkillRecord = {
+        id,
+        code: String(args.data.code),
+        name: String(args.data.name),
+        kind: (args.data.kind as SkillKind | undefined) ?? 'HARD',
+        category: String(args.data.category),
+        description: (args.data.description as string | null | undefined) ?? null,
+        createdAt: new Date(),
+      };
+      this.skills.set(id, record);
+      return record;
+    },
+    findUnique: async (args: { where: { id?: string; code?: string } }) => {
+      if (args.where.id) return this.skills.get(args.where.id) ?? null;
+      if (args.where.code) {
+        return [...this.skills.values()].find((s) => s.code === args.where.code) ?? null;
+      }
+      return null;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.skills.values()]
+        .filter((s) => this.matchesSkillWhere(s, where))
+        .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+    },
+  };
+
   readonly diagnostic = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: DiagnosticRecord = {
+        id,
+        slug: String(args.data.slug ?? `diag-${id.slice(0, 8)}`),
+        title: String(args.data.title ?? 'Диагностика ГУАП'),
+        version: (args.data.version as number | string | undefined) ?? '2.2.0',
+        estimatedMinutes: Number(args.data.estimatedMinutes ?? 30),
+        isActive: Boolean(args.data.isActive ?? true),
+        updatedAt: new Date(),
+      };
+      this.diagnostics.set(id, record);
+      return record;
+    },
     findUnique: async (args: { where: { id: string } }) => {
       return this.diagnostics.get(args.where.id) ?? null;
     },
@@ -2075,6 +2278,43 @@ export class InMemoryPrismaService {
       return null;
     },
     findMany: async () => [...this.diagnostics.values()],
+  };
+
+  readonly diagnosticOption = {
+    deleteMany: async (args?: { where?: { questionId?: string } }) => {
+      const questionId = args?.where?.questionId;
+      let count = 0;
+      for (const [optId, opt] of this.diagnosticOptions.entries()) {
+        if (questionId !== undefined && opt.questionId !== questionId) continue;
+        this.diagnosticOptions.delete(optId);
+        for (const [wId, w] of this.diagnosticWeights.entries()) {
+          if (w.optionId === optId) {
+            this.diagnosticWeights.delete(wId);
+          }
+        }
+        count += 1;
+      }
+      return { count };
+    },
+    findMany: async (args?: { where?: { questionId?: string } }) => {
+      const questionId = args?.where?.questionId;
+      return [...this.diagnosticOptions.values()]
+        .filter((opt) => (questionId !== undefined ? opt.questionId === questionId : true))
+        .sort((a, b) => a.orderIndex - b.orderIndex);
+    },
+  };
+
+  readonly diagnosticAnswer = {
+    count: async (args?: { where?: { questionId?: string; attemptId?: string } }) => {
+      const where = args?.where ?? {};
+      let count = 0;
+      for (const ans of this.diagnosticAnswers.values()) {
+        if (where.questionId !== undefined && ans.questionId !== where.questionId) continue;
+        if (where.attemptId !== undefined && ans.attemptId !== where.attemptId) continue;
+        count += 1;
+      }
+      return count;
+    },
   };
 
   readonly diagnosticQuestion = {
@@ -2099,20 +2339,85 @@ export class InMemoryPrismaService {
         updatedAt: now,
       };
       this.diagnosticQuestions.set(id, record);
-      return record;
+      this.createNestedDiagnosticOptions(id, args.data.options);
+      return this.hydrateDiagnosticQuestion(record);
     },
-    findMany: async (args?: { where?: Record<string, unknown> }) => {
+    findUnique: async (args: { where: { id: string } }) => {
+      const record = this.diagnosticQuestions.get(args.where.id);
+      return record ? this.hydrateDiagnosticQuestion(record) : null;
+    },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
       const where = args?.where ?? {};
-      return [...this.diagnosticQuestions.values()].filter((q) => {
-        if (where.diagnosticId !== undefined && q.diagnosticId !== where.diagnosticId) return false;
-        if (where.category !== undefined && q.category !== where.category) return false;
-        if (where.isPublished !== undefined && q.isPublished !== where.isPublished) return false;
-        return true;
-      });
+      const found = [...this.diagnosticQuestions.values()].find((q) =>
+        this.matchesDiagnosticQuestionWhere(q, where),
+      );
+      return found ? this.hydrateDiagnosticQuestion(found) : null;
+    },
+    findMany: async (args?: { where?: Record<string, unknown>; skip?: number; take?: number }) => {
+      const where = args?.where ?? {};
+      let list = [...this.diagnosticQuestions.values()]
+        .filter((q) => this.matchesDiagnosticQuestionWhere(q, where))
+        .sort(
+          (a, b) => a.orderIndex - b.orderIndex || a.createdAt.getTime() - b.createdAt.getTime(),
+        );
+      if (typeof args?.skip === 'number') {
+        list = list.slice(args.skip);
+      }
+      if (typeof args?.take === 'number') {
+        list = list.slice(0, args.take);
+      }
+      return list.map((q) => this.hydrateDiagnosticQuestion(q));
     },
     count: async (args?: { where?: Record<string, unknown> }) => {
-      const list = await this.diagnosticQuestion.findMany(args);
-      return list.length;
+      const where = args?.where ?? {};
+      return [...this.diagnosticQuestions.values()].filter((q) =>
+        this.matchesDiagnosticQuestionWhere(q, where),
+      ).length;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.diagnosticQuestions.get(args.where.id);
+      if (!existing) {
+        throw new Error(`DiagnosticQuestion '${args.where.id}' not found`);
+      }
+      const d = args.data;
+      const updated: DiagnosticQuestionRecord = {
+        ...existing,
+        orderIndex: d.orderIndex !== undefined ? Number(d.orderIndex) : existing.orderIndex,
+        category:
+          d.category !== undefined ? (d.category as DiagnosticQuestionCategory) : existing.category,
+        type: d.type !== undefined ? (d.type as DiagnosticQuestionType) : existing.type,
+        prompt: d.prompt !== undefined ? String(d.prompt) : existing.prompt,
+        caseContext:
+          d.caseContext !== undefined ? (d.caseContext as string | null) : existing.caseContext,
+        scaleMin: d.scaleMin !== undefined ? (d.scaleMin as number | null) : existing.scaleMin,
+        scaleMax: d.scaleMax !== undefined ? (d.scaleMax as number | null) : existing.scaleMax,
+        scaleMinLabel:
+          d.scaleMinLabel !== undefined
+            ? (d.scaleMinLabel as string | null)
+            : existing.scaleMinLabel,
+        scaleMaxLabel:
+          d.scaleMaxLabel !== undefined
+            ? (d.scaleMaxLabel as string | null)
+            : existing.scaleMaxLabel,
+        primarySkillId:
+          d.primarySkillId !== undefined
+            ? (d.primarySkillId as string | null)
+            : existing.primarySkillId,
+        isPublished: d.isPublished !== undefined ? Boolean(d.isPublished) : existing.isPublished,
+        updatedAt: new Date(),
+      };
+      this.diagnosticQuestions.set(existing.id, updated);
+      this.createNestedDiagnosticOptions(existing.id, d.options);
+      return this.hydrateDiagnosticQuestion(updated);
+    },
+    delete: async (args: { where: { id: string } }) => {
+      const existing = this.diagnosticQuestions.get(args.where.id);
+      if (!existing) {
+        throw new Error(`DiagnosticQuestion '${args.where.id}' not found`);
+      }
+      await this.diagnosticOption.deleteMany({ where: { questionId: existing.id } });
+      this.diagnosticQuestions.delete(existing.id);
+      return existing;
     },
   };
 

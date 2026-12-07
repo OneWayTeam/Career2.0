@@ -1383,6 +1383,18 @@
   .admin-orgs-row td.admin-org-cell-actions {
     text-align: end;
   }
+
+  .admin-questions-table td.admin-question-code-cell {
+    white-space: nowrap;
+  }
+
+  .admin-questions-table td.admin-question-prompt-cell {
+    max-inline-size: 26rem;
+  }
+
+  .admin-questions-table td.admin-org-cell-actions {
+    white-space: nowrap;
+  }
 }
 
 /* Requisites Detail Drawer */
@@ -1744,6 +1756,274 @@
 }
 
 /* ============================================================================
+ * Content & Diagnostics Question Bank Editor (3.4.1)
+ * ============================================================================ */
+
+:root[data-theme='dark'] .admin-select,
+:root[data-theme='dark'] .admin-text-input,
+:root[data-theme='dark'] .admin-modal-textarea,
+:root[data-theme='dark'] .admin-search-input {
+  color-scheme: dark;
+}
+
+.admin-content-controls {
+  display: grid;
+  gap: var(--cn-space-12);
+  min-inline-size: 0;
+}
+
+.admin-content-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cn-space-8);
+  min-inline-size: 0;
+}
+
+.admin-select-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cn-space-8);
+  min-inline-size: 0;
+}
+
+.admin-select-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--cn-type-caption-font);
+  font-weight: 600;
+  color: var(--cn-text-secondary);
+  white-space: nowrap;
+}
+
+.admin-select,
+.admin-text-input {
+  min-inline-size: 0;
+  min-block-size: 2.5rem;
+  padding: var(--cn-space-8) var(--cn-space-12);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: 0.5rem;
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  font: var(--cn-type-body-small-font);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.admin-select {
+  max-inline-size: 100%;
+  cursor: pointer;
+}
+
+.admin-select option {
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+}
+
+.admin-select-full,
+.admin-text-input {
+  inline-size: 100%;
+}
+
+.admin-text-input::placeholder {
+  color: var(--cn-text-secondary);
+}
+
+.admin-select:focus,
+.admin-text-input:focus {
+  outline: none;
+  border-color: var(--cn-border-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cn-primary) 16%, transparent);
+}
+
+.admin-select:disabled,
+.admin-text-input:disabled {
+  background: var(--cn-action-disabled);
+  color: var(--cn-text-disabled);
+  cursor: default;
+}
+
+.admin-question-row {
+  cursor: default;
+}
+
+.admin-question-identity {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.admin-question-prompt {
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.925rem;
+  line-height: 1.4;
+  color: var(--cn-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.admin-question-context {
+  font: var(--cn-type-caption-font);
+  color: var(--cn-text-secondary);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.admin-question-type-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 0.375rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+  font-weight: 500;
+}
+
+.admin-form-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--cn-space-12);
+  min-inline-size: 0;
+}
+
+.admin-modal-textarea-sm {
+  min-block-size: 4.5rem;
+}
+
+.admin-json-textarea {
+  min-block-size: 11rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  tab-size: 2;
+  background: var(--cn-surface-subtle);
+}
+
+.admin-options-box {
+  display: grid;
+  gap: var(--cn-space-12);
+  padding: var(--cn-space-12);
+  border-radius: 0.5rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+  min-inline-size: 0;
+}
+
+.admin-options-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-8);
+}
+
+.admin-options-box-head strong {
+  font: var(--cn-type-label-font);
+  font-weight: 600;
+  color: var(--cn-text-primary);
+}
+
+.admin-options-list {
+  display: grid;
+  gap: var(--cn-space-10, 0.625rem);
+  min-inline-size: 0;
+}
+
+.admin-option-editor-row {
+  display: grid;
+  gap: var(--cn-space-8);
+  padding: var(--cn-space-10, 0.625rem);
+  border-radius: 0.5rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface);
+  min-inline-size: 0;
+}
+
+.admin-option-weight-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cn-space-8);
+  min-inline-size: 0;
+}
+
+.admin-option-weight-controls .admin-select {
+  flex: 1 1 8rem;
+}
+
+.admin-weight-input {
+  inline-size: 5.5rem;
+  flex: 0 0 5.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-modal-switch-surface {
+  padding: var(--cn-space-12);
+  border-radius: 0.5rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+}
+
+.admin-import-file-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-8);
+  padding: var(--cn-space-12);
+  border-radius: 0.5rem;
+  border: 1px dashed var(--cn-border-strong);
+  background: var(--cn-surface-subtle);
+  min-inline-size: 0;
+}
+
+.admin-import-file-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cn-space-8);
+  min-block-size: 2.25rem;
+  padding: 0 var(--cn-space-12);
+  border-radius: 0.5rem;
+  border: 1px solid var(--cn-border-strong);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  font: var(--cn-type-caption-font);
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.admin-import-file-trigger:hover {
+  background: var(--cn-secondary-hover);
+  border-color: var(--cn-primary);
+}
+
+.admin-validation-error-list {
+  margin: var(--cn-space-4) 0 0;
+  padding-inline-start: 1.15rem;
+  display: grid;
+  gap: 3px;
+  font: var(--cn-type-caption-font);
+  color: var(--cn-text-primary);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.admin-shell .ui-dialog[data-placement='center'] {
+  inline-size: min(42rem, calc(100% - 2 * var(--cn-space-16)));
+}
+
+/* ============================================================================
  * Focus & Responsive Breakpoints
  * ============================================================================ */
 
@@ -1751,9 +2031,16 @@
 .admin-command-cell:focus-visible,
 .admin-account-settings-btn:focus-visible,
 .admin-status-filter-btn:focus-visible,
-.admin-search-clear:focus-visible {
+.admin-search-clear:focus-visible,
+.admin-import-file-trigger:focus-visible {
   outline: 2px solid var(--cn-focus-ring);
   outline-offset: 2px;
+}
+
+@media (min-width: 36rem) {
+  .admin-form-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 48rem) {
@@ -1853,6 +2140,22 @@
   .admin-pagination-controls {
     inline-size: 100%;
     justify-content: space-between;
+  }
+
+  .admin-content-actions {
+    inline-size: 100%;
+  }
+
+  .admin-content-actions .ui-button {
+    flex: 1 1 auto;
+  }
+
+  .admin-select-group {
+    inline-size: 100%;
+  }
+
+  .admin-select-group .admin-select {
+    inline-size: 100%;
   }
 }
 

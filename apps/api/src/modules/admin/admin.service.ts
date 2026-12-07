@@ -1,5 +1,18 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { OrgVerificationStatus, Prisma, UserRole, UserStatus } from '@prisma/client';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type {
+  DiagnosticQuestionCategory,
+  DiagnosticQuestionType,
+  OrgVerificationStatus,
+  Prisma,
+  SkillKind,
+  UserRole,
+  UserStatus,
+} from '@prisma/client';
 import { buildPaginationMeta, parsePagination } from '../../common';
 import { getEnvConfig } from '../../config/env.config';
 import { PrismaService } from '../../database/prisma.service';
@@ -146,6 +159,148 @@ export interface AdminUsersListResponse {
 
 export interface AdminUpdateUserStatusResponse extends AdminUserItem {
   countsByStatus: AdminUsersCountsByStatus;
+}
+
+export type AdminDiagnosticQuestionPhase = 'CORE' | 'CLARIFYING';
+
+export interface AdminDiagnosticQuestionSkill {
+  id: string;
+  code: string;
+  name: string;
+  kind: SkillKind;
+  category: string;
+}
+
+export interface AdminDiagnosticQuestionOptionWeight {
+  id: string;
+  skillId: string;
+  skillCode: string | null;
+  skillName: string | null;
+  weight: number;
+}
+
+export interface AdminDiagnosticQuestionOption {
+  id: string;
+  orderIndex: number;
+  label: string;
+  description: string | null;
+  weights: AdminDiagnosticQuestionOptionWeight[];
+}
+
+export interface AdminDiagnosticQuestionItem {
+  id: string;
+  diagnosticId: string;
+  code: string;
+  orderIndex: number;
+  order: number;
+  category: DiagnosticQuestionCategory;
+  phase: AdminDiagnosticQuestionPhase;
+  type: DiagnosticQuestionType;
+  prompt: string;
+  caseContext: string | null;
+  scaleMin: number | null;
+  scaleMax: number | null;
+  scaleMinLabel: string | null;
+  scaleMaxLabel: string | null;
+  primarySkillId: string | null;
+  primarySkill: AdminDiagnosticQuestionSkill | null;
+  track: string;
+  domain: string;
+  skillDomain: string;
+  skillCode: string | null;
+  isPublished: boolean;
+  isActive: boolean;
+  options: AdminDiagnosticQuestionOption[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminDiagnosticQuestionsCounts {
+  all: number;
+  core: number;
+  clarifying: number;
+  active: number;
+}
+
+export interface AdminDiagnosticQuestionsListResponse {
+  items: AdminDiagnosticQuestionItem[];
+  total: number;
+  totalItems: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  counts: AdminDiagnosticQuestionsCounts;
+  tracks: string[];
+  domains: string[];
+  skills: AdminDiagnosticQuestionSkill[];
+  defaultDiagnosticId: string | null;
+}
+
+export interface AdminDiagnosticQuestionMutationResponse extends AdminDiagnosticQuestionItem {
+  counts: AdminDiagnosticQuestionsCounts;
+}
+
+export interface AdminDiagnosticQuestionDeleteResponse {
+  deleted: true;
+  id: string;
+  counts: AdminDiagnosticQuestionsCounts;
+}
+
+export interface AdminDiagnosticQuestionsImportResponse {
+  importedCount: number;
+  updatedCount: number;
+  questionIds: string[];
+  items: AdminDiagnosticQuestionItem[];
+  counts: AdminDiagnosticQuestionsCounts;
+}
+
+const DEFAULT_TRACK_LABEL = 'Общий профиль';
+const CLARIFYING_CATEGORIES: readonly DiagnosticQuestionCategory[] = [
+  'CROSS',
+  'SPECIALTY_DEEP',
+  'SOFT_SKILL',
+];
+
+const ADMIN_DIAGNOSTIC_QUESTION_INCLUDE = {
+  primarySkill: {
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      kind: true,
+      category: true,
+    },
+  },
+  options: {
+    orderBy: { orderIndex: 'asc' as const },
+    include: {
+      weights: {
+        include: {
+          skill: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              category: true,
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.DiagnosticQuestionInclude;
+
+type AdminDiagnosticQuestionWithRelations = Prisma.DiagnosticQuestionGetPayload<{
+  include: typeof ADMIN_DIAGNOSTIC_QUESTION_INCLUDE;
+}>;
+
+interface SkillLookupIndex {
+  byId: Map<string, AdminDiagnosticQuestionSkill>;
+  byCode: Map<string, AdminDiagnosticQuestionSkill>;
+  byCategory: Map<string, AdminDiagnosticQuestionSkill>;
+  byName: Map<string, AdminDiagnosticQuestionSkill>;
+  all: AdminDiagnosticQuestionSkill[];
 }
 
 const ADMIN_USER_SELECT = {
@@ -964,42 +1119,477 @@ export class AdminService {
     };
   }
 
-  async listDiagnosticQuestions(query: ListDiagnosticQuestionsQueryDto) {
-    const { page, limit, skip, take } = parsePagination(query);
-    const where: Prisma.DiagnosticQuestionWhereInput = {
-      ...(query.diagnosticId ? { diagnosticId: query.diagnosticId } : {}),
-      ...(query.category ? { category: query.category } : {}),
-      ...(query.isPublished !== undefined ? { isPublished: query.isPublished === 'true' } : {}),
-    };
+  private formatQuestionCode(orderIndex: number): string {
+    return `Q-${String(orderIndex).padStart(3, '0')}`;
+  }
 
-    const [items, total] = await Promise.all([
-      this.prisma.diagnosticQuestion.findMany({
-        where,
-        orderBy: [{ diagnosticId: 'asc' }, { orderIndex: 'asc' }],
-        skip,
-        take,
-        include: {
-          options: {
-            orderBy: { orderIndex: 'asc' },
-            include: { weights: true },
-          },
-        },
-      }),
-      this.prisma.diagnosticQuestion.count({ where }),
-    ]);
+  private mapDiagnosticQuestionItem(
+    q: AdminDiagnosticQuestionWithRelations,
+  ): AdminDiagnosticQuestionItem {
+    const phase: AdminDiagnosticQuestionPhase = q.category === 'CORE' ? 'CORE' : 'CLARIFYING';
+    const track = q.primarySkill?.category ?? DEFAULT_TRACK_LABEL;
 
     return {
-      data: items,
-      meta: buildPaginationMeta(total, page, limit),
+      id: q.id,
+      diagnosticId: q.diagnosticId,
+      code: this.formatQuestionCode(q.orderIndex),
+      orderIndex: q.orderIndex,
+      order: q.orderIndex,
+      category: q.category,
+      phase,
+      type: q.type,
+      prompt: q.prompt,
+      caseContext: q.caseContext ?? null,
+      scaleMin: q.scaleMin ?? null,
+      scaleMax: q.scaleMax ?? null,
+      scaleMinLabel: q.scaleMinLabel ?? null,
+      scaleMaxLabel: q.scaleMaxLabel ?? null,
+      primarySkillId: q.primarySkillId ?? null,
+      primarySkill: q.primarySkill
+        ? {
+            id: q.primarySkill.id,
+            code: q.primarySkill.code,
+            name: q.primarySkill.name,
+            kind: q.primarySkill.kind,
+            category: q.primarySkill.category,
+          }
+        : null,
+      track,
+      domain: track,
+      skillDomain: track,
+      skillCode: q.primarySkill?.code ?? null,
+      isPublished: q.isPublished,
+      isActive: q.isPublished,
+      options: (q.options ?? []).map((opt) => ({
+        id: opt.id,
+        orderIndex: opt.orderIndex,
+        label: opt.label,
+        description: opt.description ?? null,
+        weights: (opt.weights ?? []).map((w) => ({
+          id: w.id,
+          skillId: w.skillId,
+          skillCode: w.skill?.code ?? null,
+          skillName: w.skill?.name ?? null,
+          weight: Number(w.weight),
+        })),
+      })),
+      createdAt: q.createdAt.toISOString(),
+      updatedAt: q.updatedAt.toISOString(),
     };
   }
 
-  async createDiagnosticQuestion(dto: CreateDiagnosticQuestionDto, ctx: AdminActorContext) {
+  private async getDiagnosticQuestionCounts(
+    diagnosticId?: string,
+  ): Promise<AdminDiagnosticQuestionsCounts> {
+    const scopeWhere: Prisma.DiagnosticQuestionWhereInput = diagnosticId ? { diagnosticId } : {};
+
+    const [all, core, clarifying, active] = await Promise.all([
+      this.prisma.diagnosticQuestion.count({ where: scopeWhere }),
+      this.prisma.diagnosticQuestion.count({ where: { ...scopeWhere, category: 'CORE' } }),
+      this.prisma.diagnosticQuestion.count({
+        where: { ...scopeWhere, category: { in: [...CLARIFYING_CATEGORIES] } },
+      }),
+      this.prisma.diagnosticQuestion.count({ where: { ...scopeWhere, isPublished: true } }),
+    ]);
+
+    return { all, core, clarifying, active };
+  }
+
+  private async loadSkillLookup(): Promise<SkillLookupIndex> {
+    const rows = await this.prisma.skill.findMany({
+      orderBy: [{ category: 'asc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        kind: true,
+        category: true,
+      },
+    });
+
+    const byId = new Map<string, AdminDiagnosticQuestionSkill>();
+    const byCode = new Map<string, AdminDiagnosticQuestionSkill>();
+    const byCategory = new Map<string, AdminDiagnosticQuestionSkill>();
+    const byName = new Map<string, AdminDiagnosticQuestionSkill>();
+
+    for (const skill of rows) {
+      byId.set(skill.id, skill);
+      byCode.set(skill.code.toUpperCase(), skill);
+      const catKey = skill.category.toLowerCase();
+      if (!byCategory.has(catKey)) {
+        byCategory.set(catKey, skill);
+      }
+      const nameKey = skill.name.toLowerCase();
+      if (!byName.has(nameKey)) {
+        byName.set(nameKey, skill);
+      }
+    }
+
+    return { byId, byCode, byCategory, byName, all: rows };
+  }
+
+  private async resolveTargetDiagnosticId(requestedId?: string): Promise<string> {
+    if (requestedId) {
+      const found = await this.prisma.diagnostic.findUnique({
+        where: { id: requestedId },
+        select: { id: true },
+      });
+      if (!found) {
+        throw new NotFoundException('Diagnostic not found');
+      }
+      return found.id;
+    }
+
+    const active = await this.prisma.diagnostic.findFirst({
+      where: { isActive: true },
+      select: { id: true },
+    });
+    if (active) {
+      return active.id;
+    }
+
+    const anyDiagnostic = await this.prisma.diagnostic.findFirst({
+      select: { id: true },
+    });
+    if (!anyDiagnostic) {
+      throw new NotFoundException('Active diagnostic not found');
+    }
+    return anyDiagnostic.id;
+  }
+
+  private resolveCategoryFromInput(
+    category: DiagnosticQuestionCategory | undefined,
+    phase: AdminDiagnosticQuestionPhase | undefined,
+    fallbackCategory: DiagnosticQuestionCategory = 'CORE',
+  ): DiagnosticQuestionCategory {
+    if (category) {
+      return category;
+    }
+    if (phase === 'CORE') {
+      return 'CORE';
+    }
+    if (phase === 'CLARIFYING') {
+      return fallbackCategory !== 'CORE' ? fallbackCategory : 'SPECIALTY_DEEP';
+    }
+    return fallbackCategory;
+  }
+
+  private resolvePrimarySkillIdFromInput(
+    input: {
+      primarySkillId?: string | null;
+      skillCode?: string | null;
+      track?: string | null;
+      domain?: string | null;
+    },
+    lookup: SkillLookupIndex,
+  ): string | null | undefined {
+    const hasExplicitSkillField =
+      input.primarySkillId !== undefined ||
+      input.skillCode !== undefined ||
+      input.track !== undefined ||
+      input.domain !== undefined;
+
+    if (!hasExplicitSkillField) {
+      return undefined;
+    }
+
+    if (input.primarySkillId !== undefined) {
+      if (input.primarySkillId === null) {
+        return null;
+      }
+      if (!lookup.byId.has(input.primarySkillId)) {
+        throw new BadRequestException(`Компетенция '${input.primarySkillId}' не найдена`);
+      }
+      return input.primarySkillId;
+    }
+
+    if (input.skillCode !== undefined) {
+      if (input.skillCode === null) {
+        return null;
+      }
+      const skill = lookup.byCode.get(input.skillCode.trim().toUpperCase());
+      if (!skill) {
+        throw new BadRequestException(`Компетенция с кодом '${input.skillCode}' не найдена`);
+      }
+      return skill.id;
+    }
+
+    const trackValue = input.track !== undefined ? input.track : input.domain;
+    if (trackValue === null || trackValue === undefined) {
+      return null;
+    }
+    const normalizedTrack = trackValue.trim();
+    if (normalizedTrack.toLowerCase() === DEFAULT_TRACK_LABEL.toLowerCase()) {
+      return null;
+    }
+    const matched =
+      lookup.byCategory.get(normalizedTrack.toLowerCase()) ??
+      lookup.byCode.get(normalizedTrack.toUpperCase()) ??
+      lookup.byName.get(normalizedTrack.toLowerCase());
+    return matched ? matched.id : null;
+  }
+
+  private buildNormalizedOptionCreates(
+    options: CreateDiagnosticQuestionDto['options'],
+    lookup: SkillLookupIndex,
+  ): Array<{
+    orderIndex: number;
+    label: string;
+    description: string | null;
+    weights: Array<{ skillId: string; weight: number }>;
+  }> {
+    if (!options || options.length === 0) {
+      return [];
+    }
+
+    return options.map((opt) => {
+      const weightsBySkillId = new Map<string, number>();
+      for (const w of opt.weights ?? []) {
+        let resolvedSkillId: string | undefined;
+        if (w.skillId) {
+          if (!lookup.byId.has(w.skillId)) {
+            throw new BadRequestException(
+              `Компетенция '${w.skillId}' в весах ответа '${opt.label}' не найдена`,
+            );
+          }
+          resolvedSkillId = w.skillId;
+        } else if (w.skillCode) {
+          const skill = lookup.byCode.get(w.skillCode.trim().toUpperCase());
+          if (!skill) {
+            throw new BadRequestException(
+              `Компетенция с кодом '${w.skillCode}' в весах ответа '${opt.label}' не найдена`,
+            );
+          }
+          resolvedSkillId = skill.id;
+        }
+
+        if (resolvedSkillId) {
+          weightsBySkillId.set(resolvedSkillId, w.weight);
+        }
+      }
+
+      return {
+        orderIndex: opt.orderIndex,
+        label: opt.label,
+        description: opt.description ?? null,
+        weights: [...weightsBySkillId.entries()].map(([skillId, weight]) => ({
+          skillId,
+          weight,
+        })),
+      };
+    });
+  }
+
+  private toPrismaOptionsCreate(
+    normalizedOptions: Array<{
+      orderIndex: number;
+      label: string;
+      description: string | null;
+      weights: Array<{ skillId: string; weight: number }>;
+    }>,
+  ) {
+    if (normalizedOptions.length === 0) {
+      return undefined;
+    }
+
+    return {
+      create: normalizedOptions.map((opt) => ({
+        orderIndex: opt.orderIndex,
+        label: opt.label,
+        description: opt.description,
+        ...(opt.weights.length > 0
+          ? {
+              weights: {
+                create: opt.weights.map((w) => ({
+                  skillId: w.skillId,
+                  weight: w.weight,
+                })),
+              },
+            }
+          : {}),
+      })),
+    };
+  }
+
+  async listDiagnosticQuestions(
+    query: ListDiagnosticQuestionsQueryDto,
+  ): Promise<AdminDiagnosticQuestionsListResponse> {
+    const {
+      page,
+      limit: pageSize,
+      skip,
+      take,
+    } = parsePagination(
+      {
+        page: query.page,
+        limit: query.pageSize ?? query.limit,
+      },
+      200,
+      500,
+    );
+
+    const categoryFilter: Prisma.DiagnosticQuestionWhereInput = query.category
+      ? { category: query.category }
+      : query.phase === 'CORE'
+        ? { category: 'CORE' }
+        : query.phase === 'CLARIFYING'
+          ? { category: { in: [...CLARIFYING_CATEGORIES] } }
+          : {};
+
+    const activeFlag = query.isPublished ?? query.isActive;
+    const activeFilter: Prisma.DiagnosticQuestionWhereInput =
+      activeFlag !== undefined ? { isPublished: activeFlag === 'true' } : {};
+
+    const trackQuery = query.track ?? query.domain;
+    const trackFilter: Prisma.DiagnosticQuestionWhereInput = trackQuery
+      ? trackQuery.toLowerCase() === DEFAULT_TRACK_LABEL.toLowerCase()
+        ? { primarySkillId: null }
+        : {
+            primarySkill: {
+              OR: [
+                { category: { equals: trackQuery, mode: 'insensitive' } },
+                { code: { equals: trackQuery, mode: 'insensitive' } },
+                { name: { equals: trackQuery, mode: 'insensitive' } },
+              ],
+            },
+          }
+      : {};
+
+    let searchFilter: Prisma.DiagnosticQuestionWhereInput = {};
+    if (query.search) {
+      const codeMatch = /^q-?(\d+)$/i.exec(query.search) ?? /^(\d+)$/.exec(query.search);
+      const parsedOrder = codeMatch ? Number.parseInt(codeMatch[1] ?? '', 10) : Number.NaN;
+      const searchClauses: Prisma.DiagnosticQuestionWhereInput[] = [
+        { prompt: { contains: query.search, mode: 'insensitive' } },
+        { caseContext: { contains: query.search, mode: 'insensitive' } },
+        { primarySkill: { name: { contains: query.search, mode: 'insensitive' } } },
+        { primarySkill: { category: { contains: query.search, mode: 'insensitive' } } },
+        { primarySkill: { code: { contains: query.search, mode: 'insensitive' } } },
+      ];
+      if (Number.isInteger(parsedOrder) && parsedOrder >= 0) {
+        searchClauses.push({ orderIndex: parsedOrder });
+      }
+      searchFilter = { OR: searchClauses };
+    }
+
+    const where: Prisma.DiagnosticQuestionWhereInput = {
+      ...(query.diagnosticId ? { diagnosticId: query.diagnosticId } : {}),
+      ...categoryFilter,
+      ...activeFilter,
+      ...trackFilter,
+      ...searchFilter,
+    };
+
+    const scopeWhere: Prisma.DiagnosticQuestionWhereInput = query.diagnosticId
+      ? { diagnosticId: query.diagnosticId }
+      : {};
+
+    const [rows, total, counts, trackRows, skillLookup, activeDiagnostic, fallbackDiagnostic] =
+      await Promise.all([
+        this.prisma.diagnosticQuestion.findMany({
+          where,
+          orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }],
+          skip,
+          take,
+          include: ADMIN_DIAGNOSTIC_QUESTION_INCLUDE,
+        }),
+        this.prisma.diagnosticQuestion.count({ where }),
+        this.getDiagnosticQuestionCounts(query.diagnosticId),
+        this.prisma.diagnosticQuestion.findMany({
+          where: scopeWhere,
+          select: {
+            primarySkillId: true,
+            primarySkill: {
+              select: {
+                category: true,
+              },
+            },
+          },
+        }),
+        this.loadSkillLookup(),
+        this.prisma.diagnostic.findFirst({
+          where: { isActive: true },
+          select: { id: true },
+        }),
+        this.prisma.diagnostic.findFirst({
+          select: { id: true },
+        }),
+      ]);
+
+    const trackSet = new Set<string>();
+    for (const row of trackRows) {
+      if (row.primarySkill?.category) {
+        trackSet.add(row.primarySkill.category);
+      } else if (row.primarySkillId === null) {
+        trackSet.add(DEFAULT_TRACK_LABEL);
+      }
+    }
+    const tracks = [...trackSet].sort((a, b) => a.localeCompare(b, 'ru'));
+
+    const meta = buildPaginationMeta(total, page, pageSize);
+
+    return {
+      items: rows.map((row) => this.mapDiagnosticQuestionItem(row)),
+      total,
+      totalItems: total,
+      page: meta.page,
+      pageSize: meta.limit,
+      totalPages: meta.totalPages,
+      hasNextPage: meta.hasNext,
+      counts,
+      tracks,
+      domains: tracks,
+      skills: skillLookup.all,
+      defaultDiagnosticId:
+        query.diagnosticId ?? activeDiagnostic?.id ?? fallbackDiagnostic?.id ?? null,
+    };
+  }
+
+  async createDiagnosticQuestion(
+    dto: CreateDiagnosticQuestionDto,
+    ctx: AdminActorContext,
+  ): Promise<AdminDiagnosticQuestionMutationResponse> {
+    const [diagnosticId, skillLookup] = await Promise.all([
+      this.resolveTargetDiagnosticId(dto.diagnosticId),
+      this.loadSkillLookup(),
+    ]);
+
+    const requestedOrderIndex = dto.orderIndex ?? dto.order;
+    let orderIndex = requestedOrderIndex;
+
+    if (orderIndex !== undefined) {
+      const existingAtOrder = await this.prisma.diagnosticQuestion.findFirst({
+        where: { diagnosticId, orderIndex },
+        select: { id: true },
+      });
+      if (existingAtOrder) {
+        throw new BadRequestException(
+          `Вопрос с порядковым номером ${orderIndex} уже существует в данной диагностике`,
+        );
+      }
+    } else {
+      const existingQuestions = await this.prisma.diagnosticQuestion.findMany({
+        where: { diagnosticId },
+        select: { orderIndex: true },
+      });
+      const maxOrder = existingQuestions.reduce(
+        (max, item) => (item.orderIndex > max ? item.orderIndex : max),
+        0,
+      );
+      orderIndex = maxOrder + 1;
+    }
+
+    const category = this.resolveCategoryFromInput(dto.category, dto.phase, 'CORE');
+    const isPublished = dto.isPublished ?? dto.isActive ?? true;
+    const primarySkillId = this.resolvePrimarySkillIdFromInput(dto, skillLookup) ?? null;
+    const normalizedOptions = this.buildNormalizedOptionCreates(dto.options, skillLookup);
+    const optionsCreate = this.toPrismaOptionsCreate(normalizedOptions);
+
     const created = await this.prisma.diagnosticQuestion.create({
       data: {
-        diagnosticId: dto.diagnosticId,
-        orderIndex: dto.orderIndex,
-        category: dto.category,
+        diagnosticId,
+        orderIndex,
+        category,
         type: dto.type,
         prompt: dto.prompt,
         caseContext: dto.caseContext ?? null,
@@ -1007,36 +1597,11 @@ export class AdminService {
         scaleMax: dto.scaleMax ?? null,
         scaleMinLabel: dto.scaleMinLabel ?? null,
         scaleMaxLabel: dto.scaleMaxLabel ?? null,
-        primarySkillId: dto.primarySkillId ?? null,
-        isPublished: dto.isPublished,
-        ...(dto.options && dto.options.length > 0
-          ? {
-              options: {
-                create: dto.options.map((opt) => ({
-                  orderIndex: opt.orderIndex,
-                  label: opt.label,
-                  description: opt.description ?? null,
-                  ...(opt.weights && opt.weights.length > 0
-                    ? {
-                        weights: {
-                          create: opt.weights.map((w) => ({
-                            skillId: w.skillId,
-                            weight: w.weight,
-                          })),
-                        },
-                      }
-                    : {}),
-                })),
-              },
-            }
-          : {}),
+        primarySkillId,
+        isPublished,
+        ...(optionsCreate ? { options: optionsCreate } : {}),
       },
-      include: {
-        options: {
-          orderBy: { orderIndex: 'asc' },
-          include: { weights: true },
-        },
-      },
+      include: ADMIN_DIAGNOSTIC_QUESTION_INCLUDE,
     });
 
     await this.auditService.log({
@@ -1047,45 +1612,92 @@ export class AdminService {
       entityId: created.id,
       ipAddress: ctx.ipAddress,
       correlationId: ctx.correlationId,
+      metadata: {
+        diagnosticId,
+        orderIndex,
+        category,
+        type: dto.type,
+        isPublished,
+      },
     });
 
-    return created;
+    const counts = await this.getDiagnosticQuestionCounts(diagnosticId);
+
+    return {
+      ...this.mapDiagnosticQuestionItem(created),
+      counts,
+    };
   }
 
   async updateDiagnosticQuestion(
     id: string,
     dto: UpdateDiagnosticQuestionDto,
     ctx: AdminActorContext,
-  ) {
+  ): Promise<AdminDiagnosticQuestionMutationResponse> {
     const existing = await this.prisma.diagnosticQuestion.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, diagnosticId: true, orderIndex: true, category: true },
     });
     if (!existing) {
       throw new NotFoundException('Diagnostic question not found');
     }
 
-    const updated = await this.prisma.diagnosticQuestion.update({
-      where: { id },
-      data: {
-        ...(dto.orderIndex !== undefined ? { orderIndex: dto.orderIndex } : {}),
-        ...(dto.category !== undefined ? { category: dto.category } : {}),
-        ...(dto.type !== undefined ? { type: dto.type } : {}),
-        ...(dto.prompt !== undefined ? { prompt: dto.prompt } : {}),
-        ...(dto.caseContext !== undefined ? { caseContext: dto.caseContext } : {}),
-        ...(dto.scaleMin !== undefined ? { scaleMin: dto.scaleMin } : {}),
-        ...(dto.scaleMax !== undefined ? { scaleMax: dto.scaleMax } : {}),
-        ...(dto.scaleMinLabel !== undefined ? { scaleMinLabel: dto.scaleMinLabel } : {}),
-        ...(dto.scaleMaxLabel !== undefined ? { scaleMaxLabel: dto.scaleMaxLabel } : {}),
-        ...(dto.primarySkillId !== undefined ? { primarySkillId: dto.primarySkillId } : {}),
-        ...(dto.isPublished !== undefined ? { isPublished: dto.isPublished } : {}),
-      },
-      include: {
-        options: {
-          orderBy: { orderIndex: 'asc' },
-          include: { weights: true },
+    const nextOrderIndex = dto.orderIndex ?? dto.order;
+    if (nextOrderIndex !== undefined && nextOrderIndex !== existing.orderIndex) {
+      const collision = await this.prisma.diagnosticQuestion.findFirst({
+        where: {
+          diagnosticId: existing.diagnosticId,
+          orderIndex: nextOrderIndex,
+          id: { not: id },
         },
-      },
+        select: { id: true },
+      });
+      if (collision) {
+        throw new BadRequestException(
+          `Вопрос с порядковым номером ${nextOrderIndex} уже существует в данной диагностике`,
+        );
+      }
+    }
+
+    const skillLookup = await this.loadSkillLookup();
+    const resolvedCategory =
+      dto.category !== undefined || dto.phase !== undefined
+        ? this.resolveCategoryFromInput(dto.category, dto.phase, existing.category)
+        : undefined;
+    const resolvedIsPublished = dto.isPublished ?? dto.isActive;
+    const resolvedPrimarySkillId = this.resolvePrimarySkillIdFromInput(dto, skillLookup);
+    const normalizedOptions =
+      dto.options !== undefined
+        ? this.buildNormalizedOptionCreates(dto.options, skillLookup)
+        : undefined;
+    const optionsCreate =
+      normalizedOptions !== undefined ? this.toPrismaOptionsCreate(normalizedOptions) : undefined;
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (normalizedOptions !== undefined) {
+        await tx.diagnosticOption.deleteMany({ where: { questionId: id } });
+      }
+
+      return tx.diagnosticQuestion.update({
+        where: { id },
+        data: {
+          ...(nextOrderIndex !== undefined ? { orderIndex: nextOrderIndex } : {}),
+          ...(resolvedCategory !== undefined ? { category: resolvedCategory } : {}),
+          ...(dto.type !== undefined ? { type: dto.type } : {}),
+          ...(dto.prompt !== undefined ? { prompt: dto.prompt } : {}),
+          ...(dto.caseContext !== undefined ? { caseContext: dto.caseContext } : {}),
+          ...(dto.scaleMin !== undefined ? { scaleMin: dto.scaleMin } : {}),
+          ...(dto.scaleMax !== undefined ? { scaleMax: dto.scaleMax } : {}),
+          ...(dto.scaleMinLabel !== undefined ? { scaleMinLabel: dto.scaleMinLabel } : {}),
+          ...(dto.scaleMaxLabel !== undefined ? { scaleMaxLabel: dto.scaleMaxLabel } : {}),
+          ...(resolvedPrimarySkillId !== undefined
+            ? { primarySkillId: resolvedPrimarySkillId }
+            : {}),
+          ...(resolvedIsPublished !== undefined ? { isPublished: resolvedIsPublished } : {}),
+          ...(optionsCreate ? { options: optionsCreate } : {}),
+        },
+        include: ADMIN_DIAGNOSTIC_QUESTION_INCLUDE,
+      });
     });
 
     await this.auditService.log({
@@ -1096,18 +1708,41 @@ export class AdminService {
       entityId: id,
       ipAddress: ctx.ipAddress,
       correlationId: ctx.correlationId,
+      metadata: {
+        orderIndex: updated.orderIndex,
+        category: updated.category,
+        type: updated.type,
+        isPublished: updated.isPublished,
+      },
     });
 
-    return updated;
+    const counts = await this.getDiagnosticQuestionCounts(existing.diagnosticId);
+
+    return {
+      ...this.mapDiagnosticQuestionItem(updated),
+      counts,
+    };
   }
 
-  async deleteDiagnosticQuestion(id: string, ctx: AdminActorContext) {
+  async deleteDiagnosticQuestion(
+    id: string,
+    ctx: AdminActorContext,
+  ): Promise<AdminDiagnosticQuestionDeleteResponse> {
     const existing = await this.prisma.diagnosticQuestion.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, diagnosticId: true, orderIndex: true },
     });
     if (!existing) {
       throw new NotFoundException('Diagnostic question not found');
+    }
+
+    const answersCount = await this.prisma.diagnosticAnswer.count({
+      where: { questionId: id },
+    });
+    if (answersCount > 0) {
+      throw new ConflictException(
+        'Нельзя удалить вопрос, на который уже есть ответы учащихся. Отключите его публикацию.',
+      );
     }
 
     await this.prisma.diagnosticQuestion.delete({ where: { id } });
@@ -1121,64 +1756,179 @@ export class AdminService {
       severity: 'WARNING',
       ipAddress: ctx.ipAddress,
       correlationId: ctx.correlationId,
+      metadata: {
+        diagnosticId: existing.diagnosticId,
+        orderIndex: existing.orderIndex,
+      },
     });
 
-    return { deleted: true, id };
+    const counts = await this.getDiagnosticQuestionCounts(existing.diagnosticId);
+
+    return { deleted: true, id, counts };
   }
 
-  async importDiagnosticQuestions(dto: ImportDiagnosticQuestionsDto, ctx: AdminActorContext) {
-    const diagnostic = await this.prisma.diagnostic.findUnique({
-      where: { id: dto.diagnosticId },
-      select: { id: true },
-    });
-    if (!diagnostic) {
-      throw new NotFoundException('Diagnostic not found');
-    }
+  async importDiagnosticQuestions(
+    dto: ImportDiagnosticQuestionsDto,
+    ctx: AdminActorContext,
+  ): Promise<AdminDiagnosticQuestionsImportResponse> {
+    const [diagnosticId, skillLookup] = await Promise.all([
+      this.resolveTargetDiagnosticId(dto.diagnosticId),
+      this.loadSkillLookup(),
+    ]);
 
-    const createdIds = await this.prisma.$transaction(async (tx) => {
-      const ids: string[] = [];
-      for (const q of dto.questions) {
-        const created = await tx.diagnosticQuestion.create({
-          data: {
-            diagnosticId: dto.diagnosticId,
-            orderIndex: q.orderIndex,
-            category: q.category,
-            type: q.type,
-            prompt: q.prompt,
-            caseContext: q.caseContext ?? null,
-            scaleMin: q.scaleMin ?? null,
-            scaleMax: q.scaleMax ?? null,
-            scaleMinLabel: q.scaleMinLabel ?? null,
-            scaleMaxLabel: q.scaleMaxLabel ?? null,
-            primarySkillId: q.primarySkillId ?? null,
-            isPublished: q.isPublished,
-            ...(q.options && q.options.length > 0
-              ? {
-                  options: {
-                    create: q.options.map((opt) => ({
-                      orderIndex: opt.orderIndex,
-                      label: opt.label,
-                      description: opt.description ?? null,
-                      ...(opt.weights && opt.weights.length > 0
-                        ? {
-                            weights: {
-                              create: opt.weights.map((w) => ({
-                                skillId: w.skillId,
-                                weight: w.weight,
-                              })),
-                            },
-                          }
-                        : {}),
-                    })),
-                  },
-                }
-              : {}),
-          },
-          select: { id: true },
-        });
-        ids.push(created.id);
+    // Pre-validate every skill reference and option structure before opening the transaction
+    // so both PostgreSQL and InMemoryPrismaService remain strictly atomic on invalid payloads.
+    const preparedItems = dto.questions.map((q) => ({
+      raw: q,
+      requestedOrderIndex: q.orderIndex ?? q.order,
+      primarySkillId: this.resolvePrimarySkillIdFromInput(q, skillLookup),
+      normalizedOptions:
+        q.options !== undefined
+          ? this.buildNormalizedOptionCreates(q.options, skillLookup)
+          : undefined,
+    }));
+
+    const { importedCount, updatedCount, items } = await this.prisma.$transaction(async (tx) => {
+      const existingRows = await tx.diagnosticQuestion.findMany({
+        where: { diagnosticId },
+        select: { id: true, orderIndex: true, category: true },
+      });
+
+      const existingById = new Map<
+        string,
+        { id: string; orderIndex: number; category: DiagnosticQuestionCategory }
+      >();
+      const existingByOrder = new Map<
+        number,
+        { id: string; orderIndex: number; category: DiagnosticQuestionCategory }
+      >();
+      let maxOrderIndex = 0;
+
+      for (const row of existingRows) {
+        existingById.set(row.id, row);
+        existingByOrder.set(row.orderIndex, row);
+        if (row.orderIndex > maxOrderIndex) {
+          maxOrderIndex = row.orderIndex;
+        }
       }
-      return ids;
+
+      let createdTotal = 0;
+      let updatedTotal = 0;
+      const processed: AdminDiagnosticQuestionItem[] = [];
+
+      for (const entry of preparedItems) {
+        const { raw, requestedOrderIndex, primarySkillId, normalizedOptions } = entry;
+        const matchById = raw.id ? existingById.get(raw.id) : undefined;
+        const matchByOrder =
+          requestedOrderIndex !== undefined ? existingByOrder.get(requestedOrderIndex) : undefined;
+        const target = matchById ?? matchByOrder;
+
+        if (target) {
+          const nextOrderIndex = requestedOrderIndex ?? target.orderIndex;
+          if (nextOrderIndex !== target.orderIndex) {
+            const conflicting = existingByOrder.get(nextOrderIndex);
+            if (conflicting && conflicting.id !== target.id) {
+              throw new BadRequestException(
+                `Конфликт порядкового номера ${nextOrderIndex} при импорте вопросов`,
+              );
+            }
+          }
+
+          const category = this.resolveCategoryFromInput(raw.category, raw.phase, target.category);
+          const isPublished = raw.isPublished ?? raw.isActive;
+          const optionsCreate =
+            normalizedOptions !== undefined
+              ? this.toPrismaOptionsCreate(normalizedOptions)
+              : undefined;
+
+          if (normalizedOptions !== undefined) {
+            await tx.diagnosticOption.deleteMany({ where: { questionId: target.id } });
+          }
+
+          const updated = await tx.diagnosticQuestion.update({
+            where: { id: target.id },
+            data: {
+              orderIndex: nextOrderIndex,
+              category,
+              type: raw.type,
+              prompt: raw.prompt,
+              ...(raw.caseContext !== undefined ? { caseContext: raw.caseContext } : {}),
+              ...(raw.scaleMin !== undefined ? { scaleMin: raw.scaleMin } : {}),
+              ...(raw.scaleMax !== undefined ? { scaleMax: raw.scaleMax } : {}),
+              ...(raw.scaleMinLabel !== undefined ? { scaleMinLabel: raw.scaleMinLabel } : {}),
+              ...(raw.scaleMaxLabel !== undefined ? { scaleMaxLabel: raw.scaleMaxLabel } : {}),
+              ...(primarySkillId !== undefined ? { primarySkillId } : {}),
+              ...(isPublished !== undefined ? { isPublished } : {}),
+              ...(optionsCreate ? { options: optionsCreate } : {}),
+            },
+            include: ADMIN_DIAGNOSTIC_QUESTION_INCLUDE,
+          });
+
+          if (nextOrderIndex !== target.orderIndex) {
+            existingByOrder.delete(target.orderIndex);
+          }
+          const refreshedMeta = {
+            id: updated.id,
+            orderIndex: updated.orderIndex,
+            category: updated.category,
+          };
+          existingById.set(updated.id, refreshedMeta);
+          existingByOrder.set(updated.orderIndex, refreshedMeta);
+          if (updated.orderIndex > maxOrderIndex) {
+            maxOrderIndex = updated.orderIndex;
+          }
+
+          updatedTotal += 1;
+          processed.push(this.mapDiagnosticQuestionItem(updated));
+        } else {
+          const assignedOrderIndex = requestedOrderIndex ?? ++maxOrderIndex;
+          if (assignedOrderIndex > maxOrderIndex) {
+            maxOrderIndex = assignedOrderIndex;
+          }
+          const category = this.resolveCategoryFromInput(raw.category, raw.phase, 'CORE');
+          const isPublished = raw.isPublished ?? raw.isActive ?? true;
+          const optionsCreate =
+            normalizedOptions !== undefined
+              ? this.toPrismaOptionsCreate(normalizedOptions)
+              : undefined;
+
+          const created = await tx.diagnosticQuestion.create({
+            data: {
+              diagnosticId,
+              orderIndex: assignedOrderIndex,
+              category,
+              type: raw.type,
+              prompt: raw.prompt,
+              caseContext: raw.caseContext ?? null,
+              scaleMin: raw.scaleMin ?? null,
+              scaleMax: raw.scaleMax ?? null,
+              scaleMinLabel: raw.scaleMinLabel ?? null,
+              scaleMaxLabel: raw.scaleMaxLabel ?? null,
+              primarySkillId: primarySkillId ?? null,
+              isPublished,
+              ...(optionsCreate ? { options: optionsCreate } : {}),
+            },
+            include: ADMIN_DIAGNOSTIC_QUESTION_INCLUDE,
+          });
+
+          const createdMeta = {
+            id: created.id,
+            orderIndex: created.orderIndex,
+            category: created.category,
+          };
+          existingById.set(created.id, createdMeta);
+          existingByOrder.set(created.orderIndex, createdMeta);
+
+          createdTotal += 1;
+          processed.push(this.mapDiagnosticQuestionItem(created));
+        }
+      }
+
+      return {
+        importedCount: createdTotal,
+        updatedCount: updatedTotal,
+        items: processed,
+      };
     });
 
     await this.auditService.log({
@@ -1186,15 +1936,24 @@ export class AdminService {
       actorRole: 'PLATFORM_ADMIN',
       action: 'ADMIN_DIAGNOSTIC_QUESTIONS_IMPORT',
       entityType: 'Diagnostic',
-      entityId: dto.diagnosticId,
+      entityId: diagnosticId,
       ipAddress: ctx.ipAddress,
       correlationId: ctx.correlationId,
-      metadata: { importedCount: createdIds.length },
+      metadata: {
+        importedCount,
+        updatedCount,
+        totalProcessed: items.length,
+      },
     });
 
+    const counts = await this.getDiagnosticQuestionCounts(diagnosticId);
+
     return {
-      importedCount: createdIds.length,
-      questionIds: createdIds,
+      importedCount,
+      updatedCount,
+      questionIds: items.map((item) => item.id),
+      items,
+      counts,
     };
   }
 

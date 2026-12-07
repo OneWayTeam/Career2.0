@@ -2914,4 +2914,509 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       reason: 'Проверка пройдена, доступ восстановлен',
     });
   });
+
+  it('Admin 3.4.1: Diagnostic question bank CRUD, phase/track/search/isActive filters, counts, atomic JSON import & strict validation, audit logs, and 403 for non-admin', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+
+    const adminUserId = 'd1000000-0000-4000-8000-000000000001';
+    const adminToken = await signAccessToken({
+      id: adminUserId,
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+    const studentToken = await signAccessToken({
+      id: 'd1000000-0000-4000-8000-000000000002',
+      email: 'dashboard.student@guap.test',
+      role: 'STUDENT',
+    });
+
+    const diagId = 'f6000000-0000-4000-8000-000000000001';
+    const skillProgId = 'f6100000-0000-4000-8000-000000000001';
+    const skillCyberId = 'f6100000-0000-4000-8000-000000000002';
+    const skillSoftId = 'f6100000-0000-4000-8000-000000000003';
+    const seedQ1Id = 'f6200000-0000-4000-8000-000000000001';
+    const seedQ2Id = 'f6200000-0000-4000-8000-000000000002';
+    const seedQ3Id = 'f6200000-0000-4000-8000-000000000003';
+    const unknownQuestionId = 'f6200000-0000-4000-8000-000000000099';
+
+    await prisma.diagnostic.create({
+      data: {
+        id: diagId,
+        slug: 'guap-career-diagnostic-e2e-341',
+        title: 'Адаптивная диагностика ГУАП E2E 3.4.1',
+        version: '2.4.0',
+        estimatedMinutes: 30,
+        isActive: true,
+      },
+    });
+
+    await prisma.skill.create({
+      data: {
+        id: skillProgId,
+        code: 'PROG',
+        name: 'Программирование и разработка ПО',
+        kind: 'HARD',
+        category: 'ИТ и разработка',
+      },
+    });
+    await prisma.skill.create({
+      data: {
+        id: skillCyberId,
+        code: 'CYBERSEC',
+        name: 'Информационная безопасность',
+        kind: 'HARD',
+        category: 'Кибербезопасность',
+      },
+    });
+    await prisma.skill.create({
+      data: {
+        id: skillSoftId,
+        code: 'TEAMWORK',
+        name: 'Командное взаимодействие',
+        kind: 'SOFT',
+        category: 'Гибкие навыки',
+      },
+    });
+
+    await prisma.diagnosticQuestion.create({
+      data: {
+        id: seedQ1Id,
+        diagnosticId: diagId,
+        orderIndex: 1,
+        category: 'CORE',
+        type: 'SINGLE',
+        prompt: 'Насколько вам интересно проектировать веб-сервисы и REST API?',
+        primarySkillId: skillProgId,
+        isPublished: true,
+        options: {
+          create: [
+            {
+              orderIndex: 0,
+              label: 'Очень интересно, пишу свои проекты',
+              weights: { create: [{ skillId: skillProgId, weight: 90 }] },
+            },
+          ],
+        },
+      },
+    });
+
+    await prisma.diagnosticQuestion.create({
+      data: {
+        id: seedQ2Id,
+        diagnosticId: diagId,
+        orderIndex: 2,
+        category: 'SPECIALTY_DEEP',
+        type: 'CASE',
+        prompt: 'Как вы организуете аудит уязвимостей корпоративного шлюза?',
+        caseContext: 'Учебная лаборатория ИБ ГУАП запускает проверку периметра.',
+        primarySkillId: skillCyberId,
+        isPublished: true,
+        options: {
+          create: [
+            {
+              orderIndex: 0,
+              label: 'Начну с модели угроз и инвентаризации сервисов',
+              weights: { create: [{ skillId: skillCyberId, weight: 95 }] },
+            },
+          ],
+        },
+      },
+    });
+
+    await prisma.diagnosticQuestion.create({
+      data: {
+        id: seedQ3Id,
+        diagnosticId: diagId,
+        orderIndex: 3,
+        category: 'SOFT_SKILL',
+        type: 'SCENARIO',
+        prompt: 'Как вы распределяете роли в команде перед защитой проекта?',
+        primarySkillId: skillSoftId,
+        isPublished: false,
+      },
+    });
+
+    // 1. Non-admin roles receive 403 across all diagnostic-questions endpoints
+    expect(
+      (
+        await request(server)
+          .get('/api/v1/admin/diagnostic-questions')
+          .set('Authorization', `Bearer ${studentToken}`)
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(server)
+          .post('/api/v1/admin/diagnostic-questions')
+          .set('Authorization', `Bearer ${studentToken}`)
+          .send({ prompt: 'Попытка студента создать вопрос', type: 'SINGLE' })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(server)
+          .patch(`/api/v1/admin/diagnostic-questions/${seedQ1Id}`)
+          .set('Authorization', `Bearer ${studentToken}`)
+          .send({ prompt: 'Попытка изменить вопрос' })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(server)
+          .delete(`/api/v1/admin/diagnostic-questions/${seedQ1Id}`)
+          .set('Authorization', `Bearer ${studentToken}`)
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(server)
+          .post('/api/v1/admin/diagnostic-questions/import')
+          .set('Authorization', `Bearer ${studentToken}`)
+          .send({ questions: [{ prompt: 'Импорт студентом', type: 'SINGLE' }] })
+      ).status,
+    ).toBe(403);
+
+    // 2. GET list with counts, tracks/domains, skills, and exact item contract
+    const listAllRes = await request(server)
+      .get('/api/v1/admin/diagnostic-questions')
+      .query({ diagnosticId: diagId })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(listAllRes.status).toBe(200);
+    expect(listAllRes.body.success).toBe(true);
+    expect(listAllRes.body.data.total).toBe(3);
+    expect(listAllRes.body.data.counts).toEqual({
+      all: 3,
+      core: 1,
+      clarifying: 2,
+      active: 2,
+    });
+    expect(listAllRes.body.data.tracks).toEqual([
+      'Гибкие навыки',
+      'ИТ и разработка',
+      'Кибербезопасность',
+    ]);
+    expect(listAllRes.body.data.domains).toEqual(listAllRes.body.data.tracks);
+    expect(listAllRes.body.data.defaultDiagnosticId).toBe(diagId);
+    expect(listAllRes.body.data.items[0]).toMatchObject({
+      id: seedQ1Id,
+      diagnosticId: diagId,
+      code: 'Q-001',
+      orderIndex: 1,
+      order: 1,
+      category: 'CORE',
+      phase: 'CORE',
+      type: 'SINGLE',
+      track: 'ИТ и разработка',
+      domain: 'ИТ и разработка',
+      skillCode: 'PROG',
+      isPublished: true,
+      isActive: true,
+    });
+    expect(listAllRes.body.data.items[0].options[0].weights[0]).toMatchObject({
+      skillId: skillProgId,
+      skillCode: 'PROG',
+      weight: 90,
+    });
+
+    // 3. Phase, track/domain, isActive, and search filters
+    const coreRes = await request(server)
+      .get('/api/v1/admin/diagnostic-questions')
+      .query({ diagnosticId: diagId, phase: 'CORE' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(coreRes.status).toBe(200);
+    expect(coreRes.body.data.total).toBe(1);
+    expect(coreRes.body.data.items[0].id).toBe(seedQ1Id);
+    expect(coreRes.body.data.counts.all).toBe(3);
+
+    const clarifyingRes = await request(server)
+      .get('/api/v1/admin/diagnostic-questions')
+      .query({ diagnosticId: diagId, phase: 'CLARIFYING' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(clarifyingRes.status).toBe(200);
+    expect(clarifyingRes.body.data.total).toBe(2);
+    expect(
+      (clarifyingRes.body.data.items as Array<{ phase: string }>).every(
+        (q) => q.phase === 'CLARIFYING',
+      ),
+    ).toBe(true);
+
+    const trackRes = await request(server)
+      .get('/api/v1/admin/diagnostic-questions')
+      .query({ diagnosticId: diagId, track: 'Кибербезопасность' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(trackRes.status).toBe(200);
+    expect(trackRes.body.data.total).toBe(1);
+    expect(trackRes.body.data.items[0].id).toBe(seedQ2Id);
+
+    const domainRes = await request(server)
+      .get('/api/v1/admin/diagnostic-questions')
+      .query({ diagnosticId: diagId, domain: 'ИТ и разработка' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(domainRes.status).toBe(200);
+    expect(domainRes.body.data.total).toBe(1);
+    expect(domainRes.body.data.items[0].id).toBe(seedQ1Id);
+
+    const inactiveRes = await request(server)
+      .get('/api/v1/admin/diagnostic-questions')
+      .query({ diagnosticId: diagId, isActive: 'false' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(inactiveRes.status).toBe(200);
+    expect(inactiveRes.body.data.total).toBe(1);
+    expect(inactiveRes.body.data.items[0].id).toBe(seedQ3Id);
+
+    const searchRes = await request(server)
+      .get('/api/v1/admin/diagnostic-questions')
+      .query({ diagnosticId: diagId, search: 'уязвимостей' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchRes.status).toBe(200);
+    expect(searchRes.body.data.total).toBe(1);
+    expect(searchRes.body.data.items[0].id).toBe(seedQ2Id);
+
+    // 4. POST create (auto-resolving diagnosticId + orderIndex + skill via track/skillCode)
+    const createRes = await request(server)
+      .post('/api/v1/admin/diagnostic-questions')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        phase: 'CLARIFYING',
+        type: 'SCALE',
+        prompt: 'Оцените интерес к анализу сетевого трафика и защите инфраструктуры',
+        track: 'Кибербезопасность',
+        scaleMin: 1,
+        scaleMax: 5,
+        scaleMinLabel: 'Не интересно',
+        scaleMaxLabel: 'Очень интересно',
+        isActive: true,
+        options: [
+          {
+            orderIndex: 0,
+            label: 'Высокий интерес к ИБ',
+            weights: [{ skillCode: 'CYBERSEC', weight: 85 }],
+          },
+        ],
+      });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.success).toBe(true);
+    const createdId = createRes.body.data.id as string;
+    expect(createRes.body.data).toMatchObject({
+      diagnosticId: diagId,
+      orderIndex: 4,
+      code: 'Q-004',
+      phase: 'CLARIFYING',
+      category: 'SPECIALTY_DEEP',
+      type: 'SCALE',
+      track: 'Кибербезопасность',
+      skillCode: 'CYBERSEC',
+      isPublished: true,
+      isActive: true,
+      counts: {
+        all: 4,
+        core: 1,
+        clarifying: 3,
+        active: 3,
+      },
+    });
+    expect(createRes.body.data.options[0].weights[0]).toMatchObject({
+      skillId: skillCyberId,
+      skillCode: 'CYBERSEC',
+      weight: 85,
+    });
+
+    const createAudit = [...prisma.auditLogs]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === 'ADMIN_DIAGNOSTIC_QUESTION_CREATE' && entry.targetId === createdId,
+      );
+    expect(createAudit).toBeDefined();
+
+    // 5. PATCH update question (prompt, phase -> CORE, isActive -> false, replace options) + 404 for unknown
+    const unknownPatchRes = await request(server)
+      .patch(`/api/v1/admin/diagnostic-questions/${unknownQuestionId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ prompt: 'Несуществующий вопрос для проверки 404' });
+    expect(unknownPatchRes.status).toBe(404);
+
+    const patchRes = await request(server)
+      .patch(`/api/v1/admin/diagnostic-questions/${createdId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        prompt: 'Обновлённый базовый вопрос по алгоритмическому мышлению',
+        phase: 'CORE',
+        track: 'ИТ и разработка',
+        isActive: false,
+        options: [
+          {
+            orderIndex: 0,
+            label: 'Решаю задачи на алгоритмы регулярно',
+            weights: [{ skillCode: 'PROG', weight: 80 }],
+          },
+        ],
+      });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.data).toMatchObject({
+      id: createdId,
+      phase: 'CORE',
+      category: 'CORE',
+      track: 'ИТ и разработка',
+      skillCode: 'PROG',
+      isPublished: false,
+      isActive: false,
+      counts: {
+        all: 4,
+        core: 2,
+        clarifying: 2,
+        active: 2,
+      },
+    });
+    expect(patchRes.body.data.options).toHaveLength(1);
+    expect(patchRes.body.data.options[0].label).toBe('Решаю задачи на алгоритмы регулярно');
+
+    const updateAudit = [...prisma.auditLogs]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === 'ADMIN_DIAGNOSTIC_QUESTION_UPDATE' && entry.targetId === createdId,
+      );
+    expect(updateAudit).toBeDefined();
+
+    // 6. POST /import — invalid JSON payloads return 400 and leave DB untouched
+    const invalidPayloads: unknown[] = [
+      {},
+      { questions: [] },
+      [],
+      { questions: [{ prompt: 'ab', type: 'SINGLE' }] },
+      { questions: [{ prompt: 'Вопрос с неверным типом', type: 'UNKNOWN_TYPE' }] },
+      {
+        questions: [
+          {
+            prompt: 'Вопрос с весом без компетенции',
+            type: 'SINGLE',
+            options: [{ orderIndex: 0, label: 'Вариант', weights: [{ weight: 50 }] }],
+          },
+        ],
+      },
+      { unexpectedKey: true },
+    ];
+    for (const payload of invalidPayloads) {
+      const badImportRes = await request(server)
+        .post('/api/v1/admin/diagnostic-questions/import')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(payload as object);
+      expect(badImportRes.status).toBe(400);
+      expect(badImportRes.body.success).toBe(false);
+    }
+
+    // Atomic check: unknown skillCode in second item rejects the entire batch with 400
+    const badSkillImportRes = await request(server)
+      .post('/api/v1/admin/diagnostic-questions/import')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        diagnosticId: diagId,
+        questions: [
+          { prompt: 'Валидный первый вопрос в битом пакете', type: 'SINGLE', skillCode: 'PROG' },
+          {
+            prompt: 'Второй вопрос с неизвестным кодом',
+            type: 'SINGLE',
+            skillCode: 'NO_SUCH_SKILL',
+          },
+        ],
+      });
+    expect(badSkillImportRes.status).toBe(400);
+    expect(await prisma.diagnosticQuestion.count({ where: { diagnosticId: diagId } })).toBe(4);
+
+    // Valid import: updates orderIndex=4 and creates 1 new question atomically
+    const validImportRes = await request(server)
+      .post('/api/v1/admin/diagnostic-questions/import')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        diagnosticId: diagId,
+        questions: [
+          {
+            orderIndex: 4,
+            phase: 'CORE',
+            type: 'SINGLE',
+            prompt: 'Обновлённый через импорт базовый вопрос по ИТ',
+            skillCode: 'PROG',
+            isActive: true,
+          },
+          {
+            phase: 'CLARIFYING',
+            type: 'MULTI',
+            prompt: 'Новый импортированный уточняющий вопрос по кибербезопасности',
+            track: 'Кибербезопасность',
+            isActive: true,
+            options: [
+              {
+                orderIndex: 0,
+                label: 'Анализ сетевых пакетов',
+                weights: [{ skillCode: 'CYBERSEC', weight: 70 }],
+              },
+              {
+                orderIndex: 1,
+                label: 'Автоматизация проверок на Python',
+                weights: [{ skillCode: 'PROG', weight: 65 }],
+              },
+            ],
+          },
+        ],
+      });
+    expect([200, 201]).toContain(validImportRes.status);
+    expect(validImportRes.body.success).toBe(true);
+    expect(validImportRes.body.data).toMatchObject({
+      importedCount: 1,
+      updatedCount: 1,
+      counts: {
+        all: 5,
+        core: 2,
+        clarifying: 3,
+        active: 4,
+      },
+    });
+    expect(validImportRes.body.data.items).toHaveLength(2);
+    const importedNewId = validImportRes.body.data.items[1].id as string;
+
+    const importAudit = [...prisma.auditLogs]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === 'ADMIN_DIAGNOSTIC_QUESTIONS_IMPORT' && entry.targetId === diagId,
+      );
+    expect(importAudit).toBeDefined();
+    expect(importAudit?.metadata).toMatchObject({
+      importedCount: 1,
+      updatedCount: 1,
+      totalProcessed: 2,
+    });
+
+    // 7. DELETE question -> 200 with updated counts & audit log; second delete -> 404
+    const deleteRes = await request(server)
+      .delete(`/api/v1/admin/diagnostic-questions/${importedNewId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(deleteRes.status).toBe(200);
+    expect(deleteRes.body.data).toEqual({
+      deleted: true,
+      id: importedNewId,
+      counts: {
+        all: 4,
+        core: 2,
+        clarifying: 2,
+        active: 3,
+      },
+    });
+
+    const deleteAudit = [...prisma.auditLogs]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === 'ADMIN_DIAGNOSTIC_QUESTION_DELETE' && entry.targetId === importedNewId,
+      );
+    expect(deleteAudit).toBeDefined();
+    expect(deleteAudit?.severity).toBe('WARNING');
+
+    const deleteAgainRes = await request(server)
+      .delete(`/api/v1/admin/diagnostic-questions/${importedNewId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(deleteAgainRes.status).toBe(404);
+  });
 });

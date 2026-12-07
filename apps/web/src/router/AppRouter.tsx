@@ -4,7 +4,12 @@ import { type ReactNode, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { App } from '@/App';
 import { env } from '@/config/env';
-import { AdminLayout, AdminOrgsUsersPage, AdminOverviewPage } from '@/features/admin';
+import {
+  AdminContentDiagnosticsPage,
+  AdminLayout,
+  AdminOrgsUsersPage,
+  AdminOverviewPage,
+} from '@/features/admin';
 import { AuthShell } from '@/features/auth/AuthShell';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -316,21 +321,19 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     if (normalizedPath === '/admin/organizations') {
       return <AdminOrgsUsersPage />;
     }
+    if (normalizedPath === '/admin/content') {
+      return <AdminContentDiagnosticsPage />;
+    }
     const adminPlaceholders: Record<string, { title: string; description: string }> = {
-      '/admin/content': {
-        title: 'Контент и документы',
-        description:
-          'Управление банком вопросов диагностики и публикацией документов подключается на следующем этапе подгруппы 3.3.',
-      },
       '/admin/ai': {
         title: 'AI Монитор',
         description:
-          'Мониторинг ИИ-навигатора «Нави» и журнал ответов подключаются на следующем этапе подгруппы 3.3.',
+          'Мониторинг ИИ-навигатора «Нави» и журнал ответов подключаются на следующем этапе подгруппы 3.4.',
       },
       '/admin/audit': {
         title: 'Журнал аудита',
         description:
-          'Фильтрация и экспорт системного аудита подключаются на следующем этапе подгруппы 3.3.',
+          'Фильтрация и экспорт системного аудита подключаются на следующем этапе подгруппы 3.4.',
       },
     };
     const placeholder = adminPlaceholders[normalizedPath];

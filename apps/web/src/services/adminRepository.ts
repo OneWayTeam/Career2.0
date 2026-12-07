@@ -9,6 +9,9 @@ export const adminQueryKeys = {
     ['admin-organizations', params] as const,
   users: ['admin-users'] as const,
   usersList: (params: AdminUsersListParams) => ['admin-users', params] as const,
+  diagnosticQuestions: ['admin-diagnostic-questions'] as const,
+  diagnosticQuestionsList: (params: AdminDiagnosticQuestionsListParams) =>
+    ['admin-diagnostic-questions', params] as const,
 };
 
 export type AdminOrgVerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
@@ -33,6 +36,657 @@ export interface AdminUsersListParams {
   page?: number;
   pageSize?: number;
 }
+
+export const diagnosticQuestionCategorySchema = z.enum([
+  'CORE',
+  'CROSS',
+  'SPECIALTY_DEEP',
+  'SOFT_SKILL',
+]);
+
+export type DiagnosticQuestionCategory = z.infer<typeof diagnosticQuestionCategorySchema>;
+
+export const diagnosticQuestionPhaseSchema = z.enum(['CORE', 'CLARIFYING']);
+
+export type DiagnosticQuestionPhase = z.infer<typeof diagnosticQuestionPhaseSchema>;
+
+export const diagnosticQuestionTypeSchema = z.enum([
+  'SINGLE',
+  'MULTI',
+  'SCALE',
+  'CASE',
+  'SCENARIO',
+]);
+
+export type DiagnosticQuestionType = z.infer<typeof diagnosticQuestionTypeSchema>;
+
+export interface AdminDiagnosticQuestionsListParams {
+  diagnosticId?: string;
+  phase?: DiagnosticQuestionPhase;
+  category?: DiagnosticQuestionCategory;
+  track?: string;
+  search?: string;
+  isActive?: boolean;
+  isPublished?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+const diagnosticSkillRefSchema = z.object({
+  id: z.string().min(1),
+  code: z.string().min(1),
+  name: z.string().min(1),
+  kind: z.enum(['HARD', 'SOFT']).optional(),
+  category: z.string().min(1),
+});
+
+export type AdminDiagnosticSkillRef = z.infer<typeof diagnosticSkillRefSchema>;
+
+const diagnosticOptionWeightResponseSchema = z.object({
+  id: z.string().optional(),
+  optionId: z.string().optional(),
+  skillId: z.string().min(1),
+  skillCode: z.string().nullable().optional(),
+  skillName: z.string().nullable().optional(),
+  weight: z.coerce.number().min(-100).max(100),
+  skill: z
+    .object({
+      id: z.string(),
+      code: z.string().optional(),
+      name: z.string().optional(),
+      category: z.string().optional(),
+    })
+    .nullable()
+    .optional(),
+});
+
+const diagnosticOptionResponseSchema = z.object({
+  id: z.string().optional(),
+  questionId: z.string().optional(),
+  orderIndex: z.number().int().min(0),
+  label: z.string().trim().min(1).max(500),
+  description: z.string().trim().max(1000).nullable().optional(),
+  weights: z.array(diagnosticOptionWeightResponseSchema).optional(),
+});
+
+const rawDiagnosticQuestionSchema = z.object({
+  id: z.string().min(1),
+  code: z.string().min(1).optional(),
+  diagnosticId: z.string().min(1),
+  orderIndex: z.number().int().min(0),
+  category: diagnosticQuestionCategorySchema.optional(),
+  phase: diagnosticQuestionPhaseSchema.optional(),
+  type: diagnosticQuestionTypeSchema,
+  prompt: z.string().min(1),
+  track: z.string().trim().min(1).nullable().optional(),
+  domain: z.string().trim().min(1).nullable().optional(),
+  caseContext: z.string().nullable().optional(),
+  scaleMin: z.number().int().nullable().optional(),
+  scaleMax: z.number().int().nullable().optional(),
+  scaleMinLabel: z.string().nullable().optional(),
+  scaleMaxLabel: z.string().nullable().optional(),
+  primarySkillId: z.string().nullable().optional(),
+  primarySkill: z
+    .object({
+      id: z.string(),
+      code: z.string().optional(),
+      name: z.string().optional(),
+      category: z.string().optional(),
+    })
+    .nullable()
+    .optional(),
+  isPublished: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+  options: z.array(diagnosticOptionResponseSchema).optional(),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+});
+
+export interface AdminDiagnosticOptionWeight {
+  id?: string;
+  optionId?: string;
+  skillId: string;
+  weight: number;
+  skillCode?: string | null;
+  skillName?: string | null;
+}
+
+export interface AdminDiagnosticOption {
+  id?: string;
+  questionId?: string;
+  orderIndex: number;
+  label: string;
+  description: string | null;
+  weights: AdminDiagnosticOptionWeight[];
+}
+
+export interface AdminDiagnosticQuestion {
+  id: string;
+  code: string;
+  diagnosticId: string;
+  orderIndex: number;
+  category: DiagnosticQuestionCategory;
+  phase: DiagnosticQuestionPhase;
+  type: DiagnosticQuestionType;
+  prompt: string;
+  track: string;
+  caseContext: string | null;
+  scaleMin: number | null;
+  scaleMax: number | null;
+  scaleMinLabel: string | null;
+  scaleMaxLabel: string | null;
+  primarySkillId: string | null;
+  primarySkillCode: string | null;
+  primarySkillName: string | null;
+  isPublished: boolean;
+  isActive: boolean;
+  options: AdminDiagnosticOption[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AdminDiagnosticQuestionsCounts {
+  all: number;
+  core: number;
+  clarifying: number;
+  active: number;
+}
+
+export interface AdminDiagnosticQuestionsList {
+  items: AdminDiagnosticQuestion[];
+  total: number;
+  page: number;
+  limit: number;
+  counts: AdminDiagnosticQuestionsCounts;
+  tracks: string[];
+  skills: AdminDiagnosticSkillRef[];
+  diagnosticId: string | null;
+}
+
+export interface DiagnosticOptionWeightInput {
+  skillId?: string;
+  skillCode?: string;
+  weight: number;
+}
+
+export interface DiagnosticOptionInput {
+  orderIndex: number;
+  label: string;
+  description?: string;
+  weights?: DiagnosticOptionWeightInput[];
+}
+
+export interface CreateDiagnosticQuestionInput {
+  diagnosticId?: string;
+  orderIndex?: number;
+  category: DiagnosticQuestionCategory;
+  phase?: DiagnosticQuestionPhase;
+  type: DiagnosticQuestionType;
+  prompt: string;
+  track?: string;
+  caseContext?: string | null;
+  scaleMin?: number | null;
+  scaleMax?: number | null;
+  scaleMinLabel?: string | null;
+  scaleMaxLabel?: string | null;
+  primarySkillId?: string | null;
+  isPublished: boolean;
+  isActive?: boolean;
+  options?: DiagnosticOptionInput[];
+}
+
+export interface UpdateDiagnosticQuestionInput {
+  orderIndex?: number;
+  category?: DiagnosticQuestionCategory;
+  phase?: DiagnosticQuestionPhase;
+  type?: DiagnosticQuestionType;
+  prompt?: string;
+  track?: string;
+  caseContext?: string | null;
+  scaleMin?: number | null;
+  scaleMax?: number | null;
+  scaleMinLabel?: string | null;
+  scaleMaxLabel?: string | null;
+  primarySkillId?: string | null;
+  isPublished?: boolean;
+  isActive?: boolean;
+  options?: DiagnosticOptionInput[];
+}
+
+export interface ImportDiagnosticQuestionsInput {
+  diagnosticId?: string;
+  questions: Array<Omit<CreateDiagnosticQuestionInput, 'diagnosticId'>>;
+}
+
+export interface AdminDiagnosticQuestionMutationResult {
+  question: AdminDiagnosticQuestion;
+  counts?: AdminDiagnosticQuestionsCounts;
+}
+
+export interface AdminDiagnosticDeleteResult {
+  deleted: true;
+  id: string;
+  counts?: AdminDiagnosticQuestionsCounts;
+}
+
+export interface AdminDiagnosticImportResult {
+  importedCount: number;
+  updatedCount: number;
+  questionIds: string[];
+  items?: AdminDiagnosticQuestion[];
+  counts?: AdminDiagnosticQuestionsCounts;
+}
+
+export const diagnosticImportWeightSchema = z
+  .object({
+    skillId: z.string().uuid('Поле skillId должно быть корректным UUID').optional(),
+    skillCode: z.string().trim().min(1).max(64).optional(),
+    weight: z
+      .number({
+        required_error: 'Укажите числовой вес компетенции',
+        invalid_type_error: 'Вес компетенции должен быть числом',
+      })
+      .min(-100, 'Вес не может быть меньше -100')
+      .max(100, 'Вес не может быть больше 100'),
+  })
+  .refine((value) => Boolean(value.skillId || value.skillCode), {
+    message: 'Для веса укажите skillId (UUID) или skillCode',
+  });
+
+export const diagnosticImportOptionSchema = z.object({
+  orderIndex: z
+    .number({
+      required_error: 'Укажите orderIndex варианта ответа',
+      invalid_type_error: 'Поле orderIndex варианта должно быть целым числом',
+    })
+    .int('Поле orderIndex варианта должно быть целым числом')
+    .min(0, 'Поле orderIndex варианта не может быть отрицательным'),
+  label: z
+    .string({ required_error: 'Укажите текст варианта ответа (label)' })
+    .trim()
+    .min(1, 'Текст варианта ответа не может быть пустым')
+    .max(500, 'Текст варианта ответа не должен превышать 500 символов'),
+  description: z.string().trim().max(1000).nullable().optional(),
+  weights: z.array(diagnosticImportWeightSchema).optional(),
+});
+
+export const diagnosticImportQuestionItemSchema = z
+  .object({
+    orderIndex: z
+      .number({
+        invalid_type_error: 'Поле orderIndex должно быть целым числом',
+      })
+      .int('Поле orderIndex должно быть целым числом')
+      .min(0, 'Поле orderIndex должно быть не меньше 0')
+      .optional(),
+    category: diagnosticQuestionCategorySchema.optional(),
+    phase: diagnosticQuestionPhaseSchema.optional(),
+    type: diagnosticQuestionTypeSchema,
+    prompt: z
+      .string({ required_error: 'Укажите формулировку вопроса (prompt)' })
+      .trim()
+      .min(3, 'Формулировка вопроса должна содержать минимум 3 символа')
+      .max(4000, 'Формулировка вопроса не должна превышать 4000 символов'),
+    track: z.string().trim().max(120).optional(),
+    domain: z.string().trim().max(120).optional(),
+    caseContext: z.string().trim().max(4000).nullable().optional(),
+    scaleMin: z.number().int().nullable().optional(),
+    scaleMax: z.number().int().nullable().optional(),
+    scaleMinLabel: z.string().trim().max(120).nullable().optional(),
+    scaleMaxLabel: z.string().trim().max(120).nullable().optional(),
+    primarySkillId: z
+      .string()
+      .uuid('Поле primarySkillId должно быть корректным UUID')
+      .nullable()
+      .optional(),
+    isPublished: z.boolean().optional(),
+    isActive: z.boolean().optional(),
+    options: z.array(diagnosticImportOptionSchema).optional(),
+  })
+  .strict();
+
+export const diagnosticImportPayloadSchema = z.union([
+  z.object({
+    version: z.string().optional(),
+    exportedAt: z.string().optional(),
+    diagnosticId: z.string().uuid('Поле diagnosticId должно быть корректным UUID').optional(),
+    questions: z
+      .array(diagnosticImportQuestionItemSchema)
+      .min(1, 'Список questions должен содержать хотя бы 1 вопрос')
+      .max(500, 'За один импорт можно загрузить не более 500 вопросов'),
+  }),
+  z.object({
+    version: z.string().optional(),
+    exportedAt: z.string().optional(),
+    diagnosticId: z.string().uuid('Поле diagnosticId должно быть корректным UUID').optional(),
+    items: z
+      .array(diagnosticImportQuestionItemSchema)
+      .min(1, 'Список items должен содержать хотя бы 1 вопрос')
+      .max(500, 'За один импорт можно загрузить не более 500 вопросов'),
+  }),
+  z
+    .array(diagnosticImportQuestionItemSchema)
+    .min(1, 'Массив вопросов должен содержать хотя бы 1 вопрос')
+    .max(500, 'За один импорт можно загрузить не более 500 вопросов'),
+]);
+
+export type DiagnosticImportPayload = z.infer<typeof diagnosticImportPayloadSchema>;
+
+export interface ParsedDiagnosticImportResult {
+  success: true;
+  diagnosticId?: string;
+  questions: Array<Omit<CreateDiagnosticQuestionInput, 'diagnosticId'>>;
+}
+
+export interface FailedDiagnosticImportResult {
+  success: false;
+  errors: string[];
+}
+
+const DIAGNOSTIC_CATEGORY_TRACK_FALLBACK: Record<DiagnosticQuestionCategory, string> = {
+  CORE: 'Базовый профиль',
+  CROSS: 'Междисциплинарные кейсы',
+  SPECIALTY_DEEP: 'Профильные направления',
+  SOFT_SKILL: 'Гибкие навыки',
+};
+
+function resolvePhaseFromCategory(category: DiagnosticQuestionCategory): DiagnosticQuestionPhase {
+  return category === 'CORE' ? 'CORE' : 'CLARIFYING';
+}
+
+function resolveCategoryFromPhase(
+  category: DiagnosticQuestionCategory | undefined,
+  phase: DiagnosticQuestionPhase | undefined,
+): DiagnosticQuestionCategory {
+  if (category) return category;
+  if (phase === 'CLARIFYING') return 'SPECIALTY_DEEP';
+  return 'CORE';
+}
+
+function formatQuestionCode(orderIndex: number): string {
+  const numeric = orderIndex > 0 ? orderIndex : orderIndex + 1;
+  return `Q-${String(numeric).padStart(3, '0')}`;
+}
+
+function normalizeDiagnosticQuestion(
+  raw: z.infer<typeof rawDiagnosticQuestionSchema>,
+): AdminDiagnosticQuestion {
+  const category: DiagnosticQuestionCategory = raw.category ?? 'CORE';
+  const phase = raw.phase ?? resolvePhaseFromCategory(category);
+  const isPublished = raw.isPublished ?? raw.isActive ?? true;
+  const track =
+    raw.track?.trim() ||
+    raw.domain?.trim() ||
+    raw.primarySkill?.category?.trim() ||
+    DIAGNOSTIC_CATEGORY_TRACK_FALLBACK[category];
+
+  return {
+    id: raw.id,
+    code: raw.code ?? formatQuestionCode(raw.orderIndex),
+    diagnosticId: raw.diagnosticId,
+    orderIndex: raw.orderIndex,
+    category,
+    phase,
+    type: raw.type,
+    prompt: raw.prompt,
+    track,
+    caseContext: raw.caseContext ?? null,
+    scaleMin: raw.scaleMin ?? null,
+    scaleMax: raw.scaleMax ?? null,
+    scaleMinLabel: raw.scaleMinLabel ?? null,
+    scaleMaxLabel: raw.scaleMaxLabel ?? null,
+    primarySkillId: raw.primarySkillId ?? null,
+    primarySkillCode: raw.primarySkill?.code ?? null,
+    primarySkillName: raw.primarySkill?.name ?? null,
+    isPublished,
+    isActive: isPublished,
+    options: (raw.options ?? []).map((opt) => ({
+      id: opt.id,
+      questionId: opt.questionId,
+      orderIndex: opt.orderIndex,
+      label: opt.label,
+      description: opt.description ?? null,
+      weights: (opt.weights ?? []).map((weight) => ({
+        id: weight.id,
+        optionId: weight.optionId,
+        skillId: weight.skillId,
+        weight: weight.weight,
+        skillCode: weight.skillCode ?? weight.skill?.code ?? null,
+        skillName: weight.skillName ?? weight.skill?.name ?? null,
+      })),
+    })),
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+  };
+}
+
+function computeDiagnosticCounts(
+  questions: readonly AdminDiagnosticQuestion[],
+): AdminDiagnosticQuestionsCounts {
+  let core = 0;
+  let clarifying = 0;
+  let active = 0;
+  for (const question of questions) {
+    if (question.phase === 'CORE') core += 1;
+    else clarifying += 1;
+    if (question.isPublished) active += 1;
+  }
+  return {
+    all: questions.length,
+    core,
+    clarifying,
+    active,
+  };
+}
+
+function extractDistinctTracks(questions: readonly AdminDiagnosticQuestion[]): string[] {
+  const unique = new Set<string>();
+  for (const question of questions) {
+    const trimmed = question.track.trim();
+    if (trimmed) unique.add(trimmed);
+  }
+  return Array.from(unique).sort((a, b) => a.localeCompare(b, 'ru'));
+}
+
+function formatZodIssuePath(path: ReadonlyArray<string | number>): string {
+  if (path.length === 0) return 'корень JSON';
+  return path
+    .map((segment, index) => {
+      if (typeof segment === 'number') return `[${segment}]`;
+      return index === 0 ? segment : `.${segment}`;
+    })
+    .join('');
+}
+
+function translateZodIssue(issue: z.ZodIssue): string {
+  const pathLabel = formatZodIssuePath(issue.path);
+  if (issue.code === 'invalid_enum_value') {
+    return `${pathLabel}: недопустимое значение «${String(issue.received)}» (допустимы: ${issue.options.join(', ')})`;
+  }
+  if (issue.code === 'unrecognized_keys') {
+    return `${pathLabel}: неизвестные поля (${issue.keys.join(', ')})`;
+  }
+  if (issue.code === 'invalid_type') {
+    if (issue.received === 'undefined') {
+      return `${pathLabel}: обязательное поле отсутствует`;
+    }
+    return `${pathLabel}: ожидался тип ${issue.expected}, получено ${issue.received}`;
+  }
+  return `${pathLabel}: ${issue.message}`;
+}
+
+export function parseDiagnosticImportJson(
+  rawText: string,
+): ParsedDiagnosticImportResult | FailedDiagnosticImportResult {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return {
+      success: false,
+      errors: ['Вставьте JSON или загрузите файл с массивом вопросов перед импортом.'],
+    };
+  }
+
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(trimmed);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'синтаксическая ошибка';
+    return {
+      success: false,
+      errors: [`Некорректный синтаксис JSON: ${detail}`],
+    };
+  }
+
+  const isArrayRoot = Array.isArray(parsedJson);
+  const parsedRecord =
+    typeof parsedJson === 'object' && parsedJson !== null && !isArrayRoot
+      ? (parsedJson as Record<string, unknown>)
+      : null;
+  if (!isArrayRoot && !parsedRecord) {
+    return {
+      success: false,
+      errors: [
+        'Корневой элемент JSON должен быть массивом вопросов или объектом { questions: [...] }.',
+      ],
+    };
+  }
+
+  if (parsedRecord && !('questions' in parsedRecord) && !('items' in parsedRecord)) {
+    return {
+      success: false,
+      errors: ['Объект JSON должен содержать поле "questions" (или "items") с массивом вопросов.'],
+    };
+  }
+
+  const targetSchema = isArrayRoot
+    ? z
+        .array(diagnosticImportQuestionItemSchema)
+        .min(1, 'Массив вопросов должен содержать хотя бы 1 вопрос')
+        .max(500, 'За один импорт можно загрузить не более 500 вопросов')
+    : parsedRecord && 'items' in parsedRecord && !('questions' in parsedRecord)
+      ? z.object({
+          version: z.string().optional(),
+          exportedAt: z.string().optional(),
+          diagnosticId: z.string().uuid('Поле diagnosticId должно быть корректным UUID').optional(),
+          items: z
+            .array(diagnosticImportQuestionItemSchema)
+            .min(1, 'Список items должен содержать хотя бы 1 вопрос')
+            .max(500, 'За один импорт можно загрузить не более 500 вопросов'),
+        })
+      : z.object({
+          version: z.string().optional(),
+          exportedAt: z.string().optional(),
+          diagnosticId: z.string().uuid('Поле diagnosticId должно быть корректным UUID').optional(),
+          questions: z
+            .array(diagnosticImportQuestionItemSchema)
+            .min(1, 'Список questions должен содержать хотя бы 1 вопрос')
+            .max(500, 'За один импорт можно загрузить не более 500 вопросов'),
+        });
+
+  const validated = targetSchema.safeParse(parsedJson);
+  if (!validated.success) {
+    const messages = validated.error.issues.slice(0, 8).map(translateZodIssue);
+    if (validated.error.issues.length > 8) {
+      messages.push(`И ещё ${validated.error.issues.length - 8} ошибок валидации.`);
+    }
+    return { success: false, errors: messages };
+  }
+
+  const rawItems = Array.isArray(validated.data)
+    ? validated.data
+    : 'questions' in validated.data
+      ? validated.data.questions
+      : validated.data.items;
+  const diagnosticId = Array.isArray(validated.data) ? undefined : validated.data.diagnosticId;
+
+  const normalizedQuestions: Array<Omit<CreateDiagnosticQuestionInput, 'diagnosticId'>> =
+    rawItems.map((item) => {
+      const category = resolveCategoryFromPhase(item.category, item.phase);
+      const isPublished = item.isPublished ?? item.isActive ?? true;
+      const track = item.track?.trim() || item.domain?.trim();
+      return {
+        ...(item.orderIndex !== undefined ? { orderIndex: item.orderIndex } : {}),
+        category,
+        phase: item.phase ?? resolvePhaseFromCategory(category),
+        type: item.type,
+        prompt: item.prompt,
+        ...(track ? { track } : {}),
+        caseContext: item.caseContext ?? null,
+        scaleMin: item.scaleMin ?? null,
+        scaleMax: item.scaleMax ?? null,
+        scaleMinLabel: item.scaleMinLabel ?? null,
+        scaleMaxLabel: item.scaleMaxLabel ?? null,
+        primarySkillId: item.primarySkillId ?? null,
+        isPublished,
+        isActive: isPublished,
+        options: item.options?.map((opt) => ({
+          orderIndex: opt.orderIndex,
+          label: opt.label,
+          ...(opt.description ? { description: opt.description } : {}),
+          ...(opt.weights && opt.weights.length > 0 ? { weights: opt.weights } : {}),
+        })),
+      };
+    });
+
+  return {
+    success: true,
+    diagnosticId,
+    questions: normalizedQuestions,
+  };
+}
+
+const diagnosticQuestionsCountsSchema = z.object({
+  all: z.number().int().nonnegative(),
+  core: z.number().int().nonnegative(),
+  clarifying: z.number().int().nonnegative(),
+  active: z.number().int().nonnegative(),
+});
+
+const diagnosticQuestionsListResponseSchema = z.union([
+  z.array(rawDiagnosticQuestionSchema),
+  z.object({
+    items: z.array(rawDiagnosticQuestionSchema),
+    total: z.number().int().nonnegative().optional(),
+    totalItems: z.number().int().nonnegative().optional(),
+    page: z.number().int().positive().optional(),
+    limit: z.number().int().positive().optional(),
+    pageSize: z.number().int().positive().optional(),
+    counts: diagnosticQuestionsCountsSchema.optional(),
+    tracks: z.array(z.string()).optional(),
+    domains: z.array(z.string()).optional(),
+    skills: z.array(diagnosticSkillRefSchema).optional(),
+    diagnosticId: z.string().nullable().optional(),
+    defaultDiagnosticId: z.string().nullable().optional(),
+  }),
+  z.object({
+    data: z.array(rawDiagnosticQuestionSchema),
+    meta: z
+      .object({
+        page: z.number().int().positive().optional(),
+        limit: z.number().int().positive().optional(),
+        total: z.number().int().nonnegative().optional(),
+      })
+      .optional(),
+  }),
+]);
+
+const diagnosticQuestionMutationResponseSchema = rawDiagnosticQuestionSchema.extend({
+  counts: diagnosticQuestionsCountsSchema.optional(),
+});
+
+const deleteDiagnosticQuestionResponseSchema = z.object({
+  deleted: z.literal(true),
+  id: z.string().min(1),
+  counts: diagnosticQuestionsCountsSchema.optional(),
+});
+
+const importDiagnosticQuestionsResponseSchema = z.object({
+  importedCount: z.number().int().nonnegative(),
+  updatedCount: z.number().int().nonnegative().optional(),
+  questionIds: z.array(z.string()).optional(),
+  items: z.array(rawDiagnosticQuestionSchema).optional(),
+  counts: diagnosticQuestionsCountsSchema.optional(),
+});
 
 const adminDashboardSchema = z.object({
   generatedAt: z.string(),
@@ -483,6 +1137,284 @@ const INITIAL_DEMO_USERS: readonly AdminUserItem[] = [
   },
 ];
 
+export const DEMO_DIAGNOSTIC_ID = '11111111-1111-4111-8111-111111111111';
+
+export const DIAGNOSTIC_DEMO_SKILLS = [
+  {
+    id: '22222222-2222-4222-8222-222222222201',
+    code: 'PROG',
+    name: 'Программирование и разработка ПО',
+    kind: 'HARD' as const,
+    category: 'ИТ и разработка',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222202',
+    code: 'DATA_AI',
+    name: 'Анализ данных и искусственный интеллект',
+    kind: 'HARD' as const,
+    category: 'Данные и ИИ',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222203',
+    code: 'CYBERSEC',
+    name: 'Информационная безопасность',
+    kind: 'HARD' as const,
+    category: 'Кибербезопасность',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222204',
+    code: 'AERO_NAV',
+    name: 'Аэрокосмические системы и навигация',
+    kind: 'HARD' as const,
+    category: 'Аэрокосмическая инженерия',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222205',
+    code: 'EMBEDDED',
+    name: 'Встраиваемые системы и робототехника',
+    kind: 'HARD' as const,
+    category: 'Инженерия и электроника',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222206',
+    code: 'TEAMWORK',
+    name: 'Командное взаимодействие',
+    kind: 'SOFT' as const,
+    category: 'Гибкие навыки',
+  },
+] as const satisfies readonly AdminDiagnosticSkillRef[];
+
+const INITIAL_DEMO_DIAGNOSTIC_QUESTIONS: readonly AdminDiagnosticQuestion[] = [
+  {
+    id: '33333333-3333-4333-8333-333333333301',
+    code: 'Q-001',
+    diagnosticId: DEMO_DIAGNOSTIC_ID,
+    orderIndex: 1,
+    category: 'CORE',
+    phase: 'CORE',
+    type: 'SINGLE',
+    prompt:
+      'Какая роль при создании нового цифрового сервиса с нуля вызывает у тебя наибольший интерес?',
+    track: 'ИТ и разработка',
+    caseContext: null,
+    scaleMin: null,
+    scaleMax: null,
+    scaleMinLabel: null,
+    scaleMaxLabel: null,
+    primarySkillId: DIAGNOSTIC_DEMO_SKILLS[0].id,
+    primarySkillCode: 'PROG',
+    primarySkillName: DIAGNOSTIC_DEMO_SKILLS[0].name,
+    isPublished: true,
+    isActive: true,
+    options: [
+      {
+        id: '44444444-4444-4444-8444-444444444101',
+        orderIndex: 0,
+        label: 'Проектировать архитектуру и писать серверный код',
+        description: null,
+        weights: [{ skillId: DIAGNOSTIC_DEMO_SKILLS[0].id, weight: 10, skillCode: 'PROG' }],
+      },
+      {
+        id: '44444444-4444-4444-8444-444444444102',
+        orderIndex: 1,
+        label: 'Анализировать метрики и строить модели прогнозов',
+        description: null,
+        weights: [{ skillId: DIAGNOSTIC_DEMO_SKILLS[1].id, weight: 8, skillCode: 'DATA_AI' }],
+      },
+    ],
+    createdAt: '2026-09-01T10:00:00.000Z',
+    updatedAt: '2026-11-12T10:00:00.000Z',
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333302',
+    code: 'Q-002',
+    diagnosticId: DEMO_DIAGNOSTIC_ID,
+    orderIndex: 2,
+    category: 'CORE',
+    phase: 'CORE',
+    type: 'SCALE',
+    prompt:
+      'Насколько тебе интересно исследовать закономерности в больших таблицах данных и обучать алгоритмы?',
+    track: 'Данные и ИИ',
+    caseContext: null,
+    scaleMin: 1,
+    scaleMax: 5,
+    scaleMinLabel: 'Совсем не интересно',
+    scaleMaxLabel: 'Хочу заниматься этим постоянно',
+    primarySkillId: DIAGNOSTIC_DEMO_SKILLS[1].id,
+    primarySkillCode: 'DATA_AI',
+    primarySkillName: DIAGNOSTIC_DEMO_SKILLS[1].name,
+    isPublished: true,
+    isActive: true,
+    options: [],
+    createdAt: '2026-09-01T10:05:00.000Z',
+    updatedAt: '2026-11-12T10:05:00.000Z',
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333303',
+    code: 'Q-003',
+    diagnosticId: DEMO_DIAGNOSTIC_ID,
+    orderIndex: 3,
+    category: 'CORE',
+    phase: 'CORE',
+    type: 'SINGLE',
+    prompt:
+      'Если в школьной сети обнаружится уязвимость, что ты захочешь сделать в первую очередь?',
+    track: 'Кибербезопасность',
+    caseContext: null,
+    scaleMin: null,
+    scaleMax: null,
+    scaleMinLabel: null,
+    scaleMaxLabel: null,
+    primarySkillId: DIAGNOSTIC_DEMO_SKILLS[2].id,
+    primarySkillCode: 'CYBERSEC',
+    primarySkillName: DIAGNOSTIC_DEMO_SKILLS[2].name,
+    isPublished: true,
+    isActive: true,
+    options: [
+      {
+        id: '44444444-4444-4444-8444-444444444201',
+        orderIndex: 0,
+        label: 'Провести аудит журналов и закрыть точку проникновения',
+        description: null,
+        weights: [{ skillId: DIAGNOSTIC_DEMO_SKILLS[2].id, weight: 12, skillCode: 'CYBERSEC' }],
+      },
+      {
+        id: '44444444-4444-4444-8444-444444444202',
+        orderIndex: 1,
+        label: 'Написать автоматический скрипт мониторинга трафика',
+        description: null,
+        weights: [
+          { skillId: DIAGNOSTIC_DEMO_SKILLS[2].id, weight: 7, skillCode: 'CYBERSEC' },
+          { skillId: DIAGNOSTIC_DEMO_SKILLS[0].id, weight: 5, skillCode: 'PROG' },
+        ],
+      },
+    ],
+    createdAt: '2026-09-01T10:10:00.000Z',
+    updatedAt: '2026-11-12T10:10:00.000Z',
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333304',
+    code: 'Q-004',
+    diagnosticId: DEMO_DIAGNOSTIC_ID,
+    orderIndex: 4,
+    category: 'SPECIALTY_DEEP',
+    phase: 'CLARIFYING',
+    type: 'CASE',
+    prompt:
+      'Бортовой контроллер беспилотника теряет 15% пакетов телеметрии. Какое инженерное решение выберешь?',
+    track: 'Аэрокосмическая инженерия',
+    caseContext:
+      'Испытания автономного аппарата проходят на дистанции 2 км при переменном уровне радиопомех.',
+    scaleMin: null,
+    scaleMax: null,
+    scaleMinLabel: null,
+    scaleMaxLabel: null,
+    primarySkillId: DIAGNOSTIC_DEMO_SKILLS[3].id,
+    primarySkillCode: 'AERO_NAV',
+    primarySkillName: DIAGNOSTIC_DEMO_SKILLS[3].name,
+    isPublished: true,
+    isActive: true,
+    options: [
+      {
+        id: '44444444-4444-4444-8444-444444444301',
+        orderIndex: 0,
+        label: 'Настроить помехоустойчивое кодирование и буферизацию кадров',
+        description: null,
+        weights: [
+          { skillId: DIAGNOSTIC_DEMO_SKILLS[3].id, weight: 10, skillCode: 'AERO_NAV' },
+          { skillId: DIAGNOSTIC_DEMO_SKILLS[4].id, weight: 6, skillCode: 'EMBEDDED' },
+        ],
+      },
+      {
+        id: '44444444-4444-4444-8444-444444444302',
+        orderIndex: 1,
+        label: 'Оптимизировать частоту опроса датчиков и схему питания антенны',
+        description: null,
+        weights: [{ skillId: DIAGNOSTIC_DEMO_SKILLS[4].id, weight: 11, skillCode: 'EMBEDDED' }],
+      },
+    ],
+    createdAt: '2026-09-02T11:00:00.000Z',
+    updatedAt: '2026-11-14T11:00:00.000Z',
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333305',
+    code: 'Q-005',
+    diagnosticId: DEMO_DIAGNOSTIC_ID,
+    orderIndex: 5,
+    category: 'CROSS',
+    phase: 'CLARIFYING',
+    type: 'SCENARIO',
+    prompt:
+      'За 48 часов до финала хакатона ГУАП требования изменились на 30%. Как ты перестроишь работу?',
+    track: 'ИТ и разработка',
+    caseContext: 'В команде 4 участника: разработчик, дизайнер, аналитик и инженер по датчикам.',
+    scaleMin: null,
+    scaleMax: null,
+    scaleMinLabel: null,
+    scaleMaxLabel: null,
+    primarySkillId: DIAGNOSTIC_DEMO_SKILLS[0].id,
+    primarySkillCode: 'PROG',
+    primarySkillName: DIAGNOSTIC_DEMO_SKILLS[0].name,
+    isPublished: true,
+    isActive: true,
+    options: [
+      {
+        id: '44444444-4444-4444-8444-444444444401',
+        orderIndex: 0,
+        label: 'Зафиксировать критичный сценарий MVP и распределить задачи по блокам',
+        description: null,
+        weights: [
+          { skillId: DIAGNOSTIC_DEMO_SKILLS[0].id, weight: 8, skillCode: 'PROG' },
+          { skillId: DIAGNOSTIC_DEMO_SKILLS[5].id, weight: 7, skillCode: 'TEAMWORK' },
+        ],
+      },
+    ],
+    createdAt: '2026-09-02T11:30:00.000Z',
+    updatedAt: '2026-11-14T11:30:00.000Z',
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333306',
+    code: 'Q-006',
+    diagnosticId: DEMO_DIAGNOSTIC_ID,
+    orderIndex: 6,
+    category: 'SOFT_SKILL',
+    phase: 'CLARIFYING',
+    type: 'MULTI',
+    prompt:
+      'Какие способы синхронизации в проектной команде помогают тебе сохранять высокий темп работы?',
+    track: 'Гибкие навыки',
+    caseContext: null,
+    scaleMin: null,
+    scaleMax: null,
+    scaleMinLabel: null,
+    scaleMaxLabel: null,
+    primarySkillId: DIAGNOSTIC_DEMO_SKILLS[5].id,
+    primarySkillCode: 'TEAMWORK',
+    primarySkillName: DIAGNOSTIC_DEMO_SKILLS[5].name,
+    isPublished: false,
+    isActive: false,
+    options: [
+      {
+        id: '44444444-4444-4444-8444-444444444501',
+        orderIndex: 0,
+        label: 'Короткие ежедневные стендапы и общая доска задач',
+        description: null,
+        weights: [{ skillId: DIAGNOSTIC_DEMO_SKILLS[5].id, weight: 9, skillCode: 'TEAMWORK' }],
+      },
+      {
+        id: '44444444-4444-4444-8444-444444444502',
+        orderIndex: 1,
+        label: 'Совместный разбор технических решений перед релизом',
+        description: null,
+        weights: [{ skillId: DIAGNOSTIC_DEMO_SKILLS[5].id, weight: 6, skillCode: 'TEAMWORK' }],
+      },
+    ],
+    createdAt: '2026-09-03T09:00:00.000Z',
+    updatedAt: '2026-11-15T09:00:00.000Z',
+  },
+];
+
 function cloneDemoOrganizations(): AdminOrganizationItem[] {
   return INITIAL_DEMO_ORGANIZATIONS.map((org) => ({ ...org }));
 }
@@ -491,8 +1423,24 @@ function cloneDemoUsers(): AdminUserItem[] {
   return INITIAL_DEMO_USERS.map((user) => ({ ...user }));
 }
 
+function cloneDemoDiagnosticQuestion(question: AdminDiagnosticQuestion): AdminDiagnosticQuestion {
+  return {
+    ...question,
+    options: question.options.map((option) => ({
+      ...option,
+      weights: option.weights.map((weight) => ({ ...weight })),
+    })),
+  };
+}
+
+function cloneDemoDiagnosticQuestions(): AdminDiagnosticQuestion[] {
+  return INITIAL_DEMO_DIAGNOSTIC_QUESTIONS.map(cloneDemoDiagnosticQuestion);
+}
+
 let demoOrganizations: AdminOrganizationItem[] = cloneDemoOrganizations();
 let demoUsers: AdminUserItem[] = cloneDemoUsers();
+let demoDiagnosticQuestions: AdminDiagnosticQuestion[] = cloneDemoDiagnosticQuestions();
+let demoQuestionSeq = 100;
 
 const INITIAL_DEMO_BLOCKED_USERS_COUNT = INITIAL_DEMO_USERS.filter((u) => u.isBlocked).length;
 
@@ -527,6 +1475,8 @@ function computeDemoUserCountsByStatus(): AdminUsersCountsByStatus {
 export function resetDemoAdminState(): void {
   demoOrganizations = cloneDemoOrganizations();
   demoUsers = cloneDemoUsers();
+  demoDiagnosticQuestions = cloneDemoDiagnosticQuestions();
+  demoQuestionSeq = 100;
 }
 
 export const adminDemoData = {
@@ -562,7 +1512,7 @@ export const adminDemoData = {
         errorCount: 5,
       },
       content: {
-        diagnosticQuestionsCount: 48,
+        diagnosticQuestionsCount: demoDiagnosticQuestions.length,
         activeLegalDocumentsCount: 4,
       },
       audit: {
@@ -722,6 +1672,207 @@ export const adminDemoData = {
       countsByStatus: computeDemoUserCountsByStatus(),
     };
   },
+
+  listDiagnosticQuestions(
+    params: AdminDiagnosticQuestionsListParams = {},
+  ): AdminDiagnosticQuestionsList {
+    const query = params.search?.trim().toLowerCase() ?? '';
+    const counts = computeDiagnosticCounts(demoDiagnosticQuestions);
+    const tracks = extractDistinctTracks(demoDiagnosticQuestions);
+
+    const filtered = demoDiagnosticQuestions
+      .filter((question) => {
+        if (params.diagnosticId && question.diagnosticId !== params.diagnosticId) return false;
+        if (params.phase && question.phase !== params.phase) return false;
+        if (params.category && question.category !== params.category) return false;
+        if (params.track && question.track !== params.track) return false;
+        const activeFilter = params.isActive ?? params.isPublished;
+        if (activeFilter !== undefined && question.isPublished !== activeFilter) return false;
+        if (!query) return true;
+        return (
+          question.prompt.toLowerCase().includes(query) ||
+          question.code.toLowerCase().includes(query) ||
+          question.track.toLowerCase().includes(query) ||
+          (question.caseContext?.toLowerCase().includes(query) ?? false)
+        );
+      })
+      .sort((a, b) => a.orderIndex - b.orderIndex);
+
+    const page = params.page && params.page > 0 ? params.page : 1;
+    const limit = params.limit && params.limit > 0 ? params.limit : 200;
+    const start = (page - 1) * limit;
+
+    return {
+      items: filtered.slice(start, start + limit).map(cloneDemoDiagnosticQuestion),
+      total: filtered.length,
+      page,
+      limit,
+      counts,
+      tracks,
+      skills: DIAGNOSTIC_DEMO_SKILLS.map((skill) => ({ ...skill })),
+      diagnosticId: demoDiagnosticQuestions[0]?.diagnosticId ?? DEMO_DIAGNOSTIC_ID,
+    };
+  },
+
+  createDiagnosticQuestion(dto: CreateDiagnosticQuestionInput): AdminDiagnosticQuestion {
+    demoQuestionSeq += 1;
+    const now = new Date().toISOString();
+    const skillMeta = DIAGNOSTIC_DEMO_SKILLS.find((skill) => skill.id === dto.primarySkillId);
+    const phase = dto.phase ?? resolvePhaseFromCategory(dto.category);
+    const isPublished = dto.isPublished ?? dto.isActive ?? true;
+    const nextOrderIndex =
+      dto.orderIndex ??
+      demoDiagnosticQuestions.reduce((max, item) => Math.max(max, item.orderIndex), 0) + 1;
+    const created: AdminDiagnosticQuestion = {
+      id: `33333333-3333-4333-8333-${String(demoQuestionSeq).padStart(12, '0')}`,
+      code: formatQuestionCode(nextOrderIndex),
+      diagnosticId: dto.diagnosticId || DEMO_DIAGNOSTIC_ID,
+      orderIndex: nextOrderIndex,
+      category: dto.category,
+      phase,
+      type: dto.type,
+      prompt: dto.prompt.trim(),
+      track:
+        dto.track?.trim() ||
+        skillMeta?.category ||
+        DIAGNOSTIC_CATEGORY_TRACK_FALLBACK[dto.category],
+      caseContext: dto.caseContext?.trim() || null,
+      scaleMin: dto.scaleMin ?? null,
+      scaleMax: dto.scaleMax ?? null,
+      scaleMinLabel: dto.scaleMinLabel?.trim() || null,
+      scaleMaxLabel: dto.scaleMaxLabel?.trim() || null,
+      primarySkillId: dto.primarySkillId ?? null,
+      primarySkillCode: skillMeta?.code ?? null,
+      primarySkillName: skillMeta?.name ?? null,
+      isPublished,
+      isActive: isPublished,
+      options: (dto.options ?? []).map((opt, index) => ({
+        id: `44444444-4444-4444-8444-${String(demoQuestionSeq * 10 + index).padStart(12, '0')}`,
+        orderIndex: opt.orderIndex,
+        label: opt.label.trim(),
+        description: opt.description?.trim() || null,
+        weights: (opt.weights ?? []).map((weight) => {
+          const wSkill = DIAGNOSTIC_DEMO_SKILLS.find(
+            (item) => item.id === weight.skillId || item.code === weight.skillCode,
+          );
+          return {
+            skillId: weight.skillId ?? wSkill?.id ?? DIAGNOSTIC_DEMO_SKILLS[0]!.id,
+            weight: weight.weight,
+            skillCode: weight.skillCode ?? wSkill?.code ?? null,
+            skillName: wSkill?.name ?? null,
+          };
+        }),
+      })),
+      createdAt: now,
+      updatedAt: now,
+    };
+    demoDiagnosticQuestions = [...demoDiagnosticQuestions, created];
+    return cloneDemoDiagnosticQuestion(created);
+  },
+
+  updateDiagnosticQuestion(
+    id: string,
+    dto: UpdateDiagnosticQuestionInput,
+  ): AdminDiagnosticQuestion {
+    const index = demoDiagnosticQuestions.findIndex((item) => item.id === id);
+    if (index === -1) {
+      throw new Error('Вопрос диагностики не найден');
+    }
+    const existing = demoDiagnosticQuestions[index];
+    if (!existing) {
+      throw new Error('Вопрос диагностики не найден');
+    }
+
+    const nextCategory = dto.category ?? existing.category;
+    const nextPhase = dto.phase ?? resolvePhaseFromCategory(nextCategory);
+    const nextOrderIndex = dto.orderIndex ?? existing.orderIndex;
+    const nextPublished = dto.isPublished ?? dto.isActive ?? existing.isPublished;
+    const nextSkillId =
+      dto.primarySkillId !== undefined ? dto.primarySkillId : existing.primarySkillId;
+    const skillMeta = DIAGNOSTIC_DEMO_SKILLS.find((skill) => skill.id === nextSkillId);
+
+    const updated: AdminDiagnosticQuestion = {
+      ...existing,
+      code: formatQuestionCode(nextOrderIndex),
+      orderIndex: nextOrderIndex,
+      category: nextCategory,
+      phase: nextPhase,
+      type: dto.type ?? existing.type,
+      prompt: dto.prompt !== undefined ? dto.prompt.trim() : existing.prompt,
+      track:
+        dto.track?.trim() ||
+        skillMeta?.category ||
+        existing.track ||
+        DIAGNOSTIC_CATEGORY_TRACK_FALLBACK[nextCategory],
+      caseContext:
+        dto.caseContext !== undefined ? dto.caseContext?.trim() || null : existing.caseContext,
+      scaleMin: dto.scaleMin !== undefined ? dto.scaleMin : existing.scaleMin,
+      scaleMax: dto.scaleMax !== undefined ? dto.scaleMax : existing.scaleMax,
+      scaleMinLabel:
+        dto.scaleMinLabel !== undefined
+          ? dto.scaleMinLabel?.trim() || null
+          : existing.scaleMinLabel,
+      scaleMaxLabel:
+        dto.scaleMaxLabel !== undefined
+          ? dto.scaleMaxLabel?.trim() || null
+          : existing.scaleMaxLabel,
+      primarySkillId: nextSkillId,
+      primarySkillCode: skillMeta?.code ?? (nextSkillId ? existing.primarySkillCode : null),
+      primarySkillName: skillMeta?.name ?? (nextSkillId ? existing.primarySkillName : null),
+      isPublished: nextPublished,
+      isActive: nextPublished,
+      options:
+        dto.options !== undefined
+          ? dto.options.map((opt, optIdx) => ({
+              orderIndex: opt.orderIndex ?? optIdx,
+              label: opt.label.trim(),
+              description: opt.description?.trim() || null,
+              weights: (opt.weights ?? []).map((weight) => {
+                const wSkill = DIAGNOSTIC_DEMO_SKILLS.find(
+                  (item) => item.id === weight.skillId || item.code === weight.skillCode,
+                );
+                return {
+                  skillId: weight.skillId ?? wSkill?.id ?? DIAGNOSTIC_DEMO_SKILLS[0]!.id,
+                  weight: weight.weight,
+                  skillCode: weight.skillCode ?? wSkill?.code ?? null,
+                  skillName: wSkill?.name ?? null,
+                };
+              }),
+            }))
+          : existing.options,
+      updatedAt: new Date().toISOString(),
+    };
+
+    demoDiagnosticQuestions[index] = updated;
+    return cloneDemoDiagnosticQuestion(updated);
+  },
+
+  deleteDiagnosticQuestion(id: string): AdminDiagnosticDeleteResult {
+    const exists = demoDiagnosticQuestions.some((item) => item.id === id);
+    if (!exists) {
+      throw new Error('Вопрос диагностики не найден');
+    }
+    demoDiagnosticQuestions = demoDiagnosticQuestions.filter((item) => item.id !== id);
+    return { deleted: true, id, counts: computeDiagnosticCounts(demoDiagnosticQuestions) };
+  },
+
+  importDiagnosticQuestions(payload: ImportDiagnosticQuestionsInput): AdminDiagnosticImportResult {
+    const createdItems: AdminDiagnosticQuestion[] = [];
+    for (const question of payload.questions) {
+      const created = this.createDiagnosticQuestion({
+        ...question,
+        diagnosticId: payload.diagnosticId || DEMO_DIAGNOSTIC_ID,
+      });
+      createdItems.push(created);
+    }
+    return {
+      importedCount: createdItems.length,
+      updatedCount: 0,
+      questionIds: createdItems.map((item) => item.id),
+      items: createdItems,
+      counts: computeDiagnosticCounts(demoDiagnosticQuestions),
+    };
+  },
 };
 
 export const adminRepository = {
@@ -824,6 +1975,253 @@ export const adminRepository = {
       },
     );
     return normalizeUserStatusMutationResponse(payload);
+  },
+
+  async listDiagnosticQuestions(
+    params: AdminDiagnosticQuestionsListParams = {},
+    signal?: AbortSignal,
+  ): Promise<AdminDiagnosticQuestionsList> {
+    const requestedLimit = params.limit ?? 200;
+    const requestedPage = params.page;
+    const trimmedSearch = params.search?.trim();
+
+    const fetchPage = async (pageNumber: number) => {
+      const activeFlag = params.isActive ?? params.isPublished;
+      return apiClient.request(
+        '/admin/diagnostic-questions',
+        diagnosticQuestionsListResponseSchema,
+        {
+          query: {
+            diagnosticId: params.diagnosticId,
+            phase: params.phase,
+            category: params.category,
+            track: params.track,
+            search: trimmedSearch ? trimmedSearch : undefined,
+            isPublished: activeFlag !== undefined ? String(activeFlag) : undefined,
+            isActive: activeFlag !== undefined ? String(activeFlag) : undefined,
+            page: pageNumber,
+            limit: requestedLimit,
+          },
+          signal,
+        },
+      );
+    };
+
+    const firstPayload = await fetchPage(requestedPage ?? 1);
+
+    if (Array.isArray(firstPayload)) {
+      const allRaw = [...firstPayload];
+      if (!requestedPage && firstPayload.length >= requestedLimit) {
+        for (let nextPage = 2; nextPage <= 5; nextPage += 1) {
+          const batch = await fetchPage(nextPage);
+          const batchItems = Array.isArray(batch)
+            ? batch
+            : 'items' in batch
+              ? batch.items
+              : batch.data;
+          if (batchItems.length === 0) break;
+          allRaw.push(...batchItems);
+          if (batchItems.length < requestedLimit) break;
+        }
+      }
+      const items = allRaw.map(normalizeDiagnosticQuestion);
+      return {
+        items,
+        total: items.length,
+        page: requestedPage ?? 1,
+        limit: requestedLimit,
+        counts: computeDiagnosticCounts(items),
+        tracks: extractDistinctTracks(items),
+        skills: [],
+        diagnosticId: items[0]?.diagnosticId ?? null,
+      };
+    }
+
+    if ('items' in firstPayload) {
+      const allRaw = [...firstPayload.items];
+      const serverTotal = firstPayload.total ?? firstPayload.totalItems ?? allRaw.length;
+      const pageSize = firstPayload.limit ?? firstPayload.pageSize ?? requestedLimit;
+      if (!requestedPage && allRaw.length < serverTotal && allRaw.length >= pageSize) {
+        const maxPages = Math.min(5, Math.ceil(serverTotal / pageSize));
+        for (let nextPage = 2; nextPage <= maxPages; nextPage += 1) {
+          const batch = await fetchPage(nextPage);
+          const batchItems = Array.isArray(batch)
+            ? batch
+            : 'items' in batch
+              ? batch.items
+              : batch.data;
+          if (batchItems.length === 0) break;
+          allRaw.push(...batchItems);
+        }
+      }
+      const items = allRaw.map(normalizeDiagnosticQuestion);
+      const tracks =
+        firstPayload.tracks && firstPayload.tracks.length > 0
+          ? firstPayload.tracks
+          : firstPayload.domains && firstPayload.domains.length > 0
+            ? firstPayload.domains
+            : extractDistinctTracks(items);
+      return {
+        items,
+        total: serverTotal,
+        page: firstPayload.page ?? requestedPage ?? 1,
+        limit: pageSize,
+        counts: firstPayload.counts ?? computeDiagnosticCounts(items),
+        tracks,
+        skills: firstPayload.skills ?? [],
+        diagnosticId:
+          firstPayload.defaultDiagnosticId ??
+          firstPayload.diagnosticId ??
+          items[0]?.diagnosticId ??
+          null,
+      };
+    }
+
+    const items = firstPayload.data.map(normalizeDiagnosticQuestion);
+    return {
+      items,
+      total: firstPayload.meta?.total ?? items.length,
+      page: firstPayload.meta?.page ?? requestedPage ?? 1,
+      limit: firstPayload.meta?.limit ?? requestedLimit,
+      counts: computeDiagnosticCounts(items),
+      tracks: extractDistinctTracks(items),
+      skills: [],
+      diagnosticId: items[0]?.diagnosticId ?? null,
+    };
+  },
+
+  async createDiagnosticQuestion(
+    dto: CreateDiagnosticQuestionInput,
+    demo?: boolean,
+  ): Promise<AdminDiagnosticQuestion> {
+    if (demo) {
+      return adminDemoData.createDiagnosticQuestion(dto);
+    }
+    const body = {
+      ...(dto.diagnosticId ? { diagnosticId: dto.diagnosticId } : {}),
+      ...(dto.orderIndex !== undefined ? { orderIndex: dto.orderIndex } : {}),
+      category: dto.category,
+      phase: dto.phase ?? resolvePhaseFromCategory(dto.category),
+      type: dto.type,
+      prompt: dto.prompt.trim(),
+      ...(dto.track?.trim() ? { track: dto.track.trim() } : {}),
+      caseContext: dto.caseContext?.trim() || null,
+      scaleMin: dto.scaleMin ?? null,
+      scaleMax: dto.scaleMax ?? null,
+      scaleMinLabel: dto.scaleMinLabel?.trim() || null,
+      scaleMaxLabel: dto.scaleMaxLabel?.trim() || null,
+      primarySkillId: dto.primarySkillId ?? null,
+      isPublished: dto.isPublished,
+      isActive: dto.isPublished,
+      ...(dto.options && dto.options.length > 0 ? { options: dto.options } : {}),
+    };
+    const payload = await apiClient.request(
+      '/admin/diagnostic-questions',
+      diagnosticQuestionMutationResponseSchema,
+      {
+        method: 'POST',
+        body,
+      },
+    );
+    return normalizeDiagnosticQuestion(payload);
+  },
+
+  async updateDiagnosticQuestion(
+    id: string,
+    dto: UpdateDiagnosticQuestionInput,
+    demo?: boolean,
+  ): Promise<AdminDiagnosticQuestion> {
+    if (demo) {
+      return adminDemoData.updateDiagnosticQuestion(id, dto);
+    }
+    const body = {
+      ...(dto.orderIndex !== undefined ? { orderIndex: dto.orderIndex } : {}),
+      ...(dto.category !== undefined ? { category: dto.category } : {}),
+      ...(dto.phase !== undefined ? { phase: dto.phase } : {}),
+      ...(dto.type !== undefined ? { type: dto.type } : {}),
+      ...(dto.prompt !== undefined ? { prompt: dto.prompt.trim() } : {}),
+      ...(dto.track !== undefined ? { track: dto.track.trim() } : {}),
+      ...(dto.caseContext !== undefined ? { caseContext: dto.caseContext?.trim() || null } : {}),
+      ...(dto.scaleMin !== undefined ? { scaleMin: dto.scaleMin } : {}),
+      ...(dto.scaleMax !== undefined ? { scaleMax: dto.scaleMax } : {}),
+      ...(dto.scaleMinLabel !== undefined
+        ? { scaleMinLabel: dto.scaleMinLabel?.trim() || null }
+        : {}),
+      ...(dto.scaleMaxLabel !== undefined
+        ? { scaleMaxLabel: dto.scaleMaxLabel?.trim() || null }
+        : {}),
+      ...(dto.primarySkillId !== undefined ? { primarySkillId: dto.primarySkillId } : {}),
+      ...(dto.isPublished !== undefined
+        ? { isPublished: dto.isPublished, isActive: dto.isPublished }
+        : {}),
+      ...(dto.options !== undefined ? { options: dto.options } : {}),
+    };
+    const payload = await apiClient.request(
+      `/admin/diagnostic-questions/${id}`,
+      diagnosticQuestionMutationResponseSchema,
+      {
+        method: 'PATCH',
+        body,
+      },
+    );
+    return normalizeDiagnosticQuestion(payload);
+  },
+
+  async deleteDiagnosticQuestion(id: string, demo?: boolean): Promise<AdminDiagnosticDeleteResult> {
+    if (demo) {
+      return adminDemoData.deleteDiagnosticQuestion(id);
+    }
+    return apiClient.request(
+      `/admin/diagnostic-questions/${id}`,
+      deleteDiagnosticQuestionResponseSchema,
+      {
+        method: 'DELETE',
+      },
+    );
+  },
+
+  async importDiagnosticQuestions(
+    payload: ImportDiagnosticQuestionsInput,
+    demo?: boolean,
+  ): Promise<AdminDiagnosticImportResult> {
+    if (demo) {
+      return adminDemoData.importDiagnosticQuestions(payload);
+    }
+    const body = {
+      ...(payload.diagnosticId ? { diagnosticId: payload.diagnosticId } : {}),
+      questions: payload.questions.map((q) => ({
+        orderIndex: q.orderIndex,
+        category: q.category,
+        phase: q.phase ?? resolvePhaseFromCategory(q.category),
+        type: q.type,
+        prompt: q.prompt.trim(),
+        ...(q.track?.trim() ? { track: q.track.trim() } : {}),
+        caseContext: q.caseContext?.trim() || null,
+        scaleMin: q.scaleMin ?? null,
+        scaleMax: q.scaleMax ?? null,
+        scaleMinLabel: q.scaleMinLabel?.trim() || null,
+        scaleMaxLabel: q.scaleMaxLabel?.trim() || null,
+        primarySkillId: q.primarySkillId ?? null,
+        isPublished: q.isPublished,
+        isActive: q.isPublished,
+        ...(q.options && q.options.length > 0 ? { options: q.options } : {}),
+      })),
+    };
+    const response = await apiClient.request(
+      '/admin/diagnostic-questions/import',
+      importDiagnosticQuestionsResponseSchema,
+      {
+        method: 'POST',
+        body,
+      },
+    );
+    return {
+      importedCount: response.importedCount,
+      updatedCount: response.updatedCount ?? 0,
+      questionIds: response.questionIds ?? [],
+      items: response.items?.map(normalizeDiagnosticQuestion),
+      counts: response.counts,
+    };
   },
 
   async extendOperatorSession(): Promise<AdminSessionExtension> {
