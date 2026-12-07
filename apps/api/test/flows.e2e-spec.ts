@@ -4646,18 +4646,19 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     expect(typeof refreshRes.body.data.sessionExpiresAt).toBe('string');
     const rotatedJwt = String(refreshRes.body.data.accessToken);
 
-    // Rotated old JWT is rejected immediately; new rotated JWT works
+    // Rotated old JWT returns retryable UNAUTHORIZED (NOT SESSION_EXPIRED) while new rotated JWT stays active
     const oldJwtAfterRotate = await request(server)
       .get('/api/v1/me')
       .set('Authorization', `Bearer ${studentJwt}`);
     expect(oldJwtAfterRotate.status).toBe(401);
+    expect(oldJwtAfterRotate.body.error.code).toBe('UNAUTHORIZED');
 
     const newJwtBeforeBlock = await request(server)
       .get('/api/v1/me')
       .set('Authorization', `Bearer ${rotatedJwt}`);
     expect(newJwtBeforeBlock.status).toBe(200);
 
-    // Admin blocks the user -> previously issued valid JWT is IMMEDIATELY rejected on protected routes!
+    // Admin blocks the user -> BOTH rotated and active JWTs are IMMEDIATELY rejected with SESSION_EXPIRED!
     const blockRes = await request(server)
       .patch(`/api/v1/admin/users/${targetStudentId}/status`)
       .set('Authorization', `Bearer ${adminToken}`)
@@ -4668,6 +4669,13 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       .get('/api/v1/me')
       .set('Authorization', `Bearer ${rotatedJwt}`);
     expect(meAfterBlock.status).toBe(401);
+    expect(meAfterBlock.body.error.code).toBe('SESSION_EXPIRED');
+
+    const oldJwtAfterBlock = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${studentJwt}`);
+    expect(oldJwtAfterBlock.status).toBe(401);
+    expect(oldJwtAfterBlock.body.error.code).toBe('SESSION_EXPIRED');
 
     // 2. PATCH /admin/organizations/:id/verify rejects REJECTED without reason (or too short), and accepts with valid reason
     await prisma.organization.create({

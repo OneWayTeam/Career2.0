@@ -1,0 +1,59 @@
+.org-admissions-stack,
+.org-admissions-stats,
+.org-admissions-funding {
+  display: grid;
+  gap: var(--cn-space-12);
+  min-inline-size: 0;
+}
+
+.org-admissions-page :is(h1, h2, h3, p, dl, dd) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.org-admissions-actions {
+  display: flex;
+  gap: var(--cn-space-8);
+  flex-wrap: wrap;
+  align-items: end;
+}
+
+.org-admissions-filters label,
+.org-admissions-funding dl {
+  display: grid;
+  gap: var(--cn-space-4);
+}
+
+.org-admissions-funding dl {
+  margin-block: var(--cn-space-8);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.org-admissions-funding dt {
+  color: var(--cn-text-secondary);
+}
+
+@media (min-width: 40rem) {
+  .org-admissions-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .org-admissions-funding {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.org-admissions-page select {
+  max-inline-size: 100%;
+}
+
+.org-admissions-stack textarea {
+  min-block-size: 5rem;
+  resize: vertical;
+  padding: var(--cn-space-8);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: var(--cn-radius-sm);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  font: inherit;
+}

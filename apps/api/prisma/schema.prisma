@@ -152,6 +152,8 @@ enum StudyForm {
 
 enum EnrollmentRequestStatus {
   PENDING
+  IN_REVIEW
+  RECOMMENDED
   CONFIRMED
   REJECTED
 
@@ -819,6 +821,7 @@ model EnrollmentRequest {
   baseGrade       AdmissionBaseGrade      @map("base_grade")
   fundingType     FundingType             @map("funding_type")
   examScore       Decimal                 @map("exam_score") @db.Decimal(6, 2)
+  certificateGpa Decimal?                @map("certificate_gpa") @db.Decimal(4, 2)
   documentFileId  String?                 @map("document_file_id") @db.Uuid
   status          EnrollmentRequestStatus @default(PENDING)
   reviewerUserId  String?                 @map("reviewer_user_id") @db.Uuid
