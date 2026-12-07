@@ -1,0 +1,38 @@
+.org-groups-stack,
+.org-groups-columns {
+  display: grid;
+  gap: var(--cn-space-12);
+  min-inline-size: 0;
+}
+
+.org-groups-columns {
+  align-items: start;
+}
+
+.org-groups-page :is(h1, h2, h3, h4, p, ul) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.org-groups-page textarea {
+  min-block-size: 5rem;
+  resize: vertical;
+  padding: var(--cn-space-8);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: var(--cn-radius-sm);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  font: inherit;
+}
+
+.org-groups-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cn-space-8);
+}
+
+@media (min-width: 62rem) {
+  .org-groups-columns {
+    grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr);
+  }
+}

@@ -74,8 +74,11 @@ jobs:
         run: |
           npm run db:validate --workspace=@career-nav/api
           npm run db:migrate
+          export ORG_ADMISSIONS_INTEGRATION_PASSWORD="$(openssl rand -hex 16)"
+          export SEED_DEFAULT_PASSWORD="$ORG_ADMISSIONS_INTEGRATION_PASSWORD"
           npm run db:seed
           npm run db:seed
+          ORG_ADMISSIONS_INTEGRATION_DATABASE_URL="$DATABASE_URL" npm test --workspace=@career-nav/api -- org-admissions.integration.spec.ts --runInBand
 
   build:
     name: Build

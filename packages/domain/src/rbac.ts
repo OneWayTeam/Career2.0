@@ -190,6 +190,15 @@ export function canAccessRoute(
       return hasPermission(role, subRole, 'org:manage_settings');
     }
     if (matchesPrefix(normalized, ['/org/courses'])) {
+      if (normalized === '/org/courses/new' || /^\/org\/courses\/[^/]+\/edit$/.test(normalized)) {
+        return hasPermission(role, subRole, 'org:manage_courses');
+      }
+      if (/^\/org\/courses\/[^/]+\/lessons\/[^/]+$/.test(normalized)) {
+        return (
+          hasPermission(role, subRole, 'org:manage_courses') ||
+          hasPermission(role, subRole, 'org:manage_lessons')
+        );
+      }
       return (
         hasPermission(role, subRole, 'org:read_courses') ||
         hasPermission(role, subRole, 'org:manage_courses')
@@ -210,7 +219,7 @@ export function canAccessRoute(
         hasPermission(role, subRole, 'org:manage_admissions')
       );
     }
-    if (matchesPrefix(normalized, ['/org/reports'])) {
+    if (matchesPrefix(normalized, ['/org/analytics', '/org/reports'])) {
       return hasPermission(role, subRole, 'org:read_admissions');
     }
     return false;
@@ -359,7 +368,7 @@ const ORG_WEB_NAV_CANDIDATES: readonly WebNavItem[] = [
   {
     id: 'reports',
     label: 'Аналитика',
-    href: '/org/reports',
+    href: '/org/analytics',
     icon: 'ChartNoAxesColumn',
     permission: 'org:read_admissions',
   },

@@ -46,6 +46,7 @@ export interface AuthTokensResponse {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
+  sessionExpiresAt: string;
   mfaVerified?: boolean;
   idleTimeoutMinutes?: number;
   user: {
@@ -324,6 +325,7 @@ export class AuthService {
       accessToken,
       refreshToken,
       expiresIn: env.JWT_ACCESS_TTL_SECONDS,
+      sessionExpiresAt: refreshExpiresAt.toISOString(),
       user: created.user,
     };
   }
@@ -614,6 +616,7 @@ export class AuthService {
       accessToken,
       refreshToken,
       expiresIn: env.JWT_ACCESS_TTL_SECONDS,
+      sessionExpiresAt: refreshExpiresAt.toISOString(),
       ...(isOperator
         ? { mfaVerified: true, idleTimeoutMinutes: env.ADMIN_SESSION_TTL_MINUTES }
         : {}),
@@ -742,6 +745,13 @@ export class AuthService {
       accessToken,
       refreshToken: nextRefreshToken,
       expiresIn: env.JWT_ACCESS_TTL_SECONDS,
+      sessionExpiresAt: nextExpiresAt.toISOString(),
+      ...(existingSession.user.role === 'PLATFORM_ADMIN'
+        ? {
+            mfaVerified: existingSession.mfaVerified,
+            idleTimeoutMinutes: env.ADMIN_SESSION_TTL_MINUTES,
+          }
+        : {}),
       user: {
         id: existingSession.user.id,
         email: existingSession.user.email,

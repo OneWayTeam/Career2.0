@@ -88,7 +88,10 @@ export class SpecialtiesController {
     );
   }
 
-  @Patch('org/:orgId/specialties/:specialtyId/quota')
+  @Patch([
+    'org/:orgId/specialties/:specialtyId/quota',
+    'org/:orgId/specialties/:specialtyId/admission',
+  ])
   @UseGuards(RolesGuard, OrgMembershipGuard)
   @Roles('ORG_MEMBER', 'PLATFORM_ADMIN')
   @OrgSubRoles('ORG_ADMIN', 'ADMISSIONS_CAREER')

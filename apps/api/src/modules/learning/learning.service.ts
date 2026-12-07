@@ -19,6 +19,7 @@ import type {
   CreateCourseDto,
   CreateLessonDto,
   EvaluateSubmissionDto,
+  ListOrgReviewsQueryDto,
   ListOrgSubmissionsQueryDto,
   ListTrialsQueryDto,
   SubmissionCommentDto,
@@ -1838,6 +1839,221 @@ export class LearningService {
     };
   }
 
+  private getServerLocalDayRange(): { start: Date; end: Date } {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return { start, end };
+  }
+
+  private resolvePreliminaryAiScore(submission: {
+    status: string;
+    totalScore: Prisma.Decimal | null;
+    reviewerUserId: string | null;
+    reviewedAt: Date | null;
+    rubricScores: Array<{ scoredByType: string; score: Prisma.Decimal }>;
+    aiGradingJob: { completedAt: Date | null } | null;
+  }): number | null {
+    if (
+      (submission.status === 'AI_SCORED' || submission.status === 'APPEALED') &&
+      submission.totalScore !== null
+    ) {
+      return Number(submission.totalScore);
+    }
+
+    const aiRubricScores = submission.rubricScores.filter(
+      (item) => item.scoredByType.toUpperCase() === 'AI',
+    );
+    if (aiRubricScores.length > 0) {
+      const total = aiRubricScores.reduce((sum, item) => sum + Number(item.score), 0);
+      return Number(total.toFixed(2));
+    }
+
+    if (
+      submission.status === 'MANUAL_PENDING' &&
+      submission.totalScore !== null &&
+      submission.reviewedAt === null &&
+      submission.reviewerUserId === null &&
+      submission.aiGradingJob?.completedAt != null
+    ) {
+      return Number(submission.totalScore);
+    }
+
+    return null;
+  }
+
+  async listOrgReviews(orgId: string, query: ListOrgReviewsQueryDto) {
+    const pagination = parsePagination(query, 20, 100);
+    const group = query.group ?? 'all';
+    const search = query.search?.trim() || undefined;
+    const { start: todayStart, end: todayEnd } = this.getServerLocalDayRange();
+
+    const activeTrial = { organizationId: orgId, isProTrial: true, deletedAt: null };
+    const scope = {
+      organizationId: orgId,
+      assignment: { deletedAt: null, course: activeTrial },
+    };
+    const appeal: Prisma.AssignmentSubmissionWhereInput = {
+      OR: [{ status: 'APPEALED' }, { status: 'MANUAL_PENDING', appealReason: { not: null } }],
+    };
+    const manual: Prisma.AssignmentSubmissionWhereInput = {
+      status: { in: ['SUBMITTED', 'MANUAL_PENDING'] },
+      NOT: appeal,
+    };
+    const filters: Record<typeof group, Prisma.AssignmentSubmissionWhereInput> = {
+      all: { status: { not: 'DRAFT' } },
+      reviewing: manual,
+      appeals: appeal,
+      ai: { status: { in: ['AI_PENDING', 'AI_SCORED'] } },
+      accepted: { status: 'ACCEPTED' },
+      revision: { status: 'REVISION_REQUIRED' },
+    };
+    const where: Prisma.AssignmentSubmissionWhereInput = {
+      ...scope,
+      AND: [
+        filters[group],
+        ...(query.courseId ? [{ assignment: { courseId: query.courseId } }] : []),
+        ...(search
+          ? [
+              {
+                student: {
+                  user: {
+                    OR: [
+                      { fullName: { contains: search, mode: 'insensitive' as const } },
+                      { email: { contains: search, mode: 'insensitive' as const } },
+                    ],
+                  },
+                },
+              },
+            ]
+          : []),
+      ],
+    };
+
+    const { total, submissions, manualPending, appeals, checkedToday, courses } =
+      await this.prisma.$transaction(
+        async (tx) => {
+          const priority = { AND: [where, appeal] };
+          const fetchPage = (
+            filter: Prisma.AssignmentSubmissionWhereInput,
+            skip: number,
+            take: number,
+          ) =>
+            tx.assignmentSubmission.findMany({
+              where: filter,
+              skip,
+              take,
+              orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+              select: {
+                id: true,
+                status: true,
+                submittedAt: true,
+                reviewedAt: true,
+                totalScore: true,
+                reviewerUserId: true,
+                appealReason: true,
+                student: { select: { user: { select: { fullName: true, email: true } } } },
+                assignment: {
+                  select: {
+                    id: true,
+                    courseId: true,
+                    title: true,
+                    course: { select: { id: true, title: true } },
+                  },
+                },
+                rubricScores: { select: { scoredByType: true, score: true } },
+                aiGradingJob: { select: { completedAt: true } },
+              },
+            });
+          const [total, priorityCount, manualPending, appeals, checkedToday, courses] =
+            await Promise.all([
+              tx.assignmentSubmission.count({ where }),
+              tx.assignmentSubmission.count({ where: priority }),
+              tx.assignmentSubmission.count({ where: { ...scope, AND: [manual] } }),
+              tx.assignmentSubmission.count({ where: { ...scope, AND: [appeal] } }),
+              tx.assignmentSubmission.count({
+                where: {
+                  ...scope,
+                  status: { in: ['ACCEPTED', 'REVISION_REQUIRED'] },
+                  reviewedAt: { gte: todayStart, lt: todayEnd },
+                },
+              }),
+              tx.course.findMany({
+                where: {
+                  ...activeTrial,
+                  assignments: {
+                    some: {
+                      deletedAt: null,
+                      submissions: {
+                        some: { organizationId: orgId, status: { not: 'DRAFT' } },
+                      },
+                    },
+                  },
+                },
+                select: { id: true, title: true },
+                orderBy: { title: 'asc' },
+              }),
+            ]);
+          const priorityTake = Math.min(
+            pagination.take,
+            Math.max(0, priorityCount - pagination.skip),
+          );
+          const otherTake = pagination.take - priorityTake;
+          const [first, rest] = await Promise.all([
+            priorityTake ? fetchPage(priority, pagination.skip, priorityTake) : [],
+            otherTake
+              ? fetchPage(
+                  { AND: [where, { NOT: appeal }] },
+                  Math.max(0, pagination.skip - priorityCount),
+                  otherTake,
+                )
+              : [],
+          ]);
+          return {
+            total,
+            submissions: [...first, ...rest],
+            manualPending,
+            appeals,
+            checkedToday,
+            courses,
+          };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      );
+
+    return {
+      data: {
+        items: submissions.map(({ rubricScores, aiGradingJob, ...submission }) => ({
+          ...submission,
+          isAppeal:
+            submission.status === 'APPEALED' ||
+            (submission.status === 'MANUAL_PENDING' && submission.appealReason !== null),
+          totalScore: submission.totalScore !== null ? Number(submission.totalScore) : null,
+          preliminaryAiScore: this.resolvePreliminaryAiScore({
+            status: submission.status,
+            totalScore: submission.totalScore,
+            reviewerUserId: submission.reviewerUserId,
+            reviewedAt: submission.reviewedAt,
+            rubricScores,
+            aiGradingJob,
+          }),
+        })),
+        stats: {
+          manualPending,
+          appeals,
+          checkedToday,
+        },
+        courses,
+        total,
+      },
+      meta: buildPaginationMeta(total, pagination.page, pagination.limit) as unknown as Record<
+        string,
+        unknown
+      >,
+    };
+  }
+
   async getOrgSubmissionById(orgId: string, submissionId: string) {
     const submission = await this.prisma.assignmentSubmission.findFirst({
       where: {
@@ -1876,8 +2092,28 @@ export class LearningService {
       throw new NotFoundException('Submission not found in this organization');
     }
 
+    const attachmentIds = Array.isArray(submission.attachmentFileIds)
+      ? submission.attachmentFileIds.filter(
+          (id): id is string =>
+            typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id),
+        )
+      : [];
+    const files = attachmentIds.length
+      ? await this.prisma.fileAsset.findMany({
+          where: {
+            id: { in: attachmentIds },
+            ownerUserId: submission.studentId,
+            storageKey: { startsWith: 'assignment_attachment/' },
+            status: 'UPLOADED',
+            deletedAt: null,
+          },
+          select: { id: true, originalFilename: true, mimeType: true, sizeBytes: true },
+        })
+      : [];
+
     return {
       ...submission,
+      attachments: files.map((file) => ({ ...file, sizeBytes: Number(file.sizeBytes) })),
       totalScore: submission.totalScore !== null ? Number(submission.totalScore) : null,
     };
   }
@@ -1912,6 +2148,14 @@ export class LearningService {
 
     if (!submission) {
       throw new NotFoundException('Submission not found in this organization');
+    }
+
+    if (
+      !(['SUBMITTED', 'MANUAL_PENDING', 'AI_SCORED', 'APPEALED'] as SubmissionStatus[]).includes(
+        submission.status,
+      )
+    ) {
+      throw new ConflictException('Submission is not awaiting review');
     }
 
     const assignmentMaxScore = Number(submission.assignment.maxScore);
@@ -1952,6 +2196,19 @@ export class LearningService {
     const now = new Date();
 
     const evaluated = await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.assignmentSubmission.updateMany({
+        where: { id: submission.id, status: submission.status },
+        data: {
+          status: dto.decision,
+          totalScore: new Prisma.Decimal(computedTotalScore.toFixed(2)),
+          feedbackComment: dto.feedbackComment,
+          reviewerUserId,
+          reviewedAt: now,
+        },
+      });
+
+      if (!changed.count) throw new ConflictException('Submission status has changed');
+
       if (dto.rubricScores && dto.rubricScores.length > 0) {
         for (const item of dto.rubricScores) {
           await tx.submissionRubricScore.upsert({
@@ -1977,18 +2234,9 @@ export class LearningService {
         }
       }
 
-      const updatedSub = await tx.assignmentSubmission.update({
+      const updatedSub = await tx.assignmentSubmission.findUniqueOrThrow({
         where: { id: submission.id },
-        data: {
-          status: dto.decision,
-          totalScore: new Prisma.Decimal(computedTotalScore.toFixed(2)),
-          feedbackComment: dto.feedbackComment,
-          reviewerUserId,
-          reviewedAt: now,
-        },
-        include: {
-          rubricScores: true,
-        },
+        include: { rubricScores: true },
       });
 
       let certificate = null;

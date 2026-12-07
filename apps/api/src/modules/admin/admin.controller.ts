@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -18,6 +20,8 @@ import {
   ZodValidationPipe,
 } from '../../common';
 import {
+  ApproveOrganizationDto,
+  approveOrganizationSchema,
   CreateDiagnosticQuestionDto,
   createDiagnosticQuestionSchema,
   CreateLegalDocumentDto,
@@ -30,10 +34,16 @@ import {
   listAdminConsentsQuerySchema,
   ListAdminOrganizationsQueryDto,
   listAdminOrganizationsQuerySchema,
+  ListAdminUsersQueryDto,
+  listAdminUsersQuerySchema,
   ListAuditLogsQueryDto,
   listAuditLogsQuerySchema,
   ListDiagnosticQuestionsQueryDto,
   listDiagnosticQuestionsQuerySchema,
+  RejectOrganizationDto,
+  rejectOrganizationSchema,
+  UpdateAdminUserStatusDto,
+  updateAdminUserStatusSchema,
   UpdateDiagnosticQuestionDto,
   updateDiagnosticQuestionSchema,
   UpdateFeatureFlagDto,
@@ -58,6 +68,29 @@ function buildAdminContext(user: AuthenticatedUser, req: RequestWithUser): Admin
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
+  @Get('dashboard')
+  async getDashboard() {
+    return this.adminService.getDashboard();
+  }
+
+  @Get('users')
+  async listUsers(
+    @Query(new ZodValidationPipe(listAdminUsersQuerySchema))
+    query: ListAdminUsersQueryDto,
+  ) {
+    return this.adminService.listUsers(query);
+  }
+
+  @Patch('users/:id/status')
+  async updateUserStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateAdminUserStatusSchema)) dto: UpdateAdminUserStatusDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.updateUserStatus(id, dto, buildAdminContext(user, req));
+  }
+
   @Get('organizations')
   async listOrganizations(
     @Query(new ZodValidationPipe(listAdminOrganizationsQuerySchema))
@@ -79,6 +112,28 @@ export class AdminController {
     @Req() req: RequestWithUser,
   ) {
     return this.adminService.verifyOrganization(id, dto, buildAdminContext(user, req));
+  }
+
+  @Post('organizations/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  async approveOrganization(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(approveOrganizationSchema)) dto: ApproveOrganizationDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.approveOrganization(id, dto, buildAdminContext(user, req));
+  }
+
+  @Post('organizations/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  async rejectOrganization(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(rejectOrganizationSchema)) dto: RejectOrganizationDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.rejectOrganization(id, dto, buildAdminContext(user, req));
   }
 
   @Get('diagnostic-questions')
