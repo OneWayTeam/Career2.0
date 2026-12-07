@@ -1594,4 +1594,1480 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       instituteName: 'Факультет СПО',
     });
   });
+
+  it('Admin 3.3.1: GET /api/v1/admin/dashboard returns accurate KPIs, blocks non-admin with 403, and supports PLATFORM_ADMIN refresh & extend-session', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('AdminDashPass123!');
+
+    const adminEmail = 'dashboard.admin@guap.test';
+    const adminUser = await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000001',
+        email: adminEmail,
+        passwordHash,
+        fullName: 'Администратор Дашборда',
+        role: 'PLATFORM_ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+    const studentUser = await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000002',
+        email: 'dashboard.student@guap.test',
+        passwordHash,
+        fullName: 'Активный Студент Дашборда',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+      },
+    });
+    const parentUser = await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000003',
+        email: 'dashboard.parent@guap.test',
+        passwordHash,
+        fullName: 'Активный Родитель Дашборда',
+        role: 'PARENT',
+        status: 'ACTIVE',
+      },
+    });
+
+    const studentToken = await signAccessToken({
+      id: studentUser.id,
+      email: studentUser.email,
+      role: 'STUDENT',
+    });
+    const parentToken = await signAccessToken({
+      id: parentUser.id,
+      email: parentUser.email,
+      role: 'PARENT',
+    });
+
+    // 1. Non-admin roles must receive 403
+    const studentForbiddenRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(studentForbiddenRes.status).toBe(403);
+
+    const parentForbiddenRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(parentForbiddenRes.status).toBe(403);
+
+    // 2. Operator login + capture baseline dashboard KPIs
+    const opLoginRes = await request(server).post('/api/v1/auth/operator/login').send({
+      email: adminEmail,
+      password: 'AdminDashPass123!',
+      totpCode: '123456',
+    });
+    expect(opLoginRes.status).toBe(200);
+    const initialAccessToken = opLoginRes.body.data.accessToken as string;
+    const initialRefreshToken = opLoginRes.body.data.refreshToken as string;
+
+    const baselineRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${initialAccessToken}`);
+    expect(baselineRes.status).toBe(200);
+    const baseline = baselineRes.body.data as {
+      users: {
+        total: number;
+        active: number;
+        blocked: number;
+        byRole: {
+          STUDENT: number;
+          PARENT: number;
+          ORG_MEMBER: number;
+          PLATFORM_ADMIN: number;
+        };
+        activeStudents: number;
+      };
+      organizations: {
+        total: number;
+        pending: number;
+        approved: number;
+        rejected: number;
+      };
+      ai: {
+        totalRequests: number;
+        requestsLast7Days: number;
+        avgLatencyMs: number;
+        fallbackRatePercent: number;
+        errorCount: number;
+      };
+      content: {
+        diagnosticQuestionsCount: number;
+        activeLegalDocumentsCount: number;
+      };
+      audit: {
+        totalLast24h: number;
+        criticalLast24h: number;
+      };
+      sessionTtlMinutes: number;
+    };
+
+    // 3. Seed additional users (suspended, locked, soft-deleted), organizations, AI logs, content, and audit logs
+    await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000004',
+        email: 'suspended.student@guap.test',
+        passwordHash,
+        fullName: 'Заблокированный Студент',
+        role: 'STUDENT',
+        status: 'SUSPENDED',
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000005',
+        email: 'locked.parent@guap.test',
+        passwordHash,
+        fullName: 'Временно Заблокированный Родитель',
+        role: 'PARENT',
+        status: 'LOCKED',
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000006',
+        email: 'deleted.student@guap.test',
+        passwordHash,
+        fullName: 'Удалённый Студент',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        deletedAt: new Date(),
+      },
+    });
+
+    await prisma.organization.create({
+      data: {
+        shortName: 'Орг Ожидание',
+        fullName: 'Организация на проверке',
+        inn: '7801000001',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'PENDING',
+      },
+    });
+    await prisma.organization.create({
+      data: {
+        shortName: 'Орг Отклонена',
+        fullName: 'Отклонённая организация',
+        inn: '7801000002',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'REJECTED',
+      },
+    });
+    await prisma.organization.create({
+      data: {
+        shortName: 'Орг Удалена',
+        fullName: 'Удалённая организация',
+        inn: '7801000003',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'APPROVED',
+        deletedAt: new Date(),
+      },
+    });
+
+    const nowMs = Date.now();
+    const tenDaysAgo = new Date(nowMs - 10 * 24 * 60 * 60 * 1000);
+    const twoDaysAgo = new Date(nowMs - 48 * 60 * 60 * 1000);
+
+    await prisma.aiUsageLog.create({
+      data: {
+        userId: studentUser.id,
+        purpose: 'NAVI_CHAT',
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        latencyMs: 200,
+        status: 'SUCCESS',
+        createdAt: new Date(nowMs - 60_000),
+      },
+    });
+    await prisma.aiUsageLog.create({
+      data: {
+        userId: studentUser.id,
+        purpose: 'NAVI_CHAT',
+        provider: 'mock',
+        model: 'navi-mock-guap-v1',
+        latencyMs: 100,
+        status: 'SUCCESS',
+        createdAt: new Date(nowMs - 30_000),
+      },
+    });
+    await prisma.aiUsageLog.create({
+      data: {
+        userId: studentUser.id,
+        purpose: 'ASSIGNMENT_GRADING',
+        provider: 'gemini',
+        model: 'gemini-2.0-flash',
+        latencyMs: 500,
+        status: 'ERROR',
+        createdAt: new Date(nowMs - 10_000),
+      },
+    });
+    await prisma.aiUsageLog.create({
+      data: {
+        userId: studentUser.id,
+        purpose: 'NAVI_CHAT',
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        latencyMs: 400,
+        status: 'SUCCESS',
+        createdAt: tenDaysAgo,
+      },
+    });
+
+    const diagId = 'd2000000-0000-4000-8000-000000000001';
+    for (let idx = 1; idx <= 3; idx += 1) {
+      await prisma.diagnosticQuestion.create({
+        data: {
+          diagnosticId: diagId,
+          orderIndex: idx,
+          category: 'CORE',
+          type: 'SINGLE',
+          prompt: `Тестовый вопрос диагностики ${idx}`,
+          isPublished: true,
+        },
+      });
+    }
+
+    await prisma.legalDocument.create({
+      data: {
+        type: 'PRIVACY_POLICY',
+        version: '1.0',
+        title: 'Политика конфиденциальности (архив)',
+        contentMarkdown: 'Архивная версия документа платформы.',
+        isCurrent: false,
+        publishedByAdminId: adminUser.id,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        type: 'PRIVACY_POLICY',
+        version: '2.0',
+        title: 'Политика конфиденциальности',
+        contentMarkdown: 'Актуальная версия политики обработки данных.',
+        isCurrent: true,
+        publishedByAdminId: adminUser.id,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        type: 'TERMS_OF_USE',
+        version: '1.0',
+        title: 'Пользовательское соглашение',
+        contentMarkdown: 'Актуальное пользовательское соглашение.',
+        isCurrent: true,
+        publishedByAdminId: adminUser.id,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        actorUserId: adminUser.id,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'TEST_CRITICAL_RECENT',
+        targetType: 'System',
+        targetId: 'sys-1',
+        severity: 'CRITICAL',
+        createdAt: new Date(nowMs - 60_000),
+      },
+    });
+    await prisma.auditLog.create({
+      data: {
+        actorUserId: adminUser.id,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'TEST_WARNING_RECENT',
+        targetType: 'System',
+        targetId: 'sys-2',
+        severity: 'WARNING',
+        createdAt: new Date(nowMs - 30_000),
+      },
+    });
+    await prisma.auditLog.create({
+      data: {
+        actorUserId: adminUser.id,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'TEST_CRITICAL_OLD',
+        targetType: 'System',
+        targetId: 'sys-3',
+        severity: 'CRITICAL',
+        createdAt: twoDaysAgo,
+      },
+    });
+
+    // 4. Verify GET /api/v1/admin/dashboard returns exact KPIs
+    const dashRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${initialAccessToken}`);
+    expect(dashRes.status).toBe(200);
+    expect(dashRes.body.success).toBe(true);
+
+    const dashboard = dashRes.body.data as typeof baseline & { generatedAt: string };
+    expect(Number.isNaN(Date.parse(dashboard.generatedAt))).toBe(false);
+    expect(dashboard.sessionTtlMinutes).toBe(30);
+
+    // Users: +2 non-deleted (1 SUSPENDED STUDENT, 1 LOCKED PARENT); soft-deleted student excluded
+    expect(dashboard.users.total).toBe(baseline.users.total + 2);
+    expect(dashboard.users.active).toBe(baseline.users.active);
+    expect(dashboard.users.blocked).toBe(baseline.users.blocked + 2);
+    expect(dashboard.users.active + dashboard.users.blocked).toBe(dashboard.users.total);
+    expect(dashboard.users.activeStudents).toBe(baseline.users.activeStudents);
+    expect(dashboard.users.byRole).toEqual({
+      STUDENT: baseline.users.byRole.STUDENT + 1,
+      PARENT: baseline.users.byRole.PARENT + 1,
+      ORG_MEMBER: baseline.users.byRole.ORG_MEMBER,
+      PLATFORM_ADMIN: baseline.users.byRole.PLATFORM_ADMIN,
+    });
+
+    // Organizations: +1 PENDING, +1 REJECTED; soft-deleted APPROVED excluded
+    expect(dashboard.organizations).toEqual({
+      total: baseline.organizations.total + 2,
+      pending: baseline.organizations.pending + 1,
+      approved: baseline.organizations.approved,
+      rejected: baseline.organizations.rejected + 1,
+    });
+
+    // AI: +4 total, +3 last 7d, +1 error, exact avgLatencyMs and fallbackRatePercent
+    const allAiLogs = [...prisma.aiUsageLogs.values()];
+    const expectedAvgLatency = Math.round(
+      allAiLogs.reduce((sum, l) => sum + l.latencyMs, 0) / allAiLogs.length,
+    );
+    const expectedFallbackCount = allAiLogs.filter(
+      (l) => l.provider === 'mock' || l.provider === 'fallback' || l.status === 'FALLBACK',
+    ).length;
+    const expectedFallbackRate = Math.round((expectedFallbackCount / allAiLogs.length) * 1000) / 10;
+
+    expect(dashboard.ai).toEqual({
+      totalRequests: baseline.ai.totalRequests + 4,
+      requestsLast7Days: baseline.ai.requestsLast7Days + 3,
+      avgLatencyMs: expectedAvgLatency,
+      fallbackRatePercent: expectedFallbackRate,
+      errorCount: baseline.ai.errorCount + 1,
+    });
+
+    // Content
+    expect(dashboard.content).toEqual({
+      diagnosticQuestionsCount: baseline.content.diagnosticQuestionsCount + 3,
+      activeLegalDocumentsCount: baseline.content.activeLegalDocumentsCount + 2,
+    });
+
+    // Audit: +2 in last 24h (1 CRITICAL, 1 WARNING); 48h-old CRITICAL excluded
+    expect(dashboard.audit).toEqual({
+      totalLast24h: baseline.audit.totalLast24h + 2,
+      criticalLast24h: baseline.audit.criticalLast24h + 1,
+    });
+
+    // 5. Verify POST /api/v1/auth/operator/extend-session works for PLATFORM_ADMIN
+    const extendRes = await request(server)
+      .post('/api/v1/auth/operator/extend-session')
+      .set('Authorization', `Bearer ${initialAccessToken}`);
+    expect(extendRes.status).toBe(200);
+    expect(extendRes.body.data.extended).toBe(true);
+    expect(extendRes.body.data.idleTimeoutMinutes).toBe(30);
+    expect(typeof extendRes.body.data.accessToken).toBe('string');
+
+    const dashAfterExtendRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${extendRes.body.data.accessToken as string}`);
+    expect(dashAfterExtendRes.status).toBe(200);
+
+    // 6. Verify POST /api/v1/auth/refresh works cleanly for PLATFORM_ADMIN
+    const refreshRes = await request(server)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: initialRefreshToken });
+    expect(refreshRes.status).toBe(200);
+    expect(refreshRes.body.data.user.role).toBe('PLATFORM_ADMIN');
+    expect(typeof refreshRes.body.data.accessToken).toBe('string');
+    expect(refreshRes.body.data.refreshToken).not.toBe(initialRefreshToken);
+
+    const dashAfterRefreshRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${refreshRes.body.data.accessToken as string}`);
+    expect(dashAfterRefreshRes.status).toBe(200);
+  });
+
+  it('Admin 3.3.2: GET /api/v1/admin/organizations supports search by name & INN, status filtering, pagination, counts, and enriched contact/program metadata', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('AdminOrgListPass123!');
+
+    const adminToken = await signAccessToken({
+      id: 'd1000000-0000-4000-8000-000000000001',
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+    const studentToken = await signAccessToken({
+      id: 'd1000000-0000-4000-8000-000000000002',
+      email: 'dashboard.student@guap.test',
+      role: 'STUDENT',
+    });
+
+    // Non-admin receives 403
+    const forbiddenRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(forbiddenRes.status).toBe(403);
+
+    // Capture baseline counts before seeding dedicated 3.3.2 fixtures
+    const baselineRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(baselineRes.status).toBe(200);
+    const baselineCounts = baselineRes.body.data.counts as {
+      all: number;
+      pending: number;
+      approved: number;
+      rejected: number;
+    };
+
+    // Seed dedicated orgs:
+    // 1. APPROVED org with active ORG_ADMIN + 2 specialties (1 active, 1 inactive) + 2 courses (1 active, 1 soft-deleted)
+    const enrichedOrgId = 'e1000000-0000-4000-8000-000000000001';
+    const pendingSubmitterOrgId = 'e1000000-0000-4000-8000-000000000002';
+    const rejectedOrgId = 'e1000000-0000-4000-8000-000000000003';
+    const deletedOrgId = 'e1000000-0000-4000-8000-000000000004';
+
+    const orgAdminUser = await prisma.user.create({
+      data: {
+        id: 'e2000000-0000-4000-8000-000000000001',
+        email: 'director@polytech-spb.test',
+        phone: '+7 (812) 555-01-99',
+        passwordHash,
+        fullName: 'Сергей Петров',
+        role: 'ORG_MEMBER',
+      },
+    });
+    const invitedStaffUser = await prisma.user.create({
+      data: {
+        id: 'e2000000-0000-4000-8000-000000000002',
+        email: 'invited@polytech-spb.test',
+        passwordHash,
+        fullName: 'Приглашённый Сотрудник',
+        role: 'ORG_MEMBER',
+      },
+    });
+    const verificationSubmitter = await prisma.user.create({
+      data: {
+        id: 'e2000000-0000-4000-8000-000000000003',
+        email: 'submitter@aero-college.test',
+        phone: '+7 (812) 777-22-33',
+        passwordHash,
+        fullName: 'Анна Заявитель',
+        role: 'ORG_MEMBER',
+      },
+    });
+
+    await prisma.organization.create({
+      data: {
+        id: enrichedOrgId,
+        shortName: 'СПб Политех-Тест',
+        fullName: 'ФГАОУ ВО Санкт-Петербургский политехнический тестовый университет',
+        inn: '7804006299',
+        ogrn: '1027802505279',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'APPROVED',
+        verifiedAt: new Date('2026-03-01T10:00:00.000Z'),
+      },
+    });
+    await prisma.orgMember.create({
+      data: {
+        userId: orgAdminUser.id,
+        organizationId: enrichedOrgId,
+        subRoles: ['ORG_ADMIN', 'CURATOR'],
+        activeSubRole: 'ORG_ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+    // Non-active INVITED member must NOT count toward active membersCount
+    await prisma.orgMember.create({
+      data: {
+        userId: invitedStaffUser.id,
+        organizationId: enrichedOrgId,
+        subRoles: ['METHODIST'],
+        activeSubRole: 'METHODIST',
+        status: 'INVITED',
+      },
+    });
+
+    prisma.specialties.set('e3000000-0000-4000-8000-000000000001', {
+      id: 'e3000000-0000-4000-8000-000000000001',
+      organizationId: enrichedOrgId,
+      code: '09.03.01',
+      title: 'Информатика и вычислительная техника',
+      level: 'VO_BACHELOR',
+      directionName: 'ИВТ',
+      instituteName: 'ИКНК',
+      durationYears: new Prisma.Decimal('4.0'),
+      description: 'Активная специальность.',
+      requiredExams: ['Математика', 'Информатика'],
+      keySkills: ['C++'],
+      averageJuniorSalaryRub: 120000,
+      isActive: true,
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.specialties.set('e3000000-0000-4000-8000-000000000002', {
+      id: 'e3000000-0000-4000-8000-000000000002',
+      organizationId: enrichedOrgId,
+      code: '09.03.02',
+      title: 'Архивная неактивная специальность',
+      level: 'VO_BACHELOR',
+      directionName: 'ИС',
+      instituteName: 'ИКНК',
+      durationYears: new Prisma.Decimal('4.0'),
+      description: 'Неактивная специальность.',
+      requiredExams: [],
+      keySkills: [],
+      averageJuniorSalaryRub: 100000,
+      isActive: false,
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.courses.set('e4000000-0000-4000-8000-000000000001', {
+      id: 'e4000000-0000-4000-8000-000000000001',
+      organizationId: enrichedOrgId,
+      createdByUserId: orgAdminUser.id,
+      title: 'Профпроба: Инженерные расчёты',
+      shortDescription: 'Онлайн-профпроба.',
+      level: 'SCHOOL_10_11',
+      durationHours: new Prisma.Decimal('3.0'),
+      skillTags: ['Python'],
+      status: 'PUBLISHED',
+      hasCertificate: true,
+      isProTrial: true,
+      publishedAt: new Date(),
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.courses.set('e4000000-0000-4000-8000-000000000002', {
+      id: 'e4000000-0000-4000-8000-000000000002',
+      organizationId: enrichedOrgId,
+      createdByUserId: orgAdminUser.id,
+      title: 'Удалённый курс',
+      shortDescription: 'Удалён.',
+      level: 'SCHOOL_10_11',
+      durationHours: new Prisma.Decimal('2.0'),
+      skillTags: [],
+      status: 'ARCHIVED',
+      hasCertificate: false,
+      isProTrial: false,
+      publishedAt: null,
+      deletedAt: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    // 2. PENDING org whose contact falls back to latest verification submitter (no ORG_ADMIN member)
+    await prisma.organization.create({
+      data: {
+        id: pendingSubmitterOrgId,
+        shortName: 'АэроКолледж-Заявка',
+        fullName: 'Санкт-Петербургский колледж авиационной техники (На проверке)',
+        inn: '7810998877',
+        ogrn: '1037800099887',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'PENDING',
+      },
+    });
+    await prisma.orgVerification.create({
+      data: {
+        organizationId: pendingSubmitterOrgId,
+        submittedByUserId: verificationSubmitter.id,
+        status: 'PENDING',
+      },
+    });
+
+    // 3. REJECTED org with rejectionReason
+    await prisma.organization.create({
+      data: {
+        id: rejectedOrgId,
+        shortName: 'Отклонённый Лицей',
+        fullName: 'Частный учебный центр без аккредитации',
+        inn: '7805112233',
+        ogrn: null,
+        city: 'Москва',
+        verificationStatus: 'REJECTED',
+        rejectionReason: 'Не приложен документ о полномочиях представителя',
+      },
+    });
+
+    // 4. Soft-deleted org must never appear in items or counts
+    await prisma.organization.create({
+      data: {
+        id: deletedOrgId,
+        shortName: 'Удалённый Вуз',
+        fullName: 'Удалённая организация 3.3.2',
+        inn: '7899999999',
+        city: 'Казань',
+        verificationStatus: 'PENDING',
+        deletedAt: new Date(),
+      },
+    });
+
+    // 1. Search by name (case-insensitive substring)
+    const searchByNameRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ search: 'политех-тест' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchByNameRes.status).toBe(200);
+    expect(searchByNameRes.body.data.total).toBe(1);
+    expect(searchByNameRes.body.data.items).toHaveLength(1);
+    expect(searchByNameRes.body.data.items[0]).toMatchObject({
+      id: enrichedOrgId,
+      shortName: 'СПб Политех-Тест',
+      inn: '7804006299',
+      ogrn: '1027802505279',
+      city: 'Санкт-Петербург',
+      verificationStatus: 'APPROVED',
+      contactEmail: 'director@polytech-spb.test',
+      contactPhone: '+7 (812) 555-01-99',
+      contactName: 'Сергей Петров',
+      membersCount: 1,
+      specialtiesCount: 1,
+      coursesCount: 1,
+      programsCount: 2,
+    });
+    expect(searchByNameRes.body.data.counts).toEqual({
+      all: baselineCounts.all + 3,
+      pending: baselineCounts.pending + 1,
+      approved: baselineCounts.approved + 1,
+      rejected: baselineCounts.rejected + 1,
+    });
+
+    // 2. Search by INN
+    const searchByInnRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ search: '7810998877' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchByInnRes.status).toBe(200);
+    expect(searchByInnRes.body.data.total).toBe(1);
+    expect(searchByInnRes.body.data.items[0]).toMatchObject({
+      id: pendingSubmitterOrgId,
+      shortName: 'АэроКолледж-Заявка',
+      verificationStatus: 'PENDING',
+      contactEmail: 'submitter@aero-college.test',
+      contactPhone: '+7 (812) 777-22-33',
+      contactName: 'Анна Заявитель',
+      membersCount: 0,
+      specialtiesCount: 0,
+      coursesCount: 0,
+      programsCount: 0,
+    });
+
+    // 3. Soft-deleted org is NOT returned even when searching its exact INN
+    const searchDeletedRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ search: '7899999999' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchDeletedRes.status).toBe(200);
+    expect(searchDeletedRes.body.data.total).toBe(0);
+    expect(searchDeletedRes.body.data.items).toEqual([]);
+
+    // 4. Filter by status=REJECTED and verify rejectionReason + global counts preserved
+    const rejectedFilterRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ status: 'REJECTED' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(rejectedFilterRes.status).toBe(200);
+    expect(rejectedFilterRes.body.data.total).toBe(baselineCounts.rejected + 1);
+    expect(
+      (
+        rejectedFilterRes.body.data.items as Array<{ id: string; rejectionReason: string | null }>
+      ).find((org) => org.id === rejectedOrgId),
+    ).toMatchObject({
+      id: rejectedOrgId,
+      verificationStatus: 'REJECTED',
+      rejectionReason: 'Не приложен документ о полномочиях представителя',
+    });
+    expect(rejectedFilterRes.body.data.counts).toEqual({
+      all: baselineCounts.all + 3,
+      pending: baselineCounts.pending + 1,
+      approved: baselineCounts.approved + 1,
+      rejected: baselineCounts.rejected + 1,
+    });
+
+    // 5. Pagination with page & pageSize
+    const paginatedRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ page: 1, pageSize: 2 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(paginatedRes.status).toBe(200);
+    expect(paginatedRes.body.data.page).toBe(1);
+    expect(paginatedRes.body.data.pageSize).toBe(2);
+    expect(paginatedRes.body.data.items).toHaveLength(2);
+    expect(paginatedRes.body.data.total).toBe(baselineCounts.all + 3);
+  });
+
+  it('Admin 3.3.3: POST /api/v1/admin/organizations/:id/reject & /approve enforce strict validation, persist status & counts, update OrgVerification, write audit logs, and reject 403/404', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('AdminVerifyPass123!');
+
+    const adminUserId = 'd1000000-0000-4000-8000-000000000001';
+    const adminToken = await signAccessToken({
+      id: adminUserId,
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+    const studentToken = await signAccessToken({
+      id: 'd1000000-0000-4000-8000-000000000002',
+      email: 'dashboard.student@guap.test',
+      role: 'STUDENT',
+    });
+
+    const pendingOrgId = 'f1000000-0000-4000-8000-000000000001';
+    const deletedOrgId = 'f1000000-0000-4000-8000-000000000002';
+    const unknownOrgId = 'f1000000-0000-4000-8000-000000000099';
+
+    const submitter = await prisma.user.create({
+      data: {
+        id: 'f2000000-0000-4000-8000-000000000001',
+        email: 'verify.submitter@college-spb.test',
+        phone: '+7 (812) 444-55-66',
+        passwordHash,
+        fullName: 'Ольга Смирнова',
+        role: 'ORG_MEMBER',
+      },
+    });
+
+    await prisma.organization.create({
+      data: {
+        id: pendingOrgId,
+        shortName: 'Техникум Связи-Тест',
+        fullName: 'СПб ГБПОУ Техникум связи и телекоммуникаций (Верификация)',
+        inn: '7814007788',
+        ogrn: '1027807589012',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'PENDING',
+      },
+    });
+    const verification = await prisma.orgVerification.create({
+      data: {
+        organizationId: pendingOrgId,
+        submittedByUserId: submitter.id,
+        status: 'PENDING',
+      },
+    });
+
+    await prisma.organization.create({
+      data: {
+        id: deletedOrgId,
+        shortName: 'Удалённый Техникум',
+        fullName: 'Удалённая организация 3.3.3',
+        inn: '7814009999',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'PENDING',
+        deletedAt: new Date(),
+      },
+    });
+
+    // Capture baseline counts including pendingOrgId (deletedOrgId excluded)
+    const beforeListRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(beforeListRes.status).toBe(200);
+    const initialCounts = beforeListRes.body.data.counts as {
+      all: number;
+      pending: number;
+      approved: number;
+      rejected: number;
+    };
+
+    // 1. Non-admin receives 403 on both approve and reject
+    const nonAdminApproveRes = await request(server)
+      .post(`/api/v1/admin/organizations/${pendingOrgId}/approve`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({});
+    expect(nonAdminApproveRes.status).toBe(403);
+
+    const nonAdminRejectRes = await request(server)
+      .post(`/api/v1/admin/organizations/${pendingOrgId}/reject`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ reason: 'Попытка отклонения от студента' });
+    expect(nonAdminRejectRes.status).toBe(403);
+
+    // 2. Unknown and soft-deleted organizations receive 404
+    const unknownApproveRes = await request(server)
+      .post(`/api/v1/admin/organizations/${unknownOrgId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({});
+    expect(unknownApproveRes.status).toBe(404);
+
+    const unknownRejectRes = await request(server)
+      .post(`/api/v1/admin/organizations/${unknownOrgId}/reject`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Организация не существует в реестре' });
+    expect(unknownRejectRes.status).toBe(404);
+
+    const deletedApproveRes = await request(server)
+      .post(`/api/v1/admin/organizations/${deletedOrgId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({});
+    expect(deletedApproveRes.status).toBe(404);
+
+    const deletedRejectRes = await request(server)
+      .post(`/api/v1/admin/organizations/${deletedOrgId}/reject`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Удалённая организация не может быть отклонена' });
+    expect(deletedRejectRes.status).toBe(404);
+
+    // 3. Reject with empty / whitespace-only / too-short / missing reason -> 400 Bad Request
+    for (const invalidBody of [{}, { reason: '' }, { reason: '     ' }, { reason: ' ab ' }]) {
+      const invalidRejectRes = await request(server)
+        .post(`/api/v1/admin/organizations/${pendingOrgId}/reject`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(invalidBody);
+      expect(invalidRejectRes.status).toBe(400);
+      expect(invalidRejectRes.body.success).toBe(false);
+    }
+
+    // 4. Reject with valid reason -> 200, status REJECTED, trimmed rejectionReason persisted, counts updated, audit logged
+    const rejectReasonRaw = '  Не приложен скан лицензии на образовательную деятельность  ';
+    const rejectReasonTrimmed = rejectReasonRaw.trim();
+    const rejectRes = await request(server)
+      .post(`/api/v1/admin/organizations/${pendingOrgId}/reject`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: rejectReasonRaw });
+
+    expect([200, 201]).toContain(rejectRes.status);
+    expect(rejectRes.body.success).toBe(true);
+    expect(rejectRes.body.data).toMatchObject({
+      id: pendingOrgId,
+      shortName: 'Техникум Связи-Тест',
+      inn: '7814007788',
+      ogrn: '1027807589012',
+      city: 'Санкт-Петербург',
+      verificationStatus: 'REJECTED',
+      verifiedAt: null,
+      rejectionReason: rejectReasonTrimmed,
+      contactEmail: 'verify.submitter@college-spb.test',
+      contactPhone: '+7 (812) 444-55-66',
+      contactName: 'Ольга Смирнова',
+      membersCount: 0,
+      specialtiesCount: 0,
+      coursesCount: 0,
+      programsCount: 0,
+      counts: {
+        all: initialCounts.all,
+        pending: initialCounts.pending - 1,
+        approved: initialCounts.approved,
+        rejected: initialCounts.rejected + 1,
+      },
+    });
+    expect(typeof rejectRes.body.data.createdAt).toBe('string');
+    expect(typeof rejectRes.body.data.updatedAt).toBe('string');
+
+    // Verify OrgVerification updated
+    const verificationAfterReject = prisma.orgVerifications.get(verification.id);
+    expect(verificationAfterReject).toMatchObject({
+      status: 'REJECTED',
+      decidedByAdminId: adminUserId,
+      comment: rejectReasonTrimmed,
+    });
+    expect(verificationAfterReject?.decidedAt).toBeInstanceOf(Date);
+
+    // Verify ORGANIZATION_REJECTED audit log entry recorded with reason in metadata
+    const rejectAuditEntry = [...prisma.auditLogs]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === 'ORGANIZATION_REJECTED' &&
+          entry.organizationId === pendingOrgId &&
+          entry.targetId === pendingOrgId,
+      );
+    expect(rejectAuditEntry).toBeDefined();
+    expect(rejectAuditEntry?.actorUserId).toBe(adminUserId);
+    expect(rejectAuditEntry?.metadata).toMatchObject({
+      previousStatus: 'PENDING',
+      decision: 'REJECTED',
+      reason: rejectReasonTrimmed,
+      comment: rejectReasonTrimmed,
+    });
+
+    // 5. Approve (re-approving rejected org) -> 200, status APPROVED, rejectionReason: null, verifiedAt set, counts updated, audit logged
+    const approveRes = await request(server)
+      .post(`/api/v1/admin/organizations/${pendingOrgId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ comment: 'Документы предоставлены повторно и проверены' });
+
+    expect([200, 201]).toContain(approveRes.status);
+    expect(approveRes.body.success).toBe(true);
+    expect(approveRes.body.data).toMatchObject({
+      id: pendingOrgId,
+      shortName: 'Техникум Связи-Тест',
+      verificationStatus: 'APPROVED',
+      rejectionReason: null,
+      contactEmail: 'verify.submitter@college-spb.test',
+      contactName: 'Ольга Смирнова',
+      counts: {
+        all: initialCounts.all,
+        pending: initialCounts.pending - 1,
+        approved: initialCounts.approved + 1,
+        rejected: initialCounts.rejected,
+      },
+    });
+    expect(typeof approveRes.body.data.verifiedAt).toBe('string');
+    expect(Number.isNaN(Date.parse(approveRes.body.data.verifiedAt as string))).toBe(false);
+
+    // Verify OrgVerification updated on approval
+    const verificationAfterApprove = prisma.orgVerifications.get(verification.id);
+    expect(verificationAfterApprove).toMatchObject({
+      status: 'APPROVED',
+      decidedByAdminId: adminUserId,
+      comment: 'Документы предоставлены повторно и проверены',
+    });
+
+    // Verify ORGANIZATION_APPROVED audit log entry recorded
+    const approveAuditEntry = [...prisma.auditLogs]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === 'ORGANIZATION_APPROVED' &&
+          entry.organizationId === pendingOrgId &&
+          entry.targetId === pendingOrgId,
+      );
+    expect(approveAuditEntry).toBeDefined();
+    expect(approveAuditEntry?.actorUserId).toBe(adminUserId);
+    expect(approveAuditEntry?.metadata).toMatchObject({
+      previousStatus: 'REJECTED',
+      decision: 'APPROVED',
+      reason: null,
+      comment: 'Документы предоставлены повторно и проверены',
+    });
+
+    // 6. Approve with empty body also succeeds (comment is optional) & backward-compatible PATCH .../verify still works
+    const legacyPatchRes = await request(server)
+      .patch(`/api/v1/admin/organizations/${pendingOrgId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'REJECTED', comment: 'Проверка обратной совместимости PATCH' });
+    expect(legacyPatchRes.status).toBe(200);
+    expect(legacyPatchRes.body.data.verificationStatus).toBe('REJECTED');
+    expect(legacyPatchRes.body.data.rejectionReason).toBe('Проверка обратной совместимости PATCH');
+
+    const emptyBodyApproveRes = await request(server)
+      .post(`/api/v1/admin/organizations/${pendingOrgId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect([200, 201]).toContain(emptyBodyApproveRes.status);
+    expect(emptyBodyApproveRes.body.data.verificationStatus).toBe('APPROVED');
+    expect(emptyBodyApproveRes.body.data.rejectionReason).toBeNull();
+    expect(emptyBodyApproveRes.body.data.counts).toEqual({
+      all: initialCounts.all,
+      pending: initialCounts.pending - 1,
+      approved: initialCounts.approved + 1,
+      rejected: initialCounts.rejected,
+    });
+  });
+
+  it('Admin 3.3.4: GET /api/v1/admin/users and PATCH /api/v1/admin/users/:id/status support search, role/status filters, pagination, session revocation, audit logs, and strict self-block protection', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('AdminUsersPass123!');
+
+    const adminUserId = 'd1000000-0000-4000-8000-000000000001';
+    const adminToken = await signAccessToken({
+      id: adminUserId,
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+    const studentToken = await signAccessToken({
+      id: 'd1000000-0000-4000-8000-000000000002',
+      email: 'dashboard.student@guap.test',
+      role: 'STUDENT',
+    });
+
+    // 1. Non-admin roles receive 403 on both GET /admin/users and PATCH /admin/users/:id/status
+    const forbiddenListRes = await request(server)
+      .get('/api/v1/admin/users')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(forbiddenListRes.status).toBe(403);
+
+    const forbiddenPatchRes = await request(server)
+      .patch(`/api/v1/admin/users/${adminUserId}/status`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ status: 'SUSPENDED' });
+    expect(forbiddenPatchRes.status).toBe(403);
+
+    // Capture baseline counts before seeding dedicated 3.3.4 fixtures
+    const baselineRes = await request(server)
+      .get('/api/v1/admin/users')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(baselineRes.status).toBe(200);
+    const baselineCountsByRole = baselineRes.body.data.countsByRole as {
+      ALL: number;
+      STUDENT: number;
+      PARENT: number;
+      ORG_MEMBER: number;
+      PLATFORM_ADMIN: number;
+    };
+    const baselineCountsByStatus = baselineRes.body.data.countsByStatus as {
+      ALL: number;
+      ACTIVE: number;
+      BLOCKED: number;
+    };
+
+    // Seed dedicated 3.3.4 fixtures
+    const orgId = 'f3000000-0000-4000-8000-000000000001';
+    await prisma.organization.create({
+      data: {
+        id: orgId,
+        shortName: 'ГУАП-Тест-334',
+        fullName: 'Тестовая организация пользователей 3.3.4',
+        inn: '7812334455',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'APPROVED',
+      },
+    });
+
+    const activeStudentId = 'f4000000-0000-4000-8000-000000000001';
+    const activeOrgMemberId = 'f4000000-0000-4000-8000-000000000002';
+    const lockedParentId = 'f4000000-0000-4000-8000-000000000003';
+    const deletedUserId = 'f4000000-0000-4000-8000-000000000004';
+    const unknownUserId = 'f4000000-0000-4000-8000-000000000099';
+
+    await prisma.user.create({
+      data: {
+        id: activeStudentId,
+        email: 'registry.student334@guap.test',
+        phone: '+7 (921) 111-22-33',
+        passwordHash,
+        fullName: 'Елена Соколова-Тест',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        lastLoginAt: new Date('2026-04-01T12:00:00.000Z'),
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: activeOrgMemberId,
+        email: 'registry.org334@guap.test',
+        phone: '+7 (812) 222-33-44',
+        passwordHash,
+        fullName: 'Виктор Морозов-Представитель',
+        role: 'ORG_MEMBER',
+        status: 'ACTIVE',
+      },
+    });
+    await prisma.orgMember.create({
+      data: {
+        userId: activeOrgMemberId,
+        organizationId: orgId,
+        subRoles: ['ORG_ADMIN'],
+        activeSubRole: 'ORG_ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: lockedParentId,
+        email: 'registry.locked334@guap.test',
+        passwordHash,
+        fullName: 'Николай Волков-Заблокирован',
+        role: 'PARENT',
+        status: 'LOCKED',
+        failedLoginAttempts: 5,
+        lockedUntil: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: deletedUserId,
+        email: 'registry.deleted334@guap.test',
+        passwordHash,
+        fullName: 'Удалённый Пользователь 334',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        deletedAt: new Date(),
+      },
+    });
+
+    // Seed an active session for activeStudentId so we verify session revocation on block
+    const activeStudentSession = await prisma.session.create({
+      data: {
+        userId: activeStudentId,
+        tokenFamilyId: 'f5000000-0000-4000-8000-000000000001',
+        refreshTokenHash: 'hash-session-active-student-334',
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      },
+    });
+
+    // 2. Search by fullName (case-insensitive) + verify exact contract & no passwordHash leaked
+    const searchNameRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ search: 'соколова-тест' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchNameRes.status).toBe(200);
+    expect(searchNameRes.body.data.total).toBe(1);
+    expect(searchNameRes.body.data.totalPages).toBe(1);
+    expect(searchNameRes.body.data.items).toHaveLength(1);
+    const studentItem = searchNameRes.body.data.items[0] as Record<string, unknown>;
+    expect(studentItem).toMatchObject({
+      id: activeStudentId,
+      fullName: 'Елена Соколова-Тест',
+      email: 'registry.student334@guap.test',
+      phone: '+7 (921) 111-22-33',
+      role: 'STUDENT',
+      status: 'ACTIVE',
+      isBlocked: false,
+      organizationName: null,
+      lastLoginAt: '2026-04-01T12:00:00.000Z',
+    });
+    expect(typeof studentItem.createdAt).toBe('string');
+    expect('passwordHash' in studentItem).toBe(false);
+    expect(searchNameRes.body.data.countsByRole).toEqual({
+      ALL: baselineCountsByRole.ALL + 3,
+      STUDENT: baselineCountsByRole.STUDENT + 1,
+      PARENT: baselineCountsByRole.PARENT + 1,
+      ORG_MEMBER: baselineCountsByRole.ORG_MEMBER + 1,
+      PLATFORM_ADMIN: baselineCountsByRole.PLATFORM_ADMIN,
+    });
+    expect(searchNameRes.body.data.countsByStatus).toEqual({
+      ALL: baselineCountsByStatus.ALL + 3,
+      ACTIVE: baselineCountsByStatus.ACTIVE + 2,
+      BLOCKED: baselineCountsByStatus.BLOCKED + 1,
+    });
+
+    // 3. Search by email & verify soft-deleted user is never returned
+    const searchEmailRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ search: 'REGISTRY.ORG334@GUAP.TEST' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchEmailRes.status).toBe(200);
+    expect(searchEmailRes.body.data.total).toBe(1);
+    expect(searchEmailRes.body.data.items[0]).toMatchObject({
+      id: activeOrgMemberId,
+      role: 'ORG_MEMBER',
+      organizationName: 'ГУАП-Тест-334',
+      isBlocked: false,
+    });
+
+    const searchDeletedRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ search: 'registry.deleted334@guap.test' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchDeletedRes.status).toBe(200);
+    expect(searchDeletedRes.body.data.total).toBe(0);
+    expect(searchDeletedRes.body.data.items).toEqual([]);
+
+    // 4. Filter by role (STUDENT & ORGANIZATION alias -> ORG_MEMBER)
+    const studentRoleRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ role: 'STUDENT', pageSize: 100 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(studentRoleRes.status).toBe(200);
+    expect(studentRoleRes.body.data.total).toBe(baselineCountsByRole.STUDENT + 1);
+    for (const item of studentRoleRes.body.data.items as Array<Record<string, unknown>>) {
+      expect(item.role).toBe('STUDENT');
+      expect('passwordHash' in item).toBe(false);
+    }
+
+    const orgAliasRoleRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ role: 'ORGANIZATION', pageSize: 100 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(orgAliasRoleRes.status).toBe(200);
+    expect(orgAliasRoleRes.body.data.total).toBe(baselineCountsByRole.ORG_MEMBER + 1);
+    expect(
+      (
+        orgAliasRoleRes.body.data.items as Array<{ id: string; organizationName: string | null }>
+      ).find((u) => u.id === activeOrgMemberId),
+    ).toMatchObject({
+      id: activeOrgMemberId,
+      organizationName: 'ГУАП-Тест-334',
+    });
+
+    // 5. Filter by status (ACTIVE & BLOCKED covering both SUSPENDED and LOCKED)
+    const blockedStatusRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ status: 'BLOCKED', pageSize: 100 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(blockedStatusRes.status).toBe(200);
+    expect(blockedStatusRes.body.data.total).toBe(baselineCountsByStatus.BLOCKED + 1);
+    const blockedItems = blockedStatusRes.body.data.items as Array<{
+      id: string;
+      status: string;
+      isBlocked: boolean;
+    }>;
+    expect(blockedItems.every((u) => u.isBlocked && u.status !== 'ACTIVE')).toBe(true);
+    expect(blockedItems.some((u) => u.id === lockedParentId && u.status === 'LOCKED')).toBe(true);
+
+    const activeStatusRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ status: 'ACTIVE', pageSize: 100 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(activeStatusRes.status).toBe(200);
+    expect(activeStatusRes.body.data.total).toBe(baselineCountsByStatus.ACTIVE + 2);
+    expect(
+      (activeStatusRes.body.data.items as Array<{ status: string; isBlocked: boolean }>).every(
+        (u) => u.status === 'ACTIVE' && !u.isBlocked,
+      ),
+    ).toBe(true);
+
+    // 6. Pagination
+    const page1Res = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ page: 1, pageSize: 2 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(page1Res.status).toBe(200);
+    expect(page1Res.body.data.page).toBe(1);
+    expect(page1Res.body.data.pageSize).toBe(2);
+    expect(page1Res.body.data.items).toHaveLength(2);
+    expect(page1Res.body.data.total).toBe(baselineCountsByRole.ALL + 3);
+    expect(page1Res.body.data.totalPages).toBe(Math.ceil((baselineCountsByRole.ALL + 3) / 2));
+
+    // 7. STRICT SERVER-SIDE SELF-BLOCK PROTECTION
+    const selfBlockRes = await request(server)
+      .patch(`/api/v1/admin/users/${adminUserId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'SUSPENDED', reason: 'Попытка заблокировать самого себя' });
+    expect([400, 403]).toContain(selfBlockRes.status);
+    expect(selfBlockRes.body.success).toBe(false);
+    expect(prisma.users.get(adminUserId)?.status).toBe('ACTIVE');
+
+    // 8. Unknown & soft-deleted users return 404
+    const unknownPatchRes = await request(server)
+      .patch(`/api/v1/admin/users/${unknownUserId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'SUSPENDED' });
+    expect(unknownPatchRes.status).toBe(404);
+
+    const deletedPatchRes = await request(server)
+      .patch(`/api/v1/admin/users/${deletedUserId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'SUSPENDED' });
+    expect(deletedPatchRes.status).toBe(404);
+
+    // 9. Block active student using BLOCKED alias -> persisted as SUSPENDED, session revoked, audit logged
+    const blockReason = 'Нарушение правил платформы';
+    const blockRes = await request(server)
+      .patch(`/api/v1/admin/users/${activeStudentId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'BLOCKED', reason: `  ${blockReason}  ` });
+    expect(blockRes.status).toBe(200);
+    expect(blockRes.body.success).toBe(true);
+    expect(blockRes.body.data).toMatchObject({
+      id: activeStudentId,
+      fullName: 'Елена Соколова-Тест',
+      email: 'registry.student334@guap.test',
+      role: 'STUDENT',
+      status: 'SUSPENDED',
+      isBlocked: true,
+      countsByStatus: {
+        ALL: baselineCountsByStatus.ALL + 3,
+        ACTIVE: baselineCountsByStatus.ACTIVE + 1,
+        BLOCKED: baselineCountsByStatus.BLOCKED + 2,
+      },
+    });
+    expect('passwordHash' in (blockRes.body.data as Record<string, unknown>)).toBe(false);
+
+    // Verify active session was revoked
+    const revokedSession = prisma.sessions.get(activeStudentSession.id);
+    expect(revokedSession?.revokedAt).toBeInstanceOf(Date);
+    expect(revokedSession?.revokeReason).toBe('ADMIN_SUSPENDED');
+
+    // Verify USER_SUSPENDED audit log entry
+    const suspendAudit = [...prisma.auditLogs]
+      .reverse()
+      .find((entry) => entry.action === 'USER_SUSPENDED' && entry.targetId === activeStudentId);
+    expect(suspendAudit).toBeDefined();
+    expect(suspendAudit?.actorUserId).toBe(adminUserId);
+    expect(suspendAudit?.metadata).toMatchObject({
+      previousStatus: 'ACTIVE',
+      newStatus: 'SUSPENDED',
+      reason: blockReason,
+      revokedSessionsCount: 1,
+    });
+
+    // 10. Unblock locked parent back to ACTIVE -> clears lockedUntil & failedLoginAttempts, logs USER_ACTIVATED
+    const unblockRes = await request(server)
+      .patch(`/api/v1/admin/users/${lockedParentId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'ACTIVE', reason: 'Проверка пройдена, доступ восстановлен' });
+    expect(unblockRes.status).toBe(200);
+    expect(unblockRes.body.success).toBe(true);
+    expect(unblockRes.body.data).toMatchObject({
+      id: lockedParentId,
+      status: 'ACTIVE',
+      isBlocked: false,
+      countsByStatus: {
+        ALL: baselineCountsByStatus.ALL + 3,
+        ACTIVE: baselineCountsByStatus.ACTIVE + 2,
+        BLOCKED: baselineCountsByStatus.BLOCKED + 1,
+      },
+    });
+
+    const unlockedUser = prisma.users.get(lockedParentId);
+    expect(unlockedUser?.status).toBe('ACTIVE');
+    expect(unlockedUser?.lockedUntil).toBeNull();
+    expect(unlockedUser?.failedLoginAttempts).toBe(0);
+
+    const activateAudit = [...prisma.auditLogs]
+      .reverse()
+      .find((entry) => entry.action === 'USER_ACTIVATED' && entry.targetId === lockedParentId);
+    expect(activateAudit).toBeDefined();
+    expect(activateAudit?.actorUserId).toBe(adminUserId);
+    expect(activateAudit?.metadata).toMatchObject({
+      previousStatus: 'LOCKED',
+      newStatus: 'ACTIVE',
+      reason: 'Проверка пройдена, доступ восстановлен',
+    });
+  });
+
+  it('PR #13 regression: blocking active user immediately rejects issued JWT, PATCH /verify requires rejection reason, and auth returns server sessionExpiresAt', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('Pr13Regression123!');
+
+    const adminId = 'd1000000-0000-4000-8000-000000000001';
+    const targetStudentId = 'a8000000-0000-4000-8000-000000000001';
+    const orgForPatchVerifyId = 'a8000000-0000-4000-8000-000000000002';
+
+    const adminToken = await signAccessToken({
+      id: adminId,
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+
+    // 1. Real login for target student creates a real session + JWT
+    await prisma.user.create({
+      data: {
+        id: targetStudentId,
+        email: 'pr13.active.student@guap.test',
+        passwordHash,
+        fullName: 'Никита Активный',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: targetStudentId,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        onboardingCompleted: true,
+      },
+    });
+
+    const studentLogin = await request(server)
+      .post('/api/v1/auth/login')
+      .send({ email: 'pr13.active.student@guap.test', password: 'Pr13Regression123!' });
+    expect(studentLogin.status).toBe(200);
+    expect(typeof studentLogin.body.data.sessionExpiresAt).toBe('string');
+    const studentJwt = String(studentLogin.body.data.accessToken);
+    const studentRefreshToken = String(studentLogin.body.data.refreshToken);
+
+    // Protected route works before blocking and returns server sessionExpiresAt
+    const meBeforeBlock = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${studentJwt}`);
+    expect(meBeforeBlock.status).toBe(200);
+    expect(meBeforeBlock.body.data.sessionExpiresAt).toBe(studentLogin.body.data.sessionExpiresAt);
+
+    // Refresh returns fresh server sessionExpiresAt
+    const refreshRes = await request(server)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: studentRefreshToken });
+    expect(refreshRes.status).toBe(200);
+    expect(typeof refreshRes.body.data.sessionExpiresAt).toBe('string');
+    const rotatedJwt = String(refreshRes.body.data.accessToken);
+
+    // Rotated old JWT returns retryable UNAUTHORIZED (NOT SESSION_EXPIRED) while new rotated JWT stays active
+    const oldJwtAfterRotate = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${studentJwt}`);
+    expect(oldJwtAfterRotate.status).toBe(401);
+    expect(oldJwtAfterRotate.body.error.code).toBe('UNAUTHORIZED');
+
+    // Even when the previous rotated session's expiresAt has already elapsed (e.g. 5m admin TTL < 15m JWT TTL),
+    // as long as the rotated successor session is still active, old JWT still returns retryable UNAUTHORIZED
+    for (const [sid, s] of prisma.sessions.entries()) {
+      if (s.userId === targetStudentId && s.revokeReason === 'ROTATED') {
+        prisma.sessions.set(sid, { ...s, expiresAt: new Date(Date.now() - 60_000) });
+      }
+    }
+    const expiredRotatedOldJwt = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${studentJwt}`);
+    expect(expiredRotatedOldJwt.status).toBe(401);
+    expect(expiredRotatedOldJwt.body.error.code).toBe('UNAUTHORIZED');
+
+    const newJwtBeforeBlock = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${rotatedJwt}`);
+    expect(newJwtBeforeBlock.status).toBe(200);
+
+    // Admin blocks the user -> BOTH rotated and active JWTs are IMMEDIATELY rejected with SESSION_EXPIRED!
+    const blockRes = await request(server)
+      .patch(`/api/v1/admin/users/${targetStudentId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'SUSPENDED', reason: 'Блокировка для проверки отзыва JWT' });
+    expect(blockRes.status).toBe(200);
+
+    const meAfterBlock = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${rotatedJwt}`);
+    expect(meAfterBlock.status).toBe(401);
+    expect(meAfterBlock.body.error.code).toBe('SESSION_EXPIRED');
+
+    const oldJwtAfterBlock = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${studentJwt}`);
+    expect(oldJwtAfterBlock.status).toBe(401);
+    expect(oldJwtAfterBlock.body.error.code).toBe('SESSION_EXPIRED');
+
+    // 2. PATCH /admin/organizations/:id/verify rejects REJECTED without reason (or too short), and accepts with valid reason
+    await prisma.organization.create({
+      data: {
+        id: orgForPatchVerifyId,
+        shortName: 'Колледж Проверка PATCH',
+        fullName: 'ГБПОУ Колледж Проверка PATCH',
+        inn: '7810777888',
+        ogrn: '1027800777888',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'PENDING',
+      },
+    });
+
+    const rejectWithoutReason = await request(server)
+      .patch(`/api/v1/admin/organizations/${orgForPatchVerifyId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'REJECTED' });
+    expect(rejectWithoutReason.status).toBe(400);
+
+    const rejectBlankReason = await request(server)
+      .patch(`/api/v1/admin/organizations/${orgForPatchVerifyId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'REJECTED', comment: '  ' });
+    expect(rejectBlankReason.status).toBe(400);
+
+    const rejectValidPatch = await request(server)
+      .patch(`/api/v1/admin/organizations/${orgForPatchVerifyId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'REJECTED', comment: 'Отсутствует лицензия в пакете документов' });
+    expect(rejectValidPatch.status).toBe(200);
+    expect(rejectValidPatch.body.data).toMatchObject({
+      id: orgForPatchVerifyId,
+      verificationStatus: 'REJECTED',
+      rejectionReason: 'Отсутствует лицензия в пакете документов',
+    });
+
+    // Audit log recorded for PATCH verify rejection
+    const verifyAudit = [...prisma.auditLogs]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === 'ORGANIZATION_REJECTED' && entry.targetId === orgForPatchVerifyId,
+      );
+    expect(verifyAudit).toBeDefined();
+
+    // 3. GET /admin/organizations includes totalPages
+    const orgsPageRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ page: 1, pageSize: 2 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(orgsPageRes.status).toBe(200);
+    expect(orgsPageRes.body.data.totalPages).toBeGreaterThanOrEqual(1);
+  });
 });
