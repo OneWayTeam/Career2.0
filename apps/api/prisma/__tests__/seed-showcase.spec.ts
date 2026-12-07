@@ -18,6 +18,7 @@ interface StoredEnrollment {
   studentId: string;
   courseId: string;
   status: string;
+  progressPercent: number;
   startedAt: Date;
   completedAt: Date | null;
 }
@@ -162,24 +163,26 @@ function createFakeSeedPrisma() {
       ),
     },
     enrollmentRequest: {
-      upsert: jest.fn(
+      findUnique: jest.fn(
+        async ({ where }: { where: { id: string } }) => enrollmentRequests.get(where.id) ?? null,
+      ),
+      create: jest.fn(async ({ data }: { data: StoredEnrollmentRequest }) => {
+        enrollmentRequests.set(data.id, { ...data });
+        return data;
+      }),
+      update: jest.fn(
         async ({
           where,
-          update,
-          create,
+          data,
         }: {
           where: { id: string };
-          update: Partial<StoredEnrollmentRequest>;
-          create: StoredEnrollmentRequest;
+          data: Partial<StoredEnrollmentRequest>;
         }) => {
           const cur = enrollmentRequests.get(where.id);
-          if (cur) {
-            const next = { ...cur, ...update };
-            enrollmentRequests.set(where.id, next);
-            return next;
-          }
-          enrollmentRequests.set(create.id, { ...create });
-          return create;
+          if (!cur) throw new Error(`EnrollmentRequest ${where.id} not found`);
+          const next = { ...cur, ...data };
+          enrollmentRequests.set(where.id, next);
+          return next;
         },
       ),
     },
@@ -453,6 +456,7 @@ describe('seedRichDemoShowcase (4.2.1 review regression)', () => {
       studentId: deterministicUuid('user:student-petrova'),
       courseId: ctxOct.trialCourseId,
       status: 'IN_PROGRESS',
+      progressPercent: 40,
       startedAt: septDate,
       completedAt: null,
     });
@@ -504,5 +508,73 @@ describe('seedRichDemoShowcase (4.2.1 review regression)', () => {
     expect(stores.enrollmentRequests.get(userReqId)!.submittedAt).toEqual(septDate);
     expect(stores.enrollments.get(userEnrId)!.startedAt).toEqual(septDate);
     expect(stores.submissions.get(userSubId)!.submittedAt).toEqual(septDate);
+  });
+
+  it('preserves completedAt when a student finishes an initially IN_PROGRESS showcase trial before re-seed', async () => {
+    const { prisma, stores } = createFakeSeedPrisma();
+    const octoberNow = new Date('2026-10-20T12:00:00.000Z');
+    const novemberNow = new Date('2026-11-15T12:00:00.000Z');
+    const ctxOct = buildContext(prisma, octoberNow);
+
+    // Initial seed: Morozov has both telemetry (50%) and offline (75%) trials IN_PROGRESS
+    await seedRichDemoShowcase(ctxOct);
+
+    const morozovId = deterministicUuid('user:student-morozov');
+    const telemetryEnrId = deterministicUuid(`enrollment:${morozovId}:${ctxOct.trialCourseId}`);
+    const offlineEnrId = deterministicUuid(
+      `enrollment:${morozovId}:${ctxOct.offlineTrialCourseId}`,
+    );
+    const morozovReqId = deterministicUuid('enrollment-req:showcase:user:student-morozov');
+
+    const initialTelemetry = stores.enrollments.get(telemetryEnrId)!;
+    const initialOffline = stores.enrollments.get(offlineEnrId)!;
+    expect(initialTelemetry.status).toBe('IN_PROGRESS');
+    expect(initialTelemetry.completedAt).toBeNull();
+    expect(initialOffline.status).toBe('IN_PROGRESS');
+    expect(initialOffline.completedAt).toBeNull();
+
+    // User finishes both trials and admissions decides the request
+    const userCompletedTelemetryAt = new Date('2026-10-22T15:30:00.000Z');
+    const userCompletedOfflineAt = new Date('2026-10-23T18:45:00.000Z');
+    const userDecidedAt = new Date('2026-10-24T11:00:00.000Z');
+
+    stores.enrollments.set(telemetryEnrId, {
+      ...initialTelemetry,
+      status: 'COMPLETED',
+      progressPercent: 100,
+      completedAt: userCompletedTelemetryAt,
+    });
+    stores.enrollments.set(offlineEnrId, {
+      ...initialOffline,
+      status: 'COMPLETED',
+      progressPercent: 100,
+      completedAt: userCompletedOfflineAt,
+    });
+    const initialReq = stores.enrollmentRequests.get(morozovReqId)!;
+    stores.enrollmentRequests.set(morozovReqId, {
+      ...initialReq,
+      status: 'RECOMMENDED',
+      decidedAt: userDecidedAt,
+    });
+
+    // Re-seed in the next month — user-modified showcase records must keep their timestamps & state
+    await seedRichDemoShowcase(buildContext(prisma, novemberNow));
+
+    const afterTelemetry = stores.enrollments.get(telemetryEnrId)!;
+    expect(afterTelemetry.status).toBe('COMPLETED');
+    expect(afterTelemetry.progressPercent).toBe(100);
+    expect(afterTelemetry.completedAt).toEqual(userCompletedTelemetryAt);
+    expect(afterTelemetry.startedAt).toEqual(initialTelemetry.startedAt);
+
+    const afterOffline = stores.enrollments.get(offlineEnrId)!;
+    expect(afterOffline.status).toBe('COMPLETED');
+    expect(afterOffline.progressPercent).toBe(100);
+    expect(afterOffline.completedAt).toEqual(userCompletedOfflineAt);
+    expect(afterOffline.startedAt).toEqual(initialOffline.startedAt);
+
+    const afterReq = stores.enrollmentRequests.get(morozovReqId)!;
+    expect(afterReq.status).toBe('RECOMMENDED');
+    expect(afterReq.decidedAt).toEqual(userDecidedAt);
+    expect(afterReq.submittedAt).toEqual(initialReq.submittedAt);
   });
 });

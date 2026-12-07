@@ -627,7 +627,7 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
         : null;
     const existingTelemetryEnrollment = await prisma.courseEnrollment.findUnique({
       where: { studentId_courseId: { studentId: userId, courseId: ctx.trialCourseId } },
-      select: { id: true },
+      select: { id: true, status: true, progressPercent: true, completedAt: true },
     });
     const ownsTelemetryEnrollment =
       !existingTelemetryEnrollment || existingTelemetryEnrollment.id === telemetryEnrollmentId;
@@ -644,7 +644,14 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
           completedAt: telemetryCompletedAt,
         },
       });
-    } else if (existingTelemetryEnrollment.id === telemetryEnrollmentId) {
+    } else if (
+      existingTelemetryEnrollment.id === telemetryEnrollmentId &&
+      existingTelemetryEnrollment.status === spec.telemetryProgress.status &&
+      existingTelemetryEnrollment.progressPercent === spec.telemetryProgress.percent &&
+      (spec.telemetryProgress.status === 'COMPLETED'
+        ? existingTelemetryEnrollment.completedAt !== null
+        : existingTelemetryEnrollment.completedAt === null)
+    ) {
       await prisma.courseEnrollment.update({
         where: { id: telemetryEnrollmentId },
         data: {
@@ -693,7 +700,7 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
           : null;
       const existingOfflineEnrollment = await prisma.courseEnrollment.findUnique({
         where: { studentId_courseId: { studentId: userId, courseId: ctx.offlineTrialCourseId } },
-        select: { id: true },
+        select: { id: true, status: true, progressPercent: true, completedAt: true },
       });
       const ownsOfflineEnrollment =
         !existingOfflineEnrollment || existingOfflineEnrollment.id === offlineEnrollmentId;
@@ -710,7 +717,14 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
             completedAt: offlineCompletedAt,
           },
         });
-      } else if (existingOfflineEnrollment.id === offlineEnrollmentId) {
+      } else if (
+        existingOfflineEnrollment.id === offlineEnrollmentId &&
+        existingOfflineEnrollment.status === spec.offlineProgress.status &&
+        existingOfflineEnrollment.progressPercent === spec.offlineProgress.percent &&
+        (spec.offlineProgress.status === 'COMPLETED'
+          ? existingOfflineEnrollment.completedAt !== null
+          : existingOfflineEnrollment.completedAt === null)
+      ) {
         await prisma.courseEnrollment.update({
           where: { id: offlineEnrollmentId },
           data: {
@@ -760,28 +774,41 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
       const decidedAt = isDecided
         ? inCurrentMonth(spec.enrollmentRequest.decidedHoursAgo ?? 12)
         : null;
-      await prisma.enrollmentRequest.upsert({
+      const existingReq = await prisma.enrollmentRequest.findUnique({
         where: { id: reqId },
-        update: {
-          submittedAt,
-          decidedAt,
-        },
-        create: {
-          id: reqId,
-          studentId: userId,
-          organizationId: guapOrgId,
-          specialtyId: reqSpecId,
-          baseGrade: spec.enrollmentRequest.baseGrade,
-          fundingType: spec.enrollmentRequest.fundingType,
-          examScore: new Prisma.Decimal(spec.gpa.toFixed(2)),
-          certificateGpa: new Prisma.Decimal(spec.gpa.toFixed(2)),
-          status: spec.enrollmentRequest.status,
-          reviewerUserId: spec.enrollmentRequest.status !== 'PENDING' ? ctx.admissionsUserId : null,
-          reviewerComment: spec.enrollmentRequest.reviewerComment,
-          submittedAt,
-          decidedAt,
-        },
+        select: { id: true, status: true, decidedAt: true },
       });
+      if (!existingReq) {
+        await prisma.enrollmentRequest.create({
+          data: {
+            id: reqId,
+            studentId: userId,
+            organizationId: guapOrgId,
+            specialtyId: reqSpecId,
+            baseGrade: spec.enrollmentRequest.baseGrade,
+            fundingType: spec.enrollmentRequest.fundingType,
+            examScore: new Prisma.Decimal(spec.gpa.toFixed(2)),
+            certificateGpa: new Prisma.Decimal(spec.gpa.toFixed(2)),
+            status: spec.enrollmentRequest.status,
+            reviewerUserId:
+              spec.enrollmentRequest.status !== 'PENDING' ? ctx.admissionsUserId : null,
+            reviewerComment: spec.enrollmentRequest.reviewerComment,
+            submittedAt,
+            decidedAt,
+          },
+        });
+      } else if (
+        existingReq.status === spec.enrollmentRequest.status &&
+        (isDecided ? existingReq.decidedAt !== null : existingReq.decidedAt === null)
+      ) {
+        await prisma.enrollmentRequest.update({
+          where: { id: reqId },
+          data: {
+            submittedAt,
+            decidedAt,
+          },
+        });
+      }
     }
   }
 
@@ -1479,7 +1506,7 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
           attemptNumber: 1,
         },
       },
-      select: { id: true },
+      select: { id: true, status: true, reviewedAt: true },
     });
 
     if (existing && existing.id !== submissionId) {
@@ -1507,7 +1534,10 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
           reviewedAt: sub.reviewedAt,
         },
       });
-    } else {
+    } else if (
+      existing.status === sub.status &&
+      (sub.reviewedAt !== null ? existing.reviewedAt !== null : existing.reviewedAt === null)
+    ) {
       await prisma.assignmentSubmission.update({
         where: { id: submissionId },
         data: {
