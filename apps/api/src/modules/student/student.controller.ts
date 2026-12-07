@@ -40,7 +40,7 @@ export class StudentController {
     return this.studentService.updateOwnProfile(user.id, dto, ipAddress, req.correlationId ?? null);
   }
 
-  @Post('parent-invite')
+  @Post(['parent-invite', 'access-code/regenerate'])
   async createParentInvite(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(createParentInviteSchema)) dto: CreateParentInviteDto,

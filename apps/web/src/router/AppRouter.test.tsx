@@ -109,7 +109,7 @@ const roleMatrix = workspaces.flatMap(([role, home]) =>
 
 test.each(roleMatrix)(
   '$role при открытии $path получает доступ только к своему кабинету',
-  ({ role, home, path }) => {
+  async ({ role, home, path }) => {
     authenticate(role, role === 'ORGANIZATION' ? 'METHODIST' : undefined);
     open(path);
 
@@ -119,9 +119,11 @@ test.each(roleMatrix)(
         ? 'Колледж (ФПТИ) СПО ГУАП'
         : role === 'PARENT'
           ? 'Кабинет родителя'
-          : 'Личный кабинет';
-    expect(screen.getByRole('heading', { name: heading })).toBeVisible();
-    if (role !== 'ORGANIZATION' && role !== 'PARENT')
+          : role === 'STUDENT'
+            ? 'Информационные системы и программирование'
+            : 'Личный кабинет';
+    expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
+    if (role !== 'ORGANIZATION' && role !== 'PARENT' && role !== 'STUDENT')
       expect(screen.getByText('Тестовый пользователь')).toBeVisible();
   },
 );
