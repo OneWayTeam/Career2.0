@@ -385,9 +385,13 @@ describe('Auth & RBAC Security Suite', () => {
           findUnique: jest.fn().mockResolvedValue({
             id: 'sess-cookie-1',
             userId: 'user-cookie-1',
+            tokenFamilyId: 'fam-cookie-1',
+            replacedBySessionId: null,
             revokedAt: null,
+            revokeReason: null,
             expiresAt: new Date(Date.now() + 60_000),
           }),
+          findFirst: jest.fn().mockResolvedValue(null),
         },
         orgMember: { findMany: jest.fn().mockResolvedValue([]) },
       };
@@ -411,22 +415,59 @@ describe('Auth & RBAC Security Suite', () => {
       expect(request.user?.id).toBe('user-cookie-1');
       expect(request.user?.role).toBe('STUDENT');
 
-      // Suspended account with otherwise valid JWT is rejected immediately
+      // Suspended account with otherwise valid JWT is rejected immediately with SESSION_EXPIRED
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-cookie-1',
         status: 'SUSPENDED',
         deletedAt: null,
       });
-      await expect(guard.canActivate(ctx)).rejects.toThrow();
+      await expect(guard.canActivate(ctx)).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'SESSION_EXPIRED' }),
+      });
 
-      // Revoked session with otherwise valid JWT is rejected immediately
+      // Explicitly revoked session (e.g. admin revocation / logout) is rejected immediately with SESSION_EXPIRED
       mockPrisma.session.findUnique.mockResolvedValueOnce({
         id: 'sess-cookie-1',
         userId: 'user-cookie-1',
+        tokenFamilyId: 'fam-cookie-1',
+        replacedBySessionId: null,
         revokedAt: new Date(),
+        revokeReason: 'ADMIN_SUSPENDED',
         expiresAt: new Date(Date.now() + 60_000),
       });
-      await expect(guard.canActivate(ctx)).rejects.toThrow();
+      await expect(guard.canActivate(ctx)).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'SESSION_EXPIRED' }),
+      });
+
+      // Normal rotation (ROTATED + active successor in family) returns retryable UNAUTHORIZED, NOT SESSION_EXPIRED
+      mockPrisma.session.findUnique.mockResolvedValueOnce({
+        id: 'sess-cookie-1',
+        userId: 'user-cookie-1',
+        tokenFamilyId: 'fam-cookie-1',
+        replacedBySessionId: 'sess-cookie-2',
+        revokedAt: new Date(),
+        revokeReason: 'ROTATED',
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      mockPrisma.session.findFirst.mockResolvedValueOnce({ id: 'sess-cookie-2' });
+      await expect(guard.canActivate(ctx)).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'UNAUTHORIZED' }),
+      });
+
+      // Rotated session whose entire family was subsequently revoked returns SESSION_EXPIRED
+      mockPrisma.session.findUnique.mockResolvedValueOnce({
+        id: 'sess-cookie-1',
+        userId: 'user-cookie-1',
+        tokenFamilyId: 'fam-cookie-1',
+        replacedBySessionId: 'sess-cookie-2',
+        revokedAt: new Date(),
+        revokeReason: 'ROTATED',
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      mockPrisma.session.findFirst.mockResolvedValueOnce(null);
+      await expect(guard.canActivate(ctx)).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'SESSION_EXPIRED' }),
+      });
     });
 
     it('encrypts/decrypts MFA secrets (AES-256-GCM) and verifies RFC 6238 TOTP codes', () => {

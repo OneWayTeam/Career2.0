@@ -1010,6 +1010,26 @@ export class InMemoryPrismaService {
       const user = this.users.get(found.userId) ?? null;
       return { ...found, user };
     },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      for (const s of this.sessions.values()) {
+        if (where.id !== undefined && s.id !== where.id) continue;
+        if (where.userId !== undefined && s.userId !== where.userId) continue;
+        if (where.tokenFamilyId !== undefined && s.tokenFamilyId !== where.tokenFamilyId) continue;
+        if (where.revokedAt === null && s.revokedAt !== null) continue;
+        if (
+          where.expiresAt &&
+          typeof where.expiresAt === 'object' &&
+          'gt' in where.expiresAt &&
+          where.expiresAt.gt instanceof Date &&
+          !(s.expiresAt > where.expiresAt.gt)
+        ) {
+          continue;
+        }
+        return s;
+      }
+      return null;
+    },
     update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
       const existing = this.sessions.get(args.where.id);
       if (!existing) throw new Error(`Session ${args.where.id} not found`);
