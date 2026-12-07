@@ -533,7 +533,7 @@ describe('OrgAdmissionsAnalytics integration', () => {
       screen.queryByRole('heading', { name: 'Аналитика профориентации школьников' }),
     ).not.toBeInTheDocument();
 
-    expect(screen.getByRole('combobox', { name: 'Год приёма' })).toHaveValue(
+    expect(await screen.findByRole('combobox', { name: 'Год приёма' })).toHaveValue(
       String(latestYearWithData),
     );
 
