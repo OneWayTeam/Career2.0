@@ -5736,6 +5736,19 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     expect(oldJwtAfterRotate.status).toBe(401);
     expect(oldJwtAfterRotate.body.error.code).toBe('UNAUTHORIZED');
 
+    // Even when the previous rotated session's expiresAt has already elapsed (e.g. 5m admin TTL < 15m JWT TTL),
+    // as long as the rotated successor session is still active, old JWT still returns retryable UNAUTHORIZED
+    for (const [sid, s] of prisma.sessions.entries()) {
+      if (s.userId === targetStudentId && s.revokeReason === 'ROTATED') {
+        prisma.sessions.set(sid, { ...s, expiresAt: new Date(Date.now() - 60_000) });
+      }
+    }
+    const expiredRotatedOldJwt = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${studentJwt}`);
+    expect(expiredRotatedOldJwt.status).toBe(401);
+    expect(expiredRotatedOldJwt.body.error.code).toBe('UNAUTHORIZED');
+
     const newJwtBeforeBlock = await request(server)
       .get('/api/v1/me')
       .set('Authorization', `Bearer ${rotatedJwt}`);
