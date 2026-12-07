@@ -62,6 +62,37 @@ export class JwtAuthGuard implements CanActivate {
 
     assertSessionAccount(request.headers['x-expected-user-id'], payload.sub);
 
+    const now = new Date();
+    const [account, session] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { id: true, status: true, deletedAt: true },
+      }),
+      this.prisma.session.findUnique({
+        where: { id: payload.sid },
+        select: { id: true, userId: true, revokedAt: true, expiresAt: true },
+      }),
+    ]);
+
+    if (!account || account.deletedAt !== null || account.status !== 'ACTIVE') {
+      throw new UnauthorizedException({
+        code: 'SESSION_EXPIRED',
+        message: 'User account is suspended or inactive',
+      });
+    }
+
+    if (
+      !session ||
+      session.userId !== payload.sub ||
+      session.revokedAt !== null ||
+      session.expiresAt <= now
+    ) {
+      throw new UnauthorizedException({
+        code: 'SESSION_EXPIRED',
+        message: 'Session has been revoked or expired',
+      });
+    }
+
     let memberships: AuthenticatedUserMembership[] = [];
     if (payload.role === 'ORG_MEMBER') {
       const orgMembers = await this.prisma.orgMember.findMany({

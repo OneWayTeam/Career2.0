@@ -57,17 +57,28 @@ const SAFE_USER_SELECT = {
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getMe(userId: string) {
-    const user = await this.prisma.user.findFirst({
-      where: { id: userId, deletedAt: null },
-      select: SAFE_USER_SELECT,
-    });
+  async getMe(userId: string, sessionId?: string) {
+    const [user, session] = await Promise.all([
+      this.prisma.user.findFirst({
+        where: { id: userId, deletedAt: null },
+        select: SAFE_USER_SELECT,
+      }),
+      sessionId
+        ? this.prisma.session.findUnique({
+            where: { id: sessionId },
+            select: { expiresAt: true },
+          })
+        : Promise.resolve(null),
+    ]);
 
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    return user;
+    return {
+      ...user,
+      sessionExpiresAt: session?.expiresAt ? session.expiresAt.toISOString() : null,
+    };
   }
 
   async updateMe(userId: string, dto: UpdateMeDto) {

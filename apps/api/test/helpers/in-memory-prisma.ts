@@ -3961,12 +3961,32 @@ export async function createE2eTestApp(): Promise<BootstrappedE2eContext> {
     role: UserRole;
     sessionId?: string;
   }): Promise<string> => {
+    const sid = user.sessionId ?? randomUUID();
+    if (!prisma.sessions.has(sid)) {
+      const ttlMs = user.role === 'PLATFORM_ADMIN' ? 30 * 60 * 1000 : 14 * 24 * 60 * 60 * 1000;
+      prisma.sessions.set(sid, {
+        id: sid,
+        userId: user.id,
+        tokenFamilyId: randomUUID(),
+        refreshTokenHash: `test-session-${sid}`,
+        parentSessionId: null,
+        replacedBySessionId: null,
+        mfaVerified: user.role === 'PLATFORM_ADMIN',
+        deviceInfo: 'e2e-test',
+        ipHash: null,
+        userAgent: null,
+        expiresAt: new Date(Date.now() + ttlMs),
+        revokedAt: null,
+        revokeReason: null,
+        createdAt: new Date(),
+      });
+    }
     return jwtService.signAsync(
       {
         sub: user.id,
         email: user.email,
         role: user.role,
-        sid: user.sessionId ?? randomUUID(),
+        sid,
       },
       {
         secret: env.JWT_ACCESS_SECRET,

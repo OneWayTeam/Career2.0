@@ -117,6 +117,7 @@ export interface AdminOrganizationsListResponse {
   total: number;
   page: number;
   pageSize: number;
+  totalPages: number;
   counts: AdminOrganizationCounts;
 }
 
@@ -1311,12 +1312,14 @@ export class AdminService {
     ]);
 
     const items = await this.buildAdminOrganizationItems(orgs);
+    const { totalPages } = buildPaginationMeta(total, page, pageSize);
 
     return {
       items,
       total,
       page,
       pageSize,
+      totalPages,
       counts,
     };
   }
@@ -1458,8 +1461,9 @@ export class AdminService {
     const targetStatus: UserStatus = dto.status === 'BLOCKED' ? 'SUSPENDED' : dto.status;
     const normalizedReason = dto.reason?.trim() ? dto.reason.trim() : null;
     const now = new Date();
+    const auditAction = targetStatus === 'ACTIVE' ? 'USER_ACTIVATED' : 'USER_SUSPENDED';
 
-    const { updatedUser, revokedSessionsCount } = await this.prisma.$transaction(async (tx) => {
+    const { updatedUser } = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.update({
         where: { id: userId },
         data: {
@@ -1486,26 +1490,27 @@ export class AdminService {
         revokedCount = revoked.count;
       }
 
+      await this.auditService.log(
+        {
+          actorUserId: ctx.adminUserId,
+          actorRole: 'PLATFORM_ADMIN',
+          action: auditAction,
+          entityType: 'User',
+          entityId: userId,
+          severity: targetStatus === 'ACTIVE' ? 'INFO' : 'WARNING',
+          ipAddress: ctx.ipAddress,
+          correlationId: ctx.correlationId,
+          metadata: {
+            previousStatus: existing.status,
+            newStatus: targetStatus,
+            reason: normalizedReason,
+            revokedSessionsCount: revokedCount,
+          },
+        },
+        tx,
+      );
+
       return { updatedUser: user, revokedSessionsCount: revokedCount };
-    });
-
-    const auditAction = targetStatus === 'ACTIVE' ? 'USER_ACTIVATED' : 'USER_SUSPENDED';
-
-    await this.auditService.log({
-      actorUserId: ctx.adminUserId,
-      actorRole: 'PLATFORM_ADMIN',
-      action: auditAction,
-      entityType: 'User',
-      entityId: userId,
-      severity: targetStatus === 'ACTIVE' ? 'INFO' : 'WARNING',
-      ipAddress: ctx.ipAddress,
-      correlationId: ctx.correlationId,
-      metadata: {
-        previousStatus: existing.status,
-        newStatus: targetStatus,
-        reason: normalizedReason,
-        revokedSessionsCount,
-      },
     });
 
     const countsByStatus = await this.getUserCountsByStatus();
@@ -1979,7 +1984,19 @@ export class AdminService {
     }
 
     const now = new Date();
-    const normalizedComment = dto.comment?.trim() ? dto.comment.trim() : null;
+    const rawComment = dto.comment ?? dto.reason;
+    const normalizedComment = rawComment?.trim() ? rawComment.trim() : null;
+
+    if (dto.decision === 'REJECTED' && (!normalizedComment || normalizedComment.length < 3)) {
+      throw new BadRequestException('Rejection reason must be at least 3 characters');
+    }
+
+    const auditAction =
+      dto.decision === 'APPROVED'
+        ? 'ORGANIZATION_APPROVED'
+        : dto.decision === 'REJECTED'
+          ? 'ORGANIZATION_REJECTED'
+          : 'ORGANIZATION_SUSPENDED';
 
     const updatedOrg = await this.prisma.$transaction(async (tx) => {
       await tx.organization.update({
@@ -2009,6 +2026,27 @@ export class AdminService {
         });
       }
 
+      await this.auditService.log(
+        {
+          actorUserId: ctx.adminUserId,
+          actorRole: 'PLATFORM_ADMIN',
+          organizationId,
+          action: auditAction,
+          entityType: 'Organization',
+          entityId: organizationId,
+          severity: dto.decision === 'SUSPENDED' ? 'WARNING' : 'INFO',
+          ipAddress: ctx.ipAddress,
+          correlationId: ctx.correlationId,
+          metadata: {
+            previousStatus: existing.verificationStatus,
+            decision: dto.decision,
+            reason: dto.decision === 'REJECTED' ? normalizedComment : null,
+            comment: normalizedComment,
+          },
+        },
+        tx,
+      );
+
       return tx.organization.findFirst({
         where: { id: organizationId, deletedAt: null },
         include: ADMIN_ORGANIZATION_INCLUDE,
@@ -2018,31 +2056,6 @@ export class AdminService {
     if (!updatedOrg) {
       throw new NotFoundException('Organization not found');
     }
-
-    const auditAction =
-      dto.decision === 'APPROVED'
-        ? 'ORGANIZATION_APPROVED'
-        : dto.decision === 'REJECTED'
-          ? 'ORGANIZATION_REJECTED'
-          : 'ORGANIZATION_SUSPENDED';
-
-    await this.auditService.log({
-      actorUserId: ctx.adminUserId,
-      actorRole: 'PLATFORM_ADMIN',
-      organizationId,
-      action: auditAction,
-      entityType: 'Organization',
-      entityId: organizationId,
-      severity: dto.decision === 'SUSPENDED' ? 'WARNING' : 'INFO',
-      ipAddress: ctx.ipAddress,
-      correlationId: ctx.correlationId,
-      metadata: {
-        previousStatus: existing.verificationStatus,
-        decision: dto.decision,
-        reason: dto.decision === 'REJECTED' ? normalizedComment : null,
-        comment: normalizedComment,
-      },
-    });
 
     const [[item], counts] = await Promise.all([
       this.buildAdminOrganizationItems([updatedOrg]),

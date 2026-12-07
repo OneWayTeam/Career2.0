@@ -9,7 +9,7 @@ export class UsersController {
 
   @Get()
   async getMe(@CurrentUser() user: AuthenticatedUser) {
-    return this.usersService.getMe(user.id);
+    return this.usersService.getMe(user.id, user.sessionId);
   }
 
   @Patch()

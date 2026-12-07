@@ -769,6 +769,7 @@ const adminOrganizationsListSchema = z.object({
   total: z.number().int().nonnegative(),
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
+  totalPages: z.number().int().positive().optional(),
   counts: adminOrganizationsCountsSchema,
 });
 
@@ -870,18 +871,6 @@ function normalizeUserStatusMutationResponse(
   }
   return payload;
 }
-
-const refreshTokensSchema = z.object({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1).optional(),
-  expiresIn: z.number().int().positive(),
-  user: z.object({
-    id: z.string().min(1),
-    email: z.string().optional(),
-    fullName: z.string().optional(),
-    role: z.enum(['STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN']).optional(),
-  }),
-});
 
 export const adminLegalDocumentTypeSchema = z.enum([
   'PRIVACY_POLICY',
@@ -2581,6 +2570,7 @@ export const adminDemoData = {
       total: filtered.length,
       page,
       pageSize,
+      totalPages: Math.max(1, Math.ceil(filtered.length / pageSize)),
       counts,
     };
   },
@@ -3610,42 +3600,50 @@ export const adminRepository = {
 
   async extendOperatorSession(): Promise<AdminSessionExtension> {
     const authState = useAuthStore.getState();
-    const expiresAt = new Date(Date.now() + DEFAULT_OPERATOR_TTL_MINUTES * 60_000).toISOString();
+    const fallbackExpiresAt = new Date(
+      Date.now() + DEFAULT_OPERATOR_TTL_MINUTES * 60_000,
+    ).toISOString();
 
     if (authState.session?.source === 'mock') {
       return {
         extended: true,
         sessionTtlMinutes: DEFAULT_OPERATOR_TTL_MINUTES,
-        expiresAt,
+        expiresAt: fallbackExpiresAt,
       };
     }
 
-    // Web sessions rotate the HttpOnly refresh cookie via POST /auth/refresh and refresh the in-memory access token.
-    const tokens = await apiClient.request('/auth/refresh', refreshTokensSchema, {
-      method: 'POST',
-      body: {},
-      cookieOnly: true,
-    });
-    apiClient.acceptToken(tokens);
+    // Route manual extension through apiClient's single-flight refresh lock so it never races background 401 rotation.
+    const refreshed = await apiClient.refreshSession();
+    const sessionTtlMinutes = refreshed.idleTimeoutMinutes ?? DEFAULT_OPERATOR_TTL_MINUTES;
+    const expiresAt =
+      refreshed.sessionExpiresAt ?? new Date(Date.now() + sessionTtlMinutes * 60_000).toISOString();
 
-    if (authState.user && authState.session && tokens.user.id === authState.user.id) {
+    const latestAuthState = useAuthStore.getState();
+    if (
+      latestAuthState.user &&
+      latestAuthState.session &&
+      refreshed.user &&
+      refreshed.user.id === latestAuthState.user.id
+    ) {
       const updatedUser = {
-        ...authState.user,
-        ...(tokens.user.fullName ? { fullName: tokens.user.fullName } : {}),
-        ...(tokens.user.email ? { email: tokens.user.email } : {}),
+        ...latestAuthState.user,
+        ...(refreshed.user.fullName ? { fullName: refreshed.user.fullName } : {}),
+        ...(refreshed.user.email ? { email: refreshed.user.email } : {}),
       };
       useAuthStore.setState({
         user: updatedUser,
+        sessionExpiresAt: expiresAt,
         session: {
-          ...authState.session,
+          ...latestAuthState.session,
           user: updatedUser,
+          expiresAt,
         },
       });
     }
 
     return {
       extended: true,
-      sessionTtlMinutes: DEFAULT_OPERATOR_TTL_MINUTES,
+      sessionTtlMinutes,
       expiresAt,
     };
   },
