@@ -2152,17 +2152,24 @@ export const parentRepository = {
 
   async getChildOverview(studentId: string, signal?: AbortSignal): Promise<ParentChildOverview> {
     const encodedId = encodeURIComponent(studentId);
-    const [overviewRaw, diagnosticRaw, consentsRaw] = await Promise.all([
+    const [overviewRaw, consentsRaw] = await Promise.all([
       apiClient.request(`/parent/children/${encodedId}/overview`, rawOverviewSchema, { signal }),
-      apiClient
-        .request(`/parent/children/${encodedId}/diagnostic-report`, rawDiagnosticReportSchema, {
-          signal,
-        })
-        .catch(() => null),
       apiClient.request('/parent/consents', rawConsentsSchema, { signal }).catch(() => ({
         consents: [],
       })),
     ]);
+
+    const shouldFetchDiagnosticReport =
+      overviewRaw.latestDiagnosticSummary != null &&
+      overviewRaw.visibilityScope?.canViewDiagnostics !== false;
+
+    const diagnosticRaw = shouldFetchDiagnosticReport
+      ? await apiClient
+          .request(`/parent/children/${encodedId}/diagnostic-report`, rawDiagnosticReportSchema, {
+            signal,
+          })
+          .catch(() => null)
+      : null;
 
     const gpa = normalizeGpa(overviewRaw.student.gpa ?? overviewRaw.student.gpaOrExamScore);
     const rawGoal = overviewRaw.goalSpecialty ?? overviewRaw.student.enrolledSpecialty ?? null;
