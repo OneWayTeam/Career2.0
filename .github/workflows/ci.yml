@@ -72,13 +72,16 @@ jobs:
         env:
           DATABASE_URL: postgresql://career_ci:career_ci@127.0.0.1:${{ job.services.postgres.ports[5432] }}/career_ci
         run: |
-          export ORG_STUDENT_INTEGRATION_PASSWORD="$(openssl rand -hex 16)"
-          export SEED_DEFAULT_PASSWORD="$ORG_STUDENT_INTEGRATION_PASSWORD"
+          export SEED_DEFAULT_PASSWORD="$(openssl rand -hex 16)"
+          export ORG_STUDENT_INTEGRATION_PASSWORD="$SEED_DEFAULT_PASSWORD"
+          export ORG_ADMISSIONS_INTEGRATION_PASSWORD="$SEED_DEFAULT_PASSWORD"
           npm run db:validate --workspace=@career-nav/api
           npm run db:migrate
           npm run db:seed
           npm run db:seed
           ORG_STUDENT_INTEGRATION_DATABASE_URL="$DATABASE_URL" npm test --workspace=@career-nav/api -- org-student.integration.spec.ts --runInBand
+          ORG_ADMISSIONS_INTEGRATION_DATABASE_URL="$DATABASE_URL" npm test --workspace=@career-nav/api -- org-admissions.integration.spec.ts --runInBand
+
 
   build:
     name: Build

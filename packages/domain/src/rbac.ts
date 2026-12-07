@@ -258,18 +258,18 @@ const STUDENT_WEB_NAV: readonly WebNavItem[] = [
 
 const PARENT_WEB_NAV: readonly WebNavItem[] = [
   {
-    id: 'overview',
-    label: 'Обзор',
-    href: '/parent/overview',
+    id: 'home',
+    label: 'Главная',
+    href: '/parent',
     icon: 'LayoutDashboard',
     permission: 'parent:view_child_roadmap',
   },
   {
-    id: 'trials',
-    label: 'Профпробы ребёнка',
-    href: '/parent/trials',
-    icon: 'BookOpen',
-    permission: 'parent:view_child_trials',
+    id: 'progress',
+    label: 'Прогресс',
+    href: '/parent/progress',
+    icon: 'TrendingUp',
+    permission: 'parent:view_child_roadmap',
   },
   {
     id: 'consents',
@@ -278,7 +278,7 @@ const PARENT_WEB_NAV: readonly WebNavItem[] = [
     icon: 'ShieldCheck',
     permission: 'parent:manage_consents',
   },
-  { id: 'notifications', label: 'Уведомления', href: '/parent/notifications', icon: 'Bell' },
+  { id: 'more', label: 'Ещё', href: '/parent/more', icon: 'SlidersHorizontal' },
 ];
 
 const ADMIN_WEB_NAV: readonly WebNavItem[] = [

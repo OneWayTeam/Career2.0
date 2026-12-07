@@ -8,6 +8,14 @@ export const linkChildSchema = z
 
 export type LinkChildDto = z.infer<typeof linkChildSchema>;
 
+export const setActiveChildSchema = z
+  .object({
+    studentId: z.string().uuid(),
+  })
+  .strict();
+
+export type SetActiveChildDto = z.infer<typeof setActiveChildSchema>;
+
 export const signParentConsentSchema = z
   .object({
     studentId: z.string().uuid().optional(),

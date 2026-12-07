@@ -6,7 +6,6 @@ import {
   type AdmissionParameters,
   type AdmissionSpecialty,
 } from '@/services/orgAdmissionsRepository';
-import { trialSpecialtyCatalog } from '@/services/orgTrialsRepository';
 import { useAuthStore } from '@/store/authStore';
 import {
   Badge,
@@ -57,7 +56,7 @@ function AdmissionEditor({
   year: number;
   grade: AdmissionGrade;
   orgId: string;
-  onSaved: (specialty: AdmissionSpecialty) => void;
+  onSaved: (specialty: AdmissionSpecialty) => Promise<void> | void;
   onClose: () => void;
 }) {
   const { budget, paid } = getTerms(specialty, year, grade);
@@ -194,10 +193,7 @@ function AdmissionWorkspace({ orgId, userId }: { orgId: string; userId: string }
       />
     );
 
-  const specialties = query.data.filter(
-    ({ level, isActive, code }) =>
-      level === 'SPO' && isActive && trialSpecialtyCatalog.some((item) => item.code === code),
-  );
+  const specialties = query.data.filter(({ level, isActive }) => level === 'SPO' && isActive);
   if (!specialties.length)
     return (
       <EmptyState
@@ -205,15 +201,18 @@ function AdmissionWorkspace({ orgId, userId }: { orgId: string; userId: string }
         description="Активные специальности вашей организации появятся здесь."
       />
     );
-  const years = [
-    ...new Set([
-      currentYear,
-      ...specialties.flatMap(({ passingScores }) =>
+  const availableYears = [
+    ...new Set(
+      specialties.flatMap(({ passingScores }) =>
         passingScores.filter(({ studyForm }) => studyForm === 'FULL_TIME').map(({ year }) => year),
       ),
-    ]),
+    ),
   ].sort((a, b) => b - a);
-  const selectedYear = year ?? currentYear;
+  const years = [...new Set([currentYear, ...availableYears])].sort((a, b) => b - a);
+  const defaultYear = availableYears.includes(currentYear)
+    ? currentYear
+    : (availableYears[0] ?? currentYear);
+  const selectedYear = year !== undefined && years.includes(year) ? year : defaultYear;
   const rows = specialties.map((specialty) => ({
     specialty,
     ...getTerms(specialty, selectedYear, grade),
@@ -290,12 +289,17 @@ function AdmissionWorkspace({ orgId, userId }: { orgId: string; userId: string }
           year={selectedYear}
           grade={grade}
           onClose={() => setEditing(undefined)}
-          onSaved={(saved) => {
+          onSaved={async (saved) => {
+            await client.cancelQueries({ queryKey: key, exact: true });
             client.setQueryData<AdmissionSpecialty[]>(key, (items) =>
               items?.map((item) => (item.id === saved.id ? saved : item)),
             );
             setEditing(undefined);
             showToast({ tone: 'success', message: 'Параметры приёма сохранены' });
+            await Promise.all([
+              client.invalidateQueries({ queryKey: ['specialties'] }),
+              client.invalidateQueries({ queryKey: ['admission-chance'] }),
+            ]);
           }}
         />
       )}

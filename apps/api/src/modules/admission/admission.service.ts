@@ -58,6 +58,11 @@ export interface ServerAdmissionChanceResult {
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const HONORS_GPA_BONUS = 0.05;
+const ACTIVE_ENROLLMENT_STATUSES: Array<'PENDING' | 'IN_REVIEW' | 'RECOMMENDED'> = [
+  'PENDING',
+  'IN_REVIEW',
+  'RECOMMENDED',
+];
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -291,17 +296,21 @@ export class AdmissionService {
       Math.min(5, clamp(rawGpa, 3, 5) + (dto.honorsCertificate ? HONORS_GPA_BONUS : 0)),
     );
 
-    const created = await this.prisma.$transaction(async (tx) => {
+    const created = await this.runSerializableTransaction(async (tx) => {
       const profile = await tx.studentProfile.upsert({
         where: { userId: studentId },
         update: {},
         create: { userId: studentId },
       });
 
+      if (profile.enrollmentStatus === 'ENROLLED') {
+        throw new ConflictException('Student is already enrolled');
+      }
+
       const existingPending = await tx.enrollmentRequest.findFirst({
         where: {
           studentId,
-          status: { in: ['PENDING', 'IN_REVIEW', 'RECOMMENDED'] },
+          status: { in: ACTIVE_ENROLLMENT_STATUSES },
         },
       });
 
@@ -327,15 +336,13 @@ export class AdmissionService {
         },
       });
 
-      if (profile.enrollmentStatus !== 'ENROLLED') {
-        await tx.studentProfile.update({
-          where: { userId: studentId },
-          data: {
-            enrollmentStatus: 'PENDING',
-            gpaOrExamScore: new Prisma.Decimal(effectiveGpa.toFixed(2)),
-          },
-        });
-      }
+      await tx.studentProfile.update({
+        where: { userId: studentId },
+        data: {
+          enrollmentStatus: 'PENDING',
+          gpaOrExamScore: new Prisma.Decimal(effectiveGpa.toFixed(2)),
+        },
+      });
 
       return request;
     });
@@ -365,31 +372,29 @@ export class AdmissionService {
   }
 
   async getStudentEnrollmentStatus(studentId: string) {
-    const [profile, latestRequest] = await Promise.all([
-      this.prisma.studentProfile.findUnique({
-        where: { userId: studentId },
-        select: {
-          enrollmentStatus: true,
-          enrolledOrganizationId: true,
-          enrolledSpecialtyId: true,
-          gpaOrExamScore: true,
-        },
-      }),
+    const profile = await this.prisma.studentProfile.findUnique({
+      where: { userId: studentId },
+      select: { enrollmentStatus: true, gpaOrExamScore: true },
+    });
+    const findLatest = (status?: Prisma.EnrollmentRequestWhereInput['status']) =>
       this.prisma.enrollmentRequest.findFirst({
-        where: { studentId },
+        where: { studentId, status },
         orderBy: { submittedAt: 'desc' },
         include: {
-          specialty: {
-            select: { id: true, code: true, title: true, level: true },
-          },
-          organization: {
-            select: { id: true, shortName: true, fullName: true, city: true },
-          },
+          specialty: { select: { id: true, code: true, title: true, level: true } },
+          organization: { select: { id: true, shortName: true, fullName: true, city: true } },
         },
-      }),
-    ]);
+      });
 
-    if (!latestRequest) {
+    const preferredStatus =
+      profile?.enrollmentStatus === 'PENDING'
+        ? { in: ACTIVE_ENROLLMENT_STATUSES }
+        : profile?.enrollmentStatus === 'ENROLLED'
+          ? ('CONFIRMED' as const)
+          : undefined;
+    const preferredRequest = await findLatest(preferredStatus);
+    const selectedRequest = preferredRequest ?? (preferredStatus ? await findLatest() : null);
+    if (!selectedRequest) {
       return {
         enrollmentStatus: profile?.enrollmentStatus ?? 'NOT_APPLIED',
         gpa: profile ? Number(profile.gpaOrExamScore) : null,
@@ -398,9 +403,9 @@ export class AdmissionService {
     }
 
     return {
-      ...latestRequest,
-      examScore: Number(latestRequest.examScore),
-      gpa: Number(latestRequest.examScore),
+      ...selectedRequest,
+      examScore: Number(selectedRequest.examScore),
+      gpa: Number(selectedRequest.examScore),
       enrollmentStatus: profile?.enrollmentStatus ?? 'PENDING',
     };
   }
@@ -410,7 +415,7 @@ export class AdmissionService {
     const where: Prisma.EnrollmentRequestWhereInput = {
       organizationId: orgId,
       ...(query.status === 'PENDING'
-        ? { status: { in: ['PENDING', 'IN_REVIEW', 'RECOMMENDED'] } }
+        ? { status: { in: ACTIVE_ENROLLMENT_STATUSES } }
         : query.status
           ? { status: query.status }
           : {}),
@@ -521,7 +526,9 @@ export class AdmissionService {
     orgId: string,
     id: string,
     reviewerUserId: string,
+    actorRole: UserRole,
     dto: UpdateApplicationDto,
+    meta?: { ipAddress?: string | null; correlationId?: string | null },
   ) {
     const labels = {
       PENDING: 'Новая',
@@ -530,24 +537,63 @@ export class AdmissionService {
       REJECTED: 'Отклонена',
     } as const;
 
-    return this.prisma.$transaction(async (tx) => {
+    const now = new Date();
+    return this.runSerializableTransaction(async (tx) => {
       const where = { id, organizationId: orgId, specialty: { level: 'SPO' as const } };
       const application = await tx.enrollmentRequest.findFirst({
         where,
-        select: { studentId: true, specialty: { select: { title: true } } },
+        select: {
+          studentId: true,
+          specialtyId: true,
+          student: { select: { enrollmentStatus: true } },
+          status: true,
+          specialty: { select: { title: true } },
+        },
       });
       if (!application) throw new NotFoundException('Application not found in this organization');
       if (dto.status === dto.expectedStatus) throw new BadRequestException('Select a new status');
+      if (application.status !== dto.expectedStatus) {
+        throw new ConflictException('Application status has changed');
+      }
+
+      if (application.student.enrollmentStatus === 'ENROLLED') {
+        throw new ConflictException('Student is already enrolled');
+      }
+
+      const isTargetActive = dto.status !== 'REJECTED';
+
+      if (application.status === 'REJECTED' && isTargetActive) {
+        const hasOtherActive = await this.hasOtherActiveEnrollmentRequest(
+          tx,
+          application.studentId,
+          id,
+        );
+        if (hasOtherActive) {
+          throw new ConflictException('Student already has another active enrollment request');
+        }
+      }
+
       const result = await tx.enrollmentRequest.updateMany({
         where: { ...where, status: dto.expectedStatus },
         data: {
           status: dto.status,
           reviewerUserId,
           reviewerComment: dto.comment,
-          decidedAt: dto.status === 'RECOMMENDED' || dto.status === 'REJECTED' ? new Date() : null,
+          decidedAt: dto.status === 'RECOMMENDED' || dto.status === 'REJECTED' ? now : null,
         },
       });
       if (!result.count) throw new ConflictException('Application status has changed');
+
+      const nextProfileStatus = isTargetActive
+        ? 'PENDING'
+        : (await this.hasOtherActiveEnrollmentRequest(tx, application.studentId, id))
+          ? 'PENDING'
+          : 'REJECTED';
+
+      await tx.studentProfile.update({
+        where: { userId: application.studentId },
+        data: { enrollmentStatus: nextProfileStatus },
+      });
 
       await tx.notification.create({
         data: {
@@ -558,6 +604,24 @@ export class AdmissionService {
           metadata: { applicationId: id, status: dto.status },
         },
       });
+      await this.auditService.log(
+        {
+          actorUserId: reviewerUserId,
+          actorRole,
+          organizationId: orgId,
+          action: 'ADMISSION_APPLICATION_STATUS_UPDATED',
+          entityType: 'EnrollmentRequest',
+          entityId: id,
+          ipAddress: meta?.ipAddress ?? null,
+          correlationId: meta?.correlationId ?? null,
+          metadata: {
+            specialtyId: application.specialtyId,
+            previousStatus: application.status,
+            nextStatus: dto.status,
+          },
+        },
+        tx,
+      );
       return { id, status: dto.status, reviewerComment: dto.comment };
     });
   }
@@ -572,7 +636,7 @@ export class AdmissionService {
     const now = new Date();
     const isRejected = dto.decision === 'REJECTED';
 
-    const result = await this.prisma.$transaction(async (tx) => {
+    const result = await this.runSerializableTransaction(async (tx) => {
       let existingReq = dto.enrollmentRequestId
         ? await tx.enrollmentRequest.findFirst({
             where: {
@@ -614,6 +678,9 @@ export class AdmissionService {
       if (!studentProfile) {
         throw new NotFoundException('Student profile not found');
       }
+      if (isRejected && studentProfile.enrollmentStatus === 'ENROLLED') {
+        throw new ConflictException('Student is already enrolled');
+      }
 
       const effectiveBaseGrade: AdmissionBaseGrade =
         dto.baseGrade ??
@@ -631,7 +698,7 @@ export class AdmissionService {
             studentId: targetStudentId,
             organizationId: orgId,
             specialtyId: specialty.id,
-            status: { in: ['PENDING', 'IN_REVIEW', 'RECOMMENDED'] },
+            status: { in: ACTIVE_ENROLLMENT_STATUSES },
           },
           orderBy: { submittedAt: 'desc' },
         });
@@ -674,11 +741,15 @@ export class AdmissionService {
             },
           });
 
+      const hasOtherActive = isRejected
+        ? await this.hasOtherActiveEnrollmentRequest(tx, targetStudentId, confirmation.id)
+        : false;
+
       const updatedProfile = await tx.studentProfile.update({
         where: { userId: targetStudentId },
         data: isRejected
           ? {
-              enrollmentStatus: 'REJECTED',
+              enrollmentStatus: hasOtherActive ? 'PENDING' : 'REJECTED',
             }
           : {
               enrollmentStatus: 'ENROLLED',
@@ -735,5 +806,37 @@ export class AdmissionService {
     });
 
     return result;
+  }
+
+  private async runSerializableTransaction<T>(
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await this.prisma.$transaction(fn, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+        throw new ConflictException('Concurrent enrollment update conflict, please retry');
+      }
+      throw error;
+    }
+  }
+
+  private async hasOtherActiveEnrollmentRequest(
+    tx: Prisma.TransactionClient,
+    studentId: string,
+    excludeId: string,
+  ): Promise<boolean> {
+    const otherActive = await tx.enrollmentRequest.findFirst({
+      where: {
+        studentId,
+        id: { not: excludeId },
+        status: { in: ACTIVE_ENROLLMENT_STATUSES },
+      },
+      select: { id: true },
+    });
+
+    return Boolean(otherActive);
   }
 }

@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import {
   AuthenticatedUser,
   CurrentUser,
@@ -13,6 +23,8 @@ import {
   linkChildSchema,
   RevokeParentConsentDto,
   revokeParentConsentSchema,
+  SetActiveChildDto,
+  setActiveChildSchema,
   SignParentConsentDto,
   signParentConsentSchema,
 } from './parent.dto';
@@ -33,6 +45,26 @@ export class ParentController {
   ) {
     const ipAddress = req.ip ?? req.socket?.remoteAddress ?? null;
     return this.parentService.linkChild(user.id, dto, ipAddress, req.correlationId ?? null);
+  }
+
+  @Post('children/link')
+  @Roles('PARENT')
+  async linkChildAlias(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(linkChildSchema)) dto: LinkChildDto,
+    @Req() req: RequestWithUser,
+  ) {
+    const ipAddress = req.ip ?? req.socket?.remoteAddress ?? null;
+    return this.parentService.linkChild(user.id, dto, ipAddress, req.correlationId ?? null);
+  }
+
+  @Patch('active-child')
+  @Roles('PARENT')
+  async setActiveChild(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(setActiveChildSchema)) dto: SetActiveChildDto,
+  ) {
+    return this.parentService.setActiveChild(user.id, dto.studentId);
   }
 
   @Get('children')
