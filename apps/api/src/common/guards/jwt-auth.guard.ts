@@ -89,7 +89,7 @@ export class JwtAuthGuard implements CanActivate {
       });
     }
 
-    if (!session || session.userId !== payload.sub || session.expiresAt <= now) {
+    if (!session || session.userId !== payload.sub) {
       throw new UnauthorizedException({
         code: 'SESSION_EXPIRED',
         message: 'Session has been revoked or expired',
@@ -114,6 +114,13 @@ export class JwtAuthGuard implements CanActivate {
           });
         }
       }
+      throw new UnauthorizedException({
+        code: 'SESSION_EXPIRED',
+        message: 'Session has been revoked or expired',
+      });
+    }
+
+    if (session.expiresAt <= now) {
       throw new UnauthorizedException({
         code: 'SESSION_EXPIRED',
         message: 'Session has been revoked or expired',

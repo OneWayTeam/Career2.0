@@ -468,6 +468,35 @@ describe('Auth & RBAC Security Suite', () => {
       await expect(guard.canActivate(ctx)).rejects.toMatchObject({
         response: expect.objectContaining({ code: 'SESSION_EXPIRED' }),
       });
+
+      // Expired previous rotated session while successor in family is STILL active returns retryable UNAUTHORIZED
+      mockPrisma.session.findUnique.mockResolvedValueOnce({
+        id: 'sess-cookie-1',
+        userId: 'user-cookie-1',
+        tokenFamilyId: 'fam-cookie-1',
+        replacedBySessionId: 'sess-cookie-2',
+        revokedAt: new Date(Date.now() - 120_000),
+        revokeReason: 'ROTATED',
+        expiresAt: new Date(Date.now() - 60_000),
+      });
+      mockPrisma.session.findFirst.mockResolvedValueOnce({ id: 'sess-cookie-2' });
+      await expect(guard.canActivate(ctx)).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'UNAUTHORIZED' }),
+      });
+
+      // Actually expired unrotated session returns terminal SESSION_EXPIRED
+      mockPrisma.session.findUnique.mockResolvedValueOnce({
+        id: 'sess-cookie-1',
+        userId: 'user-cookie-1',
+        tokenFamilyId: 'fam-cookie-1',
+        replacedBySessionId: null,
+        revokedAt: null,
+        revokeReason: null,
+        expiresAt: new Date(Date.now() - 60_000),
+      });
+      await expect(guard.canActivate(ctx)).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'SESSION_EXPIRED' }),
+      });
     });
 
     it('encrypts/decrypts MFA secrets (AES-256-GCM) and verifies RFC 6238 TOTP codes', () => {
