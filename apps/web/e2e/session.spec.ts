@@ -1,6 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { OrgTrialLesson } from '../src/services/orgTrialsRepository';
 
 type Role = 'STUDENT' | 'PARENT' | 'ORG_MEMBER' | 'PLATFORM_ADMIN';
+
+const TRIAL_LESSON = {
+  id: 'lesson-a',
+  title: 'Схема подключения контроллера',
+  type: 'THEORY',
+  durationMinutes: 30,
+  moduleOrder: 1,
+  moduleTitle: 'Модуль 1',
+  orderIndex: 1,
+  description: 'Подробный разбор входных и выходных каналов промышленного контроллера.',
+  theoryMarkdown: null,
+  videoUrl: null,
+  videoTranscript: null,
+} satisfies OrgTrialLesson;
 
 async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) {
   let role = initialRole;
@@ -102,6 +117,22 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
         { ...trial, status: trialStatus, id: 'course', title: 'Обычный курс', isProTrial: false },
       ];
     } else if (
+      request.method() === 'GET' &&
+      path === '/org/guap/courses/trial' &&
+      role === 'ORG_MEMBER'
+    ) {
+      data = { ...trial, status: trialStatus, lessons: [TRIAL_LESSON] };
+    } else if (request.method() === 'GET' && path === '/specialties') {
+      data = [
+        {
+          id: 'program',
+          code: '15.02.14',
+          title: 'Автоматизация',
+          instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+          passingGpa: 4.5,
+        },
+      ];
+    } else if (
       request.method() === 'POST' &&
       /^\/org\/guap\/courses\/trial\/(publish|unpublish)$/.test(path) &&
       initialSubRole === 'METHODIST'
@@ -191,6 +222,57 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
       data = { consents: [], activeDocuments: [], linkedStudentIds: ['student-1'] };
     } else if (path === '/parent/active-child' && role === 'PARENT') {
       data = { activeChildId: 'student-1' };
+    } else if (path === '/admin/dashboard' && role === 'PLATFORM_ADMIN') {
+      data = {
+        generatedAt: '2026-12-07T08:00:00.000Z',
+        users: {
+          total: 1248,
+          active: 1236,
+          blocked: 12,
+          byRole: {
+            STUDENT: 842,
+            PARENT: 318,
+            ORG_MEMBER: 81,
+            PLATFORM_ADMIN: 7,
+          },
+          activeStudents: 794,
+        },
+        organizations: {
+          total: 5,
+          pending: 2,
+          approved: 2,
+          rejected: 1,
+        },
+        ai: {
+          totalRequests: 4820,
+          requestsLast7Days: 612,
+          avgLatencyMs: 640,
+          fallbackRatePercent: 2.4,
+          errorCount: 5,
+        },
+        content: {
+          diagnosticQuestionsCount: 48,
+          activeLegalDocumentsCount: 4,
+        },
+        audit: {
+          totalLast24h: 184,
+          criticalLast24h: 1,
+        },
+        sessionTtlMinutes: 30,
+      };
+    } else if (path === '/admin/organizations' && role === 'PLATFORM_ADMIN') {
+      data = {
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 50,
+        counts: {
+          all: 5,
+          pending: 2,
+          approved: 2,
+          rejected: 1,
+        },
+      };
     } else if (path === '/notifications' && role) {
       data = { unreadCount: 2 };
     } else {
@@ -206,6 +288,55 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
     });
   });
   return endpoints;
+}
+
+async function readAuthoringSplitLayout(page: Page) {
+  return page.evaluate(() => {
+    const container = document.querySelector<HTMLElement>('.org-course-editor-layout');
+    if (!container) {
+      throw new Error('Missing .org-course-editor-layout');
+    }
+    const style = getComputedStyle(container);
+    const [first, second] = Array.from(container.children).map((child) =>
+      child.getBoundingClientRect(),
+    );
+    if (!first || !second) {
+      throw new Error('Expected two children in .org-course-editor-layout');
+    }
+    const columnTracks =
+      style.display === 'grid'
+        ? style.gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length
+        : style.display === 'flex' && style.flexDirection === 'row'
+          ? 2
+          : 1;
+
+    return {
+      columnTracks,
+      sideBySide: second.left >= first.right - 2,
+      stacked: second.top >= first.bottom - 2,
+    };
+  });
+}
+
+async function assertNoOverflowAndSelectedControl(page: Page, expectedWidth: number) {
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+  expect(overflow.clientWidth).toBe(expectedWidth);
+
+  const selectedControl = page
+    .getByRole('region', { name: 'Уроки профпробы' })
+    .locator('[aria-current="page"]')
+    .or(page.getByRole('button', { name: 'Предпросмотр урока', pressed: true }))
+    .first();
+  await expect(selectedControl).toBeVisible();
+  const box = await selectedControl.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) throw new Error('Expected selected control bounding box');
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(expectedWidth + 1);
 }
 
 test('гость входит с защищённого URL и после выхода теряет доступ к кабинету', async ({ page }) => {
@@ -227,7 +358,7 @@ for (const [role, foreignPath, home] of [
   ['STUDENT', '/admin/audit', '/student'],
   ['PARENT', '/student/diagnostic', '/parent'],
   ['ORG_MEMBER', '/parent/consents', '/org'],
-  ['PLATFORM_ADMIN', '/org/team', '/admin'],
+  ['PLATFORM_ADMIN', '/org/team', '/admin/overview'],
 ] as const) {
   test(`${role} перенаправляется из чужого кабинета в свой`, async ({ page }) => {
     await mockApi(page, role, role === 'ORG_MEMBER' ? 'METHODIST' : undefined);
@@ -238,12 +369,17 @@ for (const [role, foreignPath, home] of [
         ? 'Колледж (ФПТИ) СПО ГУАП'
         : role === 'PARENT'
           ? 'Кабинет родителя'
-          : 'Личный кабинет';
+          : role === 'PLATFORM_ADMIN'
+            ? 'Пульт оператора'
+            : 'Личный кабинет';
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     if (role === 'ORG_MEMBER') {
       await expect(page.getByRole('region', { name: 'Показатели организации' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Приоритетные действия' })).toBeVisible();
       await expect(page.getByRole('link', { name: /Проверить работы/ })).toHaveCount(0);
+    }
+    if (role === 'PLATFORM_ADMIN') {
+      await expect(page.getByRole('article', { name: 'Пользователи' })).toBeVisible();
     }
   });
 }
@@ -282,6 +418,80 @@ test('методист находит профпробу по коду и мен
   expect(endpoints).toContain('/org/guap/courses/trial/unpublish');
 });
 
+test('методист открывает редактор паспорта и урока, предпросмотр и адаптивную сетку в обеих темах', async ({
+  page,
+}) => {
+  await mockApi(page, 'ORG_MEMBER', 'METHODIST');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/org/courses');
+
+  await page.getByRole('button', { name: 'Редактировать', exact: true }).click();
+  await expect(page).toHaveURL(/\/org\/courses\/trial\/edit$/);
+  await expect(page.locator('form')).toBeVisible();
+  await expect(page.getByLabel('Название', { exact: true })).toHaveValue(
+    'Монтаж промышленного контроллера',
+  );
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('button', { name: `Редактировать урок ${TRIAL_LESSON.title}` }).click();
+  await expect(page).toHaveURL(/\/org\/courses\/trial\/lessons\/lesson-a$/);
+  await expect(page.getByRole('navigation', { name: 'Хлебные крошки' })).toBeVisible();
+
+  const previewButton = page.getByRole('button', { name: 'Предпросмотр урока' });
+  await previewButton.click();
+  await expect(page.getByText(TRIAL_LESSON.description)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(previewButton).toHaveAttribute('aria-pressed', 'true');
+
+  const desktopLayout = await readAuthoringSplitLayout(page);
+  expect(desktopLayout.columnTracks).toBeGreaterThanOrEqual(2);
+  expect(desktopLayout.sideBySide).toBe(true);
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await assertNoOverflowAndSelectedControl(page, 1440);
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await assertNoOverflowAndSelectedControl(page, 1440);
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const tabletLayout = await readAuthoringSplitLayout(page);
+  expect(tabletLayout.columnTracks).toBe(1);
+  expect(tabletLayout.stacked).toBe(true);
+  await assertNoOverflowAndSelectedControl(page, 768);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileLayout = await readAuthoringSplitLayout(page);
+  expect(mobileLayout.columnTracks).toBe(1);
+  expect(mobileLayout.stacked).toBe(true);
+  await assertNoOverflowAndSelectedControl(page, 390);
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await assertNoOverflowAndSelectedControl(page, 390);
+});
+
+test('администратор организации просматривает список курсов, но прямые URL создания и редактирования недоступны', async ({
+  page,
+}) => {
+  await mockApi(page, 'ORG_MEMBER', 'ORG_ADMIN');
+  await page.goto('/org/courses');
+  await expect(page.getByRole('heading', { name: 'Профпробы', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Монтаж промышленного контроллера' }),
+  ).toBeVisible();
+
+  for (const deniedPath of [
+    '/org/courses/new',
+    '/org/courses/trial/edit',
+    '/org/courses/trial/lessons/lesson-a',
+  ]) {
+    await page.goto(deniedPath);
+    await expect(page.getByRole('heading', { name: 'Недостаточно прав' })).toBeVisible();
+  }
+});
+
 test('оператор использует отдельный маршрут входа и обязательное поле 2FA', async ({ page }) => {
   const endpoints = await mockApi(page);
   await page.goto('/operator/login');
@@ -292,7 +502,8 @@ test('оператор использует отдельный маршрут в
   expect(endpoints).not.toContain('/auth/operator/login');
   await page.getByLabel('Код 2FA').fill('123456');
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/admin\/overview$/);
+  await expect(page.getByRole('heading', { name: 'Пульт оператора', exact: true })).toBeVisible();
   expect(endpoints).toContain('/auth/operator/login');
   expect(endpoints).not.toContain('/auth/login');
 });
