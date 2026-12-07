@@ -1,5 +1,8 @@
+import { sha256Hash } from '../../../common';
 import {
   AUDIT_CATEGORY_LABELS,
+  buildAuditCategoryWhere,
+  buildAuditSearchWhere,
   classifyAuditCategory,
   formatSafeAuditIp,
   sanitizeAuditDetails,
@@ -171,6 +174,33 @@ describe('Admin 3.4.4 audit log helpers', () => {
       expect(formatSafeAuditIp('192.168.10.25')).toBe('192.168.10.25');
       expect(formatSafeAuditIp(null)).toBeNull();
       expect(formatSafeAuditIp('   ')).toBeNull();
+    });
+  });
+
+  describe('buildAuditSearchWhere & buildAuditCategoryWhere (PR #18 regression)', () => {
+    it('matches raw IP addresses against their SHA-256 hash in DB queries', () => {
+      const where = buildAuditSearchWhere('203.0.113.42');
+      expect(where).not.toBeNull();
+      const orClauses = (where as { OR: Array<Record<string, unknown>> }).OR;
+      expect(orClauses).toContainEqual({
+        ipHash: { equals: sha256Hash('203.0.113.42') },
+      });
+    });
+
+    it('strips sha256: prefix when searching by displayed safe IP hash prefix', () => {
+      const where = buildAuditSearchWhere('sha256:a1b2c3d4e5f6');
+      const orClauses = (where as { OR: Array<Record<string, unknown>> }).OR;
+      expect(orClauses).toContainEqual({
+        ipHash: { contains: 'a1b2c3d4e5f6', mode: 'insensitive' },
+      });
+    });
+
+    it('builds DB-level Prisma where predicates for every audit category', () => {
+      expect(buildAuditCategoryWhere('DOCUMENTS')).toHaveProperty('OR');
+      expect(buildAuditCategoryWhere('AUTH')).toHaveProperty('AND');
+      expect(buildAuditCategoryWhere('CONTENT')).toHaveProperty('AND');
+      expect(buildAuditCategoryWhere('ORGANIZATIONS')).toHaveProperty('AND');
+      expect(buildAuditCategoryWhere('ADMIN')).toHaveProperty('NOT');
     });
   });
 });

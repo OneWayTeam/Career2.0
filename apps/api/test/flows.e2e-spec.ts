@@ -6494,4 +6494,210 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       .send({});
     expect(signUnpublished.status).toBe(409);
   });
+
+  it('PR #18 regression: editing multi-weight question preserves option IDs for active attempt, audit search matches hashed IP, and audit pagination executes in DB', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const adminId = 'b1800000-0000-4000-8000-000000000001';
+    const studentId = 'b1800000-0000-4000-8000-000000000002';
+    const skillAId = 'b1800000-0000-4000-8000-000000000011';
+    const skillBId = 'b1800000-0000-4000-8000-000000000012';
+    const diagId = 'b1800000-0000-4000-8000-000000000021';
+
+    await prisma.user.create({
+      data: {
+        id: adminId,
+        email: 'pr18-admin@guap-test.ru',
+        fullName: 'Оператор PR18',
+        role: 'PLATFORM_ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: studentId,
+        email: 'pr18-student@guap-test.ru',
+        fullName: 'Школьник PR18',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+      },
+    });
+
+    const adminToken = await signAccessToken({
+      id: adminId,
+      email: 'pr18-admin@guap-test.ru',
+      role: 'PLATFORM_ADMIN',
+    });
+
+    prisma.skills.set(skillAId, {
+      id: skillAId,
+      code: 'PR18_PROG',
+      name: 'Программирование PR18',
+      kind: 'HARD',
+      category: 'ИТ',
+      description: null,
+      createdAt: new Date(),
+    });
+    prisma.skills.set(skillBId, {
+      id: skillBId,
+      code: 'PR18_MATH',
+      name: 'Алгоритмы PR18',
+      kind: 'HARD',
+      category: 'ИТ',
+      description: null,
+      createdAt: new Date(),
+    });
+    prisma.diagnostics.set(diagId, {
+      id: diagId,
+      slug: 'pr18-diag',
+      title: 'Диагностика PR18',
+      version: 1,
+      estimatedMinutes: 15,
+      isActive: true,
+      updatedAt: new Date(),
+    });
+
+    // 1. Create a question with an option carrying TWO skill weights
+    const createRes = await request(server)
+      .post('/api/v1/admin/diagnostic-questions')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        diagnosticId: diagId,
+        orderIndex: 1,
+        category: 'CORE',
+        type: 'SINGLE',
+        prompt: 'Исходный текст вопроса PR18',
+        isPublished: true,
+        options: [
+          {
+            orderIndex: 0,
+            label: 'Вариант с двумя весами',
+            weights: [
+              { skillId: skillAId, weight: 8 },
+              { skillId: skillBId, weight: 5 },
+            ],
+          },
+          {
+            orderIndex: 1,
+            label: 'Второй вариант',
+            weights: [{ skillId: skillBId, weight: 3 }],
+          },
+        ],
+      });
+    expect(createRes.status).toBe(201);
+    const createdQuestion = createRes.body.data;
+    const originalOpt0Id: string = createdQuestion.options[0].id;
+    const originalOpt1Id: string = createdQuestion.options[1].id;
+    expect(createdQuestion.options[0].weights).toHaveLength(2);
+
+    // Record an active (in-progress) diagnostic attempt whose saved answer references originalOpt0Id
+    const attemptId = 'b1800000-0000-4000-8000-000000000031';
+    prisma.diagnosticAttempts.set(attemptId, {
+      id: attemptId,
+      diagnosticId: diagId,
+      studentId,
+      status: 'IN_PROGRESS',
+      currentQuestionIndex: 1,
+      startedAt: new Date(),
+      pausedAt: null,
+      completedAt: null,
+    });
+    prisma.diagnosticAnswers.set('b1800000-0000-4000-8000-000000000032', {
+      id: 'b1800000-0000-4000-8000-000000000032',
+      attemptId,
+      questionId: createdQuestion.id,
+      selectedOptionIds: [originalOpt0Id],
+      scaleValue: null,
+      answeredAt: new Date(),
+    });
+
+    // Edit question text and preserve both option IDs and ALL weights
+    const updateRes = await request(server)
+      .patch(`/api/v1/admin/diagnostic-questions/${createdQuestion.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        prompt: 'Обновлённый текст вопроса PR18',
+        options: [
+          {
+            id: originalOpt0Id,
+            orderIndex: 0,
+            label: 'Вариант с двумя весами (уточнён)',
+            weights: [
+              { skillId: skillAId, weight: 9 },
+              { skillId: skillBId, weight: 6 },
+            ],
+          },
+          {
+            id: originalOpt1Id,
+            orderIndex: 1,
+            label: 'Второй вариант',
+            weights: [{ skillId: skillBId, weight: 3 }],
+          },
+        ],
+      });
+    expect(updateRes.status).toBe(200);
+    const updatedQuestion = updateRes.body.data;
+    expect(updatedQuestion.options[0].id).toBe(originalOpt0Id);
+    expect(updatedQuestion.options[1].id).toBe(originalOpt1Id);
+    expect(updatedQuestion.options[0].weights).toHaveLength(2);
+    expect(updatedQuestion.options[0].weights).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ skillId: skillAId, weight: 9 }),
+        expect.objectContaining({ skillId: skillBId, weight: 6 }),
+      ]),
+    );
+
+    // Active attempt's selectedOptionIds still resolves to the live option & both weights in DB
+    const storedAnswer = prisma.diagnosticAnswers.get('b1800000-0000-4000-8000-000000000032')!;
+    const selectedId = (storedAnswer.selectedOptionIds as string[])[0]!;
+    expect(prisma.diagnosticOptions.get(selectedId)).toBeDefined();
+    const liveWeights = [...prisma.diagnosticWeights.values()].filter(
+      (w) => w.optionId === selectedId,
+    );
+    expect(liveWeights).toHaveLength(2);
+
+    // 2. Audit log search by REAL IP address (hashed via AuditService / sha256Hash)
+    const testIp = '203.0.113.77';
+    const { sha256Hash } = await import('../src/common');
+    await prisma.auditLog.create({
+      data: {
+        actorUserId: adminId,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'AUTH_OPERATOR_LOGIN',
+        targetType: 'Session',
+        targetId: 'pr18-ip-session',
+        severity: 'INFO',
+        ipHash: sha256Hash(testIp),
+        metadata: { source: 'pr18-e2e' },
+      },
+    });
+
+    const ipSearchRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ search: testIp, page: 1, pageSize: 10 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(ipSearchRes.status).toBe(200);
+    expect(ipSearchRes.body.data.total).toBeGreaterThanOrEqual(1);
+    expect(
+      (ipSearchRes.body.data.items as Array<{ targetId: string | null }>).some(
+        (item) => item.targetId === 'pr18-ip-session',
+      ),
+    ).toBe(true);
+
+    // 3. DB-level pagination passes skip/take directly to prisma.auditLog.findMany
+    const findManySpy = jest.spyOn(prisma.auditLog, 'findMany');
+    const page2Res = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ page: 2, pageSize: 2 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(page2Res.status).toBe(200);
+    expect(findManySpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skip: 2,
+        take: 2,
+      }),
+    );
+    expect(page2Res.body.data.items.length).toBeLessThanOrEqual(2);
+    findManySpy.mockRestore();
+  });
 });

@@ -1533,4 +1533,173 @@ describe('AdminAuditLogPage — 3.4.4 Security Audit Log Filters, Details Drawer
     });
     expectNoProhibitedLegalCopy();
   });
+
+  it('PR #18: экспорт CSV и JSON выгружает всю отфильтрованную выборку со всех страниц, а не только текущую страницу', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const demoAll = adminDemoData.listAuditLogs({ page: 1, pageSize: 50 });
+    const page1Items = demoAll.items.slice(0, 2);
+    const page2Items = demoAll.items.slice(2, 4);
+
+    vi.spyOn(adminRepository, 'listAuditLogs').mockImplementation(async (params) => {
+      const requestedPage = params?.page ?? 1;
+      const requestedSize = params?.pageSize ?? 25;
+      // UI table requests pageSize=25; exportAllAuditLogs requests pageSize=200 (simulate 2 pages of export too)
+      if (requestedSize >= 100) {
+        return {
+          items: requestedPage === 1 ? page1Items : page2Items,
+          total: 4,
+          page: requestedPage,
+          pageSize: 2,
+          totalPages: 2,
+          countsByCategory: demoAll.countsByCategory,
+        };
+      }
+      return {
+        items: page1Items,
+        total: 4,
+        page: requestedPage,
+        pageSize: 2,
+        totalPages: 2,
+        countsByCategory: demoAll.countsByCategory,
+      };
+    });
+
+    const exportedTexts: string[] = [];
+    const OriginalBlob = globalThis.Blob;
+    class CapturingBlob extends OriginalBlob {
+      constructor(parts?: BlobPart[], options?: BlobPropertyBag) {
+        super(parts, options);
+        exportedTexts.push((parts ?? []).map((p) => String(p)).join(''));
+      }
+    }
+    vi.stubGlobal('Blob', CapturingBlob);
+    const createObjectUrlSpy = vi.fn(() => 'blob:mock-full-audit-export');
+    const revokeObjectUrlSpy = vi.fn();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: createObjectUrlSpy,
+      revokeObjectURL: revokeObjectUrlSpy,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+
+    try {
+      renderAuditLogPage('/admin/audit');
+
+      const table = await screen.findByRole('table', { name: 'Журнал событий безопасности' });
+      expect(within(table).getAllByRole('row')).toHaveLength(3); // 1 header + 2 rows on page 1
+
+      await user.click(screen.getByRole('button', { name: 'Экспорт CSV' }));
+      await waitFor(() => {
+        expect(screen.getAllByText('Экспортировано событий в CSV: 4').length).toBeGreaterThan(0);
+      });
+      expect(exportedTexts[0]).toContain(page2Items[1]!.id);
+
+      await user.click(screen.getByRole('button', { name: 'Экспорт JSON' }));
+      await waitFor(() => {
+        expect(screen.getAllByText('Экспортировано событий в JSON: 4').length).toBeGreaterThan(0);
+      });
+      const exportedJson = JSON.parse(exportedTexts[1]!) as {
+        total: number;
+        items: Array<{ id: string }>;
+      };
+      expect(exportedJson.total).toBe(4);
+      expect(exportedJson.items.map((item) => item.id)).toEqual([
+        page1Items[0]!.id,
+        page1Items[1]!.id,
+        page2Items[0]!.id,
+        page2Items[1]!.id,
+      ]);
+    } finally {
+      clickSpy.mockRestore();
+      vi.stubGlobal('Blob', OriginalBlob);
+    }
+  });
+
+  it('PR #18: редактирование текста вопроса сохраняет существующие ID вариантов и все их веса компетенций', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const demoBank = adminDemoData.listDiagnosticQuestions();
+    const skill1 = demoBank.skills[0]!;
+    const skill2 = demoBank.skills[1]!;
+    const existingOpt1Id = '11111111-1111-4111-8111-111111111111';
+    const existingOpt2Id = '22222222-2222-4222-8222-222222222222';
+
+    const multiWeightQuestion = {
+      ...demoBank.items[0]!,
+      id: '33333333-3333-4333-8333-333333333333',
+      type: 'SINGLE' as const,
+      prompt: 'Вопрос с несколькими весами для проверки PR18',
+      options: [
+        {
+          id: existingOpt1Id,
+          orderIndex: 0,
+          label: 'Вариант А',
+          description: null,
+          weights: [
+            { skillId: skill1.id, skillCode: skill1.code, skillName: skill1.name, weight: 8 },
+            { skillId: skill2.id, skillCode: skill2.code, skillName: skill2.name, weight: 4 },
+          ],
+        },
+        {
+          id: existingOpt2Id,
+          orderIndex: 1,
+          label: 'Вариант Б',
+          description: null,
+          weights: [
+            { skillId: skill2.id, skillCode: skill2.code, skillName: skill2.name, weight: 6 },
+          ],
+        },
+      ],
+    };
+
+    vi.spyOn(adminRepository, 'listDiagnosticQuestions').mockResolvedValue({
+      ...demoBank,
+      items: [multiWeightQuestion],
+      total: 1,
+    });
+    const updateSpy = vi
+      .spyOn(adminRepository, 'updateDiagnosticQuestion')
+      .mockResolvedValue({ ...multiWeightQuestion, prompt: 'Обновлённый вопрос PR18' });
+
+    renderContentPage('/admin/content');
+
+    const table = await screen.findByRole('table', {
+      name: 'Список вопросов адаптивной диагностики',
+    });
+    await user.click(within(table).getByRole('button', { name: /Редактировать/ }));
+
+    const dialog = screen.getByRole('dialog', { name: /Редактирование вопроса/ });
+    // Both weights of option 1 are visible in the editor
+    expect(within(dialog).getByLabelText('Вес варианта 1')).toHaveValue(8);
+    expect(within(dialog).getByLabelText('Вес 2 варианта 1')).toHaveValue(4);
+
+    const promptInput = within(dialog).getByLabelText('Формулировка вопроса');
+    await user.clear(promptInput);
+    await user.type(promptInput, 'Обновлённый вопрос PR18');
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить изменения' }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+    });
+
+    const submittedDto = updateSpy.mock.calls[0]![1];
+    expect(submittedDto.options).toEqual([
+      expect.objectContaining({
+        id: existingOpt1Id,
+        label: 'Вариант А',
+        weights: [
+          { skillId: skill1.id, weight: 8 },
+          { skillId: skill2.id, weight: 4 },
+        ],
+      }),
+      expect.objectContaining({
+        id: existingOpt2Id,
+        label: 'Вариант Б',
+        weights: [{ skillId: skill2.id, weight: 6 }],
+      }),
+    ]);
+  });
 });

@@ -77,6 +77,7 @@ export const diagnosticOptionWeightSchema = z
   });
 
 export const diagnosticOptionInputSchema = z.object({
+  id: z.string().uuid().optional(),
   orderIndex: z.number().int().min(0),
   label: z.string().trim().min(1).max(500),
   description: z.preprocess(

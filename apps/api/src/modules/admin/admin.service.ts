@@ -16,7 +16,7 @@ import type {
   UserRole,
   UserStatus,
 } from '@prisma/client';
-import { buildPaginationMeta, parsePagination } from '../../common';
+import { buildPaginationMeta, parsePagination, sha256Hash } from '../../common';
 import { getEnvConfig } from '../../config/env.config';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -503,6 +503,127 @@ function normalizeAuditToken(value: string | null | undefined): string {
     .replace(/[^a-zA-Z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .toUpperCase();
+}
+
+const AUDIT_DOCUMENTS_DB_TOKENS = [
+  'LEGAL',
+  'CONSENT',
+  'DOCUMENT',
+  'PRIVACY',
+  'TERMS_OF_USE',
+  'AGREEMENT',
+] as const;
+
+const AUDIT_AUTH_DB_TOKENS = [
+  'AUTH',
+  'LOGIN',
+  'LOGOUT',
+  'SIGNIN',
+  'SIGNOUT',
+  'REFRESH',
+  'REGISTER',
+  'PASSWORD',
+  'MFA',
+  'TOTP',
+  'SESSION',
+  'TOKEN_REUSE',
+  'OPERATOR_EXTEND',
+] as const;
+
+const AUDIT_CONTENT_DB_TOKENS = [
+  'DIAGNOSTIC',
+  'QUESTION',
+  'COURSE',
+  'LESSON',
+  'TRIAL',
+  'RUBRIC',
+  'ASSIGNMENT',
+  'SUBMISSION',
+  'SKILL',
+] as const;
+
+const AUDIT_ORGANIZATIONS_DB_TOKENS = [
+  'ORG',
+  'ORGANIZATION',
+  'VERIFICATION',
+  'INVITE',
+  'MEMBER',
+  'ADMISSION',
+  'ENROLLMENT',
+  'SPECIALTY',
+  'GROUP',
+] as const;
+
+function buildAuditTokensWhere(tokens: readonly string[]): Prisma.AuditLogWhereInput {
+  return {
+    OR: tokens.flatMap<Prisma.AuditLogWhereInput>((token) => [
+      { action: { contains: token, mode: 'insensitive' } },
+      { targetType: { contains: token, mode: 'insensitive' } },
+    ]),
+  };
+}
+
+export function buildAuditCategoryWhere(
+  category: AdminAuditLogCategory,
+): Prisma.AuditLogWhereInput {
+  const docsWhere = buildAuditTokensWhere(AUDIT_DOCUMENTS_DB_TOKENS);
+  if (category === 'DOCUMENTS') {
+    return docsWhere;
+  }
+
+  const authWhere = buildAuditTokensWhere(AUDIT_AUTH_DB_TOKENS);
+  if (category === 'AUTH') {
+    return { AND: [authWhere, { NOT: docsWhere }] };
+  }
+
+  const contentWhere = buildAuditTokensWhere(AUDIT_CONTENT_DB_TOKENS);
+  if (category === 'CONTENT') {
+    return { AND: [contentWhere, { NOT: { OR: [docsWhere, authWhere] } }] };
+  }
+
+  const orgsWhere = buildAuditTokensWhere(AUDIT_ORGANIZATIONS_DB_TOKENS);
+  if (category === 'ORGANIZATIONS') {
+    return { AND: [orgsWhere, { NOT: { OR: [docsWhere, authWhere, contentWhere] } }] };
+  }
+
+  return {
+    NOT: {
+      OR: [docsWhere, authWhere, contentWhere, orgsWhere],
+    },
+  };
+}
+
+export function buildAuditSearchWhere(rawSearch: string): Prisma.AuditLogWhereInput | null {
+  const trimmed = rawSearch.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const lowered = trimmed.toLowerCase();
+  const hashedIp = sha256Hash(trimmed);
+  const ipHashNeedle = lowered.startsWith('sha256:')
+    ? trimmed.slice('sha256:'.length).trim()
+    : trimmed;
+
+  const matchingTranslatedActions = Object.entries(AUDIT_ACTION_LABELS)
+    .filter(([, label]) => label.toLowerCase().includes(lowered))
+    .map(([code]) => code);
+
+  const orClauses: Prisma.AuditLogWhereInput[] = [
+    { action: { contains: trimmed, mode: 'insensitive' } },
+    { targetType: { contains: trimmed, mode: 'insensitive' } },
+    { targetId: { contains: trimmed, mode: 'insensitive' } },
+    { ipHash: { equals: hashedIp } },
+    ...(ipHashNeedle ? [{ ipHash: { contains: ipHashNeedle, mode: 'insensitive' as const } }] : []),
+    { actor: { is: { email: { contains: trimmed, mode: 'insensitive' } } } },
+    { actor: { is: { fullName: { contains: trimmed, mode: 'insensitive' } } } },
+  ];
+
+  if (matchingTranslatedActions.length > 0) {
+    orClauses.push({ action: { in: matchingTranslatedActions } });
+  }
+
+  return { OR: orClauses };
 }
 
 export function classifyAuditCategory(
@@ -2286,6 +2407,7 @@ export class AdminService {
     options: CreateDiagnosticQuestionDto['options'],
     lookup: SkillLookupIndex,
   ): Array<{
+    id?: string;
     orderIndex: number;
     label: string;
     description: string | null;
@@ -2322,6 +2444,7 @@ export class AdminService {
       }
 
       return {
+        ...(opt.id ? { id: opt.id } : {}),
         orderIndex: opt.orderIndex,
         label: opt.label,
         description: opt.description ?? null,
@@ -2331,6 +2454,116 @@ export class AdminService {
         })),
       };
     });
+  }
+
+  private async syncQuestionOptionsInTx(
+    tx: Prisma.TransactionClient,
+    questionId: string,
+    normalizedOptions: Array<{
+      id?: string;
+      orderIndex: number;
+      label: string;
+      description: string | null;
+      weights: Array<{ skillId: string; weight: number }>;
+    }>,
+  ): Promise<void> {
+    const existingOptions = await tx.diagnosticOption.findMany({
+      where: { questionId },
+      select: { id: true, orderIndex: true },
+    });
+
+    const existingById = new Map(existingOptions.map((o) => [o.id, o]));
+    const existingByOrder = new Map(existingOptions.map((o) => [o.orderIndex, o]));
+    const hasExplicitIds = normalizedOptions.some((o) => Boolean(o.id));
+    const claimedIds = new Set<string>();
+
+    const plan = normalizedOptions.map((opt) => {
+      let matchedId: string | undefined;
+      if (opt.id && existingById.has(opt.id) && !claimedIds.has(opt.id)) {
+        matchedId = opt.id;
+      } else if (!hasExplicitIds) {
+        const byOrder = existingByOrder.get(opt.orderIndex);
+        if (byOrder && !claimedIds.has(byOrder.id)) {
+          matchedId = byOrder.id;
+        }
+      }
+      if (matchedId) {
+        claimedIds.add(matchedId);
+      }
+      return { opt, matchedId };
+    });
+
+    const idsToDelete = existingOptions.filter((o) => !claimedIds.has(o.id)).map((o) => o.id);
+
+    if (idsToDelete.length > 0) {
+      await tx.diagnosticOption.deleteMany({
+        where: { questionId, id: { in: idsToDelete } },
+      });
+    }
+
+    // Temporarily offset orderIndex on kept options whose orderIndex changes to avoid unique constraint collisions
+    const maxExistingOrder = existingOptions.reduce(
+      (max, item) => Math.max(max, item.orderIndex),
+      0,
+    );
+    const maxIncomingOrder = normalizedOptions.reduce(
+      (max, item) => Math.max(max, item.orderIndex),
+      0,
+    );
+    let tempOrderCursor = Math.max(maxExistingOrder, maxIncomingOrder) + 1000;
+
+    for (const { opt, matchedId } of plan) {
+      if (!matchedId) continue;
+      const prev = existingById.get(matchedId);
+      if (prev && prev.orderIndex !== opt.orderIndex) {
+        await tx.diagnosticOption.update({
+          where: { id: matchedId },
+          data: { orderIndex: tempOrderCursor++ },
+        });
+      }
+    }
+
+    for (const { opt, matchedId } of plan) {
+      if (matchedId) {
+        await tx.diagnosticOption.update({
+          where: { id: matchedId },
+          data: {
+            orderIndex: opt.orderIndex,
+            label: opt.label,
+            description: opt.description,
+          },
+        });
+        await tx.diagnosticWeightMatrix.deleteMany({ where: { optionId: matchedId } });
+        for (const w of opt.weights) {
+          await tx.diagnosticWeightMatrix.create({
+            data: {
+              optionId: matchedId,
+              skillId: w.skillId,
+              weight: w.weight,
+            },
+          });
+        }
+      } else {
+        await tx.diagnosticOption.create({
+          data: {
+            questionId,
+            orderIndex: opt.orderIndex,
+            label: opt.label,
+            description: opt.description,
+            ...(opt.weights.length > 0
+              ? {
+                  weights: {
+                    create: opt.weights.map((w) => ({
+                      skillId: w.skillId,
+                      weight: w.weight,
+                    })),
+                  },
+                }
+              : {}),
+          },
+        });
+      }
+    }
   }
 
   private toPrismaOptionsCreate(
@@ -2623,12 +2856,10 @@ export class AdminService {
       dto.options !== undefined
         ? this.buildNormalizedOptionCreates(dto.options, skillLookup)
         : undefined;
-    const optionsCreate =
-      normalizedOptions !== undefined ? this.toPrismaOptionsCreate(normalizedOptions) : undefined;
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (normalizedOptions !== undefined) {
-        await tx.diagnosticOption.deleteMany({ where: { questionId: id } });
+        await this.syncQuestionOptionsInTx(tx, id, normalizedOptions);
       }
 
       return tx.diagnosticQuestion.update({
@@ -2647,7 +2878,6 @@ export class AdminService {
             ? { primarySkillId: resolvedPrimarySkillId }
             : {}),
           ...(resolvedIsPublished !== undefined ? { isPublished: resolvedIsPublished } : {}),
-          ...(optionsCreate ? { options: optionsCreate } : {}),
         },
         include: ADMIN_DIAGNOSTIC_QUESTION_INCLUDE,
       });
@@ -2789,13 +3019,9 @@ export class AdminService {
 
           const category = this.resolveCategoryFromInput(raw.category, raw.phase, target.category);
           const isPublished = raw.isPublished ?? raw.isActive;
-          const optionsCreate =
-            normalizedOptions !== undefined
-              ? this.toPrismaOptionsCreate(normalizedOptions)
-              : undefined;
 
           if (normalizedOptions !== undefined) {
-            await tx.diagnosticOption.deleteMany({ where: { questionId: target.id } });
+            await this.syncQuestionOptionsInTx(tx, target.id, normalizedOptions);
           }
 
           const updated = await tx.diagnosticQuestion.update({
@@ -2812,7 +3038,6 @@ export class AdminService {
               ...(raw.scaleMaxLabel !== undefined ? { scaleMaxLabel: raw.scaleMaxLabel } : {}),
               ...(primarySkillId !== undefined ? { primarySkillId } : {}),
               ...(isPublished !== undefined ? { isPublished } : {}),
-              ...(optionsCreate ? { options: optionsCreate } : {}),
             },
             include: ADMIN_DIAGNOSTIC_QUESTION_INCLUDE,
           });
@@ -3150,7 +3375,7 @@ export class AdminService {
       createdAtFilter.lte = query.to;
     }
 
-    const where: Prisma.AuditLogWhereInput = {
+    const baseWhere: Prisma.AuditLogWhereInput = {
       ...(query.action ? { action: query.action } : {}),
       ...(query.severity ? { severity: query.severity } : {}),
       ...(query.actorUserId ? { actorUserId: query.actorUserId } : {}),
@@ -3159,39 +3384,73 @@ export class AdminService {
       ...(createdAtFilter.gte || createdAtFilter.lte ? { createdAt: createdAtFilter } : {}),
     };
 
-    const rows = await this.prisma.auditLog.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        actor: {
-          select: {
-            id: true,
-            email: true,
-            fullName: true,
-            role: true,
+    const selectedCategory =
+      query.category && query.category !== 'ALL' ? query.category : undefined;
+    const categoryWhere = selectedCategory ? buildAuditCategoryWhere(selectedCategory) : null;
+    const searchWhere = query.search ? buildAuditSearchWhere(query.search) : null;
+
+    const filteredClauses: Prisma.AuditLogWhereInput[] = [baseWhere];
+    if (categoryWhere) {
+      filteredClauses.push(categoryWhere);
+    }
+    if (searchWhere) {
+      filteredClauses.push(searchWhere);
+    }
+    const filteredWhere: Prisma.AuditLogWhereInput =
+      filteredClauses.length === 1 ? baseWhere : { AND: filteredClauses };
+
+    const [rows, total, allCount, authCount, orgsCount, contentCount, docsCount, adminCount] =
+      await Promise.all([
+        this.prisma.auditLog.findMany({
+          where: filteredWhere,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip,
+          take,
+          include: {
+            actor: {
+              select: {
+                id: true,
+                email: true,
+                fullName: true,
+                role: true,
+              },
+            },
           },
-        },
-      },
-    });
+        }),
+        this.prisma.auditLog.count({ where: filteredWhere }),
+        this.prisma.auditLog.count({ where: baseWhere }),
+        this.prisma.auditLog.count({
+          where: { AND: [baseWhere, buildAuditCategoryWhere('AUTH')] },
+        }),
+        this.prisma.auditLog.count({
+          where: { AND: [baseWhere, buildAuditCategoryWhere('ORGANIZATIONS')] },
+        }),
+        this.prisma.auditLog.count({
+          where: { AND: [baseWhere, buildAuditCategoryWhere('CONTENT')] },
+        }),
+        this.prisma.auditLog.count({
+          where: { AND: [baseWhere, buildAuditCategoryWhere('DOCUMENTS')] },
+        }),
+        this.prisma.auditLog.count({
+          where: { AND: [baseWhere, buildAuditCategoryWhere('ADMIN')] },
+        }),
+      ]);
 
     const countsByCategory: AdminAuditLogCountsByCategory = {
-      ALL: 0,
-      AUTH: 0,
-      ORGANIZATIONS: 0,
-      CONTENT: 0,
-      DOCUMENTS: 0,
-      ADMIN: 0,
+      ALL: allCount,
+      AUTH: authCount,
+      ORGANIZATIONS: orgsCount,
+      CONTENT: contentCount,
+      DOCUMENTS: docsCount,
+      ADMIN: adminCount,
     };
 
-    const mapped = rows.map((row) => {
+    const items: AdminAuditLogItem[] = rows.map((row) => {
       const category = classifyAuditCategory(row.action, row.targetType);
-      countsByCategory.ALL += 1;
-      countsByCategory[category] += 1;
-
       const safeActorName = row.actor?.fullName ? sanitizeAuditString(row.actor.fullName) : '';
       const actorName = safeActorName && safeActorName !== '[REDACTED]' ? safeActorName : 'Система';
 
-      const item: AdminAuditLogItem = {
+      return {
         id: row.id,
         createdAt: row.createdAt.toISOString(),
         action: row.action,
@@ -3208,46 +3467,9 @@ export class AdminService {
         targetId: row.targetId ?? null,
         details: sanitizeAuditDetails(row.metadata),
       };
-
-      return {
-        item,
-        rawIpHash: row.ipHash ?? null,
-      };
     });
 
-    const selectedCategory =
-      query.category && query.category !== 'ALL' ? query.category : undefined;
-    const searchNeedle = query.search?.trim().toLowerCase() ?? '';
-
-    const filtered = mapped.filter(({ item, rawIpHash }) => {
-      if (selectedCategory && item.category !== selectedCategory) {
-        return false;
-      }
-      if (searchNeedle) {
-        const haystacks: Array<string | null | undefined> = [
-          item.actorName,
-          item.actorEmail,
-          item.ipAddress,
-          rawIpHash,
-          item.action,
-          item.actionLabel,
-          item.targetType,
-          item.targetId,
-        ];
-        const matched = haystacks.some(
-          (candidate) =>
-            typeof candidate === 'string' && candidate.toLowerCase().includes(searchNeedle),
-        );
-        if (!matched) {
-          return false;
-        }
-      }
-      return true;
-    });
-
-    const total = filtered.length;
     const { totalPages } = buildPaginationMeta(total, page, pageSize);
-    const items = filtered.slice(skip, skip + take).map((entry) => entry.item);
 
     return {
       items,

@@ -214,6 +214,7 @@ export interface DiagnosticOptionWeightInput {
 }
 
 export interface DiagnosticOptionInput {
+  id?: string;
   orderIndex: number;
   label: string;
   description?: string;
@@ -2848,6 +2849,7 @@ export const adminDemoData = {
       options:
         dto.options !== undefined
           ? dto.options.map((opt, optIdx) => ({
+              ...(opt.id ? { id: opt.id } : {}),
               orderIndex: opt.orderIndex ?? optIdx,
               label: opt.label.trim(),
               description: opt.description?.trim() || null,
@@ -3596,6 +3598,41 @@ export const adminRepository = {
       signal,
     });
     return sanitizeAdminAuditLogsList(payload);
+  },
+
+  async exportAllAuditLogs(
+    params: Omit<AdminAuditLogsListParams, 'page' | 'pageSize'> = {},
+    demo?: boolean,
+    signal?: AbortSignal,
+  ): Promise<AdminAuditLogItem[]> {
+    const batchSize = 200;
+    const maxPages = 50;
+    const collected: AdminAuditLogItem[] = [];
+    let currentPage = 1;
+    let totalPages = 1;
+
+    while (currentPage <= totalPages && currentPage <= maxPages) {
+      const pageResult = demo
+        ? adminDemoData.listAuditLogs({
+            ...params,
+            page: currentPage,
+            pageSize: batchSize,
+          })
+        : await this.listAuditLogs(
+            {
+              ...params,
+              page: currentPage,
+              pageSize: batchSize,
+            },
+            signal,
+          );
+      collected.push(...pageResult.items);
+      totalPages = Math.max(1, pageResult.totalPages);
+      if (pageResult.items.length === 0) break;
+      currentPage += 1;
+    }
+
+    return collected;
   },
 
   async extendOperatorSession(): Promise<AdminSessionExtension> {
