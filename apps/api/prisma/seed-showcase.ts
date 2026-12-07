@@ -57,6 +57,7 @@ export interface ShowcaseSeedContext {
   aiCriteriaIds: [string, string, string];
   offlineManualAssignmentId: string;
   offlineCriteriaIds: [string, string, string];
+  now?: Date;
 }
 
 interface DemoStudentSpec {
@@ -372,7 +373,7 @@ function enrollmentStatusForRequest(status: EnrollmentRequestStatus): StudentEnr
 
 export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
   const { prisma, guapOrgId, specialtyIdByCode } = ctx;
-  const { inCurrentMonth, inToday } = createMoscowTimeHelpers(new Date());
+  const { inCurrentMonth, inToday } = createMoscowTimeHelpers(ctx.now ?? new Date());
 
   // 1. Seed 8 additional realistic demo school students with profiles, diagnostics, roadmaps & enrollments
   const showcaseUserIds: Record<string, string> = {};
@@ -434,7 +435,9 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
 
     await prisma.studentStreak.upsert({
       where: { studentId: userId },
-      update: {},
+      update: {
+        lastActivityDate: inCurrentMonth(12),
+      },
       create: {
         studentId: userId,
         currentStreakDays: spec.streakDays,
@@ -503,24 +506,40 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
       },
     ];
     for (const step of stepDefs) {
-      await prisma.roadmapStep.upsert({
+      const stepId = deterministicUuid(`roadmap-step:${roadmapId}:${step.orderIndex}`);
+      const existingStep = await prisma.roadmapStep.findUnique({
         where: { roadmapId_orderIndex: { roadmapId, orderIndex: step.orderIndex } },
-        update: { title: step.title },
-        create: {
-          id: deterministicUuid(`roadmap-step:${roadmapId}:${step.orderIndex}`),
-          roadmapId,
-          unitOrder: step.unitOrder,
-          unitTitle: step.unitTitle,
-          orderIndex: step.orderIndex,
-          title: step.title,
-          description: step.description,
-          category: step.category,
-          status: step.status,
-          targetRoute: step.targetRoute,
-          xpReward: step.xpReward,
-          completedAt: step.status === 'COMPLETED' ? inCurrentMonth(48) : null,
-        },
+        select: { id: true },
       });
+      if (existingStep && existingStep.id !== stepId) {
+        continue;
+      }
+      if (!existingStep) {
+        await prisma.roadmapStep.create({
+          data: {
+            id: stepId,
+            roadmapId,
+            unitOrder: step.unitOrder,
+            unitTitle: step.unitTitle,
+            orderIndex: step.orderIndex,
+            title: step.title,
+            description: step.description,
+            category: step.category,
+            status: step.status,
+            targetRoute: step.targetRoute,
+            xpReward: step.xpReward,
+            completedAt: step.status === 'COMPLETED' ? inCurrentMonth(48) : null,
+          },
+        });
+      } else {
+        await prisma.roadmapStep.update({
+          where: { id: stepId },
+          data: {
+            title: step.title,
+            completedAt: step.status === 'COMPLETED' ? inCurrentMonth(48) : null,
+          },
+        });
+      }
     }
 
     // Completed diagnostic attempt + result + skill profile
@@ -532,7 +551,10 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
 
     await prisma.diagnosticAttempt.upsert({
       where: { id: attemptId },
-      update: {},
+      update: {
+        startedAt: inCurrentMonth(96),
+        completedAt: inCurrentMonth(94),
+      },
       create: {
         id: attemptId,
         diagnosticId: ctx.diagnosticId,
@@ -549,6 +571,7 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
       update: {
         recommendedSpecialtyIds,
         dominantTracks: spec.dominantTracks,
+        calculatedAt: inCurrentMonth(94),
       },
       create: {
         id: resultId,
@@ -597,74 +620,132 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
 
     // Course enrollments (inside current Moscow month so /org/analytics is always populated)
     const telemetryEnrollmentId = deterministicUuid(`enrollment:${userId}:${ctx.trialCourseId}`);
-    await prisma.courseEnrollment.upsert({
+    const telemetryStartedAt = inCurrentMonth(spec.telemetryProgress.hoursAgo + 8);
+    const telemetryCompletedAt =
+      spec.telemetryProgress.status === 'COMPLETED'
+        ? inCurrentMonth(spec.telemetryProgress.hoursAgo)
+        : null;
+    const existingTelemetryEnrollment = await prisma.courseEnrollment.findUnique({
       where: { studentId_courseId: { studentId: userId, courseId: ctx.trialCourseId } },
-      update: {},
-      create: {
-        id: telemetryEnrollmentId,
-        studentId: userId,
-        courseId: ctx.trialCourseId,
-        status: spec.telemetryProgress.status,
-        progressPercent: spec.telemetryProgress.percent,
-        startedAt: inCurrentMonth(spec.telemetryProgress.hoursAgo + 8),
-        completedAt:
-          spec.telemetryProgress.status === 'COMPLETED'
-            ? inCurrentMonth(spec.telemetryProgress.hoursAgo)
-            : null,
-      },
+      select: { id: true },
     });
+    const ownsTelemetryEnrollment =
+      !existingTelemetryEnrollment || existingTelemetryEnrollment.id === telemetryEnrollmentId;
 
-    if (spec.telemetryProgress.status === 'COMPLETED') {
-      await prisma.certificate.upsert({
-        where: { enrollmentId: telemetryEnrollmentId },
-        update: {},
-        create: {
-          id: deterministicUuid(`cert:${telemetryEnrollmentId}`),
-          enrollmentId: telemetryEnrollmentId,
+    if (!existingTelemetryEnrollment) {
+      await prisma.courseEnrollment.create({
+        data: {
+          id: telemetryEnrollmentId,
           studentId: userId,
           courseId: ctx.trialCourseId,
-          organizationId: guapOrgId,
-          certificateNumber: `GUAP-2026-TEL-${spec.key.slice(-4).toUpperCase()}`,
-          issuedAt: inCurrentMonth(spec.telemetryProgress.hoursAgo),
+          status: spec.telemetryProgress.status,
+          progressPercent: spec.telemetryProgress.percent,
+          startedAt: telemetryStartedAt,
+          completedAt: telemetryCompletedAt,
         },
       });
+    } else if (existingTelemetryEnrollment.id === telemetryEnrollmentId) {
+      await prisma.courseEnrollment.update({
+        where: { id: telemetryEnrollmentId },
+        data: {
+          startedAt: telemetryStartedAt,
+          completedAt: telemetryCompletedAt,
+        },
+      });
+    }
+
+    if (spec.telemetryProgress.status === 'COMPLETED' && ownsTelemetryEnrollment) {
+      const telemetryCertId = deterministicUuid(`cert:${telemetryEnrollmentId}`);
+      const existingCert = await prisma.certificate.findUnique({
+        where: { enrollmentId: telemetryEnrollmentId },
+        select: { id: true },
+      });
+      if (!existingCert) {
+        await prisma.certificate.create({
+          data: {
+            id: telemetryCertId,
+            enrollmentId: telemetryEnrollmentId,
+            studentId: userId,
+            courseId: ctx.trialCourseId,
+            organizationId: guapOrgId,
+            certificateNumber: `GUAP-2026-TEL-${spec.key.slice(-4).toUpperCase()}`,
+            issuedAt: inCurrentMonth(spec.telemetryProgress.hoursAgo),
+          },
+        });
+      } else if (existingCert.id === telemetryCertId) {
+        await prisma.certificate.update({
+          where: { id: telemetryCertId },
+          data: {
+            issuedAt: inCurrentMonth(spec.telemetryProgress.hoursAgo),
+          },
+        });
+      }
     }
 
     if (spec.offlineProgress) {
       const offlineEnrollmentId = deterministicUuid(
         `enrollment:${userId}:${ctx.offlineTrialCourseId}`,
       );
-      await prisma.courseEnrollment.upsert({
+      const offlineStartedAt = inCurrentMonth(spec.offlineProgress.hoursAgo + 6);
+      const offlineCompletedAt =
+        spec.offlineProgress.status === 'COMPLETED'
+          ? inCurrentMonth(spec.offlineProgress.hoursAgo)
+          : null;
+      const existingOfflineEnrollment = await prisma.courseEnrollment.findUnique({
         where: { studentId_courseId: { studentId: userId, courseId: ctx.offlineTrialCourseId } },
-        update: {},
-        create: {
-          id: offlineEnrollmentId,
-          studentId: userId,
-          courseId: ctx.offlineTrialCourseId,
-          status: spec.offlineProgress.status,
-          progressPercent: spec.offlineProgress.percent,
-          startedAt: inCurrentMonth(spec.offlineProgress.hoursAgo + 6),
-          completedAt:
-            spec.offlineProgress.status === 'COMPLETED'
-              ? inCurrentMonth(spec.offlineProgress.hoursAgo)
-              : null,
-        },
+        select: { id: true },
       });
+      const ownsOfflineEnrollment =
+        !existingOfflineEnrollment || existingOfflineEnrollment.id === offlineEnrollmentId;
 
-      if (spec.offlineProgress.status === 'COMPLETED') {
-        await prisma.certificate.upsert({
-          where: { enrollmentId: offlineEnrollmentId },
-          update: {},
-          create: {
-            id: deterministicUuid(`cert:${offlineEnrollmentId}`),
-            enrollmentId: offlineEnrollmentId,
+      if (!existingOfflineEnrollment) {
+        await prisma.courseEnrollment.create({
+          data: {
+            id: offlineEnrollmentId,
             studentId: userId,
             courseId: ctx.offlineTrialCourseId,
-            organizationId: guapOrgId,
-            certificateNumber: `GUAP-2026-CYB-${spec.key.slice(-4).toUpperCase()}`,
-            issuedAt: inCurrentMonth(spec.offlineProgress.hoursAgo),
+            status: spec.offlineProgress.status,
+            progressPercent: spec.offlineProgress.percent,
+            startedAt: offlineStartedAt,
+            completedAt: offlineCompletedAt,
           },
         });
+      } else if (existingOfflineEnrollment.id === offlineEnrollmentId) {
+        await prisma.courseEnrollment.update({
+          where: { id: offlineEnrollmentId },
+          data: {
+            startedAt: offlineStartedAt,
+            completedAt: offlineCompletedAt,
+          },
+        });
+      }
+
+      if (spec.offlineProgress.status === 'COMPLETED' && ownsOfflineEnrollment) {
+        const offlineCertId = deterministicUuid(`cert:${offlineEnrollmentId}`);
+        const existingOfflineCert = await prisma.certificate.findUnique({
+          where: { enrollmentId: offlineEnrollmentId },
+          select: { id: true },
+        });
+        if (!existingOfflineCert) {
+          await prisma.certificate.create({
+            data: {
+              id: offlineCertId,
+              enrollmentId: offlineEnrollmentId,
+              studentId: userId,
+              courseId: ctx.offlineTrialCourseId,
+              organizationId: guapOrgId,
+              certificateNumber: `GUAP-2026-CYB-${spec.key.slice(-4).toUpperCase()}`,
+              issuedAt: inCurrentMonth(spec.offlineProgress.hoursAgo),
+            },
+          });
+        } else if (existingOfflineCert.id === offlineCertId) {
+          await prisma.certificate.update({
+            where: { id: offlineCertId },
+            data: {
+              issuedAt: inCurrentMonth(spec.offlineProgress.hoursAgo),
+            },
+          });
+        }
       }
     }
 
@@ -675,9 +756,16 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
         spec.enrollmentRequest.status === 'RECOMMENDED' ||
         spec.enrollmentRequest.status === 'CONFIRMED' ||
         spec.enrollmentRequest.status === 'REJECTED';
+      const submittedAt = inCurrentMonth(spec.enrollmentRequest.submittedHoursAgo);
+      const decidedAt = isDecided
+        ? inCurrentMonth(spec.enrollmentRequest.decidedHoursAgo ?? 12)
+        : null;
       await prisma.enrollmentRequest.upsert({
         where: { id: reqId },
-        update: {},
+        update: {
+          submittedAt,
+          decidedAt,
+        },
         create: {
           id: reqId,
           studentId: userId,
@@ -690,10 +778,8 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
           status: spec.enrollmentRequest.status,
           reviewerUserId: spec.enrollmentRequest.status !== 'PENDING' ? ctx.admissionsUserId : null,
           reviewerComment: spec.enrollmentRequest.reviewerComment,
-          submittedAt: inCurrentMonth(spec.enrollmentRequest.submittedHoursAgo),
-          decidedAt: isDecided
-            ? inCurrentMonth(spec.enrollmentRequest.decidedHoursAgo ?? 12)
-            : null,
+          submittedAt,
+          decidedAt,
         },
       });
     }
@@ -703,19 +789,37 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
   const student2TelemetryEnrollmentId = deterministicUuid(
     `enrollment:${ctx.student2UserId}:${ctx.trialCourseId}`,
   );
-  await prisma.certificate.upsert({
-    where: { enrollmentId: student2TelemetryEnrollmentId },
-    update: {},
-    create: {
-      id: deterministicUuid(`cert:${student2TelemetryEnrollmentId}`),
-      enrollmentId: student2TelemetryEnrollmentId,
-      studentId: ctx.student2UserId,
-      courseId: ctx.trialCourseId,
-      organizationId: guapOrgId,
-      certificateNumber: 'GUAP-2026-TEL-SOK2',
-      issuedAt: inCurrentMonth(36),
+  const student2TelemetryEnrollment = await prisma.courseEnrollment.findUnique({
+    where: {
+      studentId_courseId: { studentId: ctx.student2UserId, courseId: ctx.trialCourseId },
     },
+    select: { id: true },
   });
+  if (student2TelemetryEnrollment?.id === student2TelemetryEnrollmentId) {
+    const student2CertId = deterministicUuid(`cert:${student2TelemetryEnrollmentId}`);
+    const existingStudent2Cert = await prisma.certificate.findUnique({
+      where: { enrollmentId: student2TelemetryEnrollmentId },
+      select: { id: true },
+    });
+    if (!existingStudent2Cert) {
+      await prisma.certificate.create({
+        data: {
+          id: student2CertId,
+          enrollmentId: student2TelemetryEnrollmentId,
+          studentId: ctx.student2UserId,
+          courseId: ctx.trialCourseId,
+          organizationId: guapOrgId,
+          certificateNumber: 'GUAP-2026-TEL-SOK2',
+          issuedAt: inCurrentMonth(36),
+        },
+      });
+    } else if (existingStudent2Cert.id === student2CertId) {
+      await prisma.certificate.update({
+        where: { id: student2CertId },
+        data: { issuedAt: inCurrentMonth(36) },
+      });
+    }
+  }
 
   // 2. Seed 3 additional StudentGroups (4 total with existing primaryGroupId) + memberships + curator notes
   const groupIt9AId = deterministicUuid('group:guap-school321-9a');
@@ -785,16 +889,26 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
   ];
 
   for (const m of memberships) {
-    await prisma.groupMembership.upsert({
+    const membershipId = deterministicUuid(`group-membership:${m.groupId}:${m.studentId}`);
+    const existingMembership = await prisma.groupMembership.findUnique({
       where: { groupId_studentId: { groupId: m.groupId, studentId: m.studentId } },
-      update: {},
-      create: {
-        id: deterministicUuid(`group-membership:${m.groupId}:${m.studentId}`),
-        groupId: m.groupId,
-        studentId: m.studentId,
-        joinedAt: inCurrentMonth(m.hoursAgo),
-      },
+      select: { id: true },
     });
+    if (!existingMembership) {
+      await prisma.groupMembership.create({
+        data: {
+          id: membershipId,
+          groupId: m.groupId,
+          studentId: m.studentId,
+          joinedAt: inCurrentMonth(m.hoursAgo),
+        },
+      });
+    } else if (existingMembership.id === membershipId) {
+      await prisma.groupMembership.update({
+        where: { id: membershipId },
+        data: { joinedAt: inCurrentMonth(m.hoursAgo) },
+      });
+    }
   }
 
   const curatorNotes: Array<{
@@ -1357,34 +1471,7 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
   for (const sub of submissions) {
     const submissionId = deterministicUuid(sub.key);
 
-    await prisma.assignmentSubmission.upsert({
-      where: {
-        assignmentId_studentId_attemptNumber: {
-          assignmentId: sub.assignmentId,
-          studentId: sub.studentId,
-          attemptNumber: 1,
-        },
-      },
-      update: {},
-      create: {
-        id: submissionId,
-        assignmentId: sub.assignmentId,
-        studentId: sub.studentId,
-        organizationId: guapOrgId,
-        attemptNumber: 1,
-        textAnswer: sub.textAnswer,
-        status: sub.status,
-        totalScore: sub.totalScore !== null ? new Prisma.Decimal(sub.totalScore.toFixed(2)) : null,
-        feedbackComment: sub.feedbackComment,
-        appealReason: sub.appealReason,
-        reviewerUserId: sub.reviewerUserId,
-        submittedAt: sub.submittedAt,
-        reviewedAt: sub.reviewedAt,
-      },
-    });
-
-    // Resolve actual persisted submission id in case it was already created in a prior run
-    const persisted = await prisma.assignmentSubmission.findUniqueOrThrow({
+    const existing = await prisma.assignmentSubmission.findUnique({
       where: {
         assignmentId_studentId_attemptNumber: {
           assignmentId: sub.assignmentId,
@@ -1395,52 +1482,110 @@ export async function seedRichDemoShowcase(ctx: ShowcaseSeedContext) {
       select: { id: true },
     });
 
-    if (sub.withAiJob) {
-      await prisma.aiGradingJob.upsert({
-        where: { submissionId: persisted.id },
-        update: {},
-        create: {
-          id: deterministicUuid(`ai-job:${sub.key}`),
-          submissionId: persisted.id,
-          rubricId: ctx.aiRubricId,
-          provider: 'gigachat',
-          model: 'GigaChat-2-Pro',
-          status: 'COMPLETED',
-          attempts: 1,
-          startedAt: sub.submittedAt,
-          completedAt: new Date(sub.submittedAt.getTime() + 45_000),
+    if (existing && existing.id !== submissionId) {
+      // Existing submission belongs to a real user action, not showcase seed — skip completely
+      // so we never overwrite it or attach showcase AI jobs, rubric scores, or messages to it.
+      continue;
+    }
+
+    if (!existing) {
+      await prisma.assignmentSubmission.create({
+        data: {
+          id: submissionId,
+          assignmentId: sub.assignmentId,
+          studentId: sub.studentId,
+          organizationId: guapOrgId,
+          attemptNumber: 1,
+          textAnswer: sub.textAnswer,
+          status: sub.status,
+          totalScore:
+            sub.totalScore !== null ? new Prisma.Decimal(sub.totalScore.toFixed(2)) : null,
+          feedbackComment: sub.feedbackComment,
+          appealReason: sub.appealReason,
+          reviewerUserId: sub.reviewerUserId,
+          submittedAt: sub.submittedAt,
+          reviewedAt: sub.reviewedAt,
+        },
+      });
+    } else {
+      await prisma.assignmentSubmission.update({
+        where: { id: submissionId },
+        data: {
+          submittedAt: sub.submittedAt,
+          ...(sub.reviewedAt !== null ? { reviewedAt: sub.reviewedAt } : {}),
         },
       });
     }
 
+    if (sub.withAiJob) {
+      const aiJobId = deterministicUuid(`ai-job:${sub.key}`);
+      const existingAiJob = await prisma.aiGradingJob.findUnique({
+        where: { submissionId },
+        select: { id: true },
+      });
+      if (!existingAiJob) {
+        await prisma.aiGradingJob.create({
+          data: {
+            id: aiJobId,
+            submissionId,
+            rubricId: ctx.aiRubricId,
+            provider: 'gigachat',
+            model: 'GigaChat-2-Pro',
+            status: 'COMPLETED',
+            attempts: 1,
+            startedAt: sub.submittedAt,
+            completedAt: new Date(sub.submittedAt.getTime() + 45_000),
+          },
+        });
+      } else if (existingAiJob.id === aiJobId) {
+        await prisma.aiGradingJob.update({
+          where: { id: aiJobId },
+          data: {
+            startedAt: sub.submittedAt,
+            completedAt: new Date(sub.submittedAt.getTime() + 45_000),
+          },
+        });
+      }
+    }
+
     for (const rs of sub.rubricScores ?? []) {
-      await prisma.submissionRubricScore.upsert({
+      const scoreId = deterministicUuid(
+        `sub-score:${sub.key}:${rs.criterionId}:${rs.scoredByType}`,
+      );
+      const existingScore = await prisma.submissionRubricScore.findUnique({
         where: {
           submissionId_criterionId_scoredByType: {
-            submissionId: persisted.id,
+            submissionId,
             criterionId: rs.criterionId,
             scoredByType: rs.scoredByType,
           },
         },
-        update: {},
-        create: {
-          id: deterministicUuid(`sub-score:${sub.key}:${rs.criterionId}:${rs.scoredByType}`),
-          submissionId: persisted.id,
-          criterionId: rs.criterionId,
-          scoredByType: rs.scoredByType,
-          score: new Prisma.Decimal(rs.score.toFixed(2)),
-          comment: rs.comment,
-        },
+        select: { id: true },
       });
+      if (!existingScore) {
+        await prisma.submissionRubricScore.create({
+          data: {
+            id: scoreId,
+            submissionId,
+            criterionId: rs.criterionId,
+            scoredByType: rs.scoredByType,
+            score: new Prisma.Decimal(rs.score.toFixed(2)),
+            comment: rs.comment,
+          },
+        });
+      }
     }
 
     for (const msg of sub.messages ?? []) {
+      const msgId = deterministicUuid(msg.key);
       await prisma.submissionMessage.upsert({
-        where: { id: deterministicUuid(msg.key) },
-        update: {},
+        where: { id: msgId },
+        update: {
+          createdAt: msg.createdAt,
+        },
         create: {
-          id: deterministicUuid(msg.key),
-          submissionId: persisted.id,
+          id: msgId,
+          submissionId,
           senderUserId: msg.senderUserId,
           senderRole: msg.senderRole,
           body: msg.body,
