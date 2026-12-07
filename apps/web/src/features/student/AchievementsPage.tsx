@@ -27,7 +27,7 @@ export function filterAchievements(
 }
 
 const TYPE_LABELS: Record<AchievementType, string> = {
-  CERTIFICATE: 'Сертификат',
+  CERTIFICATE: 'Профпроба',
   ROADMAP_BADGE: 'Маршрут',
   DIAGNOSTIC_MILESTONE: 'Диагностика',
 };
@@ -66,10 +66,6 @@ export function AchievementsPage() {
     () => achievementsQuery.data?.achievements ?? [],
     [achievementsQuery.data?.achievements],
   );
-  const certificates = useMemo(
-    () => achievementsQuery.data?.certificates ?? [],
-    [achievementsQuery.data?.certificates],
-  );
   const unlockedCount = useMemo(
     () => items.filter((item) => item.progressPercent >= 100).length,
     [items],
@@ -87,7 +83,7 @@ export function AchievementsPage() {
         <Card>
           <ErrorState
             title="Не удалось загрузить достижения"
-            description="Повторите попытку, чтобы увидеть открытые награды и сертификаты профпроб"
+            description="Повторите попытку, чтобы увидеть открытые награды и прогресс"
             onRetry={() => void achievementsQuery.refetch()}
           />
         </Card>
@@ -112,9 +108,9 @@ export function AchievementsPage() {
     <div className="student-workspace">
       <header className="student-page-head">
         <div>
-          <h1>Достижения и сертификаты</h1>
+          <h1>Достижения</h1>
           <p className="student-page-subtitle">
-            Награды за этапы маршрута и сертификаты пройденных профпроб Колледжа ГУАП
+            Открытые награды и прогресс по этапам маршрута Колледжа ГУАП
           </p>
         </div>
       </header>
@@ -209,41 +205,6 @@ export function AchievementsPage() {
               );
             })}
           </ul>
-        )}
-      </section>
-
-      <section className="student-section" aria-labelledby="student-certificates-heading">
-        <div className="student-section-head">
-          <h2 id="student-certificates-heading">Сертификаты за пройденные профпробы</h2>
-        </div>
-
-        {certificates.length === 0 ? (
-          <Card variant="subtle">
-            <EmptyState
-              title="Сертификатов пока нет"
-              description="Завершите онлайн-профпробу Колледжа ГУАП, чтобы получить подтверждённый сертификат"
-            />
-          </Card>
-        ) : (
-          <div className="student-certificates-grid">
-            {certificates.map((certificate) => (
-              <Card key={certificate.id} className="student-certificate-card">
-                <div className="student-certificate-top">
-                  <h3 className="student-certificate-title">{certificate.trialTitle}</h3>
-                  <Badge tone="brand">
-                    <span className="student-tabular">{certificate.certificateNumber}</span>
-                  </Badge>
-                </div>
-                <div className="student-certificate-meta">
-                  <span>{certificate.organizationName}</span>
-                  <span>Выдан {formatShortDate(certificate.issuedAt)}</span>
-                  {certificate.scorePercent !== undefined && (
-                    <span>Результат: {certificate.scorePercent}%</span>
-                  )}
-                </div>
-              </Card>
-            ))}
-          </div>
         )}
       </section>
     </div>

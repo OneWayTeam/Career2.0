@@ -16,7 +16,7 @@ import { env } from '@/config/env';
 import { ThemeSelect } from '@/router/ThemeSelect';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
-import { AppLayout, Avatar, type NavItem, useToast } from '@/ui';
+import { AppLayout, Avatar, Button, Modal, type NavItem, useToast } from '@/ui';
 import './student.css';
 
 const LEARNING_PATHS = [
@@ -55,6 +55,7 @@ export function StudentLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const normalizedPath = pathname.replace(/\/$/, '') || '/';
@@ -122,10 +123,10 @@ export function StudentLayout({ children }: { children: ReactNode }) {
     },
   ];
 
-  async function handleLogout() {
-    setMenuOpen(false);
+  async function handleConfirmLogout() {
     try {
       await logout();
+      setLogoutOpen(false);
       showToast({ tone: 'info', message: 'Вы вышли из аккаунта' });
       navigate('/login', { replace: true });
     } catch {
@@ -190,7 +191,10 @@ export function StudentLayout({ children }: { children: ReactNode }) {
                     role="menuitem"
                     disabled={isBusy}
                     className="student-avatar-popover-item student-avatar-popover-item--danger"
-                    onClick={() => void handleLogout()}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setLogoutOpen(true);
+                    }}
                   >
                     <LogOut size={18} strokeWidth={1.75} aria-hidden="true" />
                     <span>Выйти</span>
@@ -209,6 +213,29 @@ export function StudentLayout({ children }: { children: ReactNode }) {
         )}
         {children}
       </AppLayout>
+
+      <Modal
+        open={logoutOpen}
+        onClose={() => {
+          if (!isBusy) setLogoutOpen(false);
+        }}
+        title="Выйти из аккаунта"
+        footer={
+          <div className="student-modal-footer-actions">
+            <Button variant="secondary" disabled={isBusy} onClick={() => setLogoutOpen(false)}>
+              Отмена
+            </Button>
+            <Button variant="danger" disabled={isBusy} onClick={() => void handleConfirmLogout()}>
+              {isBusy ? 'Выход…' : 'Выйти'}
+            </Button>
+          </div>
+        }
+      >
+        <p className="student-modal-copy">
+          Сессия на этом устройстве будет завершена. Вы сможете снова войти в кабинет школьника в
+          любой момент.
+        </p>
+      </Modal>
     </div>
   );
 }

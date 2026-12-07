@@ -293,6 +293,11 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
           xp: 420,
           level: 2,
         },
+        activeAccessCode: {
+          code: 'GUAP26',
+          formattedCode: 'GUAP26',
+          expiresAt: '2026-12-31T23:59:00.000Z',
+        },
       };
     } else if (path === '/roadmap' && role === 'STUDENT') {
       data = {
@@ -452,6 +457,7 @@ test('гость входит с защищённого URL и после вых
   await expect(page.getByRole('link', { name: 'Центр уведомлений (2)' })).toBeVisible();
   await page.getByRole('button', { name: 'Меню аккаунта: Тестовый пользователь' }).click();
   await page.getByRole('menuitem', { name: 'Выйти', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Выйти', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/student');
   await expect(page).toHaveURL(/\/login$/);

@@ -21,11 +21,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { notificationsRepository } from '@/services/notificationsRepository';
-import {
-  DEMO_ACCESS_CODE,
-  studentQueryKeys,
-  studentRepository,
-} from '@/services/studentRepository';
+import { studentQueryKeys, studentRepository } from '@/services/studentRepository';
 import { useAppStore } from '@/store/appStore';
 import { roleNames, useAuthStore } from '@/store/authStore';
 import {
@@ -82,32 +78,36 @@ export function MorePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [logoutOpen, setLogoutOpen] = useState(false);
 
-  const summaryQuery = useQuery({
-    queryKey: [...studentQueryKeys.achievements, 'more-summary'],
-    queryFn: async ({ signal }) => {
-      const [profileDetails, achievementsData, notifications] = await Promise.all([
-        studentRepository.getProfileDetails(signal),
-        studentRepository.getAchievements(signal),
-        notificationsRepository.listNotifications({ page: 1, limit: 50 }),
-      ]);
-      return {
-        activeCode: profileDetails.activeAccessCode.code,
-        unlockedCount: achievementsData.achievements.filter((item) => item.progressPercent >= 100)
-          .length,
-        unreadCount: notifications.unreadCount,
-      };
-    },
+  const profileQuery = useQuery({
+    queryKey: studentQueryKeys.profile,
+    queryFn: ({ signal }) => studentRepository.getProfileDetails(signal),
+    retry: false,
+  });
+
+  const achievementsQuery = useQuery({
+    queryKey: studentQueryKeys.achievements,
+    queryFn: ({ signal }) => studentRepository.getAchievements(signal),
+    retry: false,
+  });
+
+  const notificationsQuery = useQuery({
+    queryKey: ['student', 'more-notifications'] as const,
+    queryFn: () => notificationsRepository.listNotifications({ page: 1, limit: 50 }),
     retry: false,
   });
 
   useEffect(() => {
-    if (!summaryQuery.data || hasSyncedUnread) return;
-    setUnreadCount(summaryQuery.data.unreadCount);
-  }, [hasSyncedUnread, setUnreadCount, summaryQuery.data]);
+    if (notificationsQuery.data === undefined || hasSyncedUnread) return;
+    setUnreadCount(notificationsQuery.data.unreadCount);
+  }, [hasSyncedUnread, notificationsQuery.data, setUnreadCount]);
 
-  const unread = hasSyncedUnread ? storeUnread : (summaryQuery.data?.unreadCount ?? storeUnread);
-  const unlockedCount = summaryQuery.data?.unlockedCount ?? 0;
-  const activeCode = summaryQuery.data?.activeCode ?? DEMO_ACCESS_CODE;
+  const unread = hasSyncedUnread
+    ? storeUnread
+    : (notificationsQuery.data?.unreadCount ?? storeUnread);
+  const unlockedCount = (achievementsQuery.data?.achievements ?? []).filter(
+    (item) => item.progressPercent >= 100,
+  ).length;
+  const activeCode = profileQuery.data?.activeAccessCode?.code ?? null;
 
   const categories = useMemo<ServiceCategory[]>(
     () => [
@@ -196,12 +196,12 @@ export function MorePage() {
             description: 'Личные данные, аттестат и код родителя',
             href: '/student/profile',
             Icon: UserCircle,
-            badge: activeCode,
+            badge: activeCode ?? undefined,
           },
           {
             id: 'achievements',
             label: 'Достижения',
-            description: 'Награды и сертификаты профпроб',
+            description: 'Открытые награды и прогресс траектории',
             href: '/student/achievements',
             Icon: Award,
             badge: unlockedCount > 0 ? String(unlockedCount) : undefined,
@@ -255,26 +255,30 @@ export function MorePage() {
     }
   }
 
-  if (summaryQuery.isPending) {
+  if (profileQuery.isPending || achievementsQuery.isPending || notificationsQuery.isPending) {
     return <MoreSkeleton />;
   }
 
-  if (summaryQuery.isError) {
+  if (profileQuery.isError || achievementsQuery.isError || notificationsQuery.isError) {
     return (
       <div className="student-workspace">
         <Card>
           <ErrorState
             title="Не удалось загрузить каталог сервисов"
             description="Проверьте подключение и попробуйте снова"
-            onRetry={() => void summaryQuery.refetch()}
+            onRetry={() => {
+              void profileQuery.refetch();
+              void achievementsQuery.refetch();
+              void notificationsQuery.refetch();
+            }}
           />
         </Card>
       </div>
     );
   }
 
-  const displayName = user?.fullName ?? 'Артём Соколов';
-  const displayEmail = user?.email ?? 'artem.sokolov@guap.ru';
+  const displayName = profileQuery.data?.user.fullName ?? user?.fullName ?? 'Школьник';
+  const displayEmail = profileQuery.data?.user.email ?? user?.email ?? '';
   const roleLabel = roleNames.STUDENT;
 
   return (
@@ -291,12 +295,14 @@ export function MorePage() {
           <Avatar name={displayName} src={user?.avatarUrl} size="lg" />
           <div className="student-more-profile-copy">
             <strong>{displayName}</strong>
-            <span>{displayEmail}</span>
+            {displayEmail && <span>{displayEmail}</span>}
             <div className="student-more-profile-badges">
               <Badge tone="brand">{roleLabel}</Badge>
-              <Badge tone="success">
-                <span className="student-tabular">Код {activeCode}</span>
-              </Badge>
+              {activeCode && (
+                <Badge tone="success">
+                  <span className="student-tabular">Код {activeCode}</span>
+                </Badge>
+              )}
             </div>
           </div>
         </div>

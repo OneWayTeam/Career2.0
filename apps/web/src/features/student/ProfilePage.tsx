@@ -45,7 +45,11 @@ export function ProfilePage() {
   const updateMutation = useMutation({
     mutationFn: (payload: UpdateStudentProfilePayload) => studentRepository.updateProfile(payload),
     onSuccess: (updated) => {
-      queryClient.setQueryData<StudentProfileFull>(studentQueryKeys.profile, updated);
+      queryClient.setQueryData<StudentProfileFull>(studentQueryKeys.profile, (current) =>
+        current
+          ? { ...current, user: updated.user, profile: updated.profile }
+          : { user: updated.user, profile: updated.profile, activeAccessCode: null },
+      );
       void queryClient.invalidateQueries({ queryKey: studentQueryKeys.dashboard });
       setEditOpen(false);
       showToast({ tone: 'success', message: 'Профиль обновлён' });
@@ -208,18 +212,31 @@ export function ProfilePage() {
             </div>
 
             <div className="student-code-box">
-              <span className="student-code-value" data-testid="parent-access-code">
-                {activeAccessCode.code}
-              </span>
-              {activeAccessCode.expiresAt && (
-                <span className="student-code-expiry">
-                  Действует до {formatShortDate(activeAccessCode.expiresAt)}
+              {activeAccessCode ? (
+                <>
+                  <span className="student-code-value" data-testid="parent-access-code">
+                    {activeAccessCode.code}
+                  </span>
+                  {activeAccessCode.expiresAt && (
+                    <span className="student-code-expiry">
+                      Действует до {formatShortDate(activeAccessCode.expiresAt)}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="student-code-expiry" data-testid="parent-access-code-empty">
+                  Активный код ещё не выпущен — нажмите «Выпустить код»
                 </span>
               )}
             </div>
 
             <div className="student-code-actions">
-              <Button onClick={() => void handleCopyCode(activeAccessCode.code)}>
+              <Button
+                disabled={!activeAccessCode}
+                onClick={() => {
+                  if (activeAccessCode) void handleCopyCode(activeAccessCode.code);
+                }}
+              >
                 {copied ? (
                   <Check size={16} strokeWidth={1.75} aria-hidden="true" />
                 ) : (
@@ -233,7 +250,13 @@ export function ProfilePage() {
                 onClick={() => regenerateMutation.mutate()}
               >
                 <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>{regenerateMutation.isPending ? 'Обновление…' : 'Обновить код'}</span>
+                <span>
+                  {regenerateMutation.isPending
+                    ? 'Обновление…'
+                    : activeAccessCode
+                      ? 'Обновить код'
+                      : 'Выпустить код'}
+                </span>
               </Button>
             </div>
           </Card>

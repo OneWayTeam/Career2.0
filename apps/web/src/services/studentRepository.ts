@@ -43,7 +43,12 @@ export interface StudentProfileUserSummary {
 export interface StudentProfileFull {
   user: StudentProfileUserSummary;
   profile: StudentProfileData;
-  activeAccessCode: StudentAccessCode;
+  activeAccessCode: StudentAccessCode | null;
+}
+
+export interface UpdateStudentProfileResult {
+  user: StudentProfileUserSummary;
+  profile: StudentProfileData;
 }
 
 export interface StudentRoadmapData {
@@ -79,21 +84,11 @@ export interface StudentAchievementItem {
   earnedAt: string | null;
 }
 
-export interface StudentCertificateItem {
-  id: string;
-  certificateNumber: string;
-  trialTitle: string;
-  organizationName: string;
-  issuedAt: string;
-  scorePercent?: number;
-}
-
 export interface StudentAchievementsData {
   xp: number;
   level: number;
   currentStreakDays: number;
   achievements: StudentAchievementItem[];
-  certificates: StudentCertificateItem[];
 }
 
 export const studentQueryKeys = {
@@ -220,15 +215,6 @@ const gamificationAchievementApiSchema = z.object({
   earnedAt: z.string().nullable().optional(),
 });
 
-const gamificationCertificateApiSchema = z.object({
-  id: z.string(),
-  certificateNumber: z.string(),
-  trialTitle: z.string(),
-  organizationName: z.string(),
-  issuedAt: z.string(),
-  scorePercent: z.number().optional(),
-});
-
 const gamificationResponseSchema = z.object({
   xp: z.number().optional(),
   level: z.number().optional(),
@@ -238,7 +224,6 @@ const gamificationResponseSchema = z.object({
     })
     .optional(),
   achievements: z.array(gamificationAchievementApiSchema).optional(),
-  certificates: z.array(gamificationCertificateApiSchema).optional(),
 });
 
 export type StudentProfileData = z.infer<typeof studentProfileDataSchema>;
@@ -405,9 +390,9 @@ function createDefaultMockAchievements(): StudentAchievementsData {
       },
       {
         id: 'ach-trial-cert',
-        code: 'FIRST_TRIAL_CERT',
-        type: 'CERTIFICATE',
-        title: 'Первая профпроба с сертификатом',
+        code: 'FIRST_TRIAL_DONE',
+        type: 'ROADMAP_BADGE',
+        title: 'Первая профпроба пройдена',
         subtitle: 'Завершён практический модуль «Основы Python и алгоритмы»',
         issuedBy: 'Колледж СПО ГУАП',
         xpBonus: 200,
@@ -437,16 +422,6 @@ function createDefaultMockAchievements(): StudentAchievementsData {
         earnedAt: null,
       },
     ],
-    certificates: [
-      {
-        id: 'cert-python-1',
-        certificateNumber: 'GUAP-SPO-2026-0148',
-        trialTitle: 'Онлайн-профпроба: Основы Python и алгоритмы',
-        organizationName: 'Колледж (ФПТИ) СПО ГУАП',
-        issuedAt: '2026-12-04T11:20:00.000Z',
-        scorePercent: 94,
-      },
-    ],
   };
 }
 
@@ -454,7 +429,6 @@ let mockStudentProfile: StudentProfileData = createDefaultMockProfile();
 let mockAccessCode: StudentAccessCode = createDefaultMockAccessCode();
 let mockRoadmap: StudentRoadmapData = createDefaultMockRoadmap();
 let mockAchievements: StudentAchievementsData = createDefaultMockAchievements();
-let cachedApiAccessCode: StudentAccessCode | null = null;
 
 export function resetMockStudentProfile() {
   mockStudentProfile = createDefaultMockProfile();
@@ -465,7 +439,6 @@ export function resetMockStudentState() {
   mockAccessCode = createDefaultMockAccessCode();
   mockRoadmap = createDefaultMockRoadmap();
   mockAchievements = createDefaultMockAchievements();
-  cachedApiAccessCode = null;
 }
 
 export function mapGradeToBackendStage(gradeOrCourse: string): BackendEducationStage {
@@ -597,8 +570,6 @@ export const studentRepository = {
     const response = await apiClient.request('/student/profile', getProfileResponseSchema, {
       signal,
     });
-    const activeAccessCode =
-      response.activeAccessCode ?? cachedApiAccessCode ?? createDefaultMockAccessCode();
 
     return {
       user: {
@@ -609,11 +580,11 @@ export const studentRepository = {
         avatarUrl: authUser?.avatarUrl,
       },
       profile: response.profile,
-      activeAccessCode,
+      activeAccessCode: response.activeAccessCode ?? null,
     };
   },
 
-  async updateProfile(payload: UpdateStudentProfilePayload): Promise<StudentProfileFull> {
+  async updateProfile(payload: UpdateStudentProfilePayload): Promise<UpdateStudentProfileResult> {
     const trimmedName = payload.fullName.trim();
     const trimmedPhone = payload.phone?.trim() ?? '';
     const trimmedCity = payload.city.trim();
@@ -636,7 +607,8 @@ export const studentRepository = {
         fullName: trimmedName,
         phone: trimmedPhone,
       });
-      return this.getProfileDetails();
+      const details = await this.getProfileDetails();
+      return { user: details.user, profile: details.profile };
     }
 
     const studentBody: Record<string, unknown> = {
@@ -675,7 +647,6 @@ export const studentRepository = {
         avatarUrl: authUser?.avatarUrl,
       },
       profile: updatedProfile,
-      activeAccessCode: cachedApiAccessCode ?? createDefaultMockAccessCode(),
     };
   },
 
@@ -693,20 +664,14 @@ export const studentRepository = {
       return { ...mockAccessCode };
     }
 
-    const generated = await apiClient.request(
-      '/student/access-code/regenerate',
-      accessCodeResponseSchema,
-      {
-        method: 'POST',
-        body: {
-          canViewDiagnostics: true,
-          canViewTrials: true,
-          canViewRoadmap: true,
-        },
+    return apiClient.request('/student/access-code/regenerate', accessCodeResponseSchema, {
+      method: 'POST',
+      body: {
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
       },
-    );
-    cachedApiAccessCode = generated;
-    return generated;
+    });
   },
 
   async getRoadmap(signal?: AbortSignal): Promise<StudentRoadmapData> {
@@ -759,10 +724,17 @@ export const studentRepository = {
       );
 
       const passingScores = raw.passingScores ?? [];
-      const budgetScores = passingScores.filter(
+      const latestYear =
+        passingScores.length > 0 ? Math.max(...passingScores.map((item) => item.year)) : undefined;
+      const latestScores =
+        latestYear !== undefined
+          ? passingScores.filter((item) => item.year === latestYear)
+          : passingScores;
+
+      const budgetScores = latestScores.filter(
         (item) => item.fundingType === 'BUDGET' && item.passingScore > 0,
       );
-      const paidScores = passingScores.filter(
+      const paidScores = latestScores.filter(
         (item) => item.fundingType === 'PAID' && item.passingScore > 0,
       );
       const preferredBudget =
@@ -770,10 +742,9 @@ export const studentRepository = {
       const preferredPaid =
         paidScores.find((item) => item.baseGrade === 'GRADE_9') ?? paidScores[0];
 
-      const totalBudgetPlaces = budgetScores.reduce(
-        (sum, item) => sum + (item.placesCount ?? 0),
-        0,
-      );
+      const totalBudgetPlaces = latestScores
+        .filter((item) => item.fundingType === 'BUDGET')
+        .reduce((sum, item) => sum + (item.placesCount ?? 0), 0);
 
       return {
         id: raw.id,
@@ -785,7 +756,7 @@ export const studentRepository = {
         cutoffPaidGpa: preferredPaid
           ? normalizeCertificateGpa(preferredPaid.passingScore)
           : undefined,
-        budgetPlaces: totalBudgetPlaces > 0 ? totalBudgetPlaces : 75,
+        budgetPlaces: totalBudgetPlaces,
       };
     } catch {
       return null;
@@ -797,7 +768,6 @@ export const studentRepository = {
       return {
         ...mockAchievements,
         achievements: mockAchievements.achievements.map((item) => ({ ...item })),
-        certificates: mockAchievements.certificates.map((cert) => ({ ...cert })),
       };
     }
 
@@ -817,7 +787,6 @@ export const studentRepository = {
         progressPercent: item.progressPercent ?? 0,
         earnedAt: item.earnedAt ?? null,
       })),
-      certificates: raw.certificates ?? [],
     };
   },
 

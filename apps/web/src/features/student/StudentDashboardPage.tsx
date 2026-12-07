@@ -22,7 +22,7 @@ import {
 } from '@/services/studentRepository';
 import { useAppStore } from '@/store/appStore';
 import { Badge, Card, ErrorState, Skeleton } from '@/ui';
-import campusHero from '../../../assets/student/hero-campus.jpg';
+import campusHero from '../../../../mobile/assets/images/hero-campus.jpg';
 import './student.css';
 
 export interface AdmissionDeadline {

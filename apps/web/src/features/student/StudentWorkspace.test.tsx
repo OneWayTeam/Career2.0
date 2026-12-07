@@ -3,8 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '@/services/apiClient';
 import {
   notificationsRepository,
   resetMockNotificationsState,
@@ -446,20 +447,17 @@ describe('Tasks 1.1.3 & 1.1.4: ProfilePage & scrollable edit modal', () => {
 });
 
 describe('Task 1.1.5: AchievementsPage', () => {
-  it('displays summary, certificates, and filters unlocked vs in-progress awards', async () => {
+  it('displays summary without certificates section and filters unlocked vs in-progress awards', async () => {
     const user = userEvent.setup();
 
     renderWithProviders(<AchievementsPage />, { initialEntries: ['/student/achievements'] });
 
-    expect(await screen.findByRole('heading', { name: 'Достижения и сертификаты' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Достижения' })).toBeVisible();
     expect(screen.getByText('Открыто 3 из 5')).toBeVisible();
+    expect(screen.queryByText(/Сертификаты за пройденные профпробы/i)).not.toBeInTheDocument();
 
     const list = screen.getByRole('list', { name: 'Список достижений' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(5);
-
-    // Certificates section
-    expect(screen.getByText('Онлайн-профпроба: Основы Python и алгоритмы')).toBeVisible();
-    expect(screen.getByText('GUAP-SPO-2026-0148')).toBeVisible();
 
     // Filter: Получены
     await user.click(screen.getByRole('button', { name: /Получены \(3\)/ }));
@@ -496,5 +494,238 @@ describe('Task 1.1.5: AchievementsPage', () => {
     await waitFor(() => {
       expect(useAppStore.getState().unreadNotificationsCount).toBe(6);
     });
+  });
+});
+
+describe('Review fixes: API mode, cache sync, logout confirmation, latest-year budgetPlaces', () => {
+  it('requires modal confirmation before logging out from StudentLayout avatar menu', async () => {
+    const restoreDialog = installNativeDialogMethods();
+    const user = userEvent.setup();
+    const logoutSpy = vi.spyOn(useAuthStore.getState(), 'logout').mockResolvedValue();
+
+    try {
+      renderWithProviders(
+        <StudentLayout>
+          <StudentDashboardPage />
+        </StudentLayout>,
+        { initialEntries: ['/student'] },
+      );
+
+      await user.click(screen.getByRole('button', { name: /Меню аккаунта: Артём Соколов/ }));
+      await user.click(screen.getByRole('menuitem', { name: 'Выйти' }));
+
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByRole('heading', { name: 'Выйти из аккаунта' })).toBeVisible();
+      expect(logoutSpy).not.toHaveBeenCalled();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(logoutSpy).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: /Меню аккаунта: Артём Соколов/ }));
+      await user.click(screen.getByRole('menuitem', { name: 'Выйти' }));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Выйти' }));
+
+      await waitFor(() => {
+        expect(logoutSpy).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      restoreDialog();
+    }
+  });
+
+  it('API mode: does not fallback to GUAP26 when activeAccessCode is null, preserves code on profile save, and syncs regenerated code to MorePage', async () => {
+    const restoreDialog = installNativeDialogMethods();
+    const user = userEvent.setup();
+    authenticateStudent('api', { fullName: 'Иван Петров', email: 'ivan@guap.test' });
+
+    const requestSpy = vi
+      .spyOn(apiClient, 'request')
+      .mockImplementation(async (path, _schema, init) => {
+        if (path === '/student/profile' && (!init?.method || init.method === 'GET')) {
+          return {
+            user: {
+              id: 'student-user-1',
+              email: 'ivan@guap.test',
+              fullName: 'Иван Петров',
+              phone: '+7 (921) 111-22-33',
+            },
+            profile: {
+              birthDate: '2009-04-10',
+              educationStage: 'SCHOOL_9',
+              gradeOrCourse: '9 класс',
+              city: 'Санкт-Петербург',
+              region: 'Санкт-Петербург',
+              gpaOrExamScore: 4.55,
+              interests: ['Программная инженерия'],
+              onboardingCompleted: true,
+              xp: 310,
+              level: 2,
+            },
+            activeAccessCode: null,
+          } as never;
+        }
+        if (path === '/student/access-code/regenerate' && init?.method === 'POST') {
+          return {
+            code: 'NEW77889',
+            formattedCode: 'NAVI-NEW7-7889',
+            expiresAt: '2026-12-20T12:00:00.000Z',
+          } as never;
+        }
+        if (path === '/student/profile' && init?.method === 'PATCH') {
+          return {
+            birthDate: '2009-04-10',
+            educationStage: 'SCHOOL_9',
+            gradeOrCourse: '9 класс',
+            city: 'Санкт-Петербург',
+            region: 'Санкт-Петербург',
+            gpaOrExamScore: 4.78,
+            interests: ['Программная инженерия'],
+            onboardingCompleted: true,
+            xp: 310,
+            level: 2,
+          } as never;
+        }
+        if (path === '/me' && init?.method === 'PATCH') {
+          return {
+            id: 'student-user-1',
+            fullName: 'Иван Петров',
+            phone: '+7 (921) 111-22-33',
+          } as never;
+        }
+        if (path === '/gamification/me') {
+          return {
+            xp: 310,
+            level: 2,
+            streak: { currentStreakDays: 3 },
+            achievements: [
+              {
+                id: 'api-ach-1',
+                code: 'ONBOARDING',
+                type: 'ROADMAP_BADGE',
+                title: 'Анкета заполнена',
+                subtitle: 'Профиль настроен',
+                xpBonus: 100,
+                progressPercent: 100,
+                earnedAt: '2026-12-01T10:00:00.000Z',
+              },
+              {
+                id: 'api-ach-2',
+                code: 'STREAK_7',
+                type: 'DIAGNOSTIC_MILESTONE',
+                title: 'Серия 7 дней',
+                subtitle: 'Занимайтесь 7 дней подряд',
+                xpBonus: 150,
+                progressPercent: 43,
+                earnedAt: null,
+              },
+            ],
+          } as never;
+        }
+        if (path === '/notifications') {
+          return { items: [], unreadCount: 1 } as never;
+        }
+        throw new Error(`Unexpected API path: ${path}`);
+      });
+
+    try {
+      const { testQueryClient } = renderWithProviders(
+        <Routes>
+          <Route path="/student/profile" element={<ProfilePage />} />
+          <Route path="/student/more" element={<MorePage />} />
+        </Routes>,
+        { initialEntries: ['/student/profile'] },
+      );
+
+      // No GUAP26 fallback when API returns activeAccessCode: null
+      expect(await screen.findByTestId('parent-access-code-empty')).toBeVisible();
+      expect(screen.queryByText(DEMO_ACCESS_CODE)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Скопировать' })).toBeDisabled();
+
+      // Regenerate issues code and updates shared cache
+      await user.click(screen.getByRole('button', { name: 'Выпустить код' }));
+      expect(await screen.findByTestId('parent-access-code')).toHaveTextContent('NEW77889');
+
+      // Saving profile via PATCH preserves activeAccessCode (does not wipe it!)
+      await user.click(screen.getByRole('button', { name: 'Редактировать профиль' }));
+      const dialog = screen.getByRole('dialog');
+      const gpaInput = within(dialog).getByLabelText('Средний балл аттестата (3.00–5.00)');
+      await user.clear(gpaInput);
+      await user.type(gpaInput, '4,78');
+      await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('profile-gpa-value')).toHaveTextContent('4.78');
+      });
+      expect(screen.getByTestId('parent-access-code')).toHaveTextContent('NEW77889');
+
+      // Shared profile query key ensures MorePage reads the newly regenerated code immediately
+      const cachedProfile = testQueryClient.getQueryData<{
+        activeAccessCode: { code: string } | null;
+      }>(['student', 'profile']);
+      expect(cachedProfile?.activeAccessCode?.code).toBe('NEW77889');
+
+      // API branch on AchievementsPage renders both unlocked and in-progress catalog items
+      cleanup();
+      renderWithProviders(<AchievementsPage />, { initialEntries: ['/student/achievements'] });
+      expect(await screen.findByText('Открыто 1 из 2')).toBeVisible();
+      await user.click(screen.getByRole('button', { name: /В процессе \(1\)/ }));
+      expect(screen.getByText('Серия 7 дней')).toBeVisible();
+      expect(screen.getByText('43%')).toBeVisible();
+      expect(screen.queryByText('Анкета заполнена')).not.toBeInTheDocument();
+
+      expect(requestSpy).toHaveBeenCalledWith(
+        '/gamification/me',
+        expect.anything(),
+        expect.anything(),
+      );
+    } finally {
+      restoreDialog();
+    }
+  });
+
+  it('computes budgetPlaces strictly for the latest campaign year in getGoalSpecialty', async () => {
+    authenticateStudent('api');
+    vi.spyOn(apiClient, 'request').mockResolvedValueOnce({
+      id: 'spec-1',
+      code: '09.02.07',
+      title: 'Информационные системы и программирование',
+      organization: { shortName: 'Колледж ГУАП', fullName: 'Колледж (ФПТИ) СПО ГУАП' },
+      passingScores: [
+        {
+          year: 2024,
+          baseGrade: 'GRADE_9',
+          fundingType: 'BUDGET',
+          passingScore: 4.5,
+          placesCount: 50,
+        },
+        {
+          year: 2025,
+          baseGrade: 'GRADE_9',
+          fundingType: 'BUDGET',
+          passingScore: 4.68,
+          placesCount: 50,
+        },
+        {
+          year: 2025,
+          baseGrade: 'GRADE_11',
+          fundingType: 'BUDGET',
+          passingScore: 4.55,
+          placesCount: 25,
+        },
+        {
+          year: 2025,
+          baseGrade: 'GRADE_9',
+          fundingType: 'PAID',
+          passingScore: 3.85,
+          placesCount: 30,
+        },
+      ],
+    } as never);
+
+    const specialty = await studentRepository.getGoalSpecialty('09.02.07');
+    expect(specialty?.budgetPlaces).toBe(75);
+    expect(specialty?.cutoffScoreLastYear).toBe(4.68);
+    expect(specialty?.cutoffPaidGpa).toBe(3.85);
   });
 });
