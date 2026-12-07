@@ -1613,7 +1613,6 @@ export class ParentService {
       }
     }
 
-    const activeDocTypes = new Set(activeLegalDocuments.map((doc) => doc.type));
     for (const consent of childConsents) {
       if (handledConsentIds.has(consent.id)) continue;
       const expectedSubjectForType =
@@ -1623,20 +1622,12 @@ export class ParentService {
             ? parentUserId
             : studentId;
       if (consent.subjectUserId !== expectedSubjectForType) continue;
-      // Superseded older editions should not inflate pending reminders when a newer current doc exists
-      if (activeDocTypes.has(consent.documentType) && consent.status === 'PENDING') continue;
+      // Archived / unpublished editions cannot be signed and must never appear in pending reminders
+      if (consent.status === 'PENDING') continue;
       if (consent.status === 'SIGNED') {
         signedCount += 1;
       } else if (consent.status === 'WITHDRAWN') {
         revokedCount += 1;
-      } else {
-        pendingCount += 1;
-        pendingTitles.push(
-          sanitizeLegalTitle(
-            consent.document?.title ?? fallbackLegalTitleByType(consent.documentType),
-            consent.documentType,
-          ),
-        );
       }
     }
 

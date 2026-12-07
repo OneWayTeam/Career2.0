@@ -6402,5 +6402,81 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
         (r) => r.category === 'CONSENTS',
       ),
     ).toBe(true);
+
+    // 4. Both parents sign current MINOR_DATA_CONSENT; Parent A withdraws -> report STILL treats doc as signed (no reminder) while Parent B's signature remains active
+    const resignMinorA = await request(server)
+      .post(`/api/v1/parent/consents/${currentMinorConsentId}/sign`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({});
+    expect([200, 201]).toContain(resignMinorA.status);
+
+    const signMinorB = await request(server)
+      .post(`/api/v1/parent/consents/pending:${currentMinorDocId}:${childId}/sign`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ studentId: childId });
+    expect([200, 201]).toContain(signMinorB.status);
+
+    const withdrawAgainA = await request(server)
+      .post(`/api/v1/parent/consents/${currentMinorConsentId}/withdraw`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ reason: 'Оставляем подпись второго представителя' });
+    expect([200, 201]).toContain(withdrawAgainA.status);
+
+    const reportAWithCoParentSigned = await request(server)
+      .get(`/api/v1/parent/children/${childId}/report`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(reportAWithCoParentSigned.status).toBe(200);
+    expect(reportAWithCoParentSigned.body.data.consentsSummary.pendingCount).toBe(0);
+    expect(reportAWithCoParentSigned.body.data.consentsSummary.pendingTitles).toEqual([]);
+    expect(
+      (reportAWithCoParentSigned.body.data.recommendations as Array<{ category: string }>).some(
+        (r) => r.category === 'CONSENTS',
+      ),
+    ).toBe(false);
+
+    // 5. Unpublished legal document edition WITHOUT a replacement current edition -> old PENDING must NOT enter report pending reminders and cannot be signed
+    const unpublishedAiDocId = 'c3200000-0000-4000-8000-000000000019';
+    const unpublishedPendingConsentId = 'c3200000-0000-4000-8000-000000000029';
+    await prisma.legalDocument.create({
+      data: {
+        id: unpublishedAiDocId,
+        type: 'AI_PROCESSING_NOTICE',
+        version: '1.0.0',
+        title: 'Снятое с публикации уведомление об ИИ',
+        contentMarkdown: 'Архивный текст без замены.',
+        effectiveFrom: new Date('2025-05-01T00:00:00.000Z'),
+        isCurrent: false,
+        publishedByAdminId: parentAId,
+      },
+    });
+    await prisma.consent.create({
+      data: {
+        id: unpublishedPendingConsentId,
+        documentId: unpublishedAiDocId,
+        documentType: 'AI_PROCESSING_NOTICE',
+        documentVersion: '1.0.0',
+        subjectUserId: parentAId,
+        signerUserId: parentAId,
+        status: 'PENDING',
+      },
+    });
+
+    const reportAfterUnpublish = await request(server)
+      .get(`/api/v1/parent/children/${childId}/report`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(reportAfterUnpublish.status).toBe(200);
+    expect(reportAfterUnpublish.body.data.consentsSummary.pendingCount).toBe(0);
+    expect(reportAfterUnpublish.body.data.consentsSummary.pendingTitles).toEqual([]);
+    expect(
+      (reportAfterUnpublish.body.data.recommendations as Array<{ category: string }>).some(
+        (r) => r.category === 'CONSENTS',
+      ),
+    ).toBe(false);
+
+    const signUnpublished = await request(server)
+      .post(`/api/v1/parent/consents/${unpublishedPendingConsentId}/sign`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({});
+    expect(signUnpublished.status).toBe(409);
   });
 });

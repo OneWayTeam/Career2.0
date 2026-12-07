@@ -897,4 +897,65 @@ describe('ParentConsentsPage', () => {
       'Устаревшую редакцию документа подписать нельзя. Подпишите действующую редакцию.',
     );
   });
+
+  it('uses conditional withdrawal wording when a co-parent holds an active signature for MINOR_DATA_CONSENT', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(parentRepository, 'listConsents').mockResolvedValue({
+      consents: [
+        {
+          id: 'consent-minor-own',
+          documentId: 'doc-minor-v2',
+          documentType: 'MINOR_DATA_CONSENT',
+          subjectUserId: 'child-1',
+          signerUserId: 'parent-1',
+          subjectName: 'Алексей Соколов',
+          status: 'SIGNED',
+          isOwnConsent: true,
+          isCurrentEdition: true,
+          canSign: false,
+          canWithdraw: true,
+          friendlyTitle: 'Согласие представителя (версия 2.0)',
+          purpose: 'Подтверждение участия ребёнка.',
+          isRequired: true,
+          documentVersion: '2.0',
+          documentBody: 'Актуальный текст.',
+          signedAt: '2026-09-01T10:00:00.000Z',
+          revokedAt: null,
+          withdrawalReason: null,
+          updatedAt: '2026-09-01T10:00:00.000Z',
+        },
+        {
+          id: 'consent-minor-coparent',
+          documentId: 'doc-minor-v2',
+          documentType: 'MINOR_DATA_CONSENT',
+          subjectUserId: 'child-1',
+          signerUserId: 'parent-2',
+          subjectName: 'Алексей Соколов',
+          status: 'SIGNED',
+          isOwnConsent: false,
+          isCurrentEdition: true,
+          canSign: false,
+          canWithdraw: false,
+          friendlyTitle: 'Согласие представителя (версия 2.0)',
+          purpose: 'Подтверждение участия ребёнка.',
+          isRequired: true,
+          documentVersion: '2.0',
+          documentBody: 'Актуальный текст.',
+          signedAt: '2026-09-02T10:00:00.000Z',
+          revokedAt: null,
+          withdrawalReason: null,
+          updatedAt: '2026-09-02T10:00:00.000Z',
+        },
+      ],
+      counts: { all: 2, pending: 0, signed: 2, revoked: 0 },
+    });
+
+    renderReportsPage(<ParentConsentsPage />);
+    await user.click(await screen.findByRole('button', { name: 'Отозвать' }));
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(/остаётся действующая подпись другого законного представителя/i),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/напоминание не появится/i)).toBeInTheDocument();
+  });
 });
