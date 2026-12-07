@@ -101,6 +101,32 @@ const adminOrganizationsListSchema = z.object({
 
 export type AdminOrganizationsList = z.infer<typeof adminOrganizationsListSchema>;
 
+const adminOrganizationMutationResponseSchema = z.union([
+  adminOrganizationItemSchema.extend({
+    counts: adminOrganizationsCountsSchema.optional(),
+  }),
+  z.object({
+    organization: adminOrganizationItemSchema,
+    counts: adminOrganizationsCountsSchema.optional(),
+  }),
+]);
+
+export type AdminOrganizationMutationResult = AdminOrganizationItem & {
+  counts?: AdminOrganizationsCounts;
+};
+
+function normalizeOrganizationMutationResponse(
+  payload: z.infer<typeof adminOrganizationMutationResponseSchema>,
+): AdminOrganizationMutationResult {
+  if ('organization' in payload) {
+    return {
+      ...payload.organization,
+      ...(payload.counts ? { counts: payload.counts } : {}),
+    };
+  }
+  return payload;
+}
+
 const refreshTokensSchema = z.object({
   accessToken: z.string().min(1),
   refreshToken: z.string().min(1).optional(),
@@ -121,7 +147,7 @@ export interface AdminSessionExtension {
 
 const DEFAULT_OPERATOR_TTL_MINUTES = 30;
 
-const DEMO_ORGANIZATIONS: readonly AdminOrganizationItem[] = [
+const INITIAL_DEMO_ORGANIZATIONS: readonly AdminOrganizationItem[] = [
   {
     id: 'demo-org-guap-college',
     shortName: 'Колледж ГУАП',
@@ -224,8 +250,28 @@ const DEMO_ORGANIZATIONS: readonly AdminOrganizationItem[] = [
   },
 ];
 
+function cloneDemoOrganizations(): AdminOrganizationItem[] {
+  return INITIAL_DEMO_ORGANIZATIONS.map((org) => ({ ...org }));
+}
+
+let demoOrganizations: AdminOrganizationItem[] = cloneDemoOrganizations();
+
+function computeDemoOrganizationCounts(): AdminOrganizationsCounts {
+  return {
+    all: demoOrganizations.length,
+    pending: demoOrganizations.filter((item) => item.verificationStatus === 'PENDING').length,
+    approved: demoOrganizations.filter((item) => item.verificationStatus === 'APPROVED').length,
+    rejected: demoOrganizations.filter((item) => item.verificationStatus === 'REJECTED').length,
+  };
+}
+
+export function resetDemoAdminState(): void {
+  demoOrganizations = cloneDemoOrganizations();
+}
+
 export const adminDemoData = {
   getDashboard(): AdminDashboard {
+    const counts = computeDemoOrganizationCounts();
     return {
       generatedAt: new Date().toISOString(),
       users: {
@@ -241,10 +287,10 @@ export const adminDemoData = {
         activeStudents: 794,
       },
       organizations: {
-        total: 19,
-        pending: 3,
-        approved: 14,
-        rejected: 2,
+        total: counts.all,
+        pending: counts.pending,
+        approved: counts.approved,
+        rejected: counts.rejected,
       },
       ai: {
         totalRequests: 4820,
@@ -270,14 +316,9 @@ export const adminDemoData = {
     const page = params.page && params.page > 0 ? params.page : 1;
     const pageSize = params.pageSize && params.pageSize > 0 ? params.pageSize : 20;
 
-    const counts: AdminOrganizationsCounts = {
-      all: DEMO_ORGANIZATIONS.length,
-      pending: DEMO_ORGANIZATIONS.filter((item) => item.verificationStatus === 'PENDING').length,
-      approved: DEMO_ORGANIZATIONS.filter((item) => item.verificationStatus === 'APPROVED').length,
-      rejected: DEMO_ORGANIZATIONS.filter((item) => item.verificationStatus === 'REJECTED').length,
-    };
+    const counts = computeDemoOrganizationCounts();
 
-    const filtered = DEMO_ORGANIZATIONS.filter((org) => {
+    const filtered = demoOrganizations.filter((org) => {
       if (params.status && org.verificationStatus !== params.status) return false;
       if (!query) return true;
       return (
@@ -290,11 +331,63 @@ export const adminDemoData = {
 
     const start = (page - 1) * pageSize;
     return {
-      items: filtered.slice(start, start + pageSize),
+      items: filtered.slice(start, start + pageSize).map((item) => ({ ...item })),
       total: filtered.length,
       page,
       pageSize,
       counts,
+    };
+  },
+
+  approveOrganization(id: string): AdminOrganizationMutationResult {
+    const index = demoOrganizations.findIndex((item) => item.id === id);
+    if (index === -1) {
+      throw new Error('Организация не найдена');
+    }
+    const existing = demoOrganizations[index];
+    if (!existing) {
+      throw new Error('Организация не найдена');
+    }
+    const now = new Date().toISOString();
+    const updated: AdminOrganizationItem = {
+      ...existing,
+      verificationStatus: 'APPROVED',
+      verifiedAt: now,
+      rejectionReason: null,
+      updatedAt: now,
+    };
+    demoOrganizations[index] = updated;
+    return {
+      ...updated,
+      counts: computeDemoOrganizationCounts(),
+    };
+  },
+
+  rejectOrganization(id: string, reason: string): AdminOrganizationMutationResult {
+    const trimmedReason = reason.trim();
+    if (trimmedReason.length < 3) {
+      throw new Error('Укажите причину отклонения (не менее 3 символов)');
+    }
+    const index = demoOrganizations.findIndex((item) => item.id === id);
+    if (index === -1) {
+      throw new Error('Организация не найдена');
+    }
+    const existing = demoOrganizations[index];
+    if (!existing) {
+      throw new Error('Организация не найдена');
+    }
+    const now = new Date().toISOString();
+    const updated: AdminOrganizationItem = {
+      ...existing,
+      verificationStatus: 'REJECTED',
+      verifiedAt: null,
+      rejectionReason: trimmedReason,
+      updatedAt: now,
+    };
+    demoOrganizations[index] = updated;
+    return {
+      ...updated,
+      counts: computeDemoOrganizationCounts(),
     };
   },
 };
@@ -318,6 +411,46 @@ export const adminRepository = {
       },
       signal,
     });
+  },
+
+  async approveOrganization(
+    id: string,
+    comment?: string,
+    demo?: boolean,
+  ): Promise<AdminOrganizationMutationResult> {
+    if (demo) {
+      return adminDemoData.approveOrganization(id);
+    }
+    const trimmedComment = comment?.trim();
+    const payload = await apiClient.request(
+      `/admin/organizations/${id}/approve`,
+      adminOrganizationMutationResponseSchema,
+      {
+        method: 'POST',
+        body: trimmedComment ? { comment: trimmedComment } : {},
+      },
+    );
+    return normalizeOrganizationMutationResponse(payload);
+  },
+
+  async rejectOrganization(
+    id: string,
+    reason: string,
+    demo?: boolean,
+  ): Promise<AdminOrganizationMutationResult> {
+    const trimmedReason = reason.trim();
+    if (demo) {
+      return adminDemoData.rejectOrganization(id, trimmedReason);
+    }
+    const payload = await apiClient.request(
+      `/admin/organizations/${id}/reject`,
+      adminOrganizationMutationResponseSchema,
+      {
+        method: 'POST',
+        body: { reason: trimmedReason },
+      },
+    );
+    return normalizeOrganizationMutationResponse(payload);
   },
 
   async extendOperatorSession(): Promise<AdminSessionExtension> {

@@ -5,6 +5,7 @@ import { getEnvConfig } from '../../config/env.config';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type {
+  ApproveOrganizationDto,
   CreateDiagnosticQuestionDto,
   CreateLegalDocumentDto,
   ImportDiagnosticQuestionsDto,
@@ -13,6 +14,7 @@ import type {
   ListAdminOrganizationsQueryDto,
   ListAuditLogsQueryDto,
   ListDiagnosticQuestionsQueryDto,
+  RejectOrganizationDto,
   UpdateDiagnosticQuestionDto,
   UpdateFeatureFlagDto,
   UpdateLegalDocumentDto,
@@ -84,18 +86,64 @@ export interface AdminOrganizationListItem {
   programsCount: number;
 }
 
+export interface AdminOrganizationCounts {
+  all: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+}
+
 export interface AdminOrganizationsListResponse {
   items: AdminOrganizationListItem[];
   total: number;
   page: number;
   pageSize: number;
-  counts: {
-    all: number;
-    pending: number;
-    approved: number;
-    rejected: number;
-  };
+  counts: AdminOrganizationCounts;
 }
+
+export interface AdminOrganizationVerificationResponse extends AdminOrganizationListItem {
+  counts: AdminOrganizationCounts;
+}
+
+const ADMIN_ORGANIZATION_INCLUDE = {
+  verifications: {
+    orderBy: { submittedAt: 'desc' as const },
+    take: 1,
+    select: {
+      id: true,
+      submittedByUserId: true,
+      submittedAt: true,
+    },
+  },
+  members: {
+    where: {
+      status: 'ACTIVE' as const,
+      user: { deletedAt: null },
+    },
+    orderBy: { invitedAt: 'asc' as const },
+    include: {
+      user: {
+        select: {
+          id: true,
+          email: true,
+          phone: true,
+          fullName: true,
+        },
+      },
+    },
+  },
+  _count: {
+    select: {
+      members: { where: { status: 'ACTIVE' as const, user: { deletedAt: null } } },
+      courses: { where: { deletedAt: null } },
+      specialties: { where: { deletedAt: null, isActive: true } },
+    },
+  },
+} satisfies Prisma.OrganizationInclude;
+
+type AdminOrganizationWithRelations = Prisma.OrganizationGetPayload<{
+  include: typeof ADMIN_ORGANIZATION_INCLUDE;
+}>;
 
 @Injectable()
 export class AdminService {
@@ -226,76 +274,8 @@ export class AdminService {
     };
   }
 
-  async listOrganizations(
-    query: ListAdminOrganizationsQueryDto,
-  ): Promise<AdminOrganizationsListResponse> {
-    const {
-      page,
-      limit: pageSize,
-      skip,
-      take,
-    } = parsePagination({
-      page: query.page,
-      limit: query.pageSize ?? query.limit,
-    });
-    const where: Prisma.OrganizationWhereInput = {
-      deletedAt: null,
-      ...(query.status ? { verificationStatus: query.status } : {}),
-      ...(query.search
-        ? {
-            OR: [
-              { shortName: { contains: query.search, mode: 'insensitive' } },
-              { fullName: { contains: query.search, mode: 'insensitive' } },
-              { inn: { contains: query.search, mode: 'insensitive' } },
-              { city: { contains: query.search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
-    };
-
-    const [orgs, total, allCount, pendingCount, approvedCount, rejectedCount] = await Promise.all([
-      this.prisma.organization.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-        include: {
-          verifications: {
-            orderBy: { submittedAt: 'desc' },
-            take: 1,
-            select: {
-              id: true,
-              submittedByUserId: true,
-              submittedAt: true,
-            },
-          },
-          members: {
-            where: {
-              status: 'ACTIVE',
-              user: { deletedAt: null },
-            },
-            orderBy: { invitedAt: 'asc' },
-            include: {
-              user: {
-                select: {
-                  id: true,
-                  email: true,
-                  phone: true,
-                  fullName: true,
-                },
-              },
-            },
-          },
-          _count: {
-            select: {
-              members: { where: { status: 'ACTIVE', user: { deletedAt: null } } },
-              courses: { where: { deletedAt: null } },
-              specialties: { where: { deletedAt: null, isActive: true } },
-            },
-          },
-        },
-      }),
-      this.prisma.organization.count({ where }),
+  private async getOrganizationStatusCounts(): Promise<AdminOrganizationCounts> {
+    const [all, pending, approved, rejected] = await Promise.all([
       this.prisma.organization.count({ where: { deletedAt: null } }),
       this.prisma.organization.count({
         where: { deletedAt: null, verificationStatus: 'PENDING' },
@@ -308,6 +288,12 @@ export class AdminService {
       }),
     ]);
 
+    return { all, pending, approved, rejected };
+  }
+
+  private async buildAdminOrganizationItems(
+    orgs: AdminOrganizationWithRelations[],
+  ): Promise<AdminOrganizationListItem[]> {
     const fallbackSubmitterIds = new Set<string>();
     for (const org of orgs) {
       const hasOrgAdmin = org.members.some((m) => m.subRoles.includes('ORG_ADMIN'));
@@ -343,7 +329,7 @@ export class AdminService {
       }
     }
 
-    const items: AdminOrganizationListItem[] = orgs.map((org) => {
+    return orgs.map((org) => {
       const primaryAdmin = org.members.find((m) => m.subRoles.includes('ORG_ADMIN'));
       const latestSubmitterId = org.verifications[0]?.submittedByUserId;
       const latestSubmitter = latestSubmitterId
@@ -377,18 +363,55 @@ export class AdminService {
         programsCount: specialtiesCount + coursesCount,
       };
     });
+  }
+
+  async listOrganizations(
+    query: ListAdminOrganizationsQueryDto,
+  ): Promise<AdminOrganizationsListResponse> {
+    const {
+      page,
+      limit: pageSize,
+      skip,
+      take,
+    } = parsePagination({
+      page: query.page,
+      limit: query.pageSize ?? query.limit,
+    });
+    const where: Prisma.OrganizationWhereInput = {
+      deletedAt: null,
+      ...(query.status ? { verificationStatus: query.status } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              { shortName: { contains: query.search, mode: 'insensitive' } },
+              { fullName: { contains: query.search, mode: 'insensitive' } },
+              { inn: { contains: query.search, mode: 'insensitive' } },
+              { city: { contains: query.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [orgs, total, counts] = await Promise.all([
+      this.prisma.organization.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+        include: ADMIN_ORGANIZATION_INCLUDE,
+      }),
+      this.prisma.organization.count({ where }),
+      this.getOrganizationStatusCounts(),
+    ]);
+
+    const items = await this.buildAdminOrganizationItems(orgs);
 
     return {
       items,
       total,
       page,
       pageSize,
-      counts: {
-        all: allCount,
-        pending: pendingCount,
-        approved: approvedCount,
-        rejected: rejectedCount,
-      },
+      counts,
     };
   }
 
@@ -548,11 +571,41 @@ export class AdminService {
     });
   }
 
+  async approveOrganization(
+    organizationId: string,
+    dto: ApproveOrganizationDto,
+    ctx: AdminActorContext,
+  ): Promise<AdminOrganizationVerificationResponse> {
+    return this.verifyOrganization(
+      organizationId,
+      {
+        decision: 'APPROVED',
+        comment: dto.comment,
+      },
+      ctx,
+    );
+  }
+
+  async rejectOrganization(
+    organizationId: string,
+    dto: RejectOrganizationDto,
+    ctx: AdminActorContext,
+  ): Promise<AdminOrganizationVerificationResponse> {
+    return this.verifyOrganization(
+      organizationId,
+      {
+        decision: 'REJECTED',
+        comment: dto.reason,
+      },
+      ctx,
+    );
+  }
+
   async verifyOrganization(
     organizationId: string,
     dto: VerifyOrganizationDto,
     ctx: AdminActorContext,
-  ) {
+  ): Promise<AdminOrganizationVerificationResponse> {
     const existing = await this.prisma.organization.findFirst({
       where: { id: organizationId, deletedAt: null },
       select: { id: true, shortName: true, verificationStatus: true },
@@ -563,13 +616,15 @@ export class AdminService {
     }
 
     const now = new Date();
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const org = await tx.organization.update({
+    const normalizedComment = dto.comment?.trim() ? dto.comment.trim() : null;
+
+    const updatedOrg = await this.prisma.$transaction(async (tx) => {
+      await tx.organization.update({
         where: { id: organizationId },
         data: {
           verificationStatus: dto.decision,
           verifiedAt: dto.decision === 'APPROVED' ? now : null,
-          rejectionReason: dto.decision === 'REJECTED' ? (dto.comment ?? null) : null,
+          rejectionReason: dto.decision === 'REJECTED' ? normalizedComment : null,
         },
       });
 
@@ -585,20 +640,34 @@ export class AdminService {
           data: {
             status: dto.decision,
             decidedByAdminId: ctx.adminUserId,
-            comment: dto.comment ?? null,
+            comment: normalizedComment,
             decidedAt: now,
           },
         });
       }
 
-      return org;
+      return tx.organization.findFirst({
+        where: { id: organizationId, deletedAt: null },
+        include: ADMIN_ORGANIZATION_INCLUDE,
+      });
     });
+
+    if (!updatedOrg) {
+      throw new NotFoundException('Organization not found');
+    }
+
+    const auditAction =
+      dto.decision === 'APPROVED'
+        ? 'ORGANIZATION_APPROVED'
+        : dto.decision === 'REJECTED'
+          ? 'ORGANIZATION_REJECTED'
+          : 'ORGANIZATION_SUSPENDED';
 
     await this.auditService.log({
       actorUserId: ctx.adminUserId,
       actorRole: 'PLATFORM_ADMIN',
       organizationId,
-      action: 'ADMIN_ORGANIZATION_VERIFY',
+      action: auditAction,
       entityType: 'Organization',
       entityId: organizationId,
       severity: dto.decision === 'SUSPENDED' ? 'WARNING' : 'INFO',
@@ -607,11 +676,24 @@ export class AdminService {
       metadata: {
         previousStatus: existing.verificationStatus,
         decision: dto.decision,
-        comment: dto.comment ?? null,
+        reason: dto.decision === 'REJECTED' ? normalizedComment : null,
+        comment: normalizedComment,
       },
     });
 
-    return updated;
+    const [[item], counts] = await Promise.all([
+      this.buildAdminOrganizationItems([updatedOrg]),
+      this.getOrganizationStatusCounts(),
+    ]);
+
+    if (!item) {
+      throw new NotFoundException('Organization not found');
+    }
+
+    return {
+      ...item,
+      counts,
+    };
   }
 
   async listDiagnosticQuestions(query: ListDiagnosticQuestionsQueryDto) {

@@ -6,7 +6,12 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type AdminDashboard, adminDemoData, adminRepository } from '@/services/adminRepository';
+import {
+  type AdminDashboard,
+  adminDemoData,
+  adminRepository,
+  resetDemoAdminState,
+} from '@/services/adminRepository';
 import { apiClient } from '@/services/apiClient';
 import { queryClient as appQueryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
@@ -128,6 +133,7 @@ let restoreDialogMethods: (() => void) | null = null;
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
   restoreDialogMethods = installNativeDialogMethods();
+  resetDemoAdminState();
   appQueryClient.clear();
   useAppStore.getState().resetSessionState();
   useAppStore.getState().setOffline(false);
@@ -140,6 +146,7 @@ afterEach(() => {
   restoreDialogMethods = null;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  resetDemoAdminState();
   appQueryClient.clear();
   useAppStore.getState().resetSessionState();
   useAppStore.getState().setOffline(false);
@@ -664,5 +671,288 @@ describe('AdminOrgsUsersPage organizations registry & requisites drawer (3.3.2)'
     expect(drawer.getByRole('heading', { name: 'Техникум приборостроения' })).toBeVisible();
     expect(drawer.getByText('7805987654')).toBeVisible();
     expect(drawer.getByText('office@pribor-spo.ru')).toBeVisible();
+  });
+});
+
+describe('AdminOrgsUsersPage organization approval & rejection modals (3.3.3)', () => {
+  function renderOrgsInsideAdminShell() {
+    return renderWithProviders(
+      <Routes>
+        <Route
+          path="/admin/organizations"
+          element={
+            <AdminLayout>
+              <AdminOrgsUsersPage />
+            </AdminLayout>
+          }
+        />
+      </Routes>,
+      { initialEntries: ['/admin/organizations'] },
+    );
+  }
+
+  function getSidebarNav() {
+    const sidebar = document.querySelector('.ui-sidebar');
+    if (!sidebar) {
+      throw new Error('Ожидалась боковая навигация .ui-sidebar');
+    }
+    return within(sidebar as HTMLElement);
+  }
+
+  it('approves a PENDING organization via confirmation modal, syncs status/counts/sidebar badge immediately and shows Toast', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'getDashboard').mockImplementation(async () =>
+      adminDemoData.getDashboard(),
+    );
+    vi.spyOn(adminRepository, 'listOrganizations').mockImplementation(async (params) =>
+      adminDemoData.listOrganizations(params),
+    );
+    const approveSpy = vi
+      .spyOn(adminRepository, 'approveOrganization')
+      .mockImplementation(async (id) => adminDemoData.approveOrganization(id));
+
+    renderOrgsInsideAdminShell();
+
+    expect(await screen.findByText('ИТ-Колледж Невского района')).toBeVisible();
+
+    const sidebar = getSidebarNav();
+    const orgsNavLink = sidebar.getByRole('link', { name: /Организации/ });
+    expect(await within(orgsNavLink).findByText('2')).toBeVisible();
+
+    const filterGroup = within(
+      screen.getByRole('group', { name: 'Фильтр организаций по статусу' }),
+    );
+    expect(filterGroup.getByRole('button', { name: /На проверке\s*2/ })).toBeVisible();
+    expect(filterGroup.getByRole('button', { name: /Одобрены\s*2/ })).toBeVisible();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Одобрить организацию ИТ-Колледж Невского района' }),
+    );
+
+    const modal = screen.getByRole('dialog', { name: 'Подтвердить верификацию организации' });
+    const modalScope = within(modal);
+    expect(modalScope.getByText('ИТ-Колледж Невского района')).toBeVisible();
+    expect(modalScope.getByText(/ИНН 7811456789/)).toBeVisible();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+
+    await user.click(modalScope.getByRole('button', { name: 'Одобрить организацию' }));
+
+    await waitFor(() => {
+      expect(approveSpy).toHaveBeenCalledWith('demo-org-nevsky-it', undefined, false);
+      expect(
+        screen.queryByRole('dialog', { name: 'Подтвердить верификацию организации' }),
+      ).not.toBeInTheDocument();
+    });
+
+    const orgRow = screen.getByText('ИТ-Колледж Невского района').closest('tr');
+    if (!orgRow) throw new Error('Ожидалась строка организации в таблице');
+    expect(within(orgRow).getByText('Одобрена')).toBeVisible();
+
+    expect(filterGroup.getByRole('button', { name: /На проверке\s*1/ })).toBeVisible();
+    expect(filterGroup.getByRole('button', { name: /Одобрены\s*3/ })).toBeVisible();
+    expect(await within(orgsNavLink).findByText('1')).toBeVisible();
+
+    const toastList = screen.getByRole('list', { name: 'Уведомления' });
+    expect(within(toastList).getByText('Организация одобрена')).toBeVisible();
+  });
+
+  it('blocks empty/whitespace/short rejection reasons, submits valid reason, updates status/counts/rejectionReason and shows Toast', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'getDashboard').mockImplementation(async () =>
+      adminDemoData.getDashboard(),
+    );
+    vi.spyOn(adminRepository, 'listOrganizations').mockImplementation(async (params) =>
+      adminDemoData.listOrganizations(params),
+    );
+    const rejectSpy = vi
+      .spyOn(adminRepository, 'rejectOrganization')
+      .mockImplementation(async (id, reason) => adminDemoData.rejectOrganization(id, reason));
+
+    renderOrgsInsideAdminShell();
+
+    expect(await screen.findByText('Техникум приборостроения')).toBeVisible();
+
+    const sidebar = getSidebarNav();
+    const orgsNavLink = sidebar.getByRole('link', { name: /Организации/ });
+    expect(await within(orgsNavLink).findByText('2')).toBeVisible();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Отклонить заявку Техникум приборостроения' }),
+    );
+
+    const modal = screen.getByRole('dialog', { name: 'Отклонить заявку организации' });
+    const modalScope = within(modal);
+    expect(modalScope.getByText('Техникум приборостроения')).toBeVisible();
+    expect(modalScope.getByText(/ИНН 7805987654/)).toBeVisible();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+
+    const reasonInput = modalScope.getByLabelText('Причина отклонения');
+    const submitButton = modalScope.getByRole('button', { name: 'Отклонить заявку' });
+
+    expect(submitButton).toBeDisabled();
+
+    await user.type(reasonInput, '    ');
+    expect(submitButton).toBeDisabled();
+
+    await user.clear(reasonInput);
+    await user.type(reasonInput, 'аб');
+    expect(submitButton).toBeDisabled();
+    expect(modalScope.getByText(/не менее 3 символов/i)).toBeVisible();
+
+    const validReason = 'Отсутствует скан-копия действующей лицензии';
+    await user.clear(reasonInput);
+    await user.type(reasonInput, validReason);
+    expect(submitButton).toBeEnabled();
+
+    await user.click(submitButton);
+
+    await waitFor(() => {
+      expect(rejectSpy).toHaveBeenCalledWith('demo-org-pribor', validReason, false);
+      expect(
+        screen.queryByRole('dialog', { name: 'Отклонить заявку организации' }),
+      ).not.toBeInTheDocument();
+    });
+
+    const orgRow = screen.getByText('Техникум приборостроения').closest('tr');
+    if (!orgRow) throw new Error('Ожидалась строка организации в таблице');
+    expect(within(orgRow).getByText('Отклонена')).toBeVisible();
+
+    const filterGroup = within(
+      screen.getByRole('group', { name: 'Фильтр организаций по статусу' }),
+    );
+    expect(filterGroup.getByRole('button', { name: /На проверке\s*1/ })).toBeVisible();
+    expect(filterGroup.getByRole('button', { name: /Отклонены\s*2/ })).toBeVisible();
+    expect(await within(orgsNavLink).findByText('1')).toBeVisible();
+
+    const toastList = screen.getByRole('list', { name: 'Уведомления' });
+    expect(within(toastList).getByText('Заявка отклонена')).toBeVisible();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Реквизиты организации Техникум приборостроения' }),
+    );
+    const drawer = within(screen.getByRole('dialog', { name: 'Техникум приборостроения' }));
+    expect(drawer.getByText(validReason)).toBeVisible();
+  });
+
+  it('allows approving from inside requisites detail drawer and updates open drawer status in place', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('mock');
+
+    renderWithProviders(<AdminOrgsUsersPage />, { initialEntries: ['/admin/organizations'] });
+
+    expect(await screen.findByText('Учебный центр «Орбита»')).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Реквизиты организации Учебный центр «Орбита»' }),
+    );
+
+    const drawer = screen.getByRole('dialog', { name: 'Учебный центр «Орбита»' });
+    const drawerScope = within(drawer);
+    expect(
+      drawerScope.getByText('Не приложена скан-копия лицензии на образовательную деятельность'),
+    ).toBeVisible();
+
+    await user.click(drawerScope.getByRole('button', { name: 'Одобрить организацию' }));
+
+    const confirmModal = screen.getByRole('dialog', {
+      name: 'Подтвердить верификацию организации',
+    });
+    await user.click(within(confirmModal).getByRole('button', { name: 'Одобрить организацию' }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: 'Подтвердить верификацию организации' }),
+      ).not.toBeInTheDocument();
+      expect(drawerScope.getByText('Одобрена')).toBeVisible();
+    });
+    expect(
+      drawerScope.queryByText('Не приложена скан-копия лицензии на образовательную деятельность'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows error Toast and preserves entered reason if rejection request fails', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'listOrganizations').mockImplementation(async (params) =>
+      adminDemoData.listOrganizations(params),
+    );
+    vi.spyOn(adminRepository, 'rejectOrganization').mockRejectedValueOnce(
+      new ApiError({
+        code: 'INTERNAL_ERROR',
+        statusCode: 500,
+        message: 'Сервис временно недоступен',
+      }),
+    );
+
+    renderWithProviders(<AdminOrgsUsersPage />, { initialEntries: ['/admin/organizations'] });
+
+    expect(await screen.findByText('ИТ-Колледж Невского района')).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Отклонить заявку ИТ-Колледж Невского района' }),
+    );
+
+    const modal = screen.getByRole('dialog', { name: 'Отклонить заявку организации' });
+    const modalScope = within(modal);
+    const reasonInput = modalScope.getByLabelText('Причина отклонения');
+    await user.type(reasonInput, 'Некорректный ИНН в документах');
+    await user.click(modalScope.getByRole('button', { name: 'Отклонить заявку' }));
+
+    const toastList = screen.getByRole('list', { name: 'Уведомления' });
+    expect(await within(toastList).findByText('Сервис временно недоступен')).toBeVisible();
+    expect(
+      screen.getByRole('dialog', { name: 'Отклонить заявку организации' }),
+    ).toBeInTheDocument();
+    expect(reasonInput).toHaveValue('Некорректный ИНН в документах');
+  });
+
+  it('calls POST /admin/organizations/:id/approve & /reject and isolates demo state via resetDemoAdminState', async () => {
+    const sampleApproved = {
+      ...adminDemoData.listOrganizations().items[1]!,
+      verificationStatus: 'APPROVED' as const,
+      verifiedAt: '2026-12-07T04:00:00.000Z',
+      rejectionReason: null,
+      counts: { all: 5, pending: 1, approved: 3, rejected: 1 },
+    };
+    const sampleRejected = {
+      ...adminDemoData.listOrganizations().items[2]!,
+      verificationStatus: 'REJECTED' as const,
+      verifiedAt: null,
+      rejectionReason: 'Нет скан-копии лицензии',
+      counts: { all: 5, pending: 1, approved: 2, rejected: 2 },
+    };
+
+    const requestSpy = vi
+      .spyOn(apiClient, 'request')
+      .mockResolvedValueOnce(sampleApproved)
+      .mockResolvedValueOnce(sampleRejected);
+
+    const approvedResult = await adminRepository.approveOrganization('org-uuid-1');
+    expect(requestSpy).toHaveBeenNthCalledWith(
+      1,
+      '/admin/organizations/org-uuid-1/approve',
+      expect.anything(),
+      { method: 'POST', body: {} },
+    );
+    expect(approvedResult.verificationStatus).toBe('APPROVED');
+    expect(approvedResult.counts?.pending).toBe(1);
+
+    const rejectedResult = await adminRepository.rejectOrganization(
+      'org-uuid-2',
+      '  Нет скан-копии лицензии  ',
+    );
+    expect(requestSpy).toHaveBeenNthCalledWith(
+      2,
+      '/admin/organizations/org-uuid-2/reject',
+      expect.anything(),
+      { method: 'POST', body: { reason: 'Нет скан-копии лицензии' } },
+    );
+    expect(rejectedResult.verificationStatus).toBe('REJECTED');
+    expect(rejectedResult.rejectionReason).toBe('Нет скан-копии лицензии');
+
+    await adminRepository.approveOrganization('demo-org-nevsky-it', undefined, true);
+    expect(adminDemoData.listOrganizations().counts.pending).toBe(1);
+    resetDemoAdminState();
+    expect(adminDemoData.listOrganizations().counts.pending).toBe(2);
   });
 });

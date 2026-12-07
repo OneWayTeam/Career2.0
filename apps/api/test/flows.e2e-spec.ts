@@ -2300,4 +2300,264 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     expect(paginatedRes.body.data.items).toHaveLength(2);
     expect(paginatedRes.body.data.total).toBe(baselineCounts.all + 3);
   });
+
+  it('Admin 3.3.3: POST /api/v1/admin/organizations/:id/reject & /approve enforce strict validation, persist status & counts, update OrgVerification, write audit logs, and reject 403/404', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('AdminVerifyPass123!');
+
+    const adminUserId = 'd1000000-0000-4000-8000-000000000001';
+    const adminToken = await signAccessToken({
+      id: adminUserId,
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+    const studentToken = await signAccessToken({
+      id: 'd1000000-0000-4000-8000-000000000002',
+      email: 'dashboard.student@guap.test',
+      role: 'STUDENT',
+    });
+
+    const pendingOrgId = 'f1000000-0000-4000-8000-000000000001';
+    const deletedOrgId = 'f1000000-0000-4000-8000-000000000002';
+    const unknownOrgId = 'f1000000-0000-4000-8000-000000000099';
+
+    const submitter = await prisma.user.create({
+      data: {
+        id: 'f2000000-0000-4000-8000-000000000001',
+        email: 'verify.submitter@college-spb.test',
+        phone: '+7 (812) 444-55-66',
+        passwordHash,
+        fullName: 'Ольга Смирнова',
+        role: 'ORG_MEMBER',
+      },
+    });
+
+    await prisma.organization.create({
+      data: {
+        id: pendingOrgId,
+        shortName: 'Техникум Связи-Тест',
+        fullName: 'СПб ГБПОУ Техникум связи и телекоммуникаций (Верификация)',
+        inn: '7814007788',
+        ogrn: '1027807589012',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'PENDING',
+      },
+    });
+    const verification = await prisma.orgVerification.create({
+      data: {
+        organizationId: pendingOrgId,
+        submittedByUserId: submitter.id,
+        status: 'PENDING',
+      },
+    });
+
+    await prisma.organization.create({
+      data: {
+        id: deletedOrgId,
+        shortName: 'Удалённый Техникум',
+        fullName: 'Удалённая организация 3.3.3',
+        inn: '7814009999',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'PENDING',
+        deletedAt: new Date(),
+      },
+    });
+
+    // Capture baseline counts including pendingOrgId (deletedOrgId excluded)
+    const beforeListRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(beforeListRes.status).toBe(200);
+    const initialCounts = beforeListRes.body.data.counts as {
+      all: number;
+      pending: number;
+      approved: number;
+      rejected: number;
+    };
+
+    // 1. Non-admin receives 403 on both approve and reject
+    const nonAdminApproveRes = await request(server)
+      .post(`/api/v1/admin/organizations/${pendingOrgId}/approve`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({});
+    expect(nonAdminApproveRes.status).toBe(403);
+
+    const nonAdminRejectRes = await request(server)
+      .post(`/api/v1/admin/organizations/${pendingOrgId}/reject`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ reason: 'Попытка отклонения от студента' });
+    expect(nonAdminRejectRes.status).toBe(403);
+
+    // 2. Unknown and soft-deleted organizations receive 404
+    const unknownApproveRes = await request(server)
+      .post(`/api/v1/admin/organizations/${unknownOrgId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({});
+    expect(unknownApproveRes.status).toBe(404);
+
+    const unknownRejectRes = await request(server)
+      .post(`/api/v1/admin/organizations/${unknownOrgId}/reject`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Организация не существует в реестре' });
+    expect(unknownRejectRes.status).toBe(404);
+
+    const deletedApproveRes = await request(server)
+      .post(`/api/v1/admin/organizations/${deletedOrgId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({});
+    expect(deletedApproveRes.status).toBe(404);
+
+    const deletedRejectRes = await request(server)
+      .post(`/api/v1/admin/organizations/${deletedOrgId}/reject`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Удалённая организация не может быть отклонена' });
+    expect(deletedRejectRes.status).toBe(404);
+
+    // 3. Reject with empty / whitespace-only / too-short / missing reason -> 400 Bad Request
+    for (const invalidBody of [{}, { reason: '' }, { reason: '     ' }, { reason: ' ab ' }]) {
+      const invalidRejectRes = await request(server)
+        .post(`/api/v1/admin/organizations/${pendingOrgId}/reject`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(invalidBody);
+      expect(invalidRejectRes.status).toBe(400);
+      expect(invalidRejectRes.body.success).toBe(false);
+    }
+
+    // 4. Reject with valid reason -> 200, status REJECTED, trimmed rejectionReason persisted, counts updated, audit logged
+    const rejectReasonRaw = '  Не приложен скан лицензии на образовательную деятельность  ';
+    const rejectReasonTrimmed = rejectReasonRaw.trim();
+    const rejectRes = await request(server)
+      .post(`/api/v1/admin/organizations/${pendingOrgId}/reject`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: rejectReasonRaw });
+
+    expect([200, 201]).toContain(rejectRes.status);
+    expect(rejectRes.body.success).toBe(true);
+    expect(rejectRes.body.data).toMatchObject({
+      id: pendingOrgId,
+      shortName: 'Техникум Связи-Тест',
+      inn: '7814007788',
+      ogrn: '1027807589012',
+      city: 'Санкт-Петербург',
+      verificationStatus: 'REJECTED',
+      verifiedAt: null,
+      rejectionReason: rejectReasonTrimmed,
+      contactEmail: 'verify.submitter@college-spb.test',
+      contactPhone: '+7 (812) 444-55-66',
+      contactName: 'Ольга Смирнова',
+      membersCount: 0,
+      specialtiesCount: 0,
+      coursesCount: 0,
+      programsCount: 0,
+      counts: {
+        all: initialCounts.all,
+        pending: initialCounts.pending - 1,
+        approved: initialCounts.approved,
+        rejected: initialCounts.rejected + 1,
+      },
+    });
+    expect(typeof rejectRes.body.data.createdAt).toBe('string');
+    expect(typeof rejectRes.body.data.updatedAt).toBe('string');
+
+    // Verify OrgVerification updated
+    const verificationAfterReject = prisma.orgVerifications.get(verification.id);
+    expect(verificationAfterReject).toMatchObject({
+      status: 'REJECTED',
+      decidedByAdminId: adminUserId,
+      comment: rejectReasonTrimmed,
+    });
+    expect(verificationAfterReject?.decidedAt).toBeInstanceOf(Date);
+
+    // Verify ORGANIZATION_REJECTED audit log entry recorded with reason in metadata
+    const rejectAuditEntry = [...prisma.auditLogs]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === 'ORGANIZATION_REJECTED' &&
+          entry.organizationId === pendingOrgId &&
+          entry.targetId === pendingOrgId,
+      );
+    expect(rejectAuditEntry).toBeDefined();
+    expect(rejectAuditEntry?.actorUserId).toBe(adminUserId);
+    expect(rejectAuditEntry?.metadata).toMatchObject({
+      previousStatus: 'PENDING',
+      decision: 'REJECTED',
+      reason: rejectReasonTrimmed,
+      comment: rejectReasonTrimmed,
+    });
+
+    // 5. Approve (re-approving rejected org) -> 200, status APPROVED, rejectionReason: null, verifiedAt set, counts updated, audit logged
+    const approveRes = await request(server)
+      .post(`/api/v1/admin/organizations/${pendingOrgId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ comment: 'Документы предоставлены повторно и проверены' });
+
+    expect([200, 201]).toContain(approveRes.status);
+    expect(approveRes.body.success).toBe(true);
+    expect(approveRes.body.data).toMatchObject({
+      id: pendingOrgId,
+      shortName: 'Техникум Связи-Тест',
+      verificationStatus: 'APPROVED',
+      rejectionReason: null,
+      contactEmail: 'verify.submitter@college-spb.test',
+      contactName: 'Ольга Смирнова',
+      counts: {
+        all: initialCounts.all,
+        pending: initialCounts.pending - 1,
+        approved: initialCounts.approved + 1,
+        rejected: initialCounts.rejected,
+      },
+    });
+    expect(typeof approveRes.body.data.verifiedAt).toBe('string');
+    expect(Number.isNaN(Date.parse(approveRes.body.data.verifiedAt as string))).toBe(false);
+
+    // Verify OrgVerification updated on approval
+    const verificationAfterApprove = prisma.orgVerifications.get(verification.id);
+    expect(verificationAfterApprove).toMatchObject({
+      status: 'APPROVED',
+      decidedByAdminId: adminUserId,
+      comment: 'Документы предоставлены повторно и проверены',
+    });
+
+    // Verify ORGANIZATION_APPROVED audit log entry recorded
+    const approveAuditEntry = [...prisma.auditLogs]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === 'ORGANIZATION_APPROVED' &&
+          entry.organizationId === pendingOrgId &&
+          entry.targetId === pendingOrgId,
+      );
+    expect(approveAuditEntry).toBeDefined();
+    expect(approveAuditEntry?.actorUserId).toBe(adminUserId);
+    expect(approveAuditEntry?.metadata).toMatchObject({
+      previousStatus: 'REJECTED',
+      decision: 'APPROVED',
+      reason: null,
+      comment: 'Документы предоставлены повторно и проверены',
+    });
+
+    // 6. Approve with empty body also succeeds (comment is optional) & backward-compatible PATCH .../verify still works
+    const legacyPatchRes = await request(server)
+      .patch(`/api/v1/admin/organizations/${pendingOrgId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'REJECTED', comment: 'Проверка обратной совместимости PATCH' });
+    expect(legacyPatchRes.status).toBe(200);
+    expect(legacyPatchRes.body.data.verificationStatus).toBe('REJECTED');
+    expect(legacyPatchRes.body.data.rejectionReason).toBe('Проверка обратной совместимости PATCH');
+
+    const emptyBodyApproveRes = await request(server)
+      .post(`/api/v1/admin/organizations/${pendingOrgId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect([200, 201]).toContain(emptyBodyApproveRes.status);
+    expect(emptyBodyApproveRes.body.data.verificationStatus).toBe('APPROVED');
+    expect(emptyBodyApproveRes.body.data.rejectionReason).toBeNull();
+    expect(emptyBodyApproveRes.body.data.counts).toEqual({
+      all: initialCounts.all,
+      pending: initialCounts.pending - 1,
+      approved: initialCounts.approved + 1,
+      rejected: initialCounts.rejected,
+    });
+  });
 });

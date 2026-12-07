@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -18,6 +20,8 @@ import {
   ZodValidationPipe,
 } from '../../common';
 import {
+  ApproveOrganizationDto,
+  approveOrganizationSchema,
   CreateDiagnosticQuestionDto,
   createDiagnosticQuestionSchema,
   CreateLegalDocumentDto,
@@ -34,6 +38,8 @@ import {
   listAuditLogsQuerySchema,
   ListDiagnosticQuestionsQueryDto,
   listDiagnosticQuestionsQuerySchema,
+  RejectOrganizationDto,
+  rejectOrganizationSchema,
   UpdateDiagnosticQuestionDto,
   updateDiagnosticQuestionSchema,
   UpdateFeatureFlagDto,
@@ -84,6 +90,28 @@ export class AdminController {
     @Req() req: RequestWithUser,
   ) {
     return this.adminService.verifyOrganization(id, dto, buildAdminContext(user, req));
+  }
+
+  @Post('organizations/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  async approveOrganization(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(approveOrganizationSchema)) dto: ApproveOrganizationDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.approveOrganization(id, dto, buildAdminContext(user, req));
+  }
+
+  @Post('organizations/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  async rejectOrganization(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(rejectOrganizationSchema)) dto: RejectOrganizationDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.rejectOrganization(id, dto, buildAdminContext(user, req));
   }
 
   @Get('diagnostic-questions')

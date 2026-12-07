@@ -859,6 +859,128 @@
   padding-block-start: var(--cn-space-4);
 }
 
+.admin-modal-org-summary {
+  display: grid;
+  gap: 3px;
+  padding: var(--cn-space-12);
+  border-radius: 0.5rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-primary);
+  min-inline-size: 0;
+}
+
+.admin-modal-org-summary strong {
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--cn-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.admin-modal-org-summary span {
+  font: var(--cn-type-caption-font);
+  color: var(--cn-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.admin-modal-field {
+  display: grid;
+  gap: var(--cn-space-8);
+  min-inline-size: 0;
+}
+
+.admin-modal-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--cn-space-8);
+}
+
+.admin-modal-label {
+  font: var(--cn-type-label-font);
+  font-weight: 600;
+  color: var(--cn-text-primary);
+}
+
+.admin-modal-required-hint {
+  font: var(--cn-type-caption-font);
+  color: var(--cn-text-secondary);
+}
+
+.admin-modal-textarea {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 6.5rem;
+  padding: var(--cn-space-12);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: 0.5rem;
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  font: var(--cn-type-body-small-font);
+  line-height: 1.5;
+  resize: vertical;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.admin-modal-textarea::placeholder {
+  color: var(--cn-text-secondary);
+}
+
+.admin-modal-textarea:focus {
+  outline: none;
+  border-color: var(--cn-border-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cn-primary) 16%, transparent);
+}
+
+.admin-modal-textarea[aria-invalid='true'] {
+  border-color: var(--cn-border-error);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cn-error) 14%, transparent);
+}
+
+.admin-modal-textarea:disabled {
+  background: var(--cn-action-disabled);
+  color: var(--cn-text-disabled);
+  cursor: default;
+}
+
+.admin-modal-field-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--cn-space-8);
+}
+
+.admin-modal-field-hint,
+.admin-modal-field-error {
+  margin: 0;
+  flex: 1 1 14rem;
+  font: var(--cn-type-caption-font);
+  line-height: 1.45;
+}
+
+.admin-modal-field-hint {
+  color: var(--cn-text-secondary);
+}
+
+.admin-modal-field-error {
+  color: var(--cn-error);
+  font-weight: 500;
+}
+
+.admin-modal-char-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--cn-text-secondary);
+  white-space: nowrap;
+}
+
 /* ============================================================================
  * Segmented Tabs, Organizations Registry Table/Cards & Requisites Drawer (3.3.2)
  * ============================================================================ */
@@ -1094,6 +1216,45 @@
   overflow-wrap: anywhere;
 }
 
+.admin-org-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.admin-org-action-btn.ui-button {
+  min-block-size: 2.125rem;
+  padding: 6px 10px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.admin-org-action-approve.ui-button {
+  border-color: color-mix(in srgb, var(--cn-success) 38%, transparent);
+  background: var(--cn-success-bg);
+  color: var(--cn-success);
+}
+
+.admin-org-action-approve.ui-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--cn-success) 58%, transparent);
+  background: color-mix(in srgb, var(--cn-success) 20%, var(--cn-surface));
+  color: var(--cn-success);
+}
+
+.admin-org-action-reject.ui-button {
+  border-color: color-mix(in srgb, var(--cn-error) 38%, transparent);
+  background: var(--cn-error-bg);
+  color: var(--cn-error);
+}
+
+.admin-org-action-reject.ui-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--cn-error) 58%, transparent);
+  background: color-mix(in srgb, var(--cn-error) 20%, var(--cn-surface));
+  color: var(--cn-error);
+}
+
 .admin-org-details-btn {
   white-space: nowrap;
 }
@@ -1156,8 +1317,21 @@
     border-block-start: 1px solid var(--admin-hairline);
   }
 
-  .admin-orgs-row .admin-org-details-btn {
+  .admin-orgs-row .admin-org-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: stretch;
     inline-size: 100%;
+    gap: var(--cn-space-8);
+  }
+
+  .admin-orgs-row .admin-org-action-btn.ui-button {
+    flex: 1 1 8.5rem;
+    min-block-size: var(--cn-control-button-height);
+  }
+
+  .admin-orgs-row .admin-org-details-btn {
+    flex: 1 1 100%;
   }
 }
 
@@ -1208,13 +1382,21 @@
 
   .admin-orgs-row td.admin-org-cell-actions {
     text-align: end;
-    white-space: nowrap;
   }
 }
 
 /* Requisites Detail Drawer */
 .admin-shell .ui-dialog[data-placement='end'] {
   inline-size: min(30rem, calc(100% - var(--cn-space-16)));
+}
+
+.admin-drawer-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--cn-space-8);
+  inline-size: 100%;
 }
 
 .admin-drawer-content {
@@ -1447,7 +1629,9 @@
   }
 
   .admin-account-settings-btn,
-  .admin-account-actions .ui-button {
+  .admin-account-actions .ui-button,
+  .admin-drawer-footer-actions .ui-button,
+  .admin-modal-actions .ui-button {
     flex: 1 1 auto;
   }
 }

@@ -159,11 +159,12 @@ export interface OrgVerificationRecord {
   id: string;
   organizationId: string;
   submittedByUserId: string;
+  authorityFileId: string | null;
   status: OrgVerificationStatus;
+  decidedByAdminId: string | null;
+  comment: string | null;
   submittedAt: Date;
-  reviewedByUserId: string | null;
-  reviewComment: string | null;
-  reviewedAt: Date | null;
+  decidedAt: Date | null;
 }
 
 export interface OrgMemberRecord {
@@ -1399,6 +1400,50 @@ export class InMemoryPrismaService {
     },
   };
 
+  private hydrateOrganization(org: OrganizationRecord) {
+    const verifications = [...this.orgVerifications.values()]
+      .filter((v) => v.organizationId === org.id)
+      .sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
+    const activeMembers = [...this.orgMembers.values()]
+      .filter((m) => {
+        if (m.organizationId !== org.id || m.status !== 'ACTIVE') return false;
+        const memberUser = this.users.get(m.userId);
+        return memberUser !== undefined && memberUser.deletedAt === null;
+      })
+      .sort((a, b) => a.invitedAt.getTime() - b.invitedAt.getTime())
+      .map((m) => {
+        const memberUser = this.users.get(m.userId)!;
+        return {
+          ...m,
+          user: {
+            id: memberUser.id,
+            email: memberUser.email,
+            phone: memberUser.phone,
+            fullName: memberUser.fullName,
+          },
+        };
+      });
+    const specialtiesCount = [...this.specialties.values()].filter(
+      (s) => s.organizationId === org.id && s.deletedAt === null && s.isActive,
+    ).length;
+    const coursesCount = [...this.courses.values()].filter(
+      (c) => c.organizationId === org.id && c.deletedAt === null,
+    ).length;
+
+    return {
+      ...org,
+      rejectionReason: org.rejectionReason ?? null,
+      verifications,
+      members: activeMembers,
+      _count: {
+        members: activeMembers.length,
+        specialties: specialtiesCount,
+        courses: coursesCount,
+        studentGroups: 0,
+      },
+    };
+  }
+
   readonly organization = {
     create: async (args: { data: Record<string, unknown> }) => {
       const now = new Date();
@@ -1431,17 +1476,18 @@ export class InMemoryPrismaService {
       }
       return count;
     },
-    findFirst: async (args: { where?: Record<string, unknown> }) => {
+    findFirst: async (args: { where?: Record<string, unknown>; include?: unknown }) => {
       const where = args.where ?? {};
       for (const org of this.organizations.values()) {
-        if (where.id !== undefined && org.id !== where.id) continue;
-        if (where.deletedAt === null && org.deletedAt !== null) continue;
-        return org;
+        if (!matchesOrganizationWhere(org, where)) continue;
+        return args.include ? this.hydrateOrganization(org) : org;
       }
       return null;
     },
-    findUnique: async (args: { where: { id: string } }) => {
-      return this.organizations.get(args.where.id) ?? null;
+    findUnique: async (args: { where: { id: string }; include?: unknown }) => {
+      const org = this.organizations.get(args.where.id);
+      if (!org) return null;
+      return args.include ? this.hydrateOrganization(org) : org;
     },
     findMany: async (args?: {
       where?: Record<string, unknown>;
@@ -1462,51 +1508,13 @@ export class InMemoryPrismaService {
       const sliced =
         args?.take !== undefined ? matched.slice(skip, skip + args.take) : matched.slice(skip);
 
-      return sliced.map((org) => {
-        const verifications = [...this.orgVerifications.values()]
-          .filter((v) => v.organizationId === org.id)
-          .sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
-        const activeMembers = [...this.orgMembers.values()]
-          .filter((m) => {
-            if (m.organizationId !== org.id || m.status !== 'ACTIVE') return false;
-            const memberUser = this.users.get(m.userId);
-            return memberUser !== undefined && memberUser.deletedAt === null;
-          })
-          .sort((a, b) => a.invitedAt.getTime() - b.invitedAt.getTime())
-          .map((m) => {
-            const memberUser = this.users.get(m.userId)!;
-            return {
-              ...m,
-              user: {
-                id: memberUser.id,
-                email: memberUser.email,
-                phone: memberUser.phone,
-                fullName: memberUser.fullName,
-              },
-            };
-          });
-        const specialtiesCount = [...this.specialties.values()].filter(
-          (s) => s.organizationId === org.id && s.deletedAt === null && s.isActive,
-        ).length;
-        const coursesCount = [...this.courses.values()].filter(
-          (c) => c.organizationId === org.id && c.deletedAt === null,
-        ).length;
-
-        return {
-          ...org,
-          rejectionReason: org.rejectionReason ?? null,
-          verifications,
-          members: activeMembers,
-          _count: {
-            members: activeMembers.length,
-            specialties: specialtiesCount,
-            courses: coursesCount,
-            studentGroups: 0,
-          },
-        };
-      });
+      return sliced.map((org) => this.hydrateOrganization(org));
     },
-    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+    update: async (args: {
+      where: { id: string };
+      data: Record<string, unknown>;
+      include?: unknown;
+    }) => {
       const existing = this.organizations.get(args.where.id);
       if (!existing) throw new Error('Organization not found');
       const updated: OrganizationRecord = {
@@ -1523,25 +1531,67 @@ export class InMemoryPrismaService {
         updatedAt: new Date(),
       };
       this.organizations.set(updated.id, updated);
-      return updated;
+      return args.include ? this.hydrateOrganization(updated) : updated;
     },
   };
 
   readonly orgVerification = {
     create: async (args: { data: Record<string, unknown> }) => {
-      const id = randomUUID();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
       const record: OrgVerificationRecord = {
         id,
         organizationId: String(args.data.organizationId),
         submittedByUserId: String(args.data.submittedByUserId),
+        authorityFileId: (args.data.authorityFileId as string | null | undefined) ?? null,
         status: (args.data.status as OrgVerificationStatus | undefined) ?? 'PENDING',
-        submittedAt: new Date(),
-        reviewedByUserId: null,
-        reviewComment: null,
-        reviewedAt: null,
+        decidedByAdminId: (args.data.decidedByAdminId as string | null | undefined) ?? null,
+        comment: (args.data.comment as string | null | undefined) ?? null,
+        submittedAt: (args.data.submittedAt as Date | undefined) ?? new Date(),
+        decidedAt: (args.data.decidedAt as Date | null | undefined) ?? null,
       };
       this.orgVerifications.set(id, record);
       return record;
+    },
+    findFirst: async (args?: {
+      where?: Record<string, unknown>;
+      orderBy?: { submittedAt?: 'asc' | 'desc' };
+    }) => {
+      const where = args?.where ?? {};
+      const matched = [...this.orgVerifications.values()].filter((v) => {
+        if (where.id !== undefined && v.id !== where.id) return false;
+        if (where.organizationId !== undefined && v.organizationId !== where.organizationId) {
+          return false;
+        }
+        if (where.status !== undefined && v.status !== where.status) return false;
+        return true;
+      });
+      if (args?.orderBy?.submittedAt === 'desc') {
+        matched.sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
+      } else if (args?.orderBy?.submittedAt === 'asc') {
+        matched.sort((a, b) => a.submittedAt.getTime() - b.submittedAt.getTime());
+      }
+      return matched[0] ?? null;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.orgVerifications.get(args.where.id);
+      if (!existing) throw new Error('OrgVerification not found');
+      const updated: OrgVerificationRecord = {
+        ...existing,
+        ...(args.data.status !== undefined
+          ? { status: args.data.status as OrgVerificationStatus }
+          : {}),
+        ...(args.data.decidedByAdminId !== undefined
+          ? { decidedByAdminId: (args.data.decidedByAdminId as string | null) ?? null }
+          : {}),
+        ...(args.data.comment !== undefined
+          ? { comment: (args.data.comment as string | null) ?? null }
+          : {}),
+        ...(args.data.decidedAt !== undefined
+          ? { decidedAt: (args.data.decidedAt as Date | null) ?? null }
+          : {}),
+      };
+      this.orgVerifications.set(updated.id, updated);
+      return updated;
     },
   };
 
@@ -3139,7 +3189,54 @@ export class InMemoryPrismaService {
       this.auditLogs.push(record);
       return record;
     },
-    findMany: async () => [...this.auditLogs],
+    findMany: async (args?: {
+      where?: Record<string, unknown>;
+      orderBy?: { createdAt?: 'asc' | 'desc' };
+      skip?: number;
+      take?: number;
+      include?: unknown;
+    }) => {
+      const where = args?.where ?? {};
+      const matched = this.auditLogs.filter((entry) => {
+        if (where.action !== undefined && entry.action !== where.action) return false;
+        if (where.severity !== undefined && !matchesStringFilter(entry.severity, where.severity)) {
+          return false;
+        }
+        if (where.actorUserId !== undefined && entry.actorUserId !== where.actorUserId) {
+          return false;
+        }
+        if (where.targetType !== undefined && entry.targetType !== where.targetType) return false;
+        if (where.organizationId !== undefined && entry.organizationId !== where.organizationId) {
+          return false;
+        }
+        if (where.createdAt !== undefined && !matchesDateFilter(entry.createdAt, where.createdAt)) {
+          return false;
+        }
+        return true;
+      });
+      if (args?.orderBy?.createdAt === 'desc') {
+        matched.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      } else if (args?.orderBy?.createdAt === 'asc') {
+        matched.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      }
+      const skip = args?.skip ?? 0;
+      const sliced =
+        args?.take !== undefined ? matched.slice(skip, skip + args.take) : matched.slice(skip);
+      return sliced.map((entry) => {
+        const actor = entry.actorUserId ? (this.users.get(entry.actorUserId) ?? null) : null;
+        return {
+          ...entry,
+          actor: actor
+            ? {
+                id: actor.id,
+                email: actor.email,
+                fullName: actor.fullName,
+                role: actor.role,
+              }
+            : null,
+        };
+      });
+    },
     count: async (args?: { where?: Record<string, unknown> }) => {
       const where = args?.where ?? {};
       return this.auditLogs.filter((entry) => {

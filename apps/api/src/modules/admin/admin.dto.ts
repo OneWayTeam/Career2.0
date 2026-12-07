@@ -7,6 +7,27 @@ export const verifyOrganizationSchema = z.object({
 
 export type VerifyOrganizationDto = z.infer<typeof verifyOrganizationSchema>;
 
+export const approveOrganizationSchema = z
+  .object({
+    comment: z.preprocess(
+      (v) => (v === null || (typeof v === 'string' && v.trim() === '') ? undefined : v),
+      z.string().trim().max(1000).optional(),
+    ),
+  })
+  .strict()
+  .optional()
+  .default({});
+
+export type ApproveOrganizationDto = z.infer<typeof approveOrganizationSchema>;
+
+export const rejectOrganizationSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(1000),
+  })
+  .strict();
+
+export type RejectOrganizationDto = z.infer<typeof rejectOrganizationSchema>;
+
 export const diagnosticOptionWeightSchema = z.object({
   skillId: z.string().uuid(),
   weight: z.number().min(-100).max(100),

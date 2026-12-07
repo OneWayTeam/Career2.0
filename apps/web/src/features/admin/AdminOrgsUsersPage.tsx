@@ -1,7 +1,9 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ApiError } from '@career-nav/api-contracts';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   BookOpen,
+  CheckCircle2,
   FileText,
   GraduationCap,
   Mail,
@@ -13,12 +15,17 @@ import {
   Users,
   WifiOff,
   X,
+  XCircle,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  type AdminDashboard,
   type AdminOrganizationItem,
+  type AdminOrganizationMutationResult,
   type AdminOrganizationsCounts,
+  type AdminOrganizationsList,
+  type AdminOrganizationsListParams,
   type AdminOrgVerificationStatus,
   adminDemoData,
   adminQueryKeys,
@@ -26,7 +33,17 @@ import {
 } from '@/services/adminRepository';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
-import { Button, Card, Drawer, EmptyState, ErrorState, SegmentedTabs, Skeleton } from '@/ui';
+import {
+  Button,
+  Card,
+  Drawer,
+  EmptyState,
+  ErrorState,
+  Modal,
+  SegmentedTabs,
+  Skeleton,
+  useToast,
+} from '@/ui';
 
 type AdminOrgsTab = 'organizations' | 'users';
 type OrgStatusFilter = 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -63,6 +80,43 @@ function formatDateRu(iso: string | null): string {
   });
 }
 
+const MIN_REJECTION_REASON_LENGTH = 3;
+const MAX_REJECTION_REASON_LENGTH = 1000;
+
+function canApproveOrg(status: AdminOrgVerificationStatus): boolean {
+  return status === 'PENDING' || status === 'REJECTED';
+}
+
+function canRejectOrg(status: AdminOrgVerificationStatus): boolean {
+  return status === 'PENDING';
+}
+
+function applyStatusTransitionToCounts(
+  current: AdminOrganizationsCounts,
+  fromStatus: AdminOrgVerificationStatus,
+  toStatus: AdminOrgVerificationStatus,
+): AdminOrganizationsCounts {
+  if (fromStatus === toStatus) return current;
+  const next = { ...current };
+  if (fromStatus === 'PENDING') next.pending = Math.max(0, next.pending - 1);
+  if (fromStatus === 'APPROVED') next.approved = Math.max(0, next.approved - 1);
+  if (fromStatus === 'REJECTED') next.rejected = Math.max(0, next.rejected - 1);
+  if (toStatus === 'PENDING') next.pending += 1;
+  if (toStatus === 'APPROVED') next.approved += 1;
+  if (toStatus === 'REJECTED') next.rejected += 1;
+  return next;
+}
+
+function extractMutationError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.message.trim()) {
+    return error.message;
+  }
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+  return fallback;
+}
+
 function OrganizationsSkeleton() {
   return (
     <Card>
@@ -79,6 +133,10 @@ export function AdminOrgsUsersPage() {
   const session = useAuthStore((state) => state.session);
   const isOffline = useAppStore((state) => state.isOffline);
   const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const rejectReasonFieldId = useId();
+  const rejectReasonHintId = `${rejectReasonFieldId}-hint`;
 
   const isDemo = session?.source === 'mock';
   const tabParam = searchParams.get('tab');
@@ -88,6 +146,9 @@ export function AdminOrgsUsersPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<OrgStatusFilter>('ALL');
   const [selectedOrg, setSelectedOrg] = useState<AdminOrganizationItem | null>(null);
+  const [approveTarget, setApproveTarget] = useState<AdminOrganizationItem | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<AdminOrganizationItem | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
 
   useEffect(() => {
     const trimmed = searchInput.trim();
@@ -118,6 +179,146 @@ export function AdminOrgsUsersPage() {
     placeholderData: keepPreviousData,
     retry: false,
   });
+
+  function syncOrganizationCache(
+    result: AdminOrganizationMutationResult,
+    previousStatus: AdminOrgVerificationStatus,
+  ) {
+    const { counts: resultCounts, ...updatedItem } = result;
+
+    const cachedLists = queryClient.getQueriesData<AdminOrganizationsList>({
+      queryKey: adminQueryKeys.organizations,
+    });
+    for (const [queryKey, oldData] of cachedLists) {
+      if (!oldData) continue;
+      const listParams = queryKey[1] as AdminOrganizationsListParams | undefined;
+      const filterStatus = listParams?.status;
+      const wasInList = oldData.items.some((item) => item.id === updatedItem.id);
+      const matchesFilter = !filterStatus || filterStatus === updatedItem.verificationStatus;
+
+      let nextItems = oldData.items;
+      let nextTotal = oldData.total;
+      if (wasInList && !matchesFilter) {
+        nextItems = oldData.items.filter((item) => item.id !== updatedItem.id);
+        nextTotal = Math.max(0, oldData.total - 1);
+      } else if (wasInList) {
+        nextItems = oldData.items.map((item) => (item.id === updatedItem.id ? updatedItem : item));
+      }
+
+      const nextCounts =
+        resultCounts ??
+        applyStatusTransitionToCounts(
+          oldData.counts,
+          previousStatus,
+          updatedItem.verificationStatus,
+        );
+
+      queryClient.setQueryData<AdminOrganizationsList>(queryKey, {
+        ...oldData,
+        items: nextItems,
+        total: nextTotal,
+        counts: nextCounts,
+      });
+    }
+
+    queryClient.setQueryData<AdminDashboard>(adminQueryKeys.dashboard, (oldDashboard) => {
+      if (!oldDashboard) return oldDashboard;
+      const nextCounts =
+        resultCounts ??
+        applyStatusTransitionToCounts(
+          {
+            all: oldDashboard.organizations.total,
+            pending: oldDashboard.organizations.pending,
+            approved: oldDashboard.organizations.approved,
+            rejected: oldDashboard.organizations.rejected,
+          },
+          previousStatus,
+          updatedItem.verificationStatus,
+        );
+      return {
+        ...oldDashboard,
+        organizations: {
+          total: nextCounts.all,
+          pending: nextCounts.pending,
+          approved: nextCounts.approved,
+          rejected: nextCounts.rejected,
+        },
+      };
+    });
+
+    setSelectedOrg((current) => (current && current.id === updatedItem.id ? updatedItem : current));
+
+    void queryClient.invalidateQueries({ queryKey: adminQueryKeys.organizations });
+    void queryClient.invalidateQueries({ queryKey: adminQueryKeys.dashboard });
+  }
+
+  const approveMutation = useMutation({
+    mutationFn: (org: AdminOrganizationItem) =>
+      adminRepository.approveOrganization(org.id, undefined, isDemo),
+    onSuccess: (result, org) => {
+      syncOrganizationCache(result, org.verificationStatus);
+      setApproveTarget(null);
+      showToast({ tone: 'success', message: 'Организация одобрена' });
+    },
+    onError: (error) => {
+      showToast({
+        tone: 'error',
+        message: extractMutationError(error, 'Не удалось одобрить организацию. Попробуйте ещё раз'),
+      });
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: ({ org, reason }: { org: AdminOrganizationItem; reason: string }) =>
+      adminRepository.rejectOrganization(org.id, reason, isDemo),
+    onSuccess: (result, { org }) => {
+      syncOrganizationCache(result, org.verificationStatus);
+      setRejectTarget(null);
+      setRejectionReason('');
+      showToast({ tone: 'success', message: 'Заявка отклонена' });
+    },
+    onError: (error) => {
+      showToast({
+        tone: 'error',
+        message: extractMutationError(error, 'Не удалось отклонить заявку. Попробуйте ещё раз'),
+      });
+    },
+  });
+
+  function openApproveModal(org: AdminOrganizationItem) {
+    setRejectTarget(null);
+    setApproveTarget(org);
+  }
+
+  function closeApproveModal() {
+    if (approveMutation.isPending) return;
+    setApproveTarget(null);
+  }
+
+  function openRejectModal(org: AdminOrganizationItem) {
+    setApproveTarget(null);
+    setRejectionReason('');
+    setRejectTarget(org);
+  }
+
+  function closeRejectModal() {
+    if (rejectMutation.isPending) return;
+    setRejectTarget(null);
+    setRejectionReason('');
+  }
+
+  const trimmedRejectionReason = rejectionReason.trim();
+  const isRejectionTooShort =
+    trimmedRejectionReason.length > 0 &&
+    trimmedRejectionReason.length < MIN_REJECTION_REASON_LENGTH;
+  const canSubmitRejection =
+    trimmedRejectionReason.length >= MIN_REJECTION_REASON_LENGTH && !rejectMutation.isPending;
+
+  function handleRejectSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!rejectTarget || !canSubmitRejection) return;
+    rejectMutation.mutate({ org: rejectTarget, reason: trimmedRejectionReason });
+  }
 
   const data = orgsQuery.data;
   const items = data?.items ?? [];
@@ -359,18 +560,48 @@ export function AdminOrgsUsersPage() {
                           </span>
                         </td>
                         <td className="admin-org-cell-actions">
-                          <Button
-                            variant="secondary"
-                            className="admin-org-details-btn"
-                            aria-label={`Реквизиты организации ${org.shortName}`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setSelectedOrg(org);
-                            }}
-                          >
-                            <FileText size={15} strokeWidth={1.75} aria-hidden="true" />
-                            <span>Реквизиты</span>
-                          </Button>
+                          <div className="admin-org-actions">
+                            {canApproveOrg(org.verificationStatus) && (
+                              <Button
+                                variant="secondary"
+                                className="admin-org-action-btn admin-org-action-approve"
+                                aria-label={`Одобрить организацию ${org.shortName}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openApproveModal(org);
+                                }}
+                              >
+                                <CheckCircle2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                                <span>Одобрить</span>
+                              </Button>
+                            )}
+                            {canRejectOrg(org.verificationStatus) && (
+                              <Button
+                                variant="secondary"
+                                className="admin-org-action-btn admin-org-action-reject"
+                                aria-label={`Отклонить заявку ${org.shortName}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openRejectModal(org);
+                                }}
+                              >
+                                <XCircle size={15} strokeWidth={1.75} aria-hidden="true" />
+                                <span>Отклонить</span>
+                              </Button>
+                            )}
+                            <Button
+                              variant="secondary"
+                              className="admin-org-action-btn admin-org-details-btn"
+                              aria-label={`Реквизиты организации ${org.shortName}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setSelectedOrg(org);
+                              }}
+                            >
+                              <FileText size={15} strokeWidth={1.75} aria-hidden="true" />
+                              <span>Реквизиты</span>
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -388,9 +619,23 @@ export function AdminOrgsUsersPage() {
         title={selectedOrg?.shortName ?? 'Реквизиты организации'}
         side="end"
         footer={
-          <Button variant="secondary" onClick={() => setSelectedOrg(null)}>
-            Закрыть
-          </Button>
+          <div className="admin-drawer-footer-actions">
+            {selectedOrg && canApproveOrg(selectedOrg.verificationStatus) && (
+              <Button variant="primary" onClick={() => openApproveModal(selectedOrg)}>
+                <CheckCircle2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>Одобрить организацию</span>
+              </Button>
+            )}
+            {selectedOrg && canRejectOrg(selectedOrg.verificationStatus) && (
+              <Button variant="danger" onClick={() => openRejectModal(selectedOrg)}>
+                <XCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>Отклонить заявку</span>
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => setSelectedOrg(null)}>
+              Закрыть
+            </Button>
+          </div>
         }
       >
         {selectedOrg && selectedStatus && (
@@ -503,6 +748,120 @@ export function AdminOrgsUsersPage() {
           </div>
         )}
       </Drawer>
+
+      <Modal
+        open={Boolean(approveTarget)}
+        onClose={closeApproveModal}
+        title="Подтвердить верификацию организации"
+      >
+        {approveTarget && (
+          <div className="admin-modal-form">
+            <div className="admin-modal-org-summary">
+              <strong>{approveTarget.shortName}</strong>
+              <span>{approveTarget.fullName}</span>
+              <span className="admin-mono">
+                ИНН {approveTarget.inn}
+                {approveTarget.ogrn ? ` · ОГРН ${approveTarget.ogrn}` : ''}
+              </span>
+            </div>
+
+            <p className="admin-modal-hint">
+              {approveTarget.verificationStatus === 'REJECTED'
+                ? 'Предыдущая причина отклонения будет снята, а организация получит статус «Одобрена» и доступ к публикации программ на платформе.'
+                : 'После подтверждения организация получит статус «Одобрена», а её представители смогут публиковать программы и работать на платформе.'}
+            </p>
+
+            <div className="admin-modal-actions">
+              <Button
+                variant="secondary"
+                disabled={approveMutation.isPending}
+                onClick={closeApproveModal}
+              >
+                Отмена
+              </Button>
+              <Button
+                variant="primary"
+                disabled={approveMutation.isPending}
+                onClick={() => approveMutation.mutate(approveTarget)}
+              >
+                {approveMutation.isPending ? 'Одобрение…' : 'Одобрить организацию'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(rejectTarget)}
+        onClose={closeRejectModal}
+        title="Отклонить заявку организации"
+      >
+        {rejectTarget && (
+          <form className="admin-modal-form" onSubmit={handleRejectSubmit} noValidate>
+            <div className="admin-modal-org-summary">
+              <strong>{rejectTarget.shortName}</strong>
+              <span>{rejectTarget.fullName}</span>
+              <span className="admin-mono">
+                ИНН {rejectTarget.inn}
+                {rejectTarget.ogrn ? ` · ОГРН ${rejectTarget.ogrn}` : ''}
+              </span>
+            </div>
+
+            <div className="admin-modal-field">
+              <div className="admin-modal-label-row">
+                <label htmlFor={rejectReasonFieldId} className="admin-modal-label">
+                  Причина отклонения
+                </label>
+                <span className="admin-modal-required-hint">Обязательно</span>
+              </div>
+              <textarea
+                id={rejectReasonFieldId}
+                className="admin-modal-textarea"
+                rows={4}
+                maxLength={MAX_REJECTION_REASON_LENGTH}
+                required
+                placeholder="Например: не приложена скан-копия лицензии или не совпадают реквизиты ИНН / ОГРН"
+                value={rejectionReason}
+                aria-invalid={isRejectionTooShort ? true : undefined}
+                aria-describedby={rejectReasonHintId}
+                disabled={rejectMutation.isPending}
+                onChange={(event) => setRejectionReason(event.currentTarget.value)}
+              />
+              <div className="admin-modal-field-footer">
+                <p
+                  id={rejectReasonHintId}
+                  className={
+                    isRejectionTooShort ? 'admin-modal-field-error' : 'admin-modal-field-hint'
+                  }
+                >
+                  {isRejectionTooShort
+                    ? `Введите не менее ${MIN_REJECTION_REASON_LENGTH} символов без учёта пробелов (сейчас ${trimmedRejectionReason.length} из ${MIN_REJECTION_REASON_LENGTH}).`
+                    : trimmedRejectionReason.length === 0
+                      ? `Укажите причину отклонения (минимум ${MIN_REJECTION_REASON_LENGTH} символа) — она отобразится в карточке организации.`
+                      : 'Причина будет зафиксирована в журнале и показана в реквизитах организации.'}
+                </p>
+                <span className="admin-modal-char-count">
+                  {trimmedRejectionReason.length} / {MAX_REJECTION_REASON_LENGTH}
+                </span>
+              </div>
+            </div>
+
+            <div className="admin-modal-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={rejectMutation.isPending}
+                onClick={closeRejectModal}
+              >
+                Отмена
+              </Button>
+              <Button type="submit" variant="danger" disabled={!canSubmitRejection}>
+                {rejectMutation.isPending ? 'Отклонение…' : 'Отклонить заявку'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }
