@@ -3,6 +3,7 @@ import type { OrgSubRole, User, UserRole } from '@career-nav/shared-types';
 import type { LoginInput, OperatorLoginInput } from '@career-nav/shared-validation';
 import { create } from 'zustand';
 import { env } from '@/config/env';
+import { clearOperatorSessionDeadline } from '@/features/admin/operatorSessionTimer';
 import { apiClient } from '@/services/apiClient';
 import {
   authRepository,
@@ -55,6 +56,7 @@ function resetSessionData() {
 }
 
 function resetAuthState() {
+  clearOperatorSessionDeadline();
   resetSessionData();
   useAuthStore.setState({
     session: null,
@@ -102,6 +104,7 @@ async function startSession(action: () => Promise<Profile>) {
   try {
     await apiClient.waitForRefresh();
     apiClient.clearSession();
+    clearOperatorSessionDeadline();
     setSession(await action(), 'api');
   } catch (error) {
     clearSession();
@@ -218,6 +221,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const activeOrgSubRole = role === 'ORGANIZATION' ? (subRole ?? 'ORG_ADMIN') : undefined;
     const timestamp = new Date().toISOString();
     apiClient.clearSession();
+    clearOperatorSessionDeadline();
     setSession(
       {
         selectedChildId: null,
