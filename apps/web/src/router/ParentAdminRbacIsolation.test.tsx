@@ -194,7 +194,10 @@ function assertNoOrgUiRendered() {
 }
 
 function assertNoStudentUiRendered() {
-  expect(screen.queryByRole('heading', { name: 'Личный кабинет' })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('region', { name: 'Целевая траектория поступления в Колледж ГУАП' }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Нави' })).not.toBeInTheDocument();
 }
 
 function assertNoDemoOrProhibitedLeakage(rawSecrets: readonly string[] = []) {
@@ -473,7 +476,8 @@ describe('2. Student, Organization, Platform Admin and Guest cross-role route bl
       openRoute(blockedPath);
 
       expect(screen.getByLabelText('Текущий URL').textContent).toBe('/student');
-      expect(screen.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+      expect(screen.getByRole('button', { name: /Меню аккаунта:/ })).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Нави' })).toBeVisible();
       assertNoAdminUiRendered();
       assertNoParentUiRendered();
 
@@ -584,18 +588,21 @@ describe('3. Unlinked child 403 / 404 error handling without data leakage', () =
         'Forbidden: student unlinked-student-secret-403 belongs to another guardian',
       expectedDescription:
         'Доступ к профилю ученика ограничен. Проверьте привязку ребёнка в кабинете.',
+      expectedReportDescription: 'Недостаточно прав для выполнения этого действия.',
     },
     {
       statusCode: 404 as const,
       code: 'NOT_FOUND' as const,
       rawServerMessage: 'Not Found: student unlinked-student-secret-404 does not exist',
       expectedDescription: 'Профиль ученика не найден или связь с ним была отозвана.',
+      expectedReportDescription:
+        'Документ или запись не найдены. Обновите страницу и повторите попытку.',
     },
   ] as const;
 
   test.each(unlinkedErrorCases)(
     'ParentReportsPage handles $statusCode ($code) with clean ErrorState and zero demo/metric leakage',
-    async ({ statusCode, code, rawServerMessage, expectedDescription }) => {
+    async ({ statusCode, code, rawServerMessage, expectedReportDescription }) => {
       const unlinkedId = `unlinked-student-secret-${statusCode}`;
       authenticate('PARENT');
       vi.spyOn(notificationsRepository, 'getUnreadCount').mockResolvedValue(0);
@@ -618,7 +625,7 @@ describe('3. Unlinked child 403 / 404 error handling without data leakage', () =
       const alert = errorHeading.closest('[role="alert"]');
       expect(alert).not.toBeNull();
       expect(errorHeading).toBeVisible();
-      expect(within(alert as HTMLElement).getByText(expectedDescription)).toBeVisible();
+      expect(within(alert as HTMLElement).getByText(expectedReportDescription)).toBeVisible();
       expect(screen.getByRole('button', { name: 'Повторить' })).toBeVisible();
       expect(reportSpy).toHaveBeenCalledTimes(1);
       expect(reportSpy).toHaveBeenCalledWith(unlinkedId, expect.anything());
@@ -754,9 +761,7 @@ describe('3. Unlinked child 403 / 404 error handling without data leakage', () =
     expect(alert).not.toBeNull();
     expect(errorHeading).toBeVisible();
     expect(
-      within(alert as HTMLElement).getByText(
-        'Доступ к профилю ученика ограничен. Проверьте привязку ребёнка в кабинете.',
-      ),
+      within(alert as HTMLElement).getByText('Недостаточно прав для выполнения этого действия.'),
     ).toBeVisible();
 
     expect(screen.queryByText('Мехатроника и робототехника')).not.toBeInTheDocument();

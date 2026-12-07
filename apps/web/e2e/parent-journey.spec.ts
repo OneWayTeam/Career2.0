@@ -1279,7 +1279,9 @@ test('полный сценарий кабинета родителя от вх�
 
     const withdrawModal = page.getByRole('dialog', { name: 'Отозвать согласие?' });
     await expect(withdrawModal).toBeVisible();
-    await expect(withdrawModal.getByText('Последствия отзыва согласия')).toBeVisible();
+    await expect(
+      withdrawModal.getByText('Что изменится после отзыва подтверждения политики данных'),
+    ).toBeVisible();
     await assertNoForbiddenLegalText();
 
     await withdrawModal

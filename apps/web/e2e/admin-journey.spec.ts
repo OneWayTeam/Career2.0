@@ -990,6 +990,11 @@ async function setupAdminMockApi(page: Page) {
     }
 
     if (method === 'GET' && path === '/admin/legal-documents') {
+      await fulfillOk(legalDocuments);
+      return;
+    }
+
+    if (method === 'GET' && path === '/admin/legal-versions') {
       const activeCount = legalDocuments.filter((doc) => doc.isCurrent).length;
       await fulfillOk({
         items: legalDocuments,
