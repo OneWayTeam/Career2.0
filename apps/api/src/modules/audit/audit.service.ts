@@ -20,8 +20,11 @@ export interface AuditLogInput {
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async log(input: AuditLogInput): Promise<void> {
-    await this.prisma.auditLog.create({
+  async log(
+    input: AuditLogInput,
+    db: Pick<Prisma.TransactionClient, 'auditLog'> = this.prisma,
+  ): Promise<void> {
+    await db.auditLog.create({
       data: {
         actorUserId: input.actorUserId ?? null,
         actorRole: input.actorRole ?? null,

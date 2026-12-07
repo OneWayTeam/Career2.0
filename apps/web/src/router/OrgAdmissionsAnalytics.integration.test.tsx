@@ -443,16 +443,17 @@ describe('OrgAdmissionsAnalytics integration', () => {
   it('валидирует проходные баллы и сохраняет нулевые места в параметрах приёма специальности', async () => {
     const user = userEvent.setup();
     const patchAdmissionTracker = vi.fn();
+    const latestYearWithData = CURRENT_YEAR - 1;
 
     let specialtyState: SpecialtyFixture = {
       id: SPECIALTY_ID,
-      code: '09.02.07',
+      code: '09.02.01',
       title: SPECIALTY_TITLE,
       level: 'SPO',
       isActive: true,
       passingScores: [
         {
-          year: CURRENT_YEAR,
+          year: latestYearWithData,
           baseGrade: 'GRADE_9',
           studyForm: 'FULL_TIME',
           fundingType: 'BUDGET',
@@ -460,7 +461,7 @@ describe('OrgAdmissionsAnalytics integration', () => {
           placesCount: 10,
         },
         {
-          year: CURRENT_YEAR,
+          year: latestYearWithData,
           baseGrade: 'GRADE_9',
           studyForm: 'FULL_TIME',
           fundingType: 'PAID',
@@ -532,6 +533,10 @@ describe('OrgAdmissionsAnalytics integration', () => {
       screen.queryByRole('heading', { name: 'Аналитика профориентации школьников' }),
     ).not.toBeInTheDocument();
 
+    expect(screen.getByRole('combobox', { name: 'Год приёма' })).toHaveValue(
+      String(latestYearWithData),
+    );
+
     const editButton = await screen.findByRole('button', {
       name: `Редактировать параметры приёма: ${SPECIALTY_TITLE}`,
     });
@@ -572,7 +577,7 @@ describe('OrgAdmissionsAnalytics integration', () => {
       expect(patchAdmissionTracker).toHaveBeenCalledWith({
         pathname: `/api/v1/org/${ORG_ID}/specialties/${SPECIALTY_ID}/admission`,
         body: {
-          year: CURRENT_YEAR,
+          year: latestYearWithData,
           baseGrade: 'GRADE_9',
           studyForm: 'FULL_TIME',
           cutoffBudgetGpa: 4.6,

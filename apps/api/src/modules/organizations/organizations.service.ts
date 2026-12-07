@@ -583,7 +583,7 @@ export class OrganizationsService {
         }),
         this.prisma.course.count({ where: { ...trial, status: 'PUBLISHED' } }),
         this.prisma.enrollmentRequest.count({
-          where: { organizationId: orgId, status: 'PENDING' },
+          where: { organizationId: orgId, status: { in: ['PENDING', 'IN_REVIEW', 'RECOMMENDED'] } },
         }),
       ]);
 
@@ -623,7 +623,6 @@ export class OrganizationsService {
       level: 'SPO',
       isActive: true,
       deletedAt: null,
-      code: { in: ['09.02.07', '10.02.05', '09.02.06', '15.02.10', '11.02.16', '27.02.07'] },
     };
     const goalQuery = this.prisma.careerRoadmap.groupBy({
       by: ['currentGoalSpecialtyId'],
@@ -650,7 +649,7 @@ export class OrganizationsService {
         organizationId: orgId,
         student: school,
         submittedAt: range,
-        assignment: { course: trial },
+        assignment: { deletedAt: null, course: trial },
         totalScore: { not: null },
         status: { in: ['ACCEPTED', 'REVISION_REQUIRED', 'AI_SCORED'] },
       },
@@ -700,7 +699,10 @@ export class OrganizationsService {
             id: true,
             title: true,
             deliveryFormat: true,
-            assignments: { select: { id: true, maxScore: true } },
+            assignments: {
+              where: { deletedAt: null },
+              select: { id: true, maxScore: true },
+            },
           },
         }),
         participationQuery,
@@ -788,7 +790,7 @@ export class OrganizationsService {
         where: { group: { organizationId: orgId, deletedAt: null } },
       }),
       this.prisma.enrollmentRequest.count({
-        where: { organizationId: orgId, status: 'PENDING' },
+        where: { organizationId: orgId, status: { in: ['PENDING', 'IN_REVIEW', 'RECOMMENDED'] } },
       }),
       this.prisma.enrollmentRequest.count({
         where: { organizationId: orgId, status: 'CONFIRMED' },

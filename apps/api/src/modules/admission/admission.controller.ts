@@ -109,8 +109,13 @@ export class AdmissionController {
     @Param('orgId', ParseUUIDPipe) orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(updateApplicationSchema)) dto: UpdateApplicationDto,
+    @Req() req: RequestWithUser,
   ) {
-    return this.admissionService.updateApplication(orgId, id, user.id, dto);
+    const ipAddress = req.ip ?? req.socket?.remoteAddress ?? null;
+    return this.admissionService.updateApplication(orgId, id, user.id, user.role, dto, {
+      ipAddress,
+      correlationId: req.correlationId ?? null,
+    });
   }
 
   @Post('org/:orgId/admissions/confirm')
