@@ -4,6 +4,7 @@ import { type ReactNode, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { App } from '@/App';
 import { env } from '@/config/env';
+import { AdminLayout, AdminOrgsUsersPage, AdminOverviewPage } from '@/features/admin';
 import { AuthShell } from '@/features/auth/AuthShell';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -36,6 +37,7 @@ import { OrgAnalyticsPage } from './OrgAnalyticsPage';
 import { OrgAdmissionsPage } from './OrgAdmissionsPage';
 import { OrgDashboardPage, PendingVerification } from './OrgDashboardPage';
 import { OrgCoursesPage } from './OrgCoursesPage';
+import { OrgTrialEditor } from './OrgTrialEditor';
 import { OrgReviewDetailPage } from './OrgReviewDetailPage';
 import { OrgGroupsStudentsPage } from './OrgGroupsStudentsPage';
 import { OrgReviewsPage } from './OrgReviewsPage';
@@ -46,6 +48,15 @@ import { ThemeSelect } from './ThemeSelect';
 import './session.css';
 
 type WorkspaceRole = keyof typeof roleHomes;
+
+function decodeRouteParam(value?: string) {
+  if (!value) return undefined;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return undefined;
+  }
+}
 
 function SessionLoading() {
   return (
@@ -126,6 +137,7 @@ function WorkspaceLayout({ children, role }: { children: ReactNode; role: Worksp
   if (role === 'ORGANIZATION') return <OrgLayout>{children}</OrgLayout>;
   if (role === 'PARENT') return <ParentLayout>{children}</ParentLayout>;
   if (role === 'STUDENT') return <StudentLayout>{children}</StudentLayout>;
+  if (role === 'PLATFORM_ADMIN') return <AdminLayout>{children}</AdminLayout>;
 
   const normalizedPath = pathname.replace(/\/$/, '') || '/';
   const home = homeFor(role);
@@ -390,11 +402,67 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     }
   }
 
+  if (role === 'PLATFORM_ADMIN') {
+    if (normalizedPath === '/admin') {
+      return <Navigate to="/admin/overview" replace />;
+    }
+    if (normalizedPath === '/admin/overview') {
+      return <AdminOverviewPage />;
+    }
+    if (normalizedPath === '/admin/organizations') {
+      return <AdminOrgsUsersPage />;
+    }
+    const adminPlaceholders: Record<string, { title: string; description: string }> = {
+      '/admin/content': {
+        title: 'Контент и документы',
+        description:
+          'Управление банком вопросов диагностики и публикацией документов подключается на следующем этапе подгруппы 3.3.',
+      },
+      '/admin/ai': {
+        title: 'AI Монитор',
+        description:
+          'Мониторинг ИИ-навигатора «Нави» и журнал ответов подключаются на следующем этапе подгруппы 3.3.',
+      },
+      '/admin/audit': {
+        title: 'Журнал аудита',
+        description:
+          'Фильтрация и экспорт системного аудита подключаются на следующем этапе подгруппы 3.3.',
+      },
+    };
+    const placeholder = adminPlaceholders[normalizedPath];
+    if (placeholder) {
+      return (
+        <Card>
+          <EmptyState
+            title={placeholder.title}
+            description={placeholder.description}
+            action={<Link to="/admin/overview">Вернуться на обзор</Link>}
+          />
+        </Card>
+      );
+    }
+  }
+
   const section =
     role === 'ORGANIZATION'
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
       : undefined;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/courses') return <OrgCoursesPage />;
+  if (role === 'ORGANIZATION') {
+    const isNewCourse = normalizedPath === '/org/courses/new';
+    const courseEditMatch = /^\/org\/courses\/([^/]+)\/edit$/.exec(normalizedPath);
+    const lessonEditMatch = /^\/org\/courses\/([^/]+)\/lessons\/([^/]+)$/.exec(normalizedPath);
+    const matchedCourseId = decodeRouteParam(courseEditMatch?.[1] ?? lessonEditMatch?.[1]);
+    const matchedLessonId = decodeRouteParam(lessonEditMatch?.[2]);
+    if (
+      isNewCourse ||
+      (matchedCourseId &&
+        matchedCourseId !== 'new' &&
+        (!lessonEditMatch || Boolean(matchedLessonId)))
+    ) {
+      return <OrgTrialEditor courseId={matchedCourseId} lessonId={matchedLessonId} />;
+    }
+  }
   if (
     role === 'ORGANIZATION' &&
     (normalizedPath === '/org/analytics' || normalizedPath === '/org/reports')

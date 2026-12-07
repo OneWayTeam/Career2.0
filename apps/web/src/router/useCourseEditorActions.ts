@@ -27,6 +27,7 @@ export interface UseCourseEditorActionsResult<T> {
   status: CoursePublicationStatus;
   saveDraft: () => Promise<boolean>;
   togglePublication: () => Promise<boolean>;
+  discardChanges: () => void;
 }
 
 function serializeSnapshot(value: unknown): string {
@@ -188,6 +189,13 @@ export function useCourseEditorActions<T>(
     }
   };
 
+  const discardChanges = useCallback(() => {
+    const baselineValues = JSON.parse(baselineRef.current) as T;
+    valuesRef.current = baselineValues;
+    setValuesState(baselineValues);
+    setError(null);
+  }, []);
+
   return {
     values,
     setValues,
@@ -197,5 +205,6 @@ export function useCourseEditorActions<T>(
     status,
     saveDraft,
     togglePublication,
+    discardChanges,
   };
 }

@@ -3,6 +3,7 @@ import type { OrgSubRole, User, UserRole } from '@career-nav/shared-types';
 import type { LoginInput, OperatorLoginInput } from '@career-nav/shared-validation';
 import { create } from 'zustand';
 import { env } from '@/config/env';
+import { clearOperatorSessionDeadline } from '@/features/admin/operatorSessionTimer';
 import { apiClient } from '@/services/apiClient';
 import {
   authRepository,
@@ -22,12 +23,14 @@ interface WebSession {
   source: 'api' | 'mock';
   organizationVerification?: OrganizationVerification;
   onboardingCompleted?: boolean;
+  expiresAt?: string | null;
 }
 
 interface AuthState {
   session: WebSession | null;
   user: User | null;
   activeOrgSubRole: OrgSubRole | undefined;
+  sessionExpiresAt: string | null;
   status: 'idle' | 'loading' | 'guest' | 'authenticated' | 'unavailable';
   isBusy: boolean;
   restore: () => Promise<void>;
@@ -56,11 +59,13 @@ function resetSessionData() {
 }
 
 function resetAuthState() {
+  clearOperatorSessionDeadline();
   resetSessionData();
   useAuthStore.setState({
     session: null,
     user: null,
     activeOrgSubRole: undefined,
+    sessionExpiresAt: null,
     status: 'guest',
   });
 }
@@ -73,6 +78,8 @@ function clearSession() {
 function setSession(profile: Profile, source: WebSession['source']) {
   resetSessionData();
   const { user, selectedChildId, organizationVerification, onboardingCompleted } = profile;
+  const resolvedExpiresAt =
+    profile.sessionExpiresAt ?? apiClient.getSessionTiming().expiresAt ?? null;
   useAppStore.getState().setSelectedChild(selectedChildId);
   useAuthStore.setState({
     session: {
@@ -80,9 +87,11 @@ function setSession(profile: Profile, source: WebSession['source']) {
       source,
       organizationVerification,
       onboardingCompleted: onboardingCompleted ?? true,
+      expiresAt: resolvedExpiresAt,
     },
     user,
     activeOrgSubRole: user.activeOrgSubRole,
+    sessionExpiresAt: resolvedExpiresAt,
     status: 'authenticated',
   });
 }
@@ -103,6 +112,7 @@ async function startSession(action: () => Promise<Profile>) {
   try {
     await apiClient.waitForRefresh();
     apiClient.clearSession();
+    clearOperatorSessionDeadline();
     setSession(await action(), 'api');
   } catch (error) {
     clearSession();
@@ -123,6 +133,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   user: null,
   activeOrgSubRole: undefined,
+  sessionExpiresAt: null,
   status: 'idle',
   isBusy: false,
   async restore() {
@@ -219,11 +230,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const activeOrgSubRole = role === 'ORGANIZATION' ? (subRole ?? 'ORG_ADMIN') : undefined;
     const timestamp = new Date().toISOString();
     apiClient.clearSession();
+    clearOperatorSessionDeadline();
     setSession(
       {
         selectedChildId: null,
         organizationVerification: activeOrgSubRole ? 'APPROVED' : undefined,
         onboardingCompleted: true,
+        sessionExpiresAt: null,
         user: {
           id: `demo-${activeOrgSubRole ?? role}`,
           email: 'demo@guap.example',
@@ -263,3 +276,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 }));
 
 apiClient.setSessionExpiredHandler(resetAuthState);
+apiClient.subscribeSessionTiming(({ expiresAt }) => {
+  useAuthStore.setState((state) => ({
+    sessionExpiresAt: expiresAt,
+    session: state.session ? { ...state.session, expiresAt } : state.session,
+  }));
+});
