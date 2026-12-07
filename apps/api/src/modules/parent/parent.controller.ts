@@ -90,6 +90,16 @@ export class ParentController {
     return this.parentService.getChildDiagnosticReport(user.id, user.role, studentId);
   }
 
+  @Get('children/:studentId/report')
+  @UseGuards(ParentChildGuard)
+  @Roles('PARENT', 'PLATFORM_ADMIN')
+  async getChildReport(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+  ) {
+    return this.parentService.getChildReport(user.id, user.role, studentId);
+  }
+
   @Get('consents')
   async getConsents(@CurrentUser() user: AuthenticatedUser) {
     return this.parentService.listConsents(user.id);
@@ -99,7 +109,7 @@ export class ParentController {
   @Roles('PARENT')
   async signConsent(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id') id: string,
     @Body(new ZodValidationPipe(signParentConsentSchema)) dto: SignParentConsentDto,
     @Req() req: RequestWithUser,
   ) {
@@ -116,6 +126,24 @@ export class ParentController {
   @Post('consents/:id/revoke')
   @Roles('PARENT')
   async revokeConsent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(revokeParentConsentSchema)) dto: RevokeParentConsentDto,
+    @Req() req: RequestWithUser,
+  ) {
+    const ipAddress = req.ip ?? req.socket?.remoteAddress ?? null;
+    const rawUserAgent = req.headers['user-agent'];
+    const userAgent = Array.isArray(rawUserAgent) ? rawUserAgent[0] : rawUserAgent;
+    return this.parentService.revokeConsent(user.id, id, dto, {
+      ipAddress,
+      userAgent: userAgent ?? null,
+      correlationId: req.correlationId ?? null,
+    });
+  }
+
+  @Post('consents/:id/withdraw')
+  @Roles('PARENT')
+  async withdrawConsent(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(revokeParentConsentSchema)) dto: RevokeParentConsentDto,
