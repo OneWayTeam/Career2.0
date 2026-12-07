@@ -108,9 +108,16 @@ export const listAuditLogsQuerySchema = z.object({
 export type ListAuditLogsQueryDto = z.infer<typeof listAuditLogsQuerySchema>;
 
 export const listAdminOrganizationsQuerySchema = z.object({
-  status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED']).optional(),
-  search: z.string().trim().min(1).max(120).optional(),
+  status: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.enum(['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED']).optional(),
+  ),
+  search: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().trim().min(1).max(120).optional(),
+  ),
   page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 

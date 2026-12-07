@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import type { OrgVerificationStatus, Prisma } from '@prisma/client';
 import { buildPaginationMeta, parsePagination } from '../../common';
 import { getEnvConfig } from '../../config/env.config';
 import { PrismaService } from '../../database/prisma.service';
@@ -61,6 +61,40 @@ export interface AdminDashboardResponse {
     criticalLast24h: number;
   };
   sessionTtlMinutes: number;
+}
+
+export interface AdminOrganizationListItem {
+  id: string;
+  shortName: string;
+  fullName: string;
+  inn: string;
+  ogrn: string | null;
+  city: string;
+  verificationStatus: OrgVerificationStatus;
+  verifiedAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  contactName: string | null;
+  membersCount: number;
+  specialtiesCount: number;
+  coursesCount: number;
+  programsCount: number;
+}
+
+export interface AdminOrganizationsListResponse {
+  items: AdminOrganizationListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: {
+    all: number;
+    pending: number;
+    approved: number;
+    rejected: number;
+  };
 }
 
 @Injectable()
@@ -192,8 +226,18 @@ export class AdminService {
     };
   }
 
-  async listOrganizations(query: ListAdminOrganizationsQueryDto) {
-    const { page, limit, skip, take } = parsePagination(query);
+  async listOrganizations(
+    query: ListAdminOrganizationsQueryDto,
+  ): Promise<AdminOrganizationsListResponse> {
+    const {
+      page,
+      limit: pageSize,
+      skip,
+      take,
+    } = parsePagination({
+      page: query.page,
+      limit: query.pageSize ?? query.limit,
+    });
     const where: Prisma.OrganizationWhereInput = {
       deletedAt: null,
       ...(query.status ? { verificationStatus: query.status } : {}),
@@ -202,14 +246,14 @@ export class AdminService {
             OR: [
               { shortName: { contains: query.search, mode: 'insensitive' } },
               { fullName: { contains: query.search, mode: 'insensitive' } },
-              { inn: { contains: query.search } },
+              { inn: { contains: query.search, mode: 'insensitive' } },
               { city: { contains: query.search, mode: 'insensitive' } },
             ],
           }
         : {}),
     };
 
-    const [items, total] = await Promise.all([
+    const [orgs, total, allCount, pendingCount, approvedCount, rejectedCount] = await Promise.all([
       this.prisma.organization.findMany({
         where,
         orderBy: { createdAt: 'desc' },
@@ -219,23 +263,132 @@ export class AdminService {
           verifications: {
             orderBy: { submittedAt: 'desc' },
             take: 1,
+            select: {
+              id: true,
+              submittedByUserId: true,
+              submittedAt: true,
+            },
+          },
+          members: {
+            where: {
+              status: 'ACTIVE',
+              user: { deletedAt: null },
+            },
+            orderBy: { invitedAt: 'asc' },
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  email: true,
+                  phone: true,
+                  fullName: true,
+                },
+              },
+            },
           },
           _count: {
             select: {
-              members: { where: { status: 'ACTIVE' } },
+              members: { where: { status: 'ACTIVE', user: { deletedAt: null } } },
               courses: { where: { deletedAt: null } },
-              specialties: { where: { deletedAt: null } },
-              studentGroups: { where: { deletedAt: null } },
+              specialties: { where: { deletedAt: null, isActive: true } },
             },
           },
         },
       }),
       this.prisma.organization.count({ where }),
+      this.prisma.organization.count({ where: { deletedAt: null } }),
+      this.prisma.organization.count({
+        where: { deletedAt: null, verificationStatus: 'PENDING' },
+      }),
+      this.prisma.organization.count({
+        where: { deletedAt: null, verificationStatus: 'APPROVED' },
+      }),
+      this.prisma.organization.count({
+        where: { deletedAt: null, verificationStatus: 'REJECTED' },
+      }),
     ]);
 
+    const fallbackSubmitterIds = new Set<string>();
+    for (const org of orgs) {
+      const hasOrgAdmin = org.members.some((m) => m.subRoles.includes('ORG_ADMIN'));
+      const latestSubmitterId = org.verifications[0]?.submittedByUserId;
+      if (!hasOrgAdmin && latestSubmitterId) {
+        fallbackSubmitterIds.add(latestSubmitterId);
+      }
+    }
+
+    const submitterUsersById = new Map<
+      string,
+      { email: string; phone: string | null; fullName: string }
+    >();
+    if (fallbackSubmitterIds.size > 0) {
+      const submitters = await this.prisma.user.findMany({
+        where: {
+          id: { in: [...fallbackSubmitterIds] },
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+          email: true,
+          phone: true,
+          fullName: true,
+        },
+      });
+      for (const user of submitters) {
+        submitterUsersById.set(user.id, {
+          email: user.email,
+          phone: user.phone,
+          fullName: user.fullName,
+        });
+      }
+    }
+
+    const items: AdminOrganizationListItem[] = orgs.map((org) => {
+      const primaryAdmin = org.members.find((m) => m.subRoles.includes('ORG_ADMIN'));
+      const latestSubmitterId = org.verifications[0]?.submittedByUserId;
+      const latestSubmitter = latestSubmitterId
+        ? submitterUsersById.get(latestSubmitterId)
+        : undefined;
+      const fallbackMember = org.members[0]?.user;
+      const contact = primaryAdmin?.user ?? latestSubmitter ?? fallbackMember ?? null;
+
+      const membersCount = org._count.members;
+      const specialtiesCount = org._count.specialties;
+      const coursesCount = org._count.courses;
+
+      return {
+        id: org.id,
+        shortName: org.shortName,
+        fullName: org.fullName,
+        inn: org.inn,
+        ogrn: org.ogrn,
+        city: org.city,
+        verificationStatus: org.verificationStatus,
+        verifiedAt: org.verifiedAt ? org.verifiedAt.toISOString() : null,
+        rejectionReason: org.rejectionReason ?? null,
+        createdAt: org.createdAt.toISOString(),
+        updatedAt: org.updatedAt.toISOString(),
+        contactEmail: contact?.email ?? null,
+        contactPhone: contact?.phone ?? null,
+        contactName: contact?.fullName ?? null,
+        membersCount,
+        specialtiesCount,
+        coursesCount,
+        programsCount: specialtiesCount + coursesCount,
+      };
+    });
+
     return {
-      data: items,
-      meta: buildPaginationMeta(total, page, limit),
+      items,
+      total,
+      page,
+      pageSize,
+      counts: {
+        all: allCount,
+        pending: pendingCount,
+        approved: approvedCount,
+        rejected: rejectedCount,
+      },
     };
   }
 

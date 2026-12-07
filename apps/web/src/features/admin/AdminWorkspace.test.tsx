@@ -14,6 +14,7 @@ import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { ToastProvider } from '@/ui';
 import { AdminLayout } from './AdminLayout';
+import { AdminOrgsUsersPage } from './AdminOrgsUsersPage';
 import { AdminOverviewPage } from './AdminOverviewPage';
 
 vi.mock('@/config/env', () => ({
@@ -468,5 +469,200 @@ describe('AdminOverviewPage KPIs, session timer, quick nav & settings/logout (3.
     );
     expect(result.extended).toBe(true);
     expect(result.sessionTtlMinutes).toBe(30);
+  });
+});
+
+describe('AdminOrgsUsersPage organizations registry & requisites drawer (3.3.2)', () => {
+  it('renders status filter counts, filters by status across all 4 buttons, and searches by name and INN', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const listSpy = vi
+      .spyOn(adminRepository, 'listOrganizations')
+      .mockImplementation(async (params) => adminDemoData.listOrganizations(params));
+
+    renderWithProviders(<AdminOrgsUsersPage />, { initialEntries: ['/admin/organizations'] });
+
+    expect(await screen.findByText('Колледж ГУАП')).toBeVisible();
+    expect(screen.getByText('ИТ-Колледж Невского района')).toBeVisible();
+    expect(screen.getByText('Учебный центр «Орбита»')).toBeVisible();
+
+    const filterGroup = within(
+      screen.getByRole('group', { name: 'Фильтр организаций по статусу' }),
+    );
+    expect(filterGroup.getByRole('button', { name: /Все\s*5/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(filterGroup.getByRole('button', { name: /На проверке\s*2/ })).toBeVisible();
+    expect(filterGroup.getByRole('button', { name: /Одобрены\s*2/ })).toBeVisible();
+    expect(filterGroup.getByRole('button', { name: /Отклонены\s*1/ })).toBeVisible();
+
+    await user.click(filterGroup.getByRole('button', { name: /На проверке/ }));
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'PENDING' }),
+        expect.any(AbortSignal),
+      );
+      expect(screen.queryByText('Колледж ГУАП')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('ИТ-Колледж Невского района')).toBeVisible();
+
+    await user.click(filterGroup.getByRole('button', { name: /Одобрены/ }));
+    await waitFor(() => {
+      expect(screen.getByText('Колледж ГУАП')).toBeVisible();
+      expect(screen.queryByText('ИТ-Колледж Невского района')).not.toBeInTheDocument();
+    });
+
+    await user.click(filterGroup.getByRole('button', { name: /Отклонены/ }));
+    await waitFor(() => {
+      expect(screen.getByText('Учебный центр «Орбита»')).toBeVisible();
+      expect(screen.queryByText('Колледж ГУАП')).not.toBeInTheDocument();
+    });
+
+    await user.click(filterGroup.getByRole('button', { name: /Все/ }));
+    await waitFor(() => {
+      expect(screen.getByText('Колледж ГУАП')).toBeVisible();
+    });
+
+    const searchBox = screen.getByRole('searchbox', {
+      name: 'Поиск организаций по названию или ИНН',
+    });
+    await user.type(searchBox, '7811456789');
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ search: '7811456789' }),
+        expect.any(AbortSignal),
+      );
+      expect(screen.getByText('ИТ-Колледж Невского района')).toBeVisible();
+      expect(screen.queryByText('Колледж ГУАП')).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Очистить поиск' }));
+    await waitFor(() => {
+      expect(screen.getByText('Колледж ГУАП')).toBeVisible();
+    });
+
+    await user.type(searchBox, 'ГУАП');
+    await waitFor(() => {
+      expect(screen.getByText('Колледж ГУАП')).toBeVisible();
+      expect(screen.queryByText('Учебный центр «Орбита»')).not.toBeInTheDocument();
+    });
+
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+  });
+
+  it('shows empty state on unmatched search and resets filters cleanly', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'listOrganizations').mockImplementation(async (params) =>
+      adminDemoData.listOrganizations(params),
+    );
+
+    renderWithProviders(<AdminOrgsUsersPage />, { initialEntries: ['/admin/organizations'] });
+
+    expect(await screen.findByText('Колледж ГУАП')).toBeVisible();
+    const searchBox = screen.getByRole('searchbox', {
+      name: 'Поиск организаций по названию или ИНН',
+    });
+    await user.type(searchBox, 'несуществующий-инн-999999');
+
+    expect(await screen.findByRole('heading', { name: 'Организации не найдены' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Сбросить поиск и фильтры' }));
+
+    expect(await screen.findByText('Колледж ГУАП')).toBeVisible();
+    expect(searchBox).toHaveValue('');
+  });
+
+  it('opens requisites detail drawer with INN, OGRN, contacts, staff/programs counts, rejectionReason and zero prohibited legal copy', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'listOrganizations').mockImplementation(async (params) =>
+      adminDemoData.listOrganizations(params),
+    );
+
+    renderWithProviders(<AdminOrgsUsersPage />, { initialEntries: ['/admin/organizations'] });
+
+    expect(await screen.findByText('Колледж ГУАП')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Реквизиты организации Колледж ГУАП' }));
+    const dialog = screen.getByRole('dialog');
+    const drawer = within(dialog);
+    expect(drawer.getByRole('heading', { name: 'Колледж ГУАП' })).toBeVisible();
+    expect(
+      drawer.getByText('Факультет среднего профессионального образования — Колледж ГУАП'),
+    ).toBeVisible();
+    expect(drawer.getByText('7812003110')).toBeVisible();
+    expect(drawer.getByText('1027810232680')).toBeVisible();
+    expect(drawer.getByText('Марина Волкова')).toBeVisible();
+    expect(drawer.getByText('college@guap.ru')).toBeVisible();
+    expect(drawer.getByText('+7 (812) 494-70-15')).toBeVisible();
+    expect(drawer.getByText('14')).toBeVisible();
+    expect(drawer.getByText('9')).toBeVisible();
+    expect(drawer.getByText('6')).toBeVisible();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+
+    const closeButtons = drawer.getAllByRole('button', { name: 'Закрыть' });
+    const footerCloseButton = closeButtons[closeButtons.length - 1];
+    if (!footerCloseButton) throw new Error('Ожидалась кнопка закрытия drawer');
+    await user.click(footerCloseButton);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Реквизиты организации Учебный центр «Орбита»' }),
+    );
+    const rejectedDrawer = within(screen.getByRole('dialog'));
+    expect(
+      rejectedDrawer.getByText('Не приложена скан-копия лицензии на образовательную деятельность'),
+    ).toBeVisible();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+  });
+
+  it('switches between Организации and Пользователи tabs via ?tab query param', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'listOrganizations').mockImplementation(async (params) =>
+      adminDemoData.listOrganizations(params),
+    );
+
+    renderWithProviders(<AdminOrgsUsersPage />, {
+      initialEntries: ['/admin/organizations?tab=users'],
+    });
+
+    expect(screen.getByRole('tab', { name: 'Пользователи' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('heading', { name: 'Реестр пользователей' })).toBeVisible();
+
+    await user.click(screen.getByRole('tab', { name: 'Организации' }));
+    expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/admin/organizations');
+    expect(await screen.findByText('Колледж ГУАП')).toBeVisible();
+  });
+
+  it('opens requisites drawer on row click and recovers cleanly via ErrorState retry', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const listSpy = vi
+      .spyOn(adminRepository, 'listOrganizations')
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'INTERNAL_ERROR', statusCode: 500, message: 'Server error' }),
+      )
+      .mockImplementation(async (params) => adminDemoData.listOrganizations(params));
+
+    renderWithProviders(<AdminOrgsUsersPage />, { initialEntries: ['/admin/organizations'] });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Не удалось загрузить реестр организаций' }),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Повторить' }));
+    const orgCell = await screen.findByText('Техникум приборостроения');
+    expect(listSpy).toHaveBeenCalledTimes(2);
+
+    await user.click(orgCell);
+    const drawer = within(screen.getByRole('dialog'));
+    expect(drawer.getByRole('heading', { name: 'Техникум приборостроения' })).toBeVisible();
+    expect(drawer.getByText('7805987654')).toBeVisible();
+    expect(drawer.getByText('office@pribor-spo.ru')).toBeVisible();
   });
 });

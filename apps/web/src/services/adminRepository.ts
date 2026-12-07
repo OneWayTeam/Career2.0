@@ -5,8 +5,19 @@ import { useAuthStore } from '@/store/authStore';
 export const adminQueryKeys = {
   dashboard: ['admin-dashboard'] as const,
   organizations: ['admin-organizations'] as const,
+  organizationsList: (params: AdminOrganizationsListParams) =>
+    ['admin-organizations', params] as const,
   users: ['admin-users'] as const,
 };
+
+export type AdminOrgVerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+
+export interface AdminOrganizationsListParams {
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
 
 const adminDashboardSchema = z.object({
   generatedAt: z.string(),
@@ -48,6 +59,48 @@ const adminDashboardSchema = z.object({
 
 export type AdminDashboard = z.infer<typeof adminDashboardSchema>;
 
+const adminOrganizationItemSchema = z.object({
+  id: z.string(),
+  shortName: z.string(),
+  fullName: z.string(),
+  inn: z.string(),
+  ogrn: z.string().nullable(),
+  city: z.string(),
+  verificationStatus: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED']),
+  verifiedAt: z.string().nullable(),
+  rejectionReason: z.string().nullable(),
+  contactEmail: z.string().nullable(),
+  contactPhone: z.string().nullable(),
+  contactName: z.string().nullable(),
+  membersCount: z.number().int().nonnegative(),
+  specialtiesCount: z.number().int().nonnegative(),
+  coursesCount: z.number().int().nonnegative(),
+  programsCount: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string().optional(),
+});
+
+export type AdminOrganizationItem = z.infer<typeof adminOrganizationItemSchema>;
+
+const adminOrganizationsCountsSchema = z.object({
+  all: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
+  approved: z.number().int().nonnegative(),
+  rejected: z.number().int().nonnegative(),
+});
+
+export type AdminOrganizationsCounts = z.infer<typeof adminOrganizationsCountsSchema>;
+
+const adminOrganizationsListSchema = z.object({
+  items: z.array(adminOrganizationItemSchema),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+  counts: adminOrganizationsCountsSchema,
+});
+
+export type AdminOrganizationsList = z.infer<typeof adminOrganizationsListSchema>;
+
 const refreshTokensSchema = z.object({
   accessToken: z.string().min(1),
   refreshToken: z.string().min(1).optional(),
@@ -67,6 +120,109 @@ export interface AdminSessionExtension {
 }
 
 const DEFAULT_OPERATOR_TTL_MINUTES = 30;
+
+const DEMO_ORGANIZATIONS: readonly AdminOrganizationItem[] = [
+  {
+    id: 'demo-org-guap-college',
+    shortName: 'Колледж ГУАП',
+    fullName: 'Факультет среднего профессионального образования — Колледж ГУАП',
+    inn: '7812003110',
+    ogrn: '1027810232680',
+    city: 'Санкт-Петербург',
+    verificationStatus: 'APPROVED',
+    verifiedAt: '2026-09-12T10:15:00.000Z',
+    rejectionReason: null,
+    contactName: 'Марина Волкова',
+    contactEmail: 'college@guap.ru',
+    contactPhone: '+7 (812) 494-70-15',
+    membersCount: 14,
+    specialtiesCount: 9,
+    coursesCount: 6,
+    programsCount: 15,
+    createdAt: '2026-09-01T09:00:00.000Z',
+    updatedAt: '2026-11-20T12:00:00.000Z',
+  },
+  {
+    id: 'demo-org-nevsky-it',
+    shortName: 'ИТ-Колледж Невского района',
+    fullName: 'СПб ГБПОУ «Колледж информационных технологий Невского района»',
+    inn: '7811456789',
+    ogrn: '1157847012345',
+    city: 'Санкт-Петербург',
+    verificationStatus: 'PENDING',
+    verifiedAt: null,
+    rejectionReason: null,
+    contactName: 'Алексей Морозов',
+    contactEmail: 'admissions@nevsky-it.edu.ru',
+    contactPhone: '+7 (812) 560-44-12',
+    membersCount: 4,
+    specialtiesCount: 3,
+    coursesCount: 2,
+    programsCount: 5,
+    createdAt: '2026-12-02T14:20:00.000Z',
+    updatedAt: '2026-12-02T14:20:00.000Z',
+  },
+  {
+    id: 'demo-org-pribor',
+    shortName: 'Техникум приборостроения',
+    fullName: 'ГАПОУ «Техникум приборостроения и бортовой автоматики»',
+    inn: '7805987654',
+    ogrn: '1037811044321',
+    city: 'Санкт-Петербург',
+    verificationStatus: 'PENDING',
+    verifiedAt: null,
+    rejectionReason: null,
+    contactName: 'Елена Соколова',
+    contactEmail: 'office@pribor-spo.ru',
+    contactPhone: '+7 (812) 784-11-90',
+    membersCount: 3,
+    specialtiesCount: 2,
+    coursesCount: 1,
+    programsCount: 3,
+    createdAt: '2026-12-05T11:10:00.000Z',
+    updatedAt: '2026-12-05T11:10:00.000Z',
+  },
+  {
+    id: 'demo-org-adt',
+    shortName: 'Академия цифровых технологий',
+    fullName: 'ГБНОУ «Академия цифровых технологий» Санкт-Петербурга',
+    inn: '7813264891',
+    ogrn: '1177847199201',
+    city: 'Санкт-Петербург',
+    verificationStatus: 'APPROVED',
+    verifiedAt: '2026-10-08T08:40:00.000Z',
+    rejectionReason: null,
+    contactName: 'Дмитрий Ковалёв',
+    contactEmail: 'partners@adtspb.ru',
+    contactPhone: '+7 (812) 679-24-30',
+    membersCount: 8,
+    specialtiesCount: 4,
+    coursesCount: 5,
+    programsCount: 9,
+    createdAt: '2026-10-01T10:00:00.000Z',
+    updatedAt: '2026-11-18T16:30:00.000Z',
+  },
+  {
+    id: 'demo-org-orbita',
+    shortName: 'Учебный центр «Орбита»',
+    fullName: 'АНО ДПО «Инженерный учебный центр Орбита»',
+    inn: '7840112233',
+    ogrn: '1197847088912',
+    city: 'Гатчина',
+    verificationStatus: 'REJECTED',
+    verifiedAt: null,
+    rejectionReason: 'Не приложена скан-копия лицензии на образовательную деятельность',
+    contactName: 'Игорь Фёдоров',
+    contactEmail: 'info@orbita-center.ru',
+    contactPhone: '+7 (813) 719-33-05',
+    membersCount: 1,
+    specialtiesCount: 0,
+    coursesCount: 0,
+    programsCount: 0,
+    createdAt: '2026-11-24T15:45:00.000Z',
+    updatedAt: '2026-11-26T09:15:00.000Z',
+  },
+];
 
 export const adminDemoData = {
   getDashboard(): AdminDashboard {
@@ -108,11 +264,60 @@ export const adminDemoData = {
       sessionTtlMinutes: DEFAULT_OPERATOR_TTL_MINUTES,
     };
   },
+
+  listOrganizations(params: AdminOrganizationsListParams = {}): AdminOrganizationsList {
+    const query = params.search?.trim().toLowerCase() ?? '';
+    const page = params.page && params.page > 0 ? params.page : 1;
+    const pageSize = params.pageSize && params.pageSize > 0 ? params.pageSize : 20;
+
+    const counts: AdminOrganizationsCounts = {
+      all: DEMO_ORGANIZATIONS.length,
+      pending: DEMO_ORGANIZATIONS.filter((item) => item.verificationStatus === 'PENDING').length,
+      approved: DEMO_ORGANIZATIONS.filter((item) => item.verificationStatus === 'APPROVED').length,
+      rejected: DEMO_ORGANIZATIONS.filter((item) => item.verificationStatus === 'REJECTED').length,
+    };
+
+    const filtered = DEMO_ORGANIZATIONS.filter((org) => {
+      if (params.status && org.verificationStatus !== params.status) return false;
+      if (!query) return true;
+      return (
+        org.shortName.toLowerCase().includes(query) ||
+        org.fullName.toLowerCase().includes(query) ||
+        org.inn.toLowerCase().includes(query) ||
+        org.city.toLowerCase().includes(query)
+      );
+    });
+
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+      counts,
+    };
+  },
 };
 
 export const adminRepository = {
   async getDashboard(signal?: AbortSignal): Promise<AdminDashboard> {
     return apiClient.request('/admin/dashboard', adminDashboardSchema, { signal });
+  },
+
+  async listOrganizations(
+    params: AdminOrganizationsListParams = {},
+    signal?: AbortSignal,
+  ): Promise<AdminOrganizationsList> {
+    const trimmedSearch = params.search?.trim();
+    return apiClient.request('/admin/organizations', adminOrganizationsListSchema, {
+      query: {
+        status: params.status,
+        search: trimmedSearch ? trimmedSearch : undefined,
+        page: params.page,
+        pageSize: params.pageSize,
+      },
+      signal,
+    });
   },
 
   async extendOperatorSession(): Promise<AdminSessionExtension> {

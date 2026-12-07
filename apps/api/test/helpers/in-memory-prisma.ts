@@ -149,6 +149,7 @@ export interface OrganizationRecord {
   authorityFileId: string | null;
   verificationStatus: OrgVerificationStatus;
   verifiedAt: Date | null;
+  rejectionReason?: string | null;
   deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -593,6 +594,41 @@ function matchesStringFilter(value: string, filter: unknown): boolean {
   if (Array.isArray(filter.notIn) && filter.notIn.includes(value)) return false;
   if (typeof filter.equals === 'string' && value !== filter.equals) return false;
   if (typeof filter.not === 'string' && value === filter.not) return false;
+  if (typeof filter.contains === 'string') {
+    const insensitive = filter.mode === 'insensitive';
+    const haystack = insensitive ? value.toLowerCase() : value;
+    const needle = insensitive ? filter.contains.toLowerCase() : filter.contains;
+    if (!haystack.includes(needle)) return false;
+  }
+  return true;
+}
+
+function matchesOrganizationWhere(
+  org: OrganizationRecord,
+  where: Record<string, unknown>,
+): boolean {
+  if (where.id !== undefined && !matchesStringFilter(org.id, where.id)) return false;
+  if (where.deletedAt === null && org.deletedAt !== null) return false;
+  if (
+    where.verificationStatus !== undefined &&
+    !matchesStringFilter(org.verificationStatus, where.verificationStatus)
+  ) {
+    return false;
+  }
+  if (where.shortName !== undefined && !matchesStringFilter(org.shortName, where.shortName)) {
+    return false;
+  }
+  if (where.fullName !== undefined && !matchesStringFilter(org.fullName, where.fullName)) {
+    return false;
+  }
+  if (where.inn !== undefined && !matchesStringFilter(org.inn, where.inn)) return false;
+  if (where.city !== undefined && !matchesStringFilter(org.city, where.city)) return false;
+  if (Array.isArray(where.OR)) {
+    const matched = where.OR.some(
+      (clause) => isObjectRecord(clause) && matchesOrganizationWhere(org, clause),
+    );
+    if (!matched) return false;
+  }
   return true;
 }
 
@@ -789,6 +825,19 @@ export class InMemoryPrismaService {
       const found = await this.user.findUnique(args);
       if (!found) throw new Error('User not found');
       return found;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      const results: Array<ReturnType<InMemoryPrismaService['hydrateUser']>> = [];
+      for (const u of this.users.values()) {
+        if (where.id !== undefined && !matchesStringFilter(u.id, where.id)) continue;
+        if (where.email !== undefined && !matchesStringFilter(u.email, where.email)) continue;
+        if (where.role !== undefined && !matchesStringFilter(u.role, where.role)) continue;
+        if (where.status !== undefined && !matchesStringFilter(u.status, where.status)) continue;
+        if (where.deletedAt === null && u.deletedAt !== null) continue;
+        results.push(this.hydrateUser(u));
+      }
+      return results;
     },
     create: async (args: { data: Record<string, unknown> }) => {
       const now = new Date();
@@ -1365,6 +1414,7 @@ export class InMemoryPrismaService {
         verificationStatus:
           (args.data.verificationStatus as OrgVerificationStatus | undefined) ?? 'PENDING',
         verifiedAt: (args.data.verifiedAt as Date | null | undefined) ?? null,
+        rejectionReason: (args.data.rejectionReason as string | null | undefined) ?? null,
         deletedAt: (args.data.deletedAt as Date | null | undefined) ?? null,
         createdAt: now,
         updatedAt: now,
@@ -1376,13 +1426,7 @@ export class InMemoryPrismaService {
       const where = args?.where ?? {};
       let count = 0;
       for (const org of this.organizations.values()) {
-        if (where.deletedAt === null && org.deletedAt !== null) continue;
-        if (
-          where.verificationStatus !== undefined &&
-          !matchesStringFilter(org.verificationStatus, where.verificationStatus)
-        ) {
-          continue;
-        }
+        if (!matchesOrganizationWhere(org, where)) continue;
         count += 1;
       }
       return count;
@@ -1399,30 +1443,68 @@ export class InMemoryPrismaService {
     findUnique: async (args: { where: { id: string } }) => {
       return this.organizations.get(args.where.id) ?? null;
     },
-    findMany: async (args?: { where?: Record<string, unknown> }) => {
+    findMany: async (args?: {
+      where?: Record<string, unknown>;
+      orderBy?: { createdAt?: 'asc' | 'desc' };
+      skip?: number;
+      take?: number;
+    }) => {
       const where = args?.where ?? {};
-      const results: Array<Record<string, unknown>> = [];
-      for (const org of this.organizations.values()) {
-        if (
-          where.verificationStatus !== undefined &&
-          org.verificationStatus !== where.verificationStatus
-        ) {
-          continue;
-        }
-        if (where.deletedAt === null && org.deletedAt !== null) continue;
-        const verifications = [...this.orgVerifications.values()].filter(
-          (v) => v.organizationId === org.id,
-        );
-        const membersCount = [...this.orgMembers.values()].filter(
-          (m) => m.organizationId === org.id,
-        ).length;
-        results.push({
-          ...org,
-          verifications,
-          _count: { members: membersCount },
-        });
+      const matched = [...this.organizations.values()].filter((org) =>
+        matchesOrganizationWhere(org, where),
+      );
+      if (args?.orderBy?.createdAt === 'desc') {
+        matched.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      } else if (args?.orderBy?.createdAt === 'asc') {
+        matched.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
       }
-      return results;
+      const skip = args?.skip ?? 0;
+      const sliced =
+        args?.take !== undefined ? matched.slice(skip, skip + args.take) : matched.slice(skip);
+
+      return sliced.map((org) => {
+        const verifications = [...this.orgVerifications.values()]
+          .filter((v) => v.organizationId === org.id)
+          .sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
+        const activeMembers = [...this.orgMembers.values()]
+          .filter((m) => {
+            if (m.organizationId !== org.id || m.status !== 'ACTIVE') return false;
+            const memberUser = this.users.get(m.userId);
+            return memberUser !== undefined && memberUser.deletedAt === null;
+          })
+          .sort((a, b) => a.invitedAt.getTime() - b.invitedAt.getTime())
+          .map((m) => {
+            const memberUser = this.users.get(m.userId)!;
+            return {
+              ...m,
+              user: {
+                id: memberUser.id,
+                email: memberUser.email,
+                phone: memberUser.phone,
+                fullName: memberUser.fullName,
+              },
+            };
+          });
+        const specialtiesCount = [...this.specialties.values()].filter(
+          (s) => s.organizationId === org.id && s.deletedAt === null && s.isActive,
+        ).length;
+        const coursesCount = [...this.courses.values()].filter(
+          (c) => c.organizationId === org.id && c.deletedAt === null,
+        ).length;
+
+        return {
+          ...org,
+          rejectionReason: org.rejectionReason ?? null,
+          verifications,
+          members: activeMembers,
+          _count: {
+            members: activeMembers.length,
+            specialties: specialtiesCount,
+            courses: coursesCount,
+            studentGroups: 0,
+          },
+        };
+      });
     },
     update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
       const existing = this.organizations.get(args.where.id);
@@ -1434,6 +1516,9 @@ export class InMemoryPrismaService {
           : {}),
         ...(args.data.verifiedAt !== undefined
           ? { verifiedAt: (args.data.verifiedAt as Date | null) ?? null }
+          : {}),
+        ...(args.data.rejectionReason !== undefined
+          ? { rejectionReason: (args.data.rejectionReason as string | null) ?? null }
           : {}),
         updatedAt: new Date(),
       };

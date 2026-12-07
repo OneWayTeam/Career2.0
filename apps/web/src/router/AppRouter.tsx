@@ -4,7 +4,7 @@ import { type ReactNode, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { App } from '@/App';
 import { env } from '@/config/env';
-import { AdminLayout, AdminOverviewPage } from '@/features/admin';
+import { AdminLayout, AdminOrgsUsersPage, AdminOverviewPage } from '@/features/admin';
 import { AuthShell } from '@/features/auth/AuthShell';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -313,12 +313,10 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     if (normalizedPath === '/admin/overview') {
       return <AdminOverviewPage />;
     }
+    if (normalizedPath === '/admin/organizations') {
+      return <AdminOrgsUsersPage />;
+    }
     const adminPlaceholders: Record<string, { title: string; description: string }> = {
-      '/admin/organizations': {
-        title: 'Организации и пользователи',
-        description:
-          'Реестр верификации организаций и управления пользователями подключается на следующем этапе подгруппы 3.3.',
-      },
       '/admin/content': {
         title: 'Контент и документы',
         description:

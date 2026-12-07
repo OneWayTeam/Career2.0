@@ -1985,4 +1985,319 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       .set('Authorization', `Bearer ${refreshRes.body.data.accessToken as string}`);
     expect(dashAfterRefreshRes.status).toBe(200);
   });
+
+  it('Admin 3.3.2: GET /api/v1/admin/organizations supports search by name & INN, status filtering, pagination, counts, and enriched contact/program metadata', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('AdminOrgListPass123!');
+
+    const adminToken = await signAccessToken({
+      id: 'd1000000-0000-4000-8000-000000000001',
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+    const studentToken = await signAccessToken({
+      id: 'd1000000-0000-4000-8000-000000000002',
+      email: 'dashboard.student@guap.test',
+      role: 'STUDENT',
+    });
+
+    // Non-admin receives 403
+    const forbiddenRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(forbiddenRes.status).toBe(403);
+
+    // Capture baseline counts before seeding dedicated 3.3.2 fixtures
+    const baselineRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(baselineRes.status).toBe(200);
+    const baselineCounts = baselineRes.body.data.counts as {
+      all: number;
+      pending: number;
+      approved: number;
+      rejected: number;
+    };
+
+    // Seed dedicated orgs:
+    // 1. APPROVED org with active ORG_ADMIN + 2 specialties (1 active, 1 inactive) + 2 courses (1 active, 1 soft-deleted)
+    const enrichedOrgId = 'e1000000-0000-4000-8000-000000000001';
+    const pendingSubmitterOrgId = 'e1000000-0000-4000-8000-000000000002';
+    const rejectedOrgId = 'e1000000-0000-4000-8000-000000000003';
+    const deletedOrgId = 'e1000000-0000-4000-8000-000000000004';
+
+    const orgAdminUser = await prisma.user.create({
+      data: {
+        id: 'e2000000-0000-4000-8000-000000000001',
+        email: 'director@polytech-spb.test',
+        phone: '+7 (812) 555-01-99',
+        passwordHash,
+        fullName: 'Сергей Петров',
+        role: 'ORG_MEMBER',
+      },
+    });
+    const invitedStaffUser = await prisma.user.create({
+      data: {
+        id: 'e2000000-0000-4000-8000-000000000002',
+        email: 'invited@polytech-spb.test',
+        passwordHash,
+        fullName: 'Приглашённый Сотрудник',
+        role: 'ORG_MEMBER',
+      },
+    });
+    const verificationSubmitter = await prisma.user.create({
+      data: {
+        id: 'e2000000-0000-4000-8000-000000000003',
+        email: 'submitter@aero-college.test',
+        phone: '+7 (812) 777-22-33',
+        passwordHash,
+        fullName: 'Анна Заявитель',
+        role: 'ORG_MEMBER',
+      },
+    });
+
+    await prisma.organization.create({
+      data: {
+        id: enrichedOrgId,
+        shortName: 'СПб Политех-Тест',
+        fullName: 'ФГАОУ ВО Санкт-Петербургский политехнический тестовый университет',
+        inn: '7804006299',
+        ogrn: '1027802505279',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'APPROVED',
+        verifiedAt: new Date('2026-03-01T10:00:00.000Z'),
+      },
+    });
+    await prisma.orgMember.create({
+      data: {
+        userId: orgAdminUser.id,
+        organizationId: enrichedOrgId,
+        subRoles: ['ORG_ADMIN', 'CURATOR'],
+        activeSubRole: 'ORG_ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+    // Non-active INVITED member must NOT count toward active membersCount
+    await prisma.orgMember.create({
+      data: {
+        userId: invitedStaffUser.id,
+        organizationId: enrichedOrgId,
+        subRoles: ['METHODIST'],
+        activeSubRole: 'METHODIST',
+        status: 'INVITED',
+      },
+    });
+
+    prisma.specialties.set('e3000000-0000-4000-8000-000000000001', {
+      id: 'e3000000-0000-4000-8000-000000000001',
+      organizationId: enrichedOrgId,
+      code: '09.03.01',
+      title: 'Информатика и вычислительная техника',
+      level: 'VO_BACHELOR',
+      directionName: 'ИВТ',
+      instituteName: 'ИКНК',
+      durationYears: new Prisma.Decimal('4.0'),
+      description: 'Активная специальность.',
+      requiredExams: ['Математика', 'Информатика'],
+      keySkills: ['C++'],
+      averageJuniorSalaryRub: 120000,
+      isActive: true,
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.specialties.set('e3000000-0000-4000-8000-000000000002', {
+      id: 'e3000000-0000-4000-8000-000000000002',
+      organizationId: enrichedOrgId,
+      code: '09.03.02',
+      title: 'Архивная неактивная специальность',
+      level: 'VO_BACHELOR',
+      directionName: 'ИС',
+      instituteName: 'ИКНК',
+      durationYears: new Prisma.Decimal('4.0'),
+      description: 'Неактивная специальность.',
+      requiredExams: [],
+      keySkills: [],
+      averageJuniorSalaryRub: 100000,
+      isActive: false,
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.courses.set('e4000000-0000-4000-8000-000000000001', {
+      id: 'e4000000-0000-4000-8000-000000000001',
+      organizationId: enrichedOrgId,
+      createdByUserId: orgAdminUser.id,
+      title: 'Профпроба: Инженерные расчёты',
+      shortDescription: 'Онлайн-профпроба.',
+      level: 'SCHOOL_10_11',
+      durationHours: new Prisma.Decimal('3.0'),
+      skillTags: ['Python'],
+      status: 'PUBLISHED',
+      hasCertificate: true,
+      isProTrial: true,
+      publishedAt: new Date(),
+      deletedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    prisma.courses.set('e4000000-0000-4000-8000-000000000002', {
+      id: 'e4000000-0000-4000-8000-000000000002',
+      organizationId: enrichedOrgId,
+      createdByUserId: orgAdminUser.id,
+      title: 'Удалённый курс',
+      shortDescription: 'Удалён.',
+      level: 'SCHOOL_10_11',
+      durationHours: new Prisma.Decimal('2.0'),
+      skillTags: [],
+      status: 'ARCHIVED',
+      hasCertificate: false,
+      isProTrial: false,
+      publishedAt: null,
+      deletedAt: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    // 2. PENDING org whose contact falls back to latest verification submitter (no ORG_ADMIN member)
+    await prisma.organization.create({
+      data: {
+        id: pendingSubmitterOrgId,
+        shortName: 'АэроКолледж-Заявка',
+        fullName: 'Санкт-Петербургский колледж авиационной техники (На проверке)',
+        inn: '7810998877',
+        ogrn: '1037800099887',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'PENDING',
+      },
+    });
+    await prisma.orgVerification.create({
+      data: {
+        organizationId: pendingSubmitterOrgId,
+        submittedByUserId: verificationSubmitter.id,
+        status: 'PENDING',
+      },
+    });
+
+    // 3. REJECTED org with rejectionReason
+    await prisma.organization.create({
+      data: {
+        id: rejectedOrgId,
+        shortName: 'Отклонённый Лицей',
+        fullName: 'Частный учебный центр без аккредитации',
+        inn: '7805112233',
+        ogrn: null,
+        city: 'Москва',
+        verificationStatus: 'REJECTED',
+        rejectionReason: 'Не приложен документ о полномочиях представителя',
+      },
+    });
+
+    // 4. Soft-deleted org must never appear in items or counts
+    await prisma.organization.create({
+      data: {
+        id: deletedOrgId,
+        shortName: 'Удалённый Вуз',
+        fullName: 'Удалённая организация 3.3.2',
+        inn: '7899999999',
+        city: 'Казань',
+        verificationStatus: 'PENDING',
+        deletedAt: new Date(),
+      },
+    });
+
+    // 1. Search by name (case-insensitive substring)
+    const searchByNameRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ search: 'политех-тест' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchByNameRes.status).toBe(200);
+    expect(searchByNameRes.body.data.total).toBe(1);
+    expect(searchByNameRes.body.data.items).toHaveLength(1);
+    expect(searchByNameRes.body.data.items[0]).toMatchObject({
+      id: enrichedOrgId,
+      shortName: 'СПб Политех-Тест',
+      inn: '7804006299',
+      ogrn: '1027802505279',
+      city: 'Санкт-Петербург',
+      verificationStatus: 'APPROVED',
+      contactEmail: 'director@polytech-spb.test',
+      contactPhone: '+7 (812) 555-01-99',
+      contactName: 'Сергей Петров',
+      membersCount: 1,
+      specialtiesCount: 1,
+      coursesCount: 1,
+      programsCount: 2,
+    });
+    expect(searchByNameRes.body.data.counts).toEqual({
+      all: baselineCounts.all + 3,
+      pending: baselineCounts.pending + 1,
+      approved: baselineCounts.approved + 1,
+      rejected: baselineCounts.rejected + 1,
+    });
+
+    // 2. Search by INN
+    const searchByInnRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ search: '7810998877' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchByInnRes.status).toBe(200);
+    expect(searchByInnRes.body.data.total).toBe(1);
+    expect(searchByInnRes.body.data.items[0]).toMatchObject({
+      id: pendingSubmitterOrgId,
+      shortName: 'АэроКолледж-Заявка',
+      verificationStatus: 'PENDING',
+      contactEmail: 'submitter@aero-college.test',
+      contactPhone: '+7 (812) 777-22-33',
+      contactName: 'Анна Заявитель',
+      membersCount: 0,
+      specialtiesCount: 0,
+      coursesCount: 0,
+      programsCount: 0,
+    });
+
+    // 3. Soft-deleted org is NOT returned even when searching its exact INN
+    const searchDeletedRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ search: '7899999999' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchDeletedRes.status).toBe(200);
+    expect(searchDeletedRes.body.data.total).toBe(0);
+    expect(searchDeletedRes.body.data.items).toEqual([]);
+
+    // 4. Filter by status=REJECTED and verify rejectionReason + global counts preserved
+    const rejectedFilterRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ status: 'REJECTED' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(rejectedFilterRes.status).toBe(200);
+    expect(rejectedFilterRes.body.data.total).toBe(baselineCounts.rejected + 1);
+    expect(
+      (
+        rejectedFilterRes.body.data.items as Array<{ id: string; rejectionReason: string | null }>
+      ).find((org) => org.id === rejectedOrgId),
+    ).toMatchObject({
+      id: rejectedOrgId,
+      verificationStatus: 'REJECTED',
+      rejectionReason: 'Не приложен документ о полномочиях представителя',
+    });
+    expect(rejectedFilterRes.body.data.counts).toEqual({
+      all: baselineCounts.all + 3,
+      pending: baselineCounts.pending + 1,
+      approved: baselineCounts.approved + 1,
+      rejected: baselineCounts.rejected + 1,
+    });
+
+    // 5. Pagination with page & pageSize
+    const paginatedRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ page: 1, pageSize: 2 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(paginatedRes.status).toBe(200);
+    expect(paginatedRes.body.data.page).toBe(1);
+    expect(paginatedRes.body.data.pageSize).toBe(2);
+    expect(paginatedRes.body.data.items).toHaveLength(2);
+    expect(paginatedRes.body.data.total).toBe(baselineCounts.all + 3);
+  });
 });
