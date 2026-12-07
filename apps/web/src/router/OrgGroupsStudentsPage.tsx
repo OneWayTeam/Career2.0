@@ -28,10 +28,12 @@ function GroupEditor({
   onSaved: (group: SchoolGroup) => void;
   onCancel: () => void;
 }) {
+  const { showToast } = useToast();
   const [name, setName] = useState(group?.name ?? '');
   const save = useMutation({
     mutationFn: () => repository.save(orgId, name.trim(), group?.id),
     onSuccess: onSaved,
+    onError: () => showToast({ tone: 'error', message: 'Не удалось сохранить класс' }),
   });
   return (
     <form
@@ -101,6 +103,7 @@ function StudentCard({
       setDraft(null);
       showToast({ tone: 'success', message: 'Заметка сохранена' });
     },
+    onError: () => showToast({ tone: 'error', message: 'Не удалось сохранить заметку' }),
   });
   return (
     <Card className="org-groups-stack">

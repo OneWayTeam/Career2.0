@@ -82,7 +82,6 @@ jobs:
           ORG_STUDENT_INTEGRATION_DATABASE_URL="$DATABASE_URL" npm test --workspace=@career-nav/api -- org-student.integration.spec.ts --runInBand
           ORG_ADMISSIONS_INTEGRATION_DATABASE_URL="$DATABASE_URL" npm test --workspace=@career-nav/api -- org-admissions.integration.spec.ts --runInBand
 
-
   build:
     name: Build
     runs-on: ubuntu-latest

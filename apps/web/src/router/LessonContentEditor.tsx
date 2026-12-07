@@ -1,5 +1,5 @@
 import { type FormEvent, useId, useRef, useState } from 'react';
-import { Button, Input } from '@/ui';
+import { Button, Input, useToast } from '@/ui';
 import {
   assignmentFromApi,
   getAssignmentMaxScore,
@@ -111,6 +111,7 @@ export function LessonContentEditor({
   onSave: (content: LessonContent) => Promise<void>;
   onClose: () => void;
 }) {
+  const { showToast } = useToast();
   const id = useId();
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
@@ -187,6 +188,7 @@ export function LessonContentEditor({
       });
     } catch {
       setError('Не удалось сохранить урок. Попробуйте ещё раз.');
+      showToast({ tone: 'error', message: 'Не удалось сохранить урок. Попробуйте ещё раз.' });
     }
   }
 
