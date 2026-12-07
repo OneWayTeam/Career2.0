@@ -21,10 +21,12 @@ import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage';
 import { ProfileSetupPage } from '@/features/onboarding/ProfileSetupPage';
 import {
+  ParentConsentsPage,
   ParentDashboardPage,
   ParentLayout,
   ParentMorePage,
   ParentProgressPage,
+  ParentReportsPage,
 } from '@/features/parent';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { useAppStore } from '@/store/appStore';
@@ -290,26 +292,10 @@ function Workspace({ role }: { role: WorkspaceRole }) {
       return <ParentMorePage />;
     }
     if (normalizedPath === '/parent/consents') {
-      return (
-        <Card>
-          <EmptyState
-            title="Согласия родителей"
-            description="Раздел подписания и отзыва согласий подключается на следующем этапе развития кабинета."
-            action={<Link to="/parent">Вернуться на главную</Link>}
-          />
-        </Card>
-      );
+      return <ParentConsentsPage />;
     }
     if (normalizedPath === '/parent/reports') {
-      return (
-        <Card>
-          <EmptyState
-            title="Сводные отчёты"
-            description="Расширенные отчёты по выбранному ребёнку скоро появятся. Сейчас ключевая сводка доступна в разделе прогресса."
-            action={<Link to="/parent/progress">Перейти к прогрессу</Link>}
-          />
-        </Card>
-      );
+      return <ParentReportsPage />;
     }
   }
 

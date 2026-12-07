@@ -7,6 +7,9 @@ export const parentQueryKeys = {
   children: ['parent-children'] as const,
   overviewAll: ['parent-overview'] as const,
   overview: (studentId: string | null) => ['parent-overview', studentId] as const,
+  reportAll: ['parent-report'] as const,
+  report: (studentId: string | null) => ['parent-report', studentId] as const,
+  consents: ['parent-consents'] as const,
   moreSummary: ['parent-more-summary'] as const,
 };
 
@@ -113,6 +116,180 @@ export interface ParentChildOverview {
   trials: ParentTrialItem[];
   pendingConsentsCount: number;
   signedConsentsCount: number;
+}
+
+export type ParentBaseGrade = 'GRADE_9' | 'GRADE_11';
+export type ParentFundingType = 'BUDGET' | 'PAID';
+export type ParentStudyForm = 'FULL_TIME' | 'PART_TIME' | 'EXTRAMURAL';
+export type ParentAdmissionChanceBand = 'HIGH' | 'BORDERLINE' | 'BELOW';
+export type ParentRecommendationCategory =
+  'GPA' | 'TRIALS' | 'DIAGNOSTICS' | 'CONSENTS' | 'ROADMAP' | 'GOAL';
+export type ParentRecommendationPriority = 'HIGH' | 'MEDIUM' | 'LOW';
+
+export interface ParentReportQuotaSlot {
+  year: number;
+  studyForm: ParentStudyForm;
+  passingGpa: number | null;
+  placesCount: number;
+  available: boolean;
+  tuitionPerYearRub: number | null;
+}
+
+export interface ParentReportConditionSlot extends ParentReportQuotaSlot {
+  baseGrade: ParentBaseGrade;
+  fundingType: ParentFundingType;
+}
+
+export interface ParentReportAdmissionChance {
+  band: ParentAdmissionChanceBand;
+  delta: number;
+  readinessPercent: number;
+  comparedAgainst: ParentFundingType;
+}
+
+export interface ParentReportTargetSpecialty {
+  id: string;
+  code: string;
+  title: string;
+  instituteName: string;
+  organizationName: string | null;
+  level: ParentSpecialtyLevel | null;
+  campaignYear: number | null;
+  baseGrade: ParentBaseGrade;
+  activePassingGpa: number | null;
+  activePassingConditions: ParentPassingConditions | null;
+  budget: ParentReportQuotaSlot | null;
+  paid: ParentReportQuotaSlot | null;
+  allConditions: ParentReportConditionSlot[];
+  admissionChance: ParentReportAdmissionChance | null;
+}
+
+export interface ParentReportActiveApplication {
+  id: string;
+  specialtyId: string;
+  baseGrade: ParentBaseGrade;
+  fundingType: ParentFundingType;
+  status: string;
+  submittedAt: string | null;
+}
+
+export interface ParentReportRoadmapStepSummary {
+  id: string;
+  order: number;
+  title: string;
+  status: ParentRoadmapStep['status'];
+  completedAt: string | null;
+}
+
+export interface ParentReportRoadmapSummary {
+  id: string;
+  currentGoalTitle: string;
+  completionPercent: number;
+  totalSteps: number;
+  completedSteps: number;
+  activeStepTitle: string | null;
+  steps: ParentReportRoadmapStepSummary[];
+}
+
+export interface ParentReportTrialItem {
+  id: string;
+  courseId: string;
+  title: string;
+  organizationName: string;
+  format: 'ONLINE' | 'OFFLINE';
+  status: ParentTrialItem['status'];
+  progressPercent: number;
+  durationHours: number;
+  lessonsCount: number;
+}
+
+export interface ParentReportTrialsSummary {
+  totalCount: number;
+  completedCount: number;
+  inProgressCount: number;
+  onlineCount: number;
+  offlineCount: number;
+  certificatesCount: number;
+  items: ParentReportTrialItem[];
+}
+
+export interface ParentReportRecommendedSpecialty extends ParentGoalSpecialty {
+  budgetPlaces: number | null;
+  paidPlaces: number | null;
+}
+
+export interface ParentReportDiagnosticsSummary {
+  calculatedAt: string;
+  summary: string;
+  dominantTracks: string[];
+  topHardSkills: ParentSkillItem[];
+  topSoftSkills: ParentSkillItem[];
+  recommendedSpecialties: ParentReportRecommendedSpecialty[];
+}
+
+export interface ParentReportConsentsSummary {
+  pendingCount: number;
+  signedCount: number;
+  revokedCount: number;
+  pendingTitles: string[];
+}
+
+export interface ParentReportRecommendation {
+  id: string;
+  category: ParentRecommendationCategory;
+  priority: ParentRecommendationPriority;
+  title: string;
+  description: string;
+  timeframe: string;
+  actionRoute: string | null;
+}
+
+export interface ParentChildReport {
+  generatedAt: string;
+  student: ParentChildSummary['student'] & {
+    baseGrade: ParentBaseGrade;
+    streakDays: number;
+  };
+  visibilityScope: ParentVisibilityScope;
+  targetSpecialty: ParentReportTargetSpecialty | null;
+  activeApplication: ParentReportActiveApplication | null;
+  roadmapSummary: ParentReportRoadmapSummary | null;
+  trialsSummary: ParentReportTrialsSummary | null;
+  diagnosticsSummary: ParentReportDiagnosticsSummary | null;
+  consentsSummary: ParentReportConsentsSummary;
+  recommendations: ParentReportRecommendation[];
+}
+
+export type ParentConsentStatus = 'PENDING' | 'SIGNED' | 'REVOKED';
+
+export interface ParentConsentItem {
+  id: string;
+  documentId: string;
+  documentType: string;
+  subjectUserId: string;
+  subjectName: string;
+  status: ParentConsentStatus;
+  friendlyTitle: string;
+  purpose: string;
+  isRequired: boolean;
+  documentVersion: string;
+  documentBody: string;
+  signedAt: string | null;
+  revokedAt: string | null;
+  withdrawalReason: string | null;
+  updatedAt: string;
+}
+
+export interface ParentConsentsCounts {
+  all: number;
+  pending: number;
+  signed: number;
+  revoked: number;
+}
+
+export interface ParentConsentsBundle {
+  consents: ParentConsentItem[];
+  counts: ParentConsentsCounts;
 }
 
 const visibilityScopeSchema = z.object({
@@ -292,6 +469,209 @@ const rawConsentsSchema = z.object({
     .optional(),
 });
 
+const rawEnrichedConsentSchema = z.object({
+  id: z.string(),
+  documentId: z.string(),
+  documentType: z.string(),
+  subjectUserId: z.string(),
+  subjectName: z.string().nullable().optional(),
+  status: z.string(),
+  friendlyTitle: z.string().nullable().optional(),
+  purpose: z.string().nullable().optional(),
+  isRequired: z.boolean().optional(),
+  documentVersion: z.string().nullable().optional(),
+  documentBody: z.string().nullable().optional(),
+  signedAt: z.string().nullable().optional(),
+  revokedAt: z.string().nullable().optional(),
+  withdrawnAt: z.string().nullable().optional(),
+  withdrawalReason: z.string().nullable().optional(),
+  updatedAt: z.string().optional(),
+  document: z
+    .object({
+      title: z.string().nullable().optional(),
+      version: z.string().nullable().optional(),
+      contentMarkdown: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+  subjectUser: z
+    .object({
+      fullName: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+});
+
+const rawConsentsBundleSchema = z.object({
+  consents: z.array(rawEnrichedConsentSchema).optional(),
+  counts: z
+    .object({
+      all: z.number().int().nonnegative(),
+      pending: z.number().int().nonnegative(),
+      signed: z.number().int().nonnegative(),
+      revoked: z.number().int().nonnegative(),
+    })
+    .optional(),
+});
+
+const rawConsentMutationResponseSchema = z.union([
+  rawEnrichedConsentSchema,
+  z.object({
+    consent: rawEnrichedConsentSchema,
+  }),
+]);
+
+const rawReportQuotaSlotSchema = z.object({
+  year: z.number().int(),
+  studyForm: z.enum(['FULL_TIME', 'PART_TIME', 'EXTRAMURAL']),
+  passingGpa: z.union([z.number(), z.string()]).nullable().optional(),
+  placesCount: z.number().int().nonnegative(),
+  available: z.boolean(),
+  tuitionPerYearRub: z.union([z.number(), z.string()]).nullable().optional(),
+});
+
+const rawReportConditionSlotSchema = rawReportQuotaSlotSchema.extend({
+  baseGrade: z.enum(['GRADE_9', 'GRADE_11']),
+  fundingType: z.enum(['BUDGET', 'PAID']),
+});
+
+const rawReportAdmissionChanceSchema = z.object({
+  band: z.enum(['HIGH', 'BORDERLINE', 'BELOW']),
+  delta: z.number(),
+  readinessPercent: z.number(),
+  comparedAgainst: z.enum(['BUDGET', 'PAID']),
+});
+
+const rawReportTargetSpecialtySchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  title: z.string(),
+  instituteName: z.string().nullable().optional(),
+  organizationName: z.string().nullable().optional(),
+  level: z.enum(['SPO', 'VO_BACHELOR', 'VO_SPECIALIST']).nullable().optional(),
+  campaignYear: z.number().int().nullable().optional(),
+  baseGrade: z.enum(['GRADE_9', 'GRADE_11']),
+  activePassingGpa: z.union([z.number(), z.string()]).nullable().optional(),
+  activePassingConditions: rawPassingConditionsSchema.nullable().optional(),
+  budget: rawReportQuotaSlotSchema.nullable().optional(),
+  paid: rawReportQuotaSlotSchema.nullable().optional(),
+  allConditions: z.array(rawReportConditionSlotSchema).optional(),
+  admissionChance: rawReportAdmissionChanceSchema.nullable().optional(),
+});
+
+const rawReportRecommendedSpecialtySchema = rawSpecialtySchema.extend({
+  budgetPlaces: z.number().int().nonnegative().nullable().optional(),
+  paidPlaces: z.number().int().nonnegative().nullable().optional(),
+});
+
+const rawChildReportSchema = z.object({
+  generatedAt: z.string(),
+  student: z.object({
+    id: z.string(),
+    fullName: z.string(),
+    email: z.string().optional(),
+    educationStage: z.string().optional(),
+    gradeOrCourse: z.string().nullable().optional(),
+    city: z.string().nullable().optional(),
+    baseGrade: z.enum(['GRADE_9', 'GRADE_11']).optional(),
+    gpa: z.number().nullable().optional(),
+    gpaOrExamScore: z.union([z.number(), z.string()]).nullable().optional(),
+    enrollmentStatus: z.string().optional(),
+    xp: z.number().optional(),
+    level: z.number().optional(),
+    streakDays: z.number().optional(),
+  }),
+  visibilityScope: visibilityScopeSchema.optional(),
+  targetSpecialty: rawReportTargetSpecialtySchema.nullable().optional(),
+  activeApplication: z
+    .object({
+      id: z.string(),
+      specialtyId: z.string(),
+      baseGrade: z.enum(['GRADE_9', 'GRADE_11']),
+      fundingType: z.enum(['BUDGET', 'PAID']),
+      status: z.string(),
+      submittedAt: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+  roadmapSummary: z
+    .object({
+      id: z.string(),
+      currentGoalTitle: z.string(),
+      completionPercent: z.number(),
+      totalSteps: z.number().int().nonnegative(),
+      completedSteps: z.number().int().nonnegative(),
+      activeStepTitle: z.string().nullable().optional(),
+      steps: z.array(
+        z.object({
+          id: z.string(),
+          order: z.number().int(),
+          title: z.string(),
+          status: z.string(),
+          completedAt: z.string().nullable().optional(),
+        }),
+      ),
+    })
+    .nullable()
+    .optional(),
+  trialsSummary: z
+    .object({
+      totalCount: z.number().int().nonnegative(),
+      completedCount: z.number().int().nonnegative(),
+      inProgressCount: z.number().int().nonnegative(),
+      onlineCount: z.number().int().nonnegative(),
+      offlineCount: z.number().int().nonnegative(),
+      certificatesCount: z.number().int().nonnegative(),
+      items: z.array(
+        z.object({
+          id: z.string(),
+          courseId: z.string(),
+          title: z.string(),
+          organizationName: z.string().nullable().optional(),
+          format: z.enum(['ONLINE', 'OFFLINE']),
+          status: z.string(),
+          progressPercent: z.number(),
+          durationHours: z.union([z.number(), z.string()]).nullable().optional(),
+          lessonsCount: z.number().nullable().optional(),
+        }),
+      ),
+    })
+    .nullable()
+    .optional(),
+  diagnosticsSummary: z
+    .object({
+      calculatedAt: z.string(),
+      summary: z.string().nullable().optional(),
+      dominantTracks: z.unknown().optional(),
+      topHardSkills: z.unknown().optional(),
+      topSoftSkills: z.unknown().optional(),
+      recommendedSpecialties: z.array(rawReportRecommendedSpecialtySchema).optional(),
+    })
+    .nullable()
+    .optional(),
+  consentsSummary: z
+    .object({
+      pendingCount: z.number().int().nonnegative(),
+      signedCount: z.number().int().nonnegative(),
+      revokedCount: z.number().int().nonnegative(),
+      pendingTitles: z.array(z.string()).optional(),
+    })
+    .optional(),
+  recommendations: z
+    .array(
+      z.object({
+        id: z.string(),
+        category: z.enum(['GPA', 'TRIALS', 'DIAGNOSTICS', 'CONSENTS', 'ROADMAP', 'GOAL']),
+        priority: z.enum(['HIGH', 'MEDIUM', 'LOW']),
+        title: z.string(),
+        description: z.string(),
+        timeframe: z.string(),
+        actionRoute: z.string().nullable().optional(),
+      }),
+    )
+    .optional(),
+});
+
 export function normalizeGpa(raw: number | string | null | undefined): number | null {
   if (raw === null || raw === undefined) return null;
   const num = typeof raw === 'string' ? Number(raw) : raw;
@@ -347,18 +727,31 @@ export function formatSpecialtyAffiliation(
   return inst || org || null;
 }
 
+export function formatStudyForm(studyForm: ParentStudyForm): string {
+  switch (studyForm) {
+    case 'FULL_TIME':
+      return 'очная';
+    case 'PART_TIME':
+      return 'очно-заочная';
+    case 'EXTRAMURAL':
+      return 'заочная';
+  }
+}
+
+export function formatRublesPerYear(amount: number | null | undefined): string | null {
+  if (amount === null || amount === undefined || !Number.isFinite(amount) || amount <= 0) {
+    return null;
+  }
+  return `${new Intl.NumberFormat('ru-RU').format(Math.round(amount))} ₽ / год`;
+}
+
 export function formatPassingConditions(
   conditions: ParentPassingConditions | null | undefined,
 ): string | null {
   if (!conditions) return null;
   const gradeLabel = conditions.baseGrade === 'GRADE_9' ? '9 кл.' : '11 кл.';
   const fundingLabel = conditions.fundingType === 'BUDGET' ? 'бюджет' : 'платное';
-  const formLabel =
-    conditions.studyForm === 'FULL_TIME'
-      ? 'очная'
-      : conditions.studyForm === 'PART_TIME'
-        ? 'очно-заочная'
-        : 'заочная';
+  const formLabel = formatStudyForm(conditions.studyForm);
   return `${gradeLabel}, ${fundingLabel}, ${formLabel}, ${conditions.year}`;
 }
 
@@ -813,16 +1206,907 @@ const DEMO_OVERVIEWS: Record<string, ParentChildOverview> = {
   },
 };
 
+function normalizeTuition(raw: number | string | null | undefined): number | null {
+  if (raw === null || raw === undefined) return null;
+  const num = typeof raw === 'string' ? Number(raw) : raw;
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.round(num);
+}
+
+function mapQuotaSlot(raw: z.infer<typeof rawReportQuotaSlotSchema>): ParentReportQuotaSlot {
+  const available = raw.available && raw.placesCount > 0;
+  return {
+    year: raw.year,
+    studyForm: raw.studyForm,
+    passingGpa: available ? normalizeGpa(raw.passingGpa) : null,
+    placesCount: raw.placesCount,
+    available,
+    tuitionPerYearRub: normalizeTuition(raw.tuitionPerYearRub),
+  };
+}
+
+function mapChildReport(raw: z.infer<typeof rawChildReportSchema>): ParentChildReport {
+  const gpa = normalizeGpa(raw.student.gpa ?? raw.student.gpaOrExamScore);
+  const visibilityScope = mapVisibilityScope(raw.visibilityScope);
+
+  const targetSpecialty: ParentReportTargetSpecialty | null = raw.targetSpecialty
+    ? (() => {
+        const activePassingGpa = normalizeGpa(raw.targetSpecialty.activePassingGpa);
+        const admissionChance =
+          gpa !== null && activePassingGpa !== null && raw.targetSpecialty.admissionChance
+            ? {
+                band: raw.targetSpecialty.admissionChance.band,
+                delta: Number(raw.targetSpecialty.admissionChance.delta.toFixed(2)),
+                readinessPercent: Math.min(
+                  100,
+                  Math.max(0, Math.round(raw.targetSpecialty.admissionChance.readinessPercent)),
+                ),
+                comparedAgainst: raw.targetSpecialty.admissionChance.comparedAgainst,
+              }
+            : null;
+        return {
+          id: raw.targetSpecialty.id,
+          code: raw.targetSpecialty.code,
+          title: raw.targetSpecialty.title,
+          instituteName: raw.targetSpecialty.instituteName?.trim() || '',
+          organizationName: raw.targetSpecialty.organizationName?.trim() || null,
+          level: raw.targetSpecialty.level ?? null,
+          campaignYear: raw.targetSpecialty.campaignYear ?? null,
+          baseGrade: raw.targetSpecialty.baseGrade,
+          activePassingGpa,
+          activePassingConditions: raw.targetSpecialty.activePassingConditions ?? null,
+          budget: raw.targetSpecialty.budget ? mapQuotaSlot(raw.targetSpecialty.budget) : null,
+          paid: raw.targetSpecialty.paid ? mapQuotaSlot(raw.targetSpecialty.paid) : null,
+          allConditions: (raw.targetSpecialty.allConditions ?? []).map((slot) => ({
+            ...mapQuotaSlot(slot),
+            baseGrade: slot.baseGrade,
+            fundingType: slot.fundingType,
+          })),
+          admissionChance,
+        };
+      })()
+    : null;
+
+  const roadmapSummary: ParentReportRoadmapSummary | null =
+    visibilityScope.canViewRoadmap && raw.roadmapSummary
+      ? {
+          id: raw.roadmapSummary.id,
+          currentGoalTitle: raw.roadmapSummary.currentGoalTitle,
+          completionPercent: Math.min(
+            100,
+            Math.max(0, Math.round(raw.roadmapSummary.completionPercent)),
+          ),
+          totalSteps: raw.roadmapSummary.totalSteps,
+          completedSteps: raw.roadmapSummary.completedSteps,
+          activeStepTitle: raw.roadmapSummary.activeStepTitle ?? null,
+          steps: raw.roadmapSummary.steps
+            .map((step) => ({
+              id: step.id,
+              order: step.order,
+              title: step.title,
+              status: mapStepStatus(step.status),
+              completedAt: step.completedAt ?? null,
+            }))
+            .sort((a, b) => a.order - b.order),
+        }
+      : null;
+
+  const trialsSummary: ParentReportTrialsSummary | null =
+    visibilityScope.canViewTrials && raw.trialsSummary
+      ? {
+          totalCount: raw.trialsSummary.totalCount,
+          completedCount: raw.trialsSummary.completedCount,
+          inProgressCount: raw.trialsSummary.inProgressCount,
+          onlineCount: raw.trialsSummary.onlineCount,
+          offlineCount: raw.trialsSummary.offlineCount,
+          certificatesCount: raw.trialsSummary.certificatesCount,
+          items: raw.trialsSummary.items.map((item) => ({
+            id: item.id,
+            courseId: item.courseId,
+            title: item.title,
+            organizationName: item.organizationName?.trim() || 'Колледж ГУАП',
+            format: item.format,
+            status: mapTrialStatus(item.status),
+            progressPercent: Math.min(100, Math.max(0, Math.round(item.progressPercent))),
+            durationHours: item.durationHours ? Number(item.durationHours) : 6,
+            lessonsCount: item.lessonsCount ?? 4,
+          })),
+        }
+      : null;
+
+  const diagnosticsSummary: ParentReportDiagnosticsSummary | null =
+    visibilityScope.canViewDiagnostics && raw.diagnosticsSummary
+      ? {
+          calculatedAt: raw.diagnosticsSummary.calculatedAt,
+          summary:
+            raw.diagnosticsSummary.summary?.trim() ||
+            'Результаты профориентационной диагностики сформированы и учтены в маршруте.',
+          dominantTracks: parseStringArray(raw.diagnosticsSummary.dominantTracks),
+          topHardSkills: parseSkills(raw.diagnosticsSummary.topHardSkills, 'hard'),
+          topSoftSkills: parseSkills(raw.diagnosticsSummary.topSoftSkills, 'soft'),
+          recommendedSpecialties: (raw.diagnosticsSummary.recommendedSpecialties ?? []).map(
+            (spec) => ({
+              ...mapSpecialty(spec),
+              budgetPlaces: spec.budgetPlaces ?? null,
+              paidPlaces: spec.paidPlaces ?? null,
+            }),
+          ),
+        }
+      : null;
+
+  return {
+    generatedAt: raw.generatedAt,
+    student: {
+      id: raw.student.id,
+      fullName: raw.student.fullName,
+      email: raw.student.email ?? '',
+      educationStage: raw.student.educationStage ?? 'SCHOOL_9',
+      gradeOrCourse: raw.student.gradeOrCourse ?? null,
+      city: raw.student.city ?? null,
+      baseGrade:
+        raw.student.baseGrade ??
+        (raw.student.educationStage === 'SCHOOL_10_11' ? 'GRADE_11' : 'GRADE_9'),
+      gpa,
+      enrollmentStatus: raw.student.enrollmentStatus ?? 'NOT_APPLIED',
+      xp: raw.student.xp ?? 0,
+      level: raw.student.level ?? 1,
+      streakDays: raw.student.streakDays ?? 0,
+    },
+    visibilityScope,
+    targetSpecialty,
+    activeApplication: raw.activeApplication
+      ? {
+          id: raw.activeApplication.id,
+          specialtyId: raw.activeApplication.specialtyId,
+          baseGrade: raw.activeApplication.baseGrade,
+          fundingType: raw.activeApplication.fundingType,
+          status: raw.activeApplication.status,
+          submittedAt: raw.activeApplication.submittedAt ?? null,
+        }
+      : null,
+    roadmapSummary,
+    trialsSummary,
+    diagnosticsSummary,
+    consentsSummary: {
+      pendingCount: raw.consentsSummary?.pendingCount ?? 0,
+      signedCount: raw.consentsSummary?.signedCount ?? 0,
+      revokedCount: raw.consentsSummary?.revokedCount ?? 0,
+      pendingTitles: raw.consentsSummary?.pendingTitles ?? [],
+    },
+    recommendations: (raw.recommendations ?? []).map((rec) => ({
+      id: rec.id,
+      category: rec.category,
+      priority: rec.priority,
+      title: rec.title,
+      description: rec.description,
+      timeframe: rec.timeframe,
+      actionRoute: rec.actionRoute ?? null,
+    })),
+  };
+}
+
+const LEGAL_CITATION_RE =
+  /(?:\(\s*)?(?:№\s*)?(?:\d{3}-ФЗ|ФЗ-\d{3}|Федеральн[а-яё]+\s+закон[а-яё]*[^.,;)\n]*|Ст\.\s*\d+[^.,;)\n]*)(?:\s*\))?/gi;
+
+function sanitizeConsentText(raw: string | null | undefined, multiline = false): string {
+  if (!raw) return '';
+  const cleaned = raw
+    .replace(/\r\n/g, '\n')
+    .replace(LEGAL_CITATION_RE, '')
+    .replace(/[ \t]+([.,;:])/g, '$1');
+
+  if (!multiline) {
+    return cleaned.replace(/\s+/g, ' ').trim();
+  }
+
+  return cleaned
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/^\s{0,3}#{1,6}\s+/, '')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/__([^_]+)__/g, '$1')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim(),
+    )
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function mapConsentStatus(raw: string): ParentConsentStatus {
+  if (raw === 'SIGNED') return 'SIGNED';
+  if (raw === 'REVOKED' || raw === 'WITHDRAWN') return 'REVOKED';
+  return 'PENDING';
+}
+
+function fallbackConsentMeta(documentType: string): {
+  title: string;
+  purpose: string;
+  isRequired: boolean;
+} {
+  switch (documentType) {
+    case 'MINOR_DATA_CONSENT':
+      return {
+        title: 'Участие в профпробах и сохранение прогресса',
+        purpose:
+          'Позволяет ребёнку участвовать в профориентационных профпробах Колледжа ГУАП и сохранять результаты в портфолио.',
+        isRequired: true,
+      };
+    case 'PRIVACY_POLICY':
+      return {
+        title: 'Правила обработки данных профиля',
+        purpose:
+          'Определяет порядок хранения анкеты абитуриента, результатов диагностики и учебных достижений.',
+        isRequired: true,
+      };
+    case 'TERMS_OF_USE':
+      return {
+        title: 'Правила пользования платформой',
+        purpose:
+          'Закрепляет условия доступа к личному кабинету, маршруту поступления и материалам ГУАП.',
+        isRequired: true,
+      };
+    case 'AI_PROCESSING_NOTICE':
+      return {
+        title: 'Персональные рекомендации по специальностям',
+        purpose:
+          'Позволяет подбирать подходящие направления СПО и ВО на основе интересов и навыков школьника.',
+        isRequired: false,
+      };
+    default:
+      return {
+        title: 'Согласие родителя',
+        purpose: 'Подтверждение участия школьника в профориентационных сервисах платформы.',
+        isRequired: false,
+      };
+  }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function mapConsentItem(item: z.infer<typeof rawEnrichedConsentSchema>): ParentConsentItem {
+  const fallback = fallbackConsentMeta(item.documentType);
+  const titleCandidate = sanitizeConsentText(item.friendlyTitle ?? item.document?.title);
+  const purposeCandidate = sanitizeConsentText(item.purpose);
+  const bodyCandidate = sanitizeConsentText(
+    item.documentBody ?? item.document?.contentMarkdown,
+    true,
+  );
+  const reasonCandidate = sanitizeConsentText(item.withdrawalReason);
+  const revokedAt = item.revokedAt ?? item.withdrawnAt ?? null;
+
+  return {
+    id: item.id,
+    documentId: item.documentId,
+    documentType: item.documentType,
+    subjectUserId: item.subjectUserId,
+    subjectName:
+      item.subjectName?.trim() || item.subjectUser?.fullName?.trim() || 'Профиль ребёнка',
+    status: mapConsentStatus(item.status),
+    friendlyTitle: titleCandidate || fallback.title,
+    purpose: purposeCandidate || fallback.purpose,
+    isRequired: item.isRequired ?? fallback.isRequired,
+    documentVersion: item.documentVersion?.trim() || item.document?.version?.trim() || '1.0',
+    documentBody: bodyCandidate || fallback.purpose,
+    signedAt: item.signedAt ?? null,
+    revokedAt,
+    withdrawalReason: reasonCandidate || null,
+    updatedAt: item.updatedAt ?? item.signedAt ?? revokedAt ?? new Date().toISOString(),
+  };
+}
+
+function computeConsentsCounts(consents: readonly ParentConsentItem[]): ParentConsentsCounts {
+  return {
+    all: consents.length,
+    pending: consents.filter((c) => c.status === 'PENDING').length,
+    signed: consents.filter((c) => c.status === 'SIGNED').length,
+    revoked: consents.filter((c) => c.status === 'REVOKED').length,
+  };
+}
+
+function mapConsentsBundle(raw: z.infer<typeof rawConsentsBundleSchema>): ParentConsentsBundle {
+  const consents: ParentConsentItem[] = (raw.consents ?? []).map(mapConsentItem);
+  return {
+    consents,
+    counts: raw.counts ?? computeConsentsCounts(consents),
+  };
+}
+
+export function applyConsentUpdateToBundle(
+  bundle: ParentConsentsBundle | undefined,
+  updated: ParentConsentItem,
+  previousConsentId: string,
+): ParentConsentsBundle | undefined {
+  if (!bundle) return bundle;
+  let replaced = false;
+  const nextConsents = bundle.consents.map((item) => {
+    if (item.id === previousConsentId || item.id === updated.id) {
+      replaced = true;
+      return {
+        ...item,
+        ...updated,
+        subjectName: updated.subjectName || item.subjectName,
+        friendlyTitle: updated.friendlyTitle || item.friendlyTitle,
+        purpose: updated.purpose || item.purpose,
+        documentBody: updated.documentBody || item.documentBody,
+      };
+    }
+    return item;
+  });
+  const finalConsents = replaced ? nextConsents : [updated, ...nextConsents];
+  return {
+    consents: finalConsents,
+    counts: computeConsentsCounts(finalConsents),
+  };
+}
+
 let demoChildrenState: ParentChildSummary[] = [INITIAL_DEMO_CHILD_1];
 
 export function resetDemoParentState(): void {
   demoChildrenState = [INITIAL_DEMO_CHILD_1];
+  demoConsentsState = INITIAL_DEMO_CONSENTS.map((item) => ({ ...item }));
 }
+
+const DEMO_REPORTS: Record<string, ParentChildReport> = {
+  'demo-student-alexey': {
+    generatedAt: '2026-09-18T10:00:00.000Z',
+    student: {
+      ...INITIAL_DEMO_CHILD_1.student,
+      baseGrade: 'GRADE_9',
+      streakDays: 6,
+    },
+    visibilityScope: INITIAL_DEMO_CHILD_1.visibilityScope,
+    targetSpecialty: {
+      id: 'spec-09-02-07',
+      code: '09.02.07',
+      title: 'Информационные системы и программирование',
+      instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+      organizationName: 'ГУАП',
+      level: 'SPO',
+      campaignYear: 2025,
+      baseGrade: 'GRADE_9',
+      activePassingGpa: 4.55,
+      activePassingConditions: {
+        year: 2025,
+        baseGrade: 'GRADE_9',
+        fundingType: 'BUDGET',
+        studyForm: 'FULL_TIME',
+        placesCount: 75,
+      },
+      budget: {
+        year: 2025,
+        studyForm: 'FULL_TIME',
+        passingGpa: 4.55,
+        placesCount: 75,
+        available: true,
+        tuitionPerYearRub: null,
+      },
+      paid: {
+        year: 2025,
+        studyForm: 'FULL_TIME',
+        passingGpa: 3.95,
+        placesCount: 40,
+        available: true,
+        tuitionPerYearRub: 145000,
+      },
+      allConditions: [
+        {
+          year: 2025,
+          baseGrade: 'GRADE_9',
+          fundingType: 'BUDGET',
+          studyForm: 'FULL_TIME',
+          passingGpa: 4.55,
+          placesCount: 75,
+          available: true,
+          tuitionPerYearRub: null,
+        },
+        {
+          year: 2025,
+          baseGrade: 'GRADE_9',
+          fundingType: 'PAID',
+          studyForm: 'FULL_TIME',
+          passingGpa: 3.95,
+          placesCount: 40,
+          available: true,
+          tuitionPerYearRub: 145000,
+        },
+      ],
+      admissionChance: {
+        band: 'HIGH',
+        delta: 0.13,
+        readinessPercent: 100,
+        comparedAgainst: 'BUDGET',
+      },
+    },
+    activeApplication: null,
+    roadmapSummary: {
+      id: 'roadmap-alexey',
+      currentGoalTitle: 'Поступление в Колледж ГУАП на 09.02.07',
+      completionPercent: 60,
+      totalSteps: 5,
+      completedSteps: 2,
+      activeStepTitle: 'Завершить онлайн-профпробу по разработке интерфейсов',
+      steps: [
+        {
+          id: 'step-1',
+          order: 1,
+          title: 'Пройти профориентационную диагностику ГУАП',
+          status: 'COMPLETED',
+          completedAt: '2026-09-05T14:20:00.000Z',
+        },
+        {
+          id: 'step-2',
+          order: 2,
+          title: 'Рассчитать шансы по среднему баллу аттестата',
+          status: 'COMPLETED',
+          completedAt: '2026-09-08T16:10:00.000Z',
+        },
+        {
+          id: 'step-3',
+          order: 3,
+          title: 'Завершить онлайн-профпробу по разработке интерфейсов',
+          status: 'ACTIVE',
+          completedAt: null,
+        },
+        {
+          id: 'step-4',
+          order: 4,
+          title: 'Посетить очную лабораторию телеметрии ГУАП',
+          status: 'LOCKED',
+          completedAt: null,
+        },
+        {
+          id: 'step-5',
+          order: 5,
+          title: 'Подать документы в приёмную комиссию Колледжа ГУАП',
+          status: 'LOCKED',
+          completedAt: null,
+        },
+      ],
+    },
+    trialsSummary: {
+      totalCount: 2,
+      completedCount: 1,
+      inProgressCount: 1,
+      onlineCount: 1,
+      offlineCount: 1,
+      certificatesCount: 1,
+      items: [
+        {
+          id: 'trial-alexey-1',
+          courseId: 'course-web-ui',
+          title: 'Онлайн-профпроба: Разработка веб-интерфейсов',
+          organizationName: 'Колледж ГУАП',
+          format: 'ONLINE',
+          status: 'IN_PROGRESS',
+          progressPercent: 65,
+          durationHours: 8,
+          lessonsCount: 6,
+        },
+        {
+          id: 'trial-alexey-2',
+          courseId: 'course-telemetry-lab',
+          title: 'Очная лаборатория: Телеметрия и бортовые сети БПЛА',
+          organizationName: 'Колледж ГУАП',
+          format: 'OFFLINE',
+          status: 'COMPLETED',
+          progressPercent: 100,
+          durationHours: 6,
+          lessonsCount: 4,
+        },
+      ],
+    },
+    diagnosticsSummary: {
+      calculatedAt: '2026-09-05T14:20:00.000Z',
+      summary:
+        'Выраженный интерес к алгоритмам, разработке программных модулей и системному проектированию.',
+      dominantTracks: ['Разработка ПО', 'Информационные системы', 'Системный анализ'],
+      topHardSkills: [
+        { id: 'hs-1', name: 'Алгоритмическое мышление', score: 86 },
+        { id: 'hs-2', name: 'Веб-разработка и интерфейсы', score: 78 },
+        { id: 'hs-3', name: 'Базы данных и SQL', score: 71 },
+      ],
+      topSoftSkills: [
+        {
+          id: 'ss-1',
+          name: 'Командная работа',
+          score: 82,
+          levelLabel: 'Высокий уровень',
+          description: 'Уверенно распределяет задачи в проектной группе.',
+        },
+        {
+          id: 'ss-2',
+          name: 'Самоорганизация',
+          score: 74,
+          levelLabel: 'Уверенный уровень',
+          description: 'Стабильно придерживается графика подготовки и дедлайнов.',
+        },
+      ],
+      recommendedSpecialties: [
+        {
+          id: 'spec-09-02-07',
+          code: '09.02.07',
+          title: 'Информационные системы и программирование',
+          instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+          organizationName: 'ГУАП',
+          level: 'SPO',
+          passingGpa: 4.55,
+          budgetPlaces: 75,
+          paidPlaces: 40,
+        },
+        {
+          id: 'spec-10-02-05',
+          code: '10.02.05',
+          title: 'Обеспечение информационной безопасности автоматизированных систем',
+          instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+          organizationName: 'ГУАП',
+          level: 'SPO',
+          passingGpa: 4.62,
+          budgetPlaces: 50,
+          paidPlaces: 25,
+        },
+      ],
+    },
+    consentsSummary: {
+      pendingCount: 1,
+      signedCount: 2,
+      revokedCount: 0,
+      pendingTitles: ['Согласие на передачу анкеты абитуриента в приёмную комиссию'],
+    },
+    recommendations: [
+      {
+        id: 'rec-alexey-gpa',
+        category: 'GPA',
+        priority: 'MEDIUM',
+        title: 'Удержать запас среднего балла аттестата для 09.02.07',
+        description:
+          'Текущий балл 4.68 превышает бюджетный ориентир 4.55 на +0.13. Стабильные итоговые оценки сохранят уверенную позицию в конкурсе аттестатов.',
+        timeframe: 'До старта приёма',
+        actionRoute: null,
+      },
+      {
+        id: 'rec-alexey-trial',
+        category: 'TRIALS',
+        priority: 'HIGH',
+        title: 'Поддержать завершение онлайн-профпробы по веб-интерфейсам',
+        description:
+          'Выполнено 65% программы. Финальное задание закрепит практический опыт и добавит второй сертификат в портфолио.',
+        timeframe: 'На этой неделе',
+        actionRoute: '/parent/progress?tab=trials',
+      },
+      {
+        id: 'rec-alexey-consents',
+        category: 'CONSENTS',
+        priority: 'HIGH',
+        title: 'Подтвердить ожидающее согласие родителя',
+        description: 'Ожидает подписи согласие на передачу анкеты абитуриента в приёмную комиссию.',
+        timeframe: 'Занимает 2 минуты',
+        actionRoute: '/parent/consents',
+      },
+    ],
+  },
+  'demo-student-maria': {
+    generatedAt: '2026-09-18T10:00:00.000Z',
+    student: {
+      ...DEMO_CHILD_2.student,
+      baseGrade: 'GRADE_9',
+      streakDays: 11,
+    },
+    visibilityScope: DEMO_CHILD_2.visibilityScope,
+    targetSpecialty: {
+      id: 'spec-10-02-05',
+      code: '10.02.05',
+      title: 'Обеспечение информационной безопасности автоматизированных систем',
+      instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+      organizationName: 'ГУАП',
+      level: 'SPO',
+      campaignYear: 2025,
+      baseGrade: 'GRADE_9',
+      activePassingGpa: 4.62,
+      activePassingConditions: {
+        year: 2025,
+        baseGrade: 'GRADE_9',
+        fundingType: 'BUDGET',
+        studyForm: 'FULL_TIME',
+        placesCount: 50,
+      },
+      budget: {
+        year: 2025,
+        studyForm: 'FULL_TIME',
+        passingGpa: 4.62,
+        placesCount: 50,
+        available: true,
+        tuitionPerYearRub: null,
+      },
+      paid: {
+        year: 2025,
+        studyForm: 'FULL_TIME',
+        passingGpa: 4.1,
+        placesCount: 25,
+        available: true,
+        tuitionPerYearRub: 152000,
+      },
+      allConditions: [
+        {
+          year: 2025,
+          baseGrade: 'GRADE_9',
+          fundingType: 'BUDGET',
+          studyForm: 'FULL_TIME',
+          passingGpa: 4.62,
+          placesCount: 50,
+          available: true,
+          tuitionPerYearRub: null,
+        },
+        {
+          year: 2025,
+          baseGrade: 'GRADE_9',
+          fundingType: 'PAID',
+          studyForm: 'FULL_TIME',
+          passingGpa: 4.1,
+          placesCount: 25,
+          available: true,
+          tuitionPerYearRub: 152000,
+        },
+      ],
+      admissionChance: {
+        band: 'HIGH',
+        delta: 0.23,
+        readinessPercent: 100,
+        comparedAgainst: 'BUDGET',
+      },
+    },
+    activeApplication: {
+      id: 'app-maria-1',
+      specialtyId: 'spec-10-02-05',
+      baseGrade: 'GRADE_9',
+      fundingType: 'BUDGET',
+      status: 'PENDING',
+      submittedAt: '2026-09-14T09:15:00.000Z',
+    },
+    roadmapSummary: {
+      id: 'roadmap-maria',
+      currentGoalTitle: 'Поступление в Колледж ГУАП на 10.02.05',
+      completionPercent: 80,
+      totalSteps: 3,
+      completedSteps: 2,
+      activeStepTitle: 'Подтвердить заявку на поступление в Колледж ГУАП',
+      steps: [
+        {
+          id: 'm-step-1',
+          order: 1,
+          title: 'Пройти диагностику компетенций ГУАП',
+          status: 'COMPLETED',
+          completedAt: '2026-09-02T12:00:00.000Z',
+        },
+        {
+          id: 'm-step-2',
+          order: 2,
+          title: 'Завершить профпробу по анализу сетевого трафика',
+          status: 'COMPLETED',
+          completedAt: '2026-09-10T15:40:00.000Z',
+        },
+        {
+          id: 'm-step-3',
+          order: 3,
+          title: 'Подтвердить заявку на поступление в Колледж ГУАП',
+          status: 'ACTIVE',
+          completedAt: null,
+        },
+      ],
+    },
+    trialsSummary: {
+      totalCount: 2,
+      completedCount: 1,
+      inProgressCount: 1,
+      onlineCount: 1,
+      offlineCount: 1,
+      certificatesCount: 1,
+      items: [
+        {
+          id: 'trial-maria-1',
+          courseId: 'course-cybersec',
+          title: 'Онлайн-профпроба: Защита сетей и анализ пакетов',
+          organizationName: 'Колледж ГУАП',
+          format: 'ONLINE',
+          status: 'COMPLETED',
+          progressPercent: 100,
+          durationHours: 10,
+          lessonsCount: 8,
+        },
+        {
+          id: 'trial-maria-2',
+          courseId: 'course-cyber-lab',
+          title: 'Очная смена: Киберполигон Колледжа ГУАП',
+          organizationName: 'Колледж ГУАП',
+          format: 'OFFLINE',
+          status: 'IN_PROGRESS',
+          progressPercent: 50,
+          durationHours: 6,
+          lessonsCount: 4,
+        },
+      ],
+    },
+    diagnosticsSummary: {
+      calculatedAt: '2026-09-02T12:00:00.000Z',
+      summary: 'Сильная склонность к анализу защищённости систем, сетевым протоколам и аудиту.',
+      dominantTracks: ['Кибербезопасность', 'Сетевая инженерия'],
+      topHardSkills: [
+        { id: 'm-hs-1', name: 'Анализ сетевого трафика', score: 92 },
+        { id: 'm-hs-2', name: 'Основы криптографии', score: 85 },
+        { id: 'm-hs-3', name: 'Администрирование Linux', score: 79 },
+      ],
+      topSoftSkills: [
+        {
+          id: 'm-ss-1',
+          name: 'Внимание к деталям',
+          score: 91,
+          levelLabel: 'Высокий уровень',
+          description: 'Точно выявляет несоответствия и риски в технических заданиях.',
+        },
+      ],
+      recommendedSpecialties: [
+        {
+          id: 'spec-10-02-05',
+          code: '10.02.05',
+          title: 'Обеспечение информационной безопасности автоматизированных систем',
+          instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+          organizationName: 'ГУАП',
+          level: 'SPO',
+          passingGpa: 4.62,
+          budgetPlaces: 50,
+          paidPlaces: 25,
+        },
+      ],
+    },
+    consentsSummary: {
+      pendingCount: 0,
+      signedCount: 3,
+      revokedCount: 0,
+      pendingTitles: [],
+    },
+    recommendations: [
+      {
+        id: 'rec-maria-roadmap',
+        category: 'ROADMAP',
+        priority: 'MEDIUM',
+        title: 'Сверить комплект документов к подаче оригинала аттестата',
+        description:
+          'Заявка на 10.02.05 уже создана и находится на рассмотрении. Все обязательные согласия родителя подписаны.',
+        timeframe: 'До 20 июня',
+        actionRoute: '/parent/progress',
+      },
+      {
+        id: 'rec-maria-trial',
+        category: 'TRIALS',
+        priority: 'LOW',
+        title: 'Завершить очную смену «Киберполигон Колледжа ГУАП»',
+        description:
+          'Осталось пройти вторую половину практикума, чтобы добавить второй сертификат в портфолио.',
+        timeframe: 'В течение двух недель',
+        actionRoute: '/parent/progress?tab=trials',
+      },
+    ],
+  },
+};
+
+const INITIAL_DEMO_CONSENTS: ParentConsentItem[] = [
+  {
+    id: 'demo-consent-alexey-minor',
+    documentId: 'doc-minor-data-v2',
+    documentType: 'MINOR_DATA_CONSENT',
+    subjectUserId: 'demo-student-alexey',
+    subjectName: 'Алексей Соколов',
+    status: 'PENDING',
+    friendlyTitle: 'Участие в профпробах и передача анкеты в приёмную комиссию',
+    purpose:
+      'Позволяет ребёнку участвовать в профориентационных профпробах Колледжа ГУАП и сохранять результаты в портфолио.',
+    isRequired: true,
+    documentVersion: '2.0',
+    documentBody:
+      'Настоящим подтверждаю согласие на участие ребёнка в онлайн- и очных профориентационных пробах, сохранение выполненных заданий, сертификатов и передачу анкеты абитуриента в приёмную комиссию при подаче заявки.',
+    signedAt: null,
+    revokedAt: null,
+    withdrawalReason: null,
+    updatedAt: '2026-09-16T09:00:00.000Z',
+  },
+  {
+    id: 'demo-consent-alexey-privacy',
+    documentId: 'doc-privacy-v1',
+    documentType: 'PRIVACY_POLICY',
+    subjectUserId: 'demo-student-alexey',
+    subjectName: 'Алексей Соколов',
+    status: 'SIGNED',
+    friendlyTitle: 'Правила обработки данных профиля абитуриента',
+    purpose:
+      'Определяет порядок хранения анкеты школьника, среднего балла аттестата и этапов маршрута поступления.',
+    isRequired: true,
+    documentVersion: '1.2',
+    documentBody:
+      'Данные профиля используются исключительно для сопровождения профориентации, расчёта готовности к поступлению и отображения прогресса в кабинете родителя и школьника.',
+    signedAt: '2026-09-01T10:15:00.000Z',
+    revokedAt: null,
+    withdrawalReason: null,
+    updatedAt: '2026-09-01T10:15:00.000Z',
+  },
+  {
+    id: 'demo-consent-maria-ai',
+    documentId: 'doc-ai-notice-v1',
+    documentType: 'AI_PROCESSING_NOTICE',
+    subjectUserId: 'demo-student-maria',
+    subjectName: 'Мария Соколова',
+    status: 'REVOKED',
+    friendlyTitle: 'Персональные рекомендации по специальностям',
+    purpose:
+      'Позволяет подбирать подходящие направления СПО и ВО на основе интересов и результатов диагностики.',
+    isRequired: false,
+    documentVersion: '1.0',
+    documentBody:
+      'Дополнительное согласие на автоматический подбор рекомендованных специальностей и образовательных маршрутов по результатам профориентационной диагностики.',
+    signedAt: '2026-09-02T11:00:00.000Z',
+    revokedAt: '2026-09-12T15:30:00.000Z',
+    withdrawalReason: 'Временно отключено до завершения выбора основного направления',
+    updatedAt: '2026-09-12T15:30:00.000Z',
+  },
+];
+
+let demoConsentsState: ParentConsentItem[] = INITIAL_DEMO_CONSENTS.map((item) => ({ ...item }));
 
 export const parentDemoData = {
   getChildren: (): ParentChildSummary[] => [...demoChildrenState],
   getOverview: (studentId: string): ParentChildOverview =>
     DEMO_OVERVIEWS[studentId] ?? DEMO_OVERVIEWS['demo-student-alexey']!,
+  getReport: (studentId: string): ParentChildReport =>
+    DEMO_REPORTS[studentId] ?? DEMO_REPORTS['demo-student-alexey']!,
+  getConsents: (): ParentConsentsBundle => {
+    const consents = demoConsentsState.map((item) => ({ ...item }));
+    return {
+      consents,
+      counts: computeConsentsCounts(consents),
+    };
+  },
+  signConsent: (consentId: string): ParentConsentItem => {
+    const existing = demoConsentsState.find((item) => item.id === consentId);
+    if (!existing) {
+      throw new ApiError({
+        code: 'NOT_FOUND',
+        statusCode: 404,
+        message: 'Согласие не найдено',
+      });
+    }
+    const nowIso = new Date().toISOString();
+    const updated: ParentConsentItem = {
+      ...existing,
+      status: 'SIGNED',
+      signedAt: nowIso,
+      revokedAt: null,
+      withdrawalReason: null,
+      updatedAt: nowIso,
+    };
+    demoConsentsState = demoConsentsState.map((item) => (item.id === consentId ? updated : item));
+    return updated;
+  },
+  withdrawConsent: (consentId: string, reason?: string): ParentConsentItem => {
+    const existing = demoConsentsState.find((item) => item.id === consentId);
+    if (!existing) {
+      throw new ApiError({
+        code: 'NOT_FOUND',
+        statusCode: 404,
+        message: 'Согласие не найдено',
+      });
+    }
+    const nowIso = new Date().toISOString();
+    const cleanedReason = sanitizeConsentText(reason);
+    const updated: ParentConsentItem = {
+      ...existing,
+      status: 'REVOKED',
+      revokedAt: nowIso,
+      withdrawalReason: cleanedReason || 'Отозвано родителем в веб-кабинете',
+      updatedAt: nowIso,
+    };
+    demoConsentsState = demoConsentsState.map((item) => (item.id === consentId ? updated : item));
+    return updated;
+  },
   linkByCode: (rawCode: string): ParentChildSummary => {
     const normalized = normalizeAccessCode(rawCode);
     if (normalized !== 'GUAP26') {
@@ -971,6 +2255,69 @@ export const parentRepository = {
       pendingConsentsCount: childConsents.filter((c) => c.status === 'PENDING').length,
       signedConsentsCount: childConsents.filter((c) => c.status === 'SIGNED').length,
     };
+  },
+
+  async getChildReport(studentId: string, signal?: AbortSignal): Promise<ParentChildReport> {
+    const encodedId = encodeURIComponent(studentId);
+    const raw = await apiClient.request(
+      `/parent/children/${encodedId}/report`,
+      rawChildReportSchema,
+      { signal },
+    );
+    return mapChildReport(raw);
+  },
+
+  async listConsents(signal?: AbortSignal): Promise<ParentConsentsBundle> {
+    const raw = await apiClient.request('/parent/consents', rawConsentsBundleSchema, { signal });
+    return mapConsentsBundle(raw);
+  },
+
+  async signConsent(
+    consent: Pick<ParentConsentItem, 'id' | 'subjectUserId'>,
+    demo = false,
+    signal?: AbortSignal,
+  ): Promise<ParentConsentItem> {
+    if (demo) {
+      return parentDemoData.signConsent(consent.id);
+    }
+    const encodedId = encodeURIComponent(consent.id);
+    const body = UUID_RE.test(consent.subjectUserId) ? { studentId: consent.subjectUserId } : {};
+    const raw = await apiClient.request(
+      `/parent/consents/${encodedId}/sign`,
+      rawConsentMutationResponseSchema,
+      {
+        method: 'POST',
+        body,
+        signal,
+      },
+    );
+    const item = 'consent' in raw ? raw.consent : raw;
+    return mapConsentItem(item);
+  },
+
+  async withdrawConsent(
+    consentId: string,
+    reason?: string,
+    demo = false,
+    signal?: AbortSignal,
+  ): Promise<ParentConsentItem> {
+    if (demo) {
+      return parentDemoData.withdrawConsent(consentId, reason);
+    }
+    const encodedId = encodeURIComponent(consentId);
+    const trimmed = reason?.trim() ?? '';
+    const body = trimmed.length > 0 ? { reason: trimmed } : {};
+    const raw = await apiClient.request(
+      `/parent/consents/${encodedId}/withdraw`,
+      rawConsentMutationResponseSchema,
+      {
+        method: 'POST',
+        body,
+        signal,
+      },
+    );
+    const item = 'consent' in raw ? raw.consent : raw;
+    return mapConsentItem(item);
   },
 
   async getMoreSummary(

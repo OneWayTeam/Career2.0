@@ -769,3 +769,18 @@ test.each(blockedAdminRoleCases)(
     expect(screen.queryByRole('heading', { name: 'Журнал аудита' })).not.toBeInTheDocument();
   },
 );
+
+test('разделы /parent/reports и /parent/consents открывают реальные страницы вместо заглушек', async () => {
+  authenticate('PARENT');
+  open('/parent/reports');
+  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Сводный отчёт' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Распечатать отчёт' })).toBeVisible();
+
+  cleanup();
+  authenticate('PARENT');
+  open('/parent/consents');
+  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Согласия родителей' })).toBeVisible();
+  expect(await screen.findByRole('tab', { name: /Все\s*\(/ })).toBeVisible();
+});

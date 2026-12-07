@@ -2488,7 +2488,7 @@ export class InMemoryPrismaService {
       const now = new Date();
       const id = (args.data.id as string | undefined) ?? randomUUID();
       const type = args.data.type as LegalDocType;
-      const version = String(args.data.version);
+      const version = String(args.data.version ?? '1.0.0');
       for (const existing of this.legalDocuments.values()) {
         if (existing.type === type && existing.version === version) {
           const err = new Error(`Unique constraint failed on (type, version)`) as Error & {
@@ -2503,10 +2503,10 @@ export class InMemoryPrismaService {
         type,
         version,
         title: String(args.data.title),
-        contentMarkdown: String(args.data.contentMarkdown),
+        contentMarkdown: String(args.data.contentMarkdown ?? ''),
         effectiveFrom: (args.data.effectiveFrom as Date | undefined) ?? now,
         isCurrent: Boolean(args.data.isCurrent ?? false),
-        publishedByAdminId: String(args.data.publishedByAdminId),
+        publishedByAdminId: String(args.data.publishedByAdminId ?? randomUUID()),
         createdAt: (args.data.createdAt as Date | undefined) ?? now,
       };
       this.legalDocuments.set(id, record);
@@ -2578,6 +2578,8 @@ export class InMemoryPrismaService {
           }
           return 0;
         });
+      } else {
+        matched.sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime());
       }
       return matched.map((doc) => this.hydrateLegalDocument(doc, args?.include));
     },
@@ -2635,15 +2637,103 @@ export class InMemoryPrismaService {
     },
   };
 
+  private hydrateConsent(
+    row: ConsentRecord,
+    include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown },
+  ) {
+    const doc = this.legalDocuments.get(row.documentId) ?? null;
+    const subjectUser = this.users.get(row.subjectUserId) ?? null;
+    const signerUser = this.users.get(row.signerUserId) ?? null;
+    const includeAllDefault = include === undefined;
+    return {
+      ...row,
+      ...(includeAllDefault || include?.document
+        ? {
+            document: doc
+              ? {
+                  id: doc.id,
+                  type: doc.type,
+                  version: doc.version,
+                  title: doc.title,
+                  contentMarkdown: doc.contentMarkdown,
+                  effectiveFrom: doc.effectiveFrom,
+                }
+              : null,
+          }
+        : {}),
+      ...(includeAllDefault || include?.subjectUser
+        ? {
+            subjectUser: subjectUser
+              ? {
+                  id: subjectUser.id,
+                  email: subjectUser.email,
+                  fullName: subjectUser.fullName,
+                  role: subjectUser.role,
+                }
+              : null,
+          }
+        : {}),
+      ...(includeAllDefault || include?.signerUser
+        ? {
+            signerUser: signerUser
+              ? {
+                  id: signerUser.id,
+                  email: signerUser.email,
+                  fullName: signerUser.fullName,
+                  role: signerUser.role,
+                }
+              : null,
+          }
+        : {}),
+    };
+  }
+
+  private matchesConsentWhere(row: ConsentRecord, where: Record<string, unknown>): boolean {
+    if (where.status !== undefined && !matchesStringFilter(row.status, where.status)) {
+      return false;
+    }
+    if (
+      where.documentType !== undefined &&
+      !matchesStringFilter(row.documentType, where.documentType)
+    ) {
+      return false;
+    }
+    if (where.documentId !== undefined && !matchesStringFilter(row.documentId, where.documentId)) {
+      return false;
+    }
+    if (
+      where.signerUserId !== undefined &&
+      !matchesStringFilter(row.signerUserId, where.signerUserId)
+    ) {
+      return false;
+    }
+    if (
+      where.subjectUserId !== undefined &&
+      !matchesStringFilter(row.subjectUserId, where.subjectUserId)
+    ) {
+      return false;
+    }
+    if (Array.isArray(where.OR)) {
+      const matched = where.OR.some(
+        (clause) => isObjectRecord(clause) && this.matchesConsentWhere(row, clause),
+      );
+      if (!matched) return false;
+    }
+    return true;
+  }
+
   readonly consent = {
-    create: async (args: { data: Record<string, unknown> }) => {
+    create: async (args: {
+      data: Record<string, unknown>;
+      include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown };
+    }) => {
       const now = new Date();
       const id = (args.data.id as string | undefined) ?? randomUUID();
       const record: ConsentRecord = {
         id,
         documentId: String(args.data.documentId),
         documentType: args.data.documentType as LegalDocType,
-        documentVersion: String(args.data.documentVersion),
+        documentVersion: String(args.data.documentVersion ?? '1.0.0'),
         subjectUserId: String(args.data.subjectUserId),
         signerUserId: String(args.data.signerUserId),
         status: (args.data.status as ConsentStatus | undefined) ?? 'PENDING',
@@ -2656,34 +2746,86 @@ export class InMemoryPrismaService {
         updatedAt: now,
       };
       this.consents.set(id, record);
-      return record;
+      return args.include ? this.hydrateConsent(record, args.include) : record;
     },
-    findMany: async (args?: { where?: Record<string, unknown>; skip?: number; take?: number }) => {
+    findMany: async (args?: {
+      where?: Record<string, unknown>;
+      skip?: number;
+      take?: number;
+      include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown };
+      orderBy?: unknown;
+    }) => {
       const where = args?.where ?? {};
-      const matched = [...this.consents.values()].filter((c) => {
-        if (where.status !== undefined && c.status !== where.status) return false;
-        if (where.documentType !== undefined && c.documentType !== where.documentType) return false;
-        if (where.documentId !== undefined && c.documentId !== where.documentId) return false;
-        return true;
-      });
+      const matched = [...this.consents.values()].filter((c) => this.matchesConsentWhere(c, where));
       matched.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
       const skip = args?.skip ?? 0;
       const sliced =
         args?.take !== undefined ? matched.slice(skip, skip + args.take) : matched.slice(skip);
-      return sliced.map((c) => ({
-        ...c,
-        document: this.legalDocuments.get(c.documentId) ?? null,
-        subjectUser: this.users.get(c.subjectUserId) ?? null,
-        signerUser: this.users.get(c.signerUserId) ?? null,
-      }));
+      return sliced.map((c) => this.hydrateConsent(c, args?.include));
+    },
+    findUnique: async (args: {
+      where: { id?: string };
+      include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown };
+    }) => {
+      const found = args.where.id ? (this.consents.get(args.where.id) ?? null) : null;
+      return found ? this.hydrateConsent(found, args.include) : null;
+    },
+    update: async (args: {
+      where: { id: string };
+      data: Record<string, unknown>;
+      include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown };
+    }) => {
+      const existing = this.consents.get(args.where.id);
+      if (!existing) throw new Error('Consent not found');
+      const updated: ConsentRecord = {
+        ...existing,
+        ...(args.data as Partial<ConsentRecord>),
+        updatedAt: new Date(),
+      };
+      this.consents.set(updated.id, updated);
+      return this.hydrateConsent(updated, args.include);
+    },
+    upsert: async (args: {
+      where: {
+        id?: string;
+        documentId_subjectUserId_signerUserId?: {
+          documentId: string;
+          subjectUserId: string;
+          signerUserId: string;
+        };
+      };
+      update: Record<string, unknown>;
+      create: Record<string, unknown>;
+      include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown };
+    }) => {
+      let existing: ConsentRecord | undefined;
+      if (args.where.id) {
+        existing = this.consents.get(args.where.id);
+      } else if (args.where.documentId_subjectUserId_signerUserId) {
+        const key = args.where.documentId_subjectUserId_signerUserId;
+        existing = [...this.consents.values()].find(
+          (c) =>
+            c.documentId === key.documentId &&
+            c.subjectUserId === key.subjectUserId &&
+            c.signerUserId === key.signerUserId,
+        );
+      }
+      if (existing) {
+        const updated: ConsentRecord = {
+          ...existing,
+          ...(args.update as Partial<ConsentRecord>),
+          updatedAt: new Date(),
+        };
+        this.consents.set(updated.id, updated);
+        return this.hydrateConsent(updated, args.include);
+      }
+      return this.consent.create({ data: args.create, include: args.include });
     },
     count: async (args?: { where?: Record<string, unknown> }) => {
       const where = args?.where ?? {};
       let count = 0;
       for (const c of this.consents.values()) {
-        if (where.status !== undefined && c.status !== where.status) continue;
-        if (where.documentType !== undefined && c.documentType !== where.documentType) continue;
-        if (where.documentId !== undefined && c.documentId !== where.documentId) continue;
+        if (!this.matchesConsentWhere(c, where)) continue;
         count += 1;
       }
       return count;
