@@ -113,15 +113,18 @@ test.each(roleMatrix)(
     authenticate(role, role === 'ORGANIZATION' ? 'METHODIST' : undefined);
     open(path);
 
-    expect(screen.getByLabelText('Текущий URL').textContent).toBe(home);
+    const expectedHome = role === 'PLATFORM_ADMIN' ? '/admin/overview' : home;
+    expect(screen.getByLabelText('Текущий URL').textContent).toBe(expectedHome);
     const heading =
       role === 'ORGANIZATION'
         ? 'Колледж (ФПТИ) СПО ГУАП'
         : role === 'PARENT'
           ? 'Кабинет родителя'
-          : 'Личный кабинет';
+          : role === 'PLATFORM_ADMIN'
+            ? 'Пульт оператора'
+            : 'Личный кабинет';
     expect(screen.getByRole('heading', { name: heading })).toBeVisible();
-    if (role !== 'ORGANIZATION' && role !== 'PARENT')
+    if (role !== 'ORGANIZATION' && role !== 'PARENT' && role !== 'PLATFORM_ADMIN')
       expect(screen.getByText('Тестовый пользователь')).toBeVisible();
   },
 );

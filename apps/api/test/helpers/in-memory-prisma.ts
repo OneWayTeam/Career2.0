@@ -14,10 +14,13 @@ import {
   type ChildLinkStatus,
   type CourseStatus,
   type DiagnosticAttemptStatus,
+  type DiagnosticQuestionCategory,
+  type DiagnosticQuestionType,
   type EducationStage,
   type EnrollmentRequestStatus,
   type FileAssetStatus,
   type FundingType,
+  type LegalDocType,
   type LessonType,
   type OrgMemberStatus,
   type OrgSubRole,
@@ -244,6 +247,36 @@ export interface DiagnosticRecord {
   estimatedMinutes: number;
   isActive: boolean;
   updatedAt: Date;
+}
+
+export interface DiagnosticQuestionRecord {
+  id: string;
+  diagnosticId: string;
+  orderIndex: number;
+  category: DiagnosticQuestionCategory;
+  type: DiagnosticQuestionType;
+  prompt: string;
+  caseContext: string | null;
+  scaleMin: number | null;
+  scaleMax: number | null;
+  scaleMinLabel: string | null;
+  scaleMaxLabel: string | null;
+  primarySkillId: string | null;
+  isPublished: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface LegalDocumentRecord {
+  id: string;
+  type: LegalDocType;
+  version: string;
+  title: string;
+  contentMarkdown: string;
+  effectiveFrom: Date;
+  isCurrent: boolean;
+  publishedByAdminId: string;
+  createdAt: Date;
 }
 
 export interface DiagnosticAttemptRecord {
@@ -539,6 +572,50 @@ function isObjectRecord(val: unknown): val is Record<string, unknown> {
   return typeof val === 'object' && val !== null && !Array.isArray(val);
 }
 
+function matchesDateFilter(value: Date, filter: unknown): boolean {
+  if (filter instanceof Date) {
+    return value.getTime() === filter.getTime();
+  }
+  if (!isObjectRecord(filter)) return true;
+  if (filter.gte instanceof Date && value < filter.gte) return false;
+  if (filter.gt instanceof Date && value <= filter.gt) return false;
+  if (filter.lte instanceof Date && value > filter.lte) return false;
+  if (filter.lt instanceof Date && value >= filter.lt) return false;
+  return true;
+}
+
+function matchesStringFilter(value: string, filter: unknown): boolean {
+  if (typeof filter === 'string') {
+    return value === filter;
+  }
+  if (!isObjectRecord(filter)) return true;
+  if (Array.isArray(filter.in) && !filter.in.includes(value)) return false;
+  if (Array.isArray(filter.notIn) && filter.notIn.includes(value)) return false;
+  if (typeof filter.equals === 'string' && value !== filter.equals) return false;
+  if (typeof filter.not === 'string' && value === filter.not) return false;
+  return true;
+}
+
+function matchesAiUsageLogWhere(log: AiUsageLogRecord, where: Record<string, unknown>): boolean {
+  if (where.userId !== undefined && log.userId !== where.userId) return false;
+  if (where.provider !== undefined && !matchesStringFilter(log.provider, where.provider)) {
+    return false;
+  }
+  if (where.status !== undefined && !matchesStringFilter(log.status, where.status)) {
+    return false;
+  }
+  if (where.createdAt !== undefined && !matchesDateFilter(log.createdAt, where.createdAt)) {
+    return false;
+  }
+  if (Array.isArray(where.OR)) {
+    const matched = where.OR.some(
+      (clause) => isObjectRecord(clause) && matchesAiUsageLogWhere(log, clause),
+    );
+    if (!matched) return false;
+  }
+  return true;
+}
+
 /**
  * Stateful in-memory PrismaService test double for running full NestJS E2E and
  * security suites deterministically when Docker PostgreSQL is offline.
@@ -585,6 +662,8 @@ export class InMemoryPrismaService {
   readonly specialtyPassingScores = new Map<string, SpecialtyPassingScoreRecord>();
   readonly enrollmentRequests = new Map<string, EnrollmentRequestRecord>();
   readonly diagnostics = new Map<string, DiagnosticRecord>();
+  readonly diagnosticQuestions = new Map<string, DiagnosticQuestionRecord>();
+  readonly legalDocuments = new Map<string, LegalDocumentRecord>();
   readonly diagnosticAttempts = new Map<string, DiagnosticAttemptRecord>();
   readonly diagnosticResults = new Map<string, DiagnosticResultRecord>();
   readonly studentSkillProfiles = new Map<string, StudentSkillProfileRecord>();
@@ -727,12 +806,40 @@ export class InMemoryPrismaService {
         failedLoginAttempts: 0,
         lockedUntil: null,
         lastLoginAt: null,
-        deletedAt: null,
+        deletedAt: (args.data.deletedAt as Date | null | undefined) ?? null,
         createdAt: now,
         updatedAt: now,
       };
       this.users.set(id, record);
       return this.hydrateUser(record);
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      let count = 0;
+      for (const u of this.users.values()) {
+        if (where.deletedAt === null && u.deletedAt !== null) continue;
+        if (where.role !== undefined && !matchesStringFilter(u.role, where.role)) continue;
+        if (where.status !== undefined && !matchesStringFilter(u.status, where.status)) continue;
+        count += 1;
+      }
+      return count;
+    },
+    groupBy: async (args: {
+      by: string[];
+      where?: Record<string, unknown>;
+      _count?: { _all?: boolean };
+    }) => {
+      const where = args.where ?? {};
+      const grouped = new Map<UserRole, number>();
+      for (const u of this.users.values()) {
+        if (where.deletedAt === null && u.deletedAt !== null) continue;
+        if (where.status !== undefined && !matchesStringFilter(u.status, where.status)) continue;
+        grouped.set(u.role, (grouped.get(u.role) ?? 0) + 1);
+      }
+      return [...grouped.entries()].map(([role, total]) => ({
+        role,
+        _count: { _all: total },
+      }));
     },
     update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
       const existing = this.users.get(args.where.id);
@@ -1258,12 +1365,27 @@ export class InMemoryPrismaService {
         verificationStatus:
           (args.data.verificationStatus as OrgVerificationStatus | undefined) ?? 'PENDING',
         verifiedAt: (args.data.verifiedAt as Date | null | undefined) ?? null,
-        deletedAt: null,
+        deletedAt: (args.data.deletedAt as Date | null | undefined) ?? null,
         createdAt: now,
         updatedAt: now,
       };
       this.organizations.set(id, record);
       return record;
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      let count = 0;
+      for (const org of this.organizations.values()) {
+        if (where.deletedAt === null && org.deletedAt !== null) continue;
+        if (
+          where.verificationStatus !== undefined &&
+          !matchesStringFilter(org.verificationStatus, where.verificationStatus)
+        ) {
+          continue;
+        }
+        count += 1;
+      }
+      return count;
     },
     findFirst: async (args: { where?: Record<string, unknown> }) => {
       const where = args.where ?? {};
@@ -1773,6 +1895,77 @@ export class InMemoryPrismaService {
       return null;
     },
     findMany: async () => [...this.diagnostics.values()],
+  };
+
+  readonly diagnosticQuestion = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: DiagnosticQuestionRecord = {
+        id,
+        diagnosticId: String(args.data.diagnosticId),
+        orderIndex: Number(args.data.orderIndex ?? 0),
+        category: (args.data.category as DiagnosticQuestionCategory | undefined) ?? 'CORE',
+        type: (args.data.type as DiagnosticQuestionType | undefined) ?? 'SINGLE',
+        prompt: String(args.data.prompt),
+        caseContext: (args.data.caseContext as string | null | undefined) ?? null,
+        scaleMin: (args.data.scaleMin as number | null | undefined) ?? null,
+        scaleMax: (args.data.scaleMax as number | null | undefined) ?? null,
+        scaleMinLabel: (args.data.scaleMinLabel as string | null | undefined) ?? null,
+        scaleMaxLabel: (args.data.scaleMaxLabel as string | null | undefined) ?? null,
+        primarySkillId: (args.data.primarySkillId as string | null | undefined) ?? null,
+        isPublished: Boolean(args.data.isPublished ?? true),
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.diagnosticQuestions.set(id, record);
+      return record;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.diagnosticQuestions.values()].filter((q) => {
+        if (where.diagnosticId !== undefined && q.diagnosticId !== where.diagnosticId) return false;
+        if (where.category !== undefined && q.category !== where.category) return false;
+        if (where.isPublished !== undefined && q.isPublished !== where.isPublished) return false;
+        return true;
+      });
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const list = await this.diagnosticQuestion.findMany(args);
+      return list.length;
+    },
+  };
+
+  readonly legalDocument = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: LegalDocumentRecord = {
+        id,
+        type: args.data.type as LegalDocType,
+        version: String(args.data.version),
+        title: String(args.data.title),
+        contentMarkdown: String(args.data.contentMarkdown),
+        effectiveFrom: (args.data.effectiveFrom as Date | undefined) ?? now,
+        isCurrent: Boolean(args.data.isCurrent ?? false),
+        publishedByAdminId: String(args.data.publishedByAdminId),
+        createdAt: now,
+      };
+      this.legalDocuments.set(id, record);
+      return record;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.legalDocuments.values()].filter((doc) => {
+        if (where.type !== undefined && doc.type !== where.type) return false;
+        if (where.isCurrent !== undefined && doc.isCurrent !== where.isCurrent) return false;
+        return true;
+      });
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const list = await this.legalDocument.findMany(args);
+      return list.length;
+    },
   };
 
   readonly diagnosticAttempt = {
@@ -2703,7 +2896,7 @@ export class InMemoryPrismaService {
       const id = randomUUID();
       const record: AiUsageLogRecord = {
         id,
-        userId: String(args.data.userId),
+        userId: String(args.data.userId ?? ''),
         purpose: args.data.purpose as AiPromptPurpose,
         provider: String(args.data.provider),
         model: String(args.data.model),
@@ -2714,17 +2907,19 @@ export class InMemoryPrismaService {
         latencyMs: Number(args.data.latencyMs ?? 0),
         status: String(args.data.status ?? 'SUCCESS'),
         correlationId: (args.data.correlationId as string | null | undefined) ?? null,
-        createdAt: new Date(),
+        createdAt: (args.data.createdAt as Date | undefined) ?? new Date(),
       };
       this.aiUsageLogs.set(id, record);
       return record;
     },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.aiUsageLogs.values()].filter((l) => matchesAiUsageLogWhere(l, where)).length;
+    },
     aggregate: async (args?: { where?: Record<string, unknown> }) => {
       const where = args?.where ?? {};
-      const logs = [...this.aiUsageLogs.values()].filter((l) => {
-        if (where.userId !== undefined && l.userId !== where.userId) return false;
-        return true;
-      });
+      const logs = [...this.aiUsageLogs.values()].filter((l) => matchesAiUsageLogWhere(l, where));
+      const totalLatency = logs.reduce((acc, l) => acc + l.latencyMs, 0);
       return {
         _count: { id: logs.length },
         _sum: {
@@ -2732,14 +2927,14 @@ export class InMemoryPrismaService {
           completionTokens: logs.reduce((acc, l) => acc + l.completionTokens, 0),
           totalTokens: logs.reduce((acc, l) => acc + l.totalTokens, 0),
         },
+        _avg: {
+          latencyMs: logs.length > 0 ? totalLatency / logs.length : null,
+        },
       };
     },
     findMany: async (args?: { where?: Record<string, unknown> }) => {
       const where = args?.where ?? {};
-      return [...this.aiUsageLogs.values()].filter((l) => {
-        if (where.userId !== undefined && l.userId !== where.userId) return false;
-        return true;
-      });
+      return [...this.aiUsageLogs.values()].filter((l) => matchesAiUsageLogWhere(l, where));
     },
   };
 
@@ -2854,13 +3049,32 @@ export class InMemoryPrismaService {
         ipHash: (args.data.ipHash as string | null | undefined) ?? null,
         correlationId: (args.data.correlationId as string | null | undefined) ?? null,
         metadata: (args.data.metadata as Prisma.JsonValue | undefined) ?? {},
-        createdAt: new Date(),
+        createdAt: (args.data.createdAt as Date | undefined) ?? new Date(),
       };
       this.auditLogs.push(record);
       return record;
     },
     findMany: async () => [...this.auditLogs],
-    count: async () => this.auditLogs.length,
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return this.auditLogs.filter((entry) => {
+        if (where.action !== undefined && entry.action !== where.action) return false;
+        if (where.severity !== undefined && !matchesStringFilter(entry.severity, where.severity)) {
+          return false;
+        }
+        if (where.actorUserId !== undefined && entry.actorUserId !== where.actorUserId) {
+          return false;
+        }
+        if (where.targetType !== undefined && entry.targetType !== where.targetType) return false;
+        if (where.organizationId !== undefined && entry.organizationId !== where.organizationId) {
+          return false;
+        }
+        if (where.createdAt !== undefined && !matchesDateFilter(entry.createdAt, where.createdAt)) {
+          return false;
+        }
+        return true;
+      }).length;
+    },
   };
 }
 

@@ -58,6 +58,11 @@ function buildAdminContext(user: AuthenticatedUser, req: RequestWithUser): Admin
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
+  @Get('dashboard')
+  async getDashboard() {
+    return this.adminService.getDashboard();
+  }
+
   @Get('organizations')
   async listOrganizations(
     @Query(new ZodValidationPipe(listAdminOrganizationsQuerySchema))

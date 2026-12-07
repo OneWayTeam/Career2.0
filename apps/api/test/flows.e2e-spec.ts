@@ -1594,4 +1594,395 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       instituteName: 'Факультет СПО',
     });
   });
+
+  it('Admin 3.3.1: GET /api/v1/admin/dashboard returns accurate KPIs, blocks non-admin with 403, and supports PLATFORM_ADMIN refresh & extend-session', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('AdminDashPass123!');
+
+    const adminEmail = 'dashboard.admin@guap.test';
+    const adminUser = await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000001',
+        email: adminEmail,
+        passwordHash,
+        fullName: 'Администратор Дашборда',
+        role: 'PLATFORM_ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+    const studentUser = await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000002',
+        email: 'dashboard.student@guap.test',
+        passwordHash,
+        fullName: 'Активный Студент Дашборда',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+      },
+    });
+    const parentUser = await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000003',
+        email: 'dashboard.parent@guap.test',
+        passwordHash,
+        fullName: 'Активный Родитель Дашборда',
+        role: 'PARENT',
+        status: 'ACTIVE',
+      },
+    });
+
+    const studentToken = await signAccessToken({
+      id: studentUser.id,
+      email: studentUser.email,
+      role: 'STUDENT',
+    });
+    const parentToken = await signAccessToken({
+      id: parentUser.id,
+      email: parentUser.email,
+      role: 'PARENT',
+    });
+
+    // 1. Non-admin roles must receive 403
+    const studentForbiddenRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(studentForbiddenRes.status).toBe(403);
+
+    const parentForbiddenRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${parentToken}`);
+    expect(parentForbiddenRes.status).toBe(403);
+
+    // 2. Operator login + capture baseline dashboard KPIs
+    const opLoginRes = await request(server).post('/api/v1/auth/operator/login').send({
+      email: adminEmail,
+      password: 'AdminDashPass123!',
+      totpCode: '123456',
+    });
+    expect(opLoginRes.status).toBe(200);
+    const initialAccessToken = opLoginRes.body.data.accessToken as string;
+    const initialRefreshToken = opLoginRes.body.data.refreshToken as string;
+
+    const baselineRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${initialAccessToken}`);
+    expect(baselineRes.status).toBe(200);
+    const baseline = baselineRes.body.data as {
+      users: {
+        total: number;
+        active: number;
+        blocked: number;
+        byRole: {
+          STUDENT: number;
+          PARENT: number;
+          ORG_MEMBER: number;
+          PLATFORM_ADMIN: number;
+        };
+        activeStudents: number;
+      };
+      organizations: {
+        total: number;
+        pending: number;
+        approved: number;
+        rejected: number;
+      };
+      ai: {
+        totalRequests: number;
+        requestsLast7Days: number;
+        avgLatencyMs: number;
+        fallbackRatePercent: number;
+        errorCount: number;
+      };
+      content: {
+        diagnosticQuestionsCount: number;
+        activeLegalDocumentsCount: number;
+      };
+      audit: {
+        totalLast24h: number;
+        criticalLast24h: number;
+      };
+      sessionTtlMinutes: number;
+    };
+
+    // 3. Seed additional users (suspended, locked, soft-deleted), organizations, AI logs, content, and audit logs
+    await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000004',
+        email: 'suspended.student@guap.test',
+        passwordHash,
+        fullName: 'Заблокированный Студент',
+        role: 'STUDENT',
+        status: 'SUSPENDED',
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000005',
+        email: 'locked.parent@guap.test',
+        passwordHash,
+        fullName: 'Временно Заблокированный Родитель',
+        role: 'PARENT',
+        status: 'LOCKED',
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: 'd1000000-0000-4000-8000-000000000006',
+        email: 'deleted.student@guap.test',
+        passwordHash,
+        fullName: 'Удалённый Студент',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        deletedAt: new Date(),
+      },
+    });
+
+    await prisma.organization.create({
+      data: {
+        shortName: 'Орг Ожидание',
+        fullName: 'Организация на проверке',
+        inn: '7801000001',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'PENDING',
+      },
+    });
+    await prisma.organization.create({
+      data: {
+        shortName: 'Орг Отклонена',
+        fullName: 'Отклонённая организация',
+        inn: '7801000002',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'REJECTED',
+      },
+    });
+    await prisma.organization.create({
+      data: {
+        shortName: 'Орг Удалена',
+        fullName: 'Удалённая организация',
+        inn: '7801000003',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'APPROVED',
+        deletedAt: new Date(),
+      },
+    });
+
+    const nowMs = Date.now();
+    const tenDaysAgo = new Date(nowMs - 10 * 24 * 60 * 60 * 1000);
+    const twoDaysAgo = new Date(nowMs - 48 * 60 * 60 * 1000);
+
+    await prisma.aiUsageLog.create({
+      data: {
+        userId: studentUser.id,
+        purpose: 'NAVI_CHAT',
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        latencyMs: 200,
+        status: 'SUCCESS',
+        createdAt: new Date(nowMs - 60_000),
+      },
+    });
+    await prisma.aiUsageLog.create({
+      data: {
+        userId: studentUser.id,
+        purpose: 'NAVI_CHAT',
+        provider: 'mock',
+        model: 'navi-mock-guap-v1',
+        latencyMs: 100,
+        status: 'SUCCESS',
+        createdAt: new Date(nowMs - 30_000),
+      },
+    });
+    await prisma.aiUsageLog.create({
+      data: {
+        userId: studentUser.id,
+        purpose: 'ASSIGNMENT_GRADING',
+        provider: 'gemini',
+        model: 'gemini-2.0-flash',
+        latencyMs: 500,
+        status: 'ERROR',
+        createdAt: new Date(nowMs - 10_000),
+      },
+    });
+    await prisma.aiUsageLog.create({
+      data: {
+        userId: studentUser.id,
+        purpose: 'NAVI_CHAT',
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        latencyMs: 400,
+        status: 'SUCCESS',
+        createdAt: tenDaysAgo,
+      },
+    });
+
+    const diagId = 'd2000000-0000-4000-8000-000000000001';
+    for (let idx = 1; idx <= 3; idx += 1) {
+      await prisma.diagnosticQuestion.create({
+        data: {
+          diagnosticId: diagId,
+          orderIndex: idx,
+          category: 'CORE',
+          type: 'SINGLE',
+          prompt: `Тестовый вопрос диагностики ${idx}`,
+          isPublished: true,
+        },
+      });
+    }
+
+    await prisma.legalDocument.create({
+      data: {
+        type: 'PRIVACY_POLICY',
+        version: '1.0',
+        title: 'Политика конфиденциальности (архив)',
+        contentMarkdown: 'Архивная версия документа платформы.',
+        isCurrent: false,
+        publishedByAdminId: adminUser.id,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        type: 'PRIVACY_POLICY',
+        version: '2.0',
+        title: 'Политика конфиденциальности',
+        contentMarkdown: 'Актуальная версия политики обработки данных.',
+        isCurrent: true,
+        publishedByAdminId: adminUser.id,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        type: 'TERMS_OF_USE',
+        version: '1.0',
+        title: 'Пользовательское соглашение',
+        contentMarkdown: 'Актуальное пользовательское соглашение.',
+        isCurrent: true,
+        publishedByAdminId: adminUser.id,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        actorUserId: adminUser.id,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'TEST_CRITICAL_RECENT',
+        targetType: 'System',
+        targetId: 'sys-1',
+        severity: 'CRITICAL',
+        createdAt: new Date(nowMs - 60_000),
+      },
+    });
+    await prisma.auditLog.create({
+      data: {
+        actorUserId: adminUser.id,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'TEST_WARNING_RECENT',
+        targetType: 'System',
+        targetId: 'sys-2',
+        severity: 'WARNING',
+        createdAt: new Date(nowMs - 30_000),
+      },
+    });
+    await prisma.auditLog.create({
+      data: {
+        actorUserId: adminUser.id,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'TEST_CRITICAL_OLD',
+        targetType: 'System',
+        targetId: 'sys-3',
+        severity: 'CRITICAL',
+        createdAt: twoDaysAgo,
+      },
+    });
+
+    // 4. Verify GET /api/v1/admin/dashboard returns exact KPIs
+    const dashRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${initialAccessToken}`);
+    expect(dashRes.status).toBe(200);
+    expect(dashRes.body.success).toBe(true);
+
+    const dashboard = dashRes.body.data as typeof baseline & { generatedAt: string };
+    expect(Number.isNaN(Date.parse(dashboard.generatedAt))).toBe(false);
+    expect(dashboard.sessionTtlMinutes).toBe(30);
+
+    // Users: +2 non-deleted (1 SUSPENDED STUDENT, 1 LOCKED PARENT); soft-deleted student excluded
+    expect(dashboard.users.total).toBe(baseline.users.total + 2);
+    expect(dashboard.users.active).toBe(baseline.users.active);
+    expect(dashboard.users.blocked).toBe(baseline.users.blocked + 2);
+    expect(dashboard.users.active + dashboard.users.blocked).toBe(dashboard.users.total);
+    expect(dashboard.users.activeStudents).toBe(baseline.users.activeStudents);
+    expect(dashboard.users.byRole).toEqual({
+      STUDENT: baseline.users.byRole.STUDENT + 1,
+      PARENT: baseline.users.byRole.PARENT + 1,
+      ORG_MEMBER: baseline.users.byRole.ORG_MEMBER,
+      PLATFORM_ADMIN: baseline.users.byRole.PLATFORM_ADMIN,
+    });
+
+    // Organizations: +1 PENDING, +1 REJECTED; soft-deleted APPROVED excluded
+    expect(dashboard.organizations).toEqual({
+      total: baseline.organizations.total + 2,
+      pending: baseline.organizations.pending + 1,
+      approved: baseline.organizations.approved,
+      rejected: baseline.organizations.rejected + 1,
+    });
+
+    // AI: +4 total, +3 last 7d, +1 error, exact avgLatencyMs and fallbackRatePercent
+    const allAiLogs = [...prisma.aiUsageLogs.values()];
+    const expectedAvgLatency = Math.round(
+      allAiLogs.reduce((sum, l) => sum + l.latencyMs, 0) / allAiLogs.length,
+    );
+    const expectedFallbackCount = allAiLogs.filter(
+      (l) => l.provider === 'mock' || l.provider === 'fallback' || l.status === 'FALLBACK',
+    ).length;
+    const expectedFallbackRate = Math.round((expectedFallbackCount / allAiLogs.length) * 1000) / 10;
+
+    expect(dashboard.ai).toEqual({
+      totalRequests: baseline.ai.totalRequests + 4,
+      requestsLast7Days: baseline.ai.requestsLast7Days + 3,
+      avgLatencyMs: expectedAvgLatency,
+      fallbackRatePercent: expectedFallbackRate,
+      errorCount: baseline.ai.errorCount + 1,
+    });
+
+    // Content
+    expect(dashboard.content).toEqual({
+      diagnosticQuestionsCount: baseline.content.diagnosticQuestionsCount + 3,
+      activeLegalDocumentsCount: baseline.content.activeLegalDocumentsCount + 2,
+    });
+
+    // Audit: +2 in last 24h (1 CRITICAL, 1 WARNING); 48h-old CRITICAL excluded
+    expect(dashboard.audit).toEqual({
+      totalLast24h: baseline.audit.totalLast24h + 2,
+      criticalLast24h: baseline.audit.criticalLast24h + 1,
+    });
+
+    // 5. Verify POST /api/v1/auth/operator/extend-session works for PLATFORM_ADMIN
+    const extendRes = await request(server)
+      .post('/api/v1/auth/operator/extend-session')
+      .set('Authorization', `Bearer ${initialAccessToken}`);
+    expect(extendRes.status).toBe(200);
+    expect(extendRes.body.data.extended).toBe(true);
+    expect(extendRes.body.data.idleTimeoutMinutes).toBe(30);
+    expect(typeof extendRes.body.data.accessToken).toBe('string');
+
+    const dashAfterExtendRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${extendRes.body.data.accessToken as string}`);
+    expect(dashAfterExtendRes.status).toBe(200);
+
+    // 6. Verify POST /api/v1/auth/refresh works cleanly for PLATFORM_ADMIN
+    const refreshRes = await request(server)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: initialRefreshToken });
+    expect(refreshRes.status).toBe(200);
+    expect(refreshRes.body.data.user.role).toBe('PLATFORM_ADMIN');
+    expect(typeof refreshRes.body.data.accessToken).toBe('string');
+    expect(refreshRes.body.data.refreshToken).not.toBe(initialRefreshToken);
+
+    const dashAfterRefreshRes = await request(server)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${refreshRes.body.data.accessToken as string}`);
+    expect(dashAfterRefreshRes.status).toBe(200);
+  });
 });

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { buildPaginationMeta, parsePagination } from '../../common';
+import { getEnvConfig } from '../../config/env.config';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type {
@@ -24,12 +25,172 @@ export interface AdminActorContext {
   correlationId?: string;
 }
 
+export interface AdminDashboardResponse {
+  generatedAt: string;
+  users: {
+    total: number;
+    active: number;
+    blocked: number;
+    byRole: {
+      STUDENT: number;
+      PARENT: number;
+      ORG_MEMBER: number;
+      PLATFORM_ADMIN: number;
+    };
+    activeStudents: number;
+  };
+  organizations: {
+    total: number;
+    pending: number;
+    approved: number;
+    rejected: number;
+  };
+  ai: {
+    totalRequests: number;
+    requestsLast7Days: number;
+    avgLatencyMs: number;
+    fallbackRatePercent: number;
+    errorCount: number;
+  };
+  content: {
+    diagnosticQuestionsCount: number;
+    activeLegalDocumentsCount: number;
+  };
+  audit: {
+    totalLast24h: number;
+    criticalLast24h: number;
+  };
+  sessionTtlMinutes: number;
+}
+
 @Injectable()
 export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
   ) {}
+
+  async getDashboard(): Promise<AdminDashboardResponse> {
+    const now = new Date();
+    const last24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const last7Days = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+    const [
+      totalUsers,
+      activeUsers,
+      blockedUsers,
+      usersByRoleRows,
+      activeStudents,
+      totalOrganizations,
+      pendingOrganizations,
+      approvedOrganizations,
+      rejectedOrganizations,
+      totalAiRequests,
+      aiRequestsLast7Days,
+      aiAggregates,
+      aiFallbackRequests,
+      aiErrorCount,
+      diagnosticQuestionsCount,
+      activeLegalDocumentsCount,
+      auditTotalLast24h,
+      auditCriticalLast24h,
+    ] = await Promise.all([
+      this.prisma.user.count({ where: { deletedAt: null } }),
+      this.prisma.user.count({ where: { deletedAt: null, status: 'ACTIVE' } }),
+      this.prisma.user.count({
+        where: { deletedAt: null, status: { in: ['SUSPENDED', 'LOCKED'] } },
+      }),
+      this.prisma.user.groupBy({
+        by: ['role'],
+        where: { deletedAt: null },
+        _count: { _all: true },
+      }),
+      this.prisma.user.count({
+        where: { deletedAt: null, role: 'STUDENT', status: 'ACTIVE' },
+      }),
+      this.prisma.organization.count({ where: { deletedAt: null } }),
+      this.prisma.organization.count({
+        where: { deletedAt: null, verificationStatus: 'PENDING' },
+      }),
+      this.prisma.organization.count({
+        where: { deletedAt: null, verificationStatus: 'APPROVED' },
+      }),
+      this.prisma.organization.count({
+        where: { deletedAt: null, verificationStatus: 'REJECTED' },
+      }),
+      this.prisma.aiUsageLog.count(),
+      this.prisma.aiUsageLog.count({
+        where: { createdAt: { gte: last7Days } },
+      }),
+      this.prisma.aiUsageLog.aggregate({
+        _avg: { latencyMs: true },
+      }),
+      this.prisma.aiUsageLog.count({
+        where: {
+          OR: [{ provider: { in: ['mock', 'fallback'] } }, { status: 'FALLBACK' }],
+        },
+      }),
+      this.prisma.aiUsageLog.count({
+        where: {
+          status: { notIn: ['SUCCESS', 'OK', 'FALLBACK'] },
+        },
+      }),
+      this.prisma.diagnosticQuestion.count(),
+      this.prisma.legalDocument.count({ where: { isCurrent: true } }),
+      this.prisma.auditLog.count({
+        where: { createdAt: { gte: last24h } },
+      }),
+      this.prisma.auditLog.count({
+        where: { createdAt: { gte: last24h }, severity: 'CRITICAL' },
+      }),
+    ]);
+
+    const byRole: AdminDashboardResponse['users']['byRole'] = {
+      STUDENT: 0,
+      PARENT: 0,
+      ORG_MEMBER: 0,
+      PLATFORM_ADMIN: 0,
+    };
+    for (const row of usersByRoleRows) {
+      byRole[row.role] = row._count._all;
+    }
+
+    const fallbackRatePercent =
+      totalAiRequests > 0 ? Math.round((aiFallbackRequests / totalAiRequests) * 1000) / 10 : 0;
+
+    return {
+      generatedAt: now.toISOString(),
+      users: {
+        total: totalUsers,
+        active: activeUsers,
+        blocked: blockedUsers,
+        byRole,
+        activeStudents,
+      },
+      organizations: {
+        total: totalOrganizations,
+        pending: pendingOrganizations,
+        approved: approvedOrganizations,
+        rejected: rejectedOrganizations,
+      },
+      ai: {
+        totalRequests: totalAiRequests,
+        requestsLast7Days: aiRequestsLast7Days,
+        avgLatencyMs: Math.round(aiAggregates._avg.latencyMs ?? 0),
+        fallbackRatePercent,
+        errorCount: aiErrorCount,
+      },
+      content: {
+        diagnosticQuestionsCount,
+        activeLegalDocumentsCount,
+      },
+      audit: {
+        totalLast24h: auditTotalLast24h,
+        criticalLast24h: auditCriticalLast24h,
+      },
+      sessionTtlMinutes: getEnvConfig().ADMIN_SESSION_TTL_MINUTES,
+    };
+  }
 
   async listOrganizations(query: ListAdminOrganizationsQueryDto) {
     const { page, limit, skip, take } = parsePagination(query);
