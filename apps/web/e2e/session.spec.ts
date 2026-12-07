@@ -116,6 +116,81 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
         publishedTrials: 4,
         admissionApplications: 10,
       };
+    } else if (path === '/parent/children' && role === 'PARENT') {
+      data = [
+        {
+          linkId: 'link-1',
+          studentId: 'student-1',
+          status: 'ACTIVE',
+          linkedAt: '2026-09-01T10:00:00.000Z',
+          visibilityScope: {
+            canViewDiagnostics: true,
+            canViewTrials: true,
+            canViewRoadmap: true,
+          },
+          student: {
+            id: 'student-1',
+            fullName: 'Алексей Соколов',
+            email: 'student@guap-demo.ru',
+            educationStage: 'SCHOOL_9',
+            gradeOrCourse: '9 класс',
+            city: 'Санкт-Петербург',
+            gpa: 4.68,
+            enrollmentStatus: 'NOT_APPLIED',
+            xp: 480,
+            level: 4,
+          },
+        },
+      ];
+    } else if (path === '/parent/children/student-1/overview' && role === 'PARENT') {
+      data = {
+        student: {
+          id: 'student-1',
+          fullName: 'Алексей Соколов',
+          educationStage: 'SCHOOL_9',
+          gradeOrCourse: '9 класс',
+          city: 'Санкт-Петербург',
+          gpa: 4.68,
+          enrollmentStatus: 'NOT_APPLIED',
+          xp: 480,
+          level: 4,
+          streakDays: 5,
+        },
+        visibilityScope: {
+          canViewDiagnostics: true,
+          canViewTrials: true,
+          canViewRoadmap: true,
+        },
+        goalSpecialty: {
+          id: 'spec-1',
+          code: '09.02.07',
+          title: 'Информационные системы и программирование',
+          instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+          passingGpa: 4.55,
+        },
+        roadmap: {
+          id: 'rm-1',
+          currentGoalTitle: 'Поступление в Колледж ГУАП на 09.02.07',
+          completionPercent: 60,
+          steps: [
+            {
+              id: 's1',
+              order: 1,
+              title: 'Пройти диагностику ГУАП',
+              description: 'Завершить профориентацию.',
+              status: 'COMPLETED',
+              xpReward: 100,
+              completedAt: '2026-09-05T10:00:00.000Z',
+            },
+          ],
+        },
+        trials: [],
+        latestDiagnosticSummary: null,
+      };
+    } else if (path === '/parent/consents' && role === 'PARENT') {
+      data = { consents: [], activeDocuments: [], linkedStudentIds: ['student-1'] };
+    } else if (path === '/parent/active-child' && role === 'PARENT') {
+      data = { activeChildId: 'student-1' };
     } else if (path === '/notifications' && role) {
       data = { unreadCount: 2 };
     } else {
@@ -158,7 +233,12 @@ for (const [role, foreignPath, home] of [
     await mockApi(page, role, role === 'ORG_MEMBER' ? 'METHODIST' : undefined);
     await page.goto(foreignPath);
     await expect(page).toHaveURL(new RegExp(`${home}$`));
-    const heading = role === 'ORG_MEMBER' ? 'Колледж (ФПТИ) СПО ГУАП' : 'Личный кабинет';
+    const heading =
+      role === 'ORG_MEMBER'
+        ? 'Колледж (ФПТИ) СПО ГУАП'
+        : role === 'PARENT'
+          ? 'Кабинет родителя'
+          : 'Личный кабинет';
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     if (role === 'ORG_MEMBER') {
       await expect(page.getByRole('region', { name: 'Показатели организации' })).toBeVisible();

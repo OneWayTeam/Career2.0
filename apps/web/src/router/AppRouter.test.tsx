@@ -114,9 +114,15 @@ test.each(roleMatrix)(
     open(path);
 
     expect(screen.getByLabelText('Текущий URL').textContent).toBe(home);
-    const heading = role === 'ORGANIZATION' ? 'Колледж (ФПТИ) СПО ГУАП' : 'Личный кабинет';
+    const heading =
+      role === 'ORGANIZATION'
+        ? 'Колледж (ФПТИ) СПО ГУАП'
+        : role === 'PARENT'
+          ? 'Кабинет родителя'
+          : 'Личный кабинет';
     expect(screen.getByRole('heading', { name: heading })).toBeVisible();
-    if (role !== 'ORGANIZATION') expect(screen.getByText('Тестовый пользователь')).toBeVisible();
+    if (role !== 'ORGANIZATION' && role !== 'PARENT')
+      expect(screen.getByText('Тестовый пользователь')).toBeVisible();
   },
 );
 
