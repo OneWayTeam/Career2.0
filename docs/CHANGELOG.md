@@ -1,6 +1,33 @@
 # Changelog — Career Navigator 2.0 (Карьерный навигатор ГУАП)
 
-Структурированный журнал инженерных изменений репозитория (`develop`). Каждая запись фиксирует дату, краткое резюме этапа, затронутые модули и документы, выполненные проверки качества и точные хеши коммитов Git.
+Структурированный журнал инженерных изменений репозитория (`main` / `develop`). Каждая запись фиксирует дату, краткое резюме этапа, затронутые модули и выполненные проверки качества.
+
+---
+
+## [Phase 7 — Web Application (Groups 1–4), Organization & Parent Workspaces, CI PostgreSQL] — 2026-12-07
+
+### 7.4 Богатый идемпотентный Demo Seed (4.2.1) и актуализация документации (4.4.1)
+- **Ветки / Задачи:** `feat/seed-rich-demo-data` (Задача `4.2.1`), `docs/update-project-documentation` (Задача `4.4.1`).
+- **Резюме:**
+  - Расширен идемпотентный сид (`apps/api/prisma/seed.ts`, `seed-showcase.ts`): добавлены 8 дополнительных школьников СПО с диагностикой и сертификатами, задание с рубрикой для очной профпробы киберполигона, 12 практических работ во всех статусах (`/org/reviews`: `APPEALED`, `MANUAL_PENDING`, `SUBMITTED`, `AI_SCORED`, `REVISION_REQUIRED`, `ACCEPTED`), 8 заявок абитуриентов во всех статусах (`PENDING`, `IN_REVIEW`, `RECOMMENDED`, `REJECTED`, `CONFIRMED`, с сохранением чистоты `student@guap-demo.ru` для CI-интеграции) и 4 учебные группы с заметками куратора.
+  - Актуализированы корневой `README.md`, `apps/web/README.md`, `docs/WEB_ARCHITECTURE.md`, `docs/NAVIGATION_MAP.md`, `docs/SCREEN_IMPLEMENTATION_MATRIX.md`, `docs/API_CONTRACTS.md`, `docs/backend/API_REFERENCE.md`, `docs/TESTING_REPORT.md` и `docs/CHANGELOG.md` под реальный стек Vite + React 19, актуальные маршруты, демо-аккаунты и CI-конвейер.
+
+### 7.3 Кабинет родителя (3.1–3.2), Консоль оператора (3.3) и выделенный редактор профпроб (4.1.1)
+- **Резюме:**
+  - **3.1–3.2 (Кабинет родителя, PR #9 и PR #12):** `ParentLayout`, `ChildSwitcherBar`, `LinkChildModal`, `ParentDashboardPage`, `ParentProgressPage`, `ParentReportsPage` (сводный отчёт + печать A4), `ParentConsentsPage` (подписание/отзыв, контроль актуальной редакции), эндпоинты `POST /parent/children/link`, `PATCH /parent/active-child`, `GET /parent/children/:id/report`, `POST /parent/consents/:id/withdraw`.
+  - **3.3 (Консоль оператора платформы, PR #13):** `AdminLayout` с 30-минутным таймером сессии, `AdminOverviewPage`, `AdminOrgsUsersPage` + `AdminUsersTab`, эндпоинты `GET /admin/dashboard`, `POST /admin/organizations/:id/approve|reject`, `GET/PATCH /admin/users`, мгновенный отзыв JWT-сессий в `JwtAuthGuard` с поддержкой безопасной ротации (`ROTATED`).
+  - **4.1.1 (Выделенные страницы редактора профпроб и уроков, PR #14):** маршруты `/org/courses/new`, `/org/courses/:courseId/edit`, `/org/courses/:courseId/lessons/:lessonId`, защита от потери несохранённых правок (`useEditorNavigationGuard`), обновлённый `e2e/session.spec.ts`.
+  - **3.4 (PR #18):** редактор банка диагностики, версии документов (`/admin/legal-versions`), AI-монитор (`/admin/ai/monitor`) и журнал аудита.
+
+### 7.2 Веб-кабинет образовательной организации для всех 5 подролей RBAC (Группа 2: 2.1–2.4)
+- **Резюме:**
+  - **2.1 (Дашборд, команда и приглашения):** `OrgLayout`, `OrgDashboardPage`, `OrgStaffPage`, `OrgInvitationPage`, эндпоинты `GET /org/:orgId/dashboard`, `PATCH /org/:orgId/me/active-role`, `POST /org/invites/preview`, `POST /org/invites/accept`.
+  - **2.2 (Конструктор профпроб методиста):** `OrgCoursesPage`, `OrgTrialEditor`, `OrgTrialLessons`, `LessonContentEditor`, `LessonMediaEditor`, `LessonAssignmentEditor`, `POST /org/:orgId/courses/:id/unpublish`.
+  - **2.3 (Проверка работ и учебные группы куратора):** `OrgReviewsPage`, `OrgReviewDetailPage`, `OrgGroupsStudentsPage`, эндпоинты `GET /org/:orgId/reviews` (приоритет апелляций и статистика за день) и `PATCH /org/:orgId/students/:studentId/notes`.
+  - **2.4 (Приёмная комиссия, квоты СПО и аналитика + CI PostgreSQL):** миграция статусов заявок (`IN_REVIEW`, `RECOMMENDED`), `OrgAdmissionsPage`, `OrgApplicationsQueue`, `OrgAnalyticsPage`, эндпоинты `GET/PATCH /org/:orgId/applications`, `PATCH /org/:orgId/specialties/:specialtyId/admission`, `GET /org/:orgId/analytics`, интеграционный тест `org-admissions.integration.spec.ts` против реального PostgreSQL 16 и двойной `db:seed` в `.github/workflows/ci.yml`.
+
+### 7.1 Инициализация веб-приложения `apps/web` (Vite 6 + React 19 + React Router 7)
+- **Резюме:** Развёрнуто веб-приложение `apps/web` поверх общих пакетов `@career-nav/*`: публичный лендинг (`LandingPage`), авторизация и восстановление пароля (`/login`, `/login?dev=1`, `/register`, `/forgot-password`, `/reset-password`, `/operator/login`), онбординг школьника, центр уведомлений, настройки темы (`Light / Dark / System`, Zero-FOUC), `HttpOnly` cookies + `X-Expected-User-Id` + single-flight `401 -> refresh`, UI-примитивы (`src/ui`), Vitest + Playwright E2E и правило `lint:emoji`.
 
 ---
 
@@ -21,7 +48,7 @@
 
 ### 6.10 Полный комплект инженерной документации серверной части (`docs/backend/`)
 - **Commit:** `96cda4c` (`docs(backend): add complete backend, database, api, ai, and security documentation`)
-- **Резюме:** Подготовлены 14 документов серверной документации в `docs/backend/`: индекс `README.md`, справочник всех 65 таблиц и 40 ENUM (`DATABASE_TABLES.md`), матрица 90 внешних ключей и Mermaid ER (`DATABASE_RELATIONS.md`), полный реестр REST API (`API_REFERENCE.md`), документация ИИ и промптов (`AI_MODULE.md`, `AI_PROMPTS.md`), интеграции/очереди/хранилище (`INTEGRATIONS.md`, `QUEUES_AND_WORKERS.md`, `STORAGE.md`), безопасность 152-ФЗ и OWASP (`SECURITY.md`), тестирование (`TESTING.md`), развёртывание и окружение (`DEPLOYMENT.md`, `ENVIRONMENT.md`) и интеграция мобильного клиента (`FRONTEND_INTEGRATION.md`).
+- **Резюме:** Подготовлены 14 документов серверной документации в `docs/backend/`: индекс `README.md`, справочник всех 65 таблиц и 40 ENUM (`DATABASE_TABLES.md`), матрица 90 внешних ключей и Mermaid ER (`DATABASE_RELATIONS.md`), полный реестр REST API (`API_REFERENCE.md`), документация ИИ и промптов (`AI_MODULE.md`, `AI_PROMPTS.md`), интеграции/очереди/хранилище (`INTEGRATIONS.md`, `QUEUES_AND_WORKERS.md`, `STORAGE.md`), безопасность персональных данных и OWASP (`SECURITY.md`), тестирование (`TESTING.md`), развёртывание и окружение (`DEPLOYMENT.md`, `ENVIRONMENT.md`) и интеграция мобильного клиента (`FRONTEND_INTEGRATION.md`).
 - **Затронутые модули / файлы:**
   - `docs/backend/{README,DATABASE_TABLES,DATABASE_RELATIONS,API_REFERENCE,AI_MODULE,AI_PROMPTS,INTEGRATIONS,QUEUES_AND_WORKERS,STORAGE,SECURITY,TESTING,DEPLOYMENT,ENVIRONMENT,FRONTEND_INTEGRATION}.md`
 
@@ -68,7 +95,7 @@
 
 ---
 
-### 6.4 Аутентификация, guards RBAC/ABAC, юридический контур 152-ФЗ, аудит и администрирование
+### 6.4 Аутентификация, guards RBAC/ABAC, юридический контур и согласия, аудит и администрирование
 - **Commit:** `883cf02` (`feat(auth): implement common guards, auth with refresh rotation, users, legal, audit, and admin`)
 - **Резюме:** Реализованы глобальные `JwtAuthGuard`, `RolesGuard`, `OrgMembershipGuard`, `ParentChildGuard`, хэширование `scrypt`, JWT Access/Refresh rotation + reuse detection, TOTP 2FA (AES-256-GCM), модули `users`, `legal`, `audit` и `admin`.
 - **Затронутые модули / файлы:**
@@ -158,11 +185,11 @@
 
 ### 4.3 Мобильный контур роли Родитель (`PARENT`)
 - **Commit:** `4ac1b6a` (`feat(mobile): implement parent experience screens`)
-- **Резюме:** Реализованы 5 экранов родителя (`ParentDashboardScreen` с привязкой ребёнка по коду `GUAP26`/`GUAP27` через `BottomSheet`, `ParentProgressScreen`, `ParentReportsScreen`, `ParentConsentsScreen` с подписанием и отзывом согласий 152-ФЗ, `ParentMoreScreen`).
+- **Резюме:** Реализованы 5 экранов родителя (`ParentDashboardScreen` с привязкой ребёнка по коду `GUAP26`/`GUAP27` через `BottomSheet`, `ParentProgressScreen`, `ParentReportsScreen`, `ParentConsentsScreen` с подписанием и отзывом юридических согласий, `ParentMoreScreen`).
 - **Затронутые модули / файлы:**
   - `apps/mobile/src/features/parent/{ParentDashboardScreen,ParentProgressScreen,ParentReportsScreen,ParentConsentsScreen,ParentMoreScreen,support,index}.ts(x)`
   - `apps/mobile/__tests__/parent.test.tsx`
-- **Проверки:** Тесты рендера в Light и Dark, переключения детей, привязки по коду доступа и управления согласиями 152-ФЗ (`parent.test.tsx` — PASS).
+- **Проверки:** Тесты рендера в Light и Dark, переключения детей, привязки по коду доступа и управления юридическими согласиями (`parent.test.tsx` — PASS).
 
 ---
 

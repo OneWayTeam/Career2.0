@@ -1,8 +1,8 @@
-# Матрица реализации мобильных экранов — Career Navigator 2.0
+# Матрица реализации экранов — Career Navigator 2.0 (Mobile & Web)
 
-Мастер-таблица фактической реализации и тестового покрытия **всех мобильных экранов, многошаговых флоу и оверлеев** приложения **Career Navigator 2.0 (Карьерный навигатор ГУАП)** в `apps/mobile` по состоянию на коммит `7120ec4` (ветка `develop`).
+Мастер-таблица фактической реализации и тестового покрытия экранов приложения **Career Navigator 2.0 (Карьерный навигатор ГУАП)** в `apps/mobile` и `apps/web` (Группы 1–4).
 
-> **Связанные документы:** [TESTING_REPORT.md](./TESTING_REPORT.md), [FIGMA_SCREEN_INVENTORY.md](./FIGMA_SCREEN_INVENTORY.md), [FIGMA_DESIGN_AUDIT.md](./FIGMA_DESIGN_AUDIT.md), [NAVIGATION_MAP.md](./NAVIGATION_MAP.md).
+> **Связанные документы:** [TESTING_REPORT.md](./TESTING_REPORT.md), [WEB_ARCHITECTURE.md](./WEB_ARCHITECTURE.md), [FIGMA_SCREEN_INVENTORY.md](./FIGMA_SCREEN_INVENTORY.md), [FIGMA_DESIGN_AUDIT.md](./FIGMA_DESIGN_AUDIT.md), [NAVIGATION_MAP.md](./NAVIGATION_MAP.md).
 
 ## Правила ведения матрицы
 
@@ -147,3 +147,29 @@
 | **Desktop State Screens (`Group E`, 8 узлов)** | `53:16762`, `53:16882`, `53:16996`, `53:17106`, `53:17220`, `53:17334`, `53:17442`, `53:17576` | Десктопные пары состояний — `Mapped to Web` (мобильные пары покрыты `StatePanel.tsx`) |
 | **Public Website Pages (`04 — Public`, 4 моб. фрейма)** | `53:7131`, `53:7196`, `53:10505`, `53:10605` | Страницы публичного портала; в Mobile deep link санитизация работает в `linking.ts`, а согласия на обработку данных встроены в экраны ролей |
 | **Design System & State Coverage (`Group B` + `Group E`, 20 узлов)** | `46:73`, `53:43410` + 18 досок `State coverage / *` (`53:39540..53:43195`) | `DS Reference` (`Analyzed`) — реализованы в `@career-nav/design-tokens` и `apps/mobile/src/components/ui/*` |
+
+---
+
+## 7. Матрица реализации веб-экранов (`apps/web`, Группы 1–4)
+
+Веб-приложение реализовано на **Vite 6 + React 19 + React Router 7 + TanStack Query 5 + Zustand** с полной поддержкой тем `Light / Dark / System` (Zero-FOUC) и тестами **Vitest + React Testing Library + Playwright**.
+
+| Контур / Группа | Маршрут (`apps/web`) | Роль / Подроль | Файл реализации | Light / Dark | Tests (Vitest / E2E) | Статус (`main`) |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Публичный лендинг** | `/` | Guest / All | `apps/web/src/features/landing/LandingPage.tsx` | Да / Да | `LandingPage.test.tsx`, `e2e/` | `Tested` |
+| **Авторизация и 2FA** | `/login`, `/login?dev=1`, `/operator/login` | All / Admin | `apps/web/src/features/auth/LoginPage.tsx`, `AuthShell.tsx` | Да / Да | `AuthFlow.test.tsx`, `AppRouter.test.tsx`, `e2e/` | `Tested` |
+| **Регистрация и восстановление** | `/register`, `/forgot-password`, `/reset-password` | Guest | `apps/web/src/features/auth/{Register,ForgotPassword,ResetPassword}Page.tsx` | Да / Да | `AuthFlow.test.tsx` | `Tested` |
+| **Онбординг и профиль школьника** | `/student/onboarding`, `/student/profile-setup` | `STUDENT` | `apps/web/src/features/onboarding/{Onboarding,ProfileSetup}Page.tsx` | Да / Да | `OnboardingPage.test.tsx` | `Tested` |
+| **Уведомления и настройки** | `/*/notifications`, `/*/settings`, `/org/profile` | All Roles | `apps/web/src/features/{notifications/NotificationsPage,settings/SettingsPage}.tsx` | Да / Да | `NotificationsPage.test.tsx`, `SettingsPage.test.tsx` | `Tested` |
+| **Приглашение в организацию (2.1)** | `/org-invitation` | Guest / Auth | `apps/web/src/router/OrgInvitationPage.tsx` | Да / Да | `AppRouter.test.tsx`, `e2e/` | `Tested` |
+| **Дашборд организации и сотрудники (2.1)** | `/org`, `/org/team` | Все 5 подролей / `ORG_ADMIN` | `apps/web/src/router/{OrgDashboardPage,OrgStaffPage,OrgStaffDialog,OrgLayout}.tsx` | Да / Да | `AppRouter.test.tsx`, `e2e/` | `Tested` |
+| **Конструктор профпроб и выделенный редактор уроков (2.2 + 4.1.1)** | `/org/courses`, `/org/courses/new`, `/org/courses/:courseId/edit`, `/org/courses/:courseId/lessons/:lessonId` | `METHODIST`, `ORG_ADMIN` (просмотр списка) | `apps/web/src/router/{OrgCoursesPage,OrgTrialEditor,OrgTrialLessons,LessonContentEditor,LessonMediaEditor,LessonAssignmentEditor,useEditorNavigationGuard}.tsx` | Да / Да | `OrgTrialEditor.integration.test.tsx`, `LessonAssignmentEditor.test.tsx`, `useCourseEditorActions.test.tsx`, `e2e/session.spec.ts` | `Tested` |
+| **Очередь и проверка работ (2.3)** | `/org/reviews`, `/org/reviews/:id` | `TEACHER_REVIEWER`, `ORG_ADMIN` | `apps/web/src/router/{OrgReviewsPage,OrgReviewDetailPage}.tsx` | Да / Да | `OrgReviewAndGroups.integration.test.tsx` | `Tested` |
+| **Учебные группы и заметки куратора (2.3)** | `/org/groups` | `CURATOR`, `ORG_ADMIN` | `apps/web/src/router/OrgGroupsStudentsPage.tsx` | Да / Да | `OrgReviewAndGroups.integration.test.tsx` | `Tested` *(редизайн групп — Группа 4.1.2)* |
+| **Приёмная комиссия и квоты СПО (2.4)** | `/org/admissions` | `ADMISSIONS_CAREER`, `ORG_ADMIN` | `apps/web/src/router/{OrgAdmissionsPage,OrgApplicationsQueue}.tsx` | Да / Да | `OrgAdmissionsAnalytics.integration.test.tsx` + PG `org-admissions.integration.spec.ts` | `Tested` *(чипы-фильтры статусов — Группа 4.1.3)* |
+| **Аналитика организации (2.4)** | `/org/analytics`, `/org/reports` | `ORG_ADMIN`, `ADMISSIONS_CAREER` | `apps/web/src/router/OrgAnalyticsPage.tsx` | Да / Да | `OrgAdmissionsAnalytics.integration.test.tsx` | `Tested` |
+| **Кабинет родителя — база (3.1)** | `/parent`, `/parent/overview`, `/parent/progress`, `/parent/more` | `PARENT` | `apps/web/src/features/parent/{ParentLayout,ParentDashboardPage,ParentProgressPage,ParentMorePage,ChildSwitcherBar,LinkChildModal}.tsx` | Да / Да | `ParentWorkspace.test.tsx` | `Tested` |
+| **Кабинет родителя — отчёты и согласия (3.2)** | `/parent/reports`, `/parent/consents` | `PARENT` | `apps/web/src/features/parent/{ParentReportsPage,ParentConsentsPage}.tsx` | Да / Да | `ParentReportsConsents.test.tsx`, API `flows.e2e-spec.ts` | `Tested` |
+| **Консоль оператора — обзор, организации и пользователи (3.3)** | `/admin/overview`, `/admin/organizations`, `/admin/settings` | `PLATFORM_ADMIN` | `apps/web/src/features/admin/{AdminLayout,AdminOverviewPage,AdminOrgsUsersPage,AdminUsersTab,operatorSessionTimer}.tsx` | Да / Да | `AdminWorkspace.test.tsx`, API `auth-rbac.spec.ts` + `flows.e2e-spec.ts` | `Tested` |
+| **Консоль оператора — контент, AI-монитор и аудит (3.4)** | `/admin/content`, `/admin/ai`, `/admin/audit` | `PLATFORM_ADMIN` | В PR #18 (`feat/web-subgroup-3-4`) | Да / Да | Vitest + API Unit/E2E | `In Review (PR #18)` |
+| **Полный веб-кабинет школьника (Группа 1)** | `/student/roadmap`, `/student/diagnostics`, `/student/trials`, `/student/specialties`, `/student/navi` | `STUDENT` | В разработке (Группа 1) | — | — | `In Progress` |
