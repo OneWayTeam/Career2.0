@@ -1,3 +1,4 @@
+import { ApiError } from '@career-nav/api-contracts';
 import { getNextActiveRoadmapStep } from '@career-nav/domain';
 import type { RoadmapStep } from '@career-nav/shared-types';
 import { useQuery } from '@tanstack/react-query';
@@ -36,6 +37,21 @@ import {
   ParentProgressTrack,
   ParentStatusText,
 } from './ParentVisuals';
+
+function formatErrorMessage(cause: unknown, fallback: string): string {
+  if (cause instanceof ApiError) {
+    if (cause.statusCode === 403 || cause.code === 'FORBIDDEN') {
+      return 'Доступ к профилю ученика ограничен. Проверьте привязку ребёнка в кабинете.';
+    }
+    if (cause.statusCode === 404 || cause.code === 'NOT_FOUND') {
+      return 'Профиль ученика не найден или связь с ним была отозвана.';
+    }
+    if (cause.message.trim().length > 0) {
+      return cause.message;
+    }
+  }
+  return fallback;
+}
 
 function toDomainRoadmapSteps(
   roadmapId: string,
@@ -187,7 +203,10 @@ export function ParentDashboardPage() {
         <Card>
           <ErrorState
             title="Не удалось загрузить кабинет родителя"
-            description="Проверьте подключение к серверу и повторите попытку"
+            description={formatErrorMessage(
+              overviewQuery.error ?? childrenQuery.error,
+              'Проверьте подключение к серверу и повторите попытку',
+            )}
             onRetry={() => {
               void childrenQuery.refetch();
               if (activeStudentId) {

@@ -46,8 +46,16 @@ import {
 import './parent.css';
 
 function formatErrorMessage(cause: unknown, fallback: string): string {
-  if (cause instanceof ApiError && cause.message.trim().length > 0) {
-    return cause.message;
+  if (cause instanceof ApiError) {
+    if (cause.statusCode === 403 || cause.code === 'FORBIDDEN') {
+      return 'Доступ к профилю ученика ограничен. Проверьте привязку ребёнка в кабинете.';
+    }
+    if (cause.statusCode === 404 || cause.code === 'NOT_FOUND') {
+      return 'Профиль ученика не найден или связь с ним была отозвана.';
+    }
+    if (cause.message.trim().length > 0) {
+      return cause.message;
+    }
   }
   return fallback;
 }
