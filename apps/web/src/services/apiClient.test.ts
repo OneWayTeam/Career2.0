@@ -210,3 +210,46 @@ test('две вкладки восстанавливают сессию с од�
     vi.unstubAllGlobals();
   }
 });
+
+test('ручное refreshSession разделяет single-flight блокировку с фоновой ротацией 401 и обновляет sessionExpiresAt', async () => {
+  const serverExpiresAt = '2026-12-07T18:30:00.000Z';
+  let refreshCount = 0;
+  let protectedAttempts = 0;
+  let releaseRefresh!: () => void;
+  const refreshGate = new Promise<void>((resolve) => {
+    releaseRefresh = resolve;
+  });
+
+  const fetcher = vi.fn<typeof fetch>(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith('/auth/refresh')) {
+      refreshCount += 1;
+      await refreshGate;
+      return success({
+        ...newToken,
+        sessionExpiresAt: serverExpiresAt,
+        idleTimeoutMinutes: 30,
+      });
+    }
+    protectedAttempts += 1;
+    if (protectedAttempts === 1) return failure(401);
+    return success({ ok: true });
+  });
+
+  const client = createApiClient(base, fetcher);
+  const timings: Array<string | null> = [];
+  client.subscribeSessionTiming((timing) => timings.push(timing.expiresAt));
+
+  const bgRequest = client.request('/admin/dashboard', z.object({ ok: z.boolean() }));
+  await Promise.resolve();
+  await Promise.resolve();
+  const manualExtend = client.refreshSession();
+  releaseRefresh();
+
+  const [bgRes, extendRes] = await Promise.all([bgRequest, manualExtend]);
+  expect(bgRes).toEqual({ ok: true });
+  expect(refreshCount).toBe(1);
+  expect(extendRes.sessionExpiresAt).toBe(serverExpiresAt);
+  expect(extendRes.idleTimeoutMinutes).toBe(30);
+  expect(timings).toContain(serverExpiresAt);
+});

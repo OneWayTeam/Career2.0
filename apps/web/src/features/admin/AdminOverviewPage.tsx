@@ -81,7 +81,7 @@ function DashboardSkeleton() {
 }
 
 export function AdminOverviewPage() {
-  const { user, session, logout, isBusy } = useAuthStore();
+  const { user, session, sessionExpiresAt, logout, isBusy } = useAuthStore();
   const isOffline = useAppStore((state) => state.isOffline);
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -101,6 +101,7 @@ export function AdminOverviewPage() {
   const standaloneCountdown = useOperatorSessionCountdown({
     userId: user?.id,
     ttlMinutes: dashboard?.sessionTtlMinutes,
+    sessionExpiresAt: sessionExpiresAt ?? session?.expiresAt ?? null,
     enabled: !adminShell,
   });
 
@@ -120,9 +121,9 @@ export function AdminOverviewPage() {
     try {
       const result = await adminRepository.extendOperatorSession();
       if (adminShell) {
-        adminShell.resetSessionCountdown(result.sessionTtlMinutes);
+        adminShell.resetSessionCountdown(result.sessionTtlMinutes, result.expiresAt);
       } else {
-        standaloneCountdown.resetCountdown(result.sessionTtlMinutes);
+        standaloneCountdown.resetCountdown(result.sessionTtlMinutes, result.expiresAt);
       }
       showToast({ tone: 'success', message: 'Сессия продлена на 30 минут' });
     } catch (error) {

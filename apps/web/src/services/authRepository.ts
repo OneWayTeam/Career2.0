@@ -30,6 +30,8 @@ const backendRole = z.enum(['STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN']
 const tokensSchema = z.object({
   accessToken: z.string().min(1),
   expiresIn: z.number().int().positive(),
+  sessionExpiresAt: z.string().optional(),
+  idleTimeoutMinutes: z.number().int().positive().optional(),
   mfaVerified: z.boolean().optional(),
   user: z.object({ id: z.string(), role: backendRole }),
 });
@@ -44,6 +46,7 @@ const profileSchema = z.object({
   updatedAt: z.string(),
   phone: z.string().nullish(),
   emailVerifiedAt: z.string().nullish(),
+  sessionExpiresAt: z.string().nullish(),
   studentProfile: z
     .object({
       birthDate: z.string().nullable().optional(),
@@ -105,6 +108,7 @@ function mapProfile(profile: z.infer<typeof profileSchema>) {
     onboardingCompleted:
       user.role === 'STUDENT' ? (profile.studentProfile?.onboardingCompleted ?? true) : true,
     selectedChildId: user.role === 'PARENT' ? (profile.parentProfile?.activeChildId ?? null) : null,
+    sessionExpiresAt: profile.sessionExpiresAt ?? null,
   };
 }
 
@@ -114,6 +118,9 @@ async function getProfile(expectedId?: string) {
     throw new ApiError({ code: 'SESSION_EXPIRED', statusCode: 401, message: 'Сессия завершена' });
   }
   apiClient.setPrincipal(profile.id);
+  if (profile.sessionExpiresAt) {
+    apiClient.setSessionExpiresAt(profile.sessionExpiresAt);
+  }
   return mapProfile(profile);
 }
 
@@ -176,13 +183,8 @@ export const authRepository = {
     });
   },
   async refreshSession() {
-    const tokens = await apiClient.request('/auth/refresh', tokensSchema, {
-      method: 'POST',
-      body: {},
-      cookieOnly: true,
-    });
-    apiClient.acceptToken(tokens);
-    return getProfile(tokens.user.id);
+    const refreshed = await apiClient.refreshSession();
+    return getProfile(refreshed.user?.id);
   },
   async requestPasswordReset(email: string) {
     await apiClient.request('/auth/forgot-password', z.unknown(), {
