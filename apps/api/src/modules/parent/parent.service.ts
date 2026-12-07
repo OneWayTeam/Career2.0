@@ -1167,9 +1167,28 @@ export class ParentService {
       this.prisma.enrollmentRequest.findMany({
         where: { studentId },
         orderBy: { submittedAt: 'desc' },
+        include: {
+          specialty: {
+            select: {
+              id: true,
+              code: true,
+              title: true,
+              level: true,
+              instituteName: true,
+              organization: {
+                select: {
+                  shortName: true,
+                },
+              },
+            },
+          },
+        },
       }),
       this.prisma.consent.findMany({
-        where: { subjectUserId: studentId },
+        where:
+          actorRole === 'PARENT'
+            ? { subjectUserId: { in: [studentId, parentUserId] } }
+            : { subjectUserId: studentId },
         include: {
           document: {
             select: {
@@ -1350,6 +1369,13 @@ export class ParentService {
       ? {
           id: latestActiveRequest.id,
           specialtyId: latestActiveRequest.specialtyId,
+          specialtyCode: latestActiveRequest.specialty?.code ?? null,
+          specialtyTitle: latestActiveRequest.specialty?.title ?? null,
+          specialtyLevel: latestActiveRequest.specialty?.level ?? null,
+          organizationName: latestActiveRequest.specialty?.organization?.shortName ?? null,
+          matchesTargetSpecialty: Boolean(
+            targetSpecialty && latestActiveRequest.specialtyId === targetSpecialty.id,
+          ),
           baseGrade: latestActiveRequest.baseGrade,
           fundingType: latestActiveRequest.fundingType,
           status: latestActiveRequest.status,
@@ -1552,35 +1578,59 @@ export class ParentService {
     const handledConsentIds = new Set<string>();
 
     for (const doc of activeLegalDocuments) {
-      const matchingConsent = childConsents.find((c) => c.documentId === doc.id);
-      if (matchingConsent) {
-        handledConsentIds.add(matchingConsent.id);
-        if (matchingConsent.status === 'SIGNED') {
+      if (doc.type === 'MINOR_DATA_CONSENT' && !student.isMinor) {
+        continue;
+      }
+
+      const expectedSubjectId =
+        doc.type === 'MINOR_DATA_CONSENT'
+          ? studentId
+          : actorRole === 'PARENT'
+            ? parentUserId
+            : studentId;
+
+      const matchingConsents = childConsents.filter(
+        (c) => c.documentId === doc.id && c.subjectUserId === expectedSubjectId,
+      );
+
+      for (const matched of matchingConsents) {
+        handledConsentIds.add(matched.id);
+      }
+
+      const authoritativeConsent =
+        matchingConsents.find((c) => c.status === 'SIGNED') ??
+        matchingConsents.find((c) => c.signerUserId === parentUserId) ??
+        matchingConsents[0];
+
+      if (authoritativeConsent) {
+        if (authoritativeConsent.status === 'SIGNED') {
           signedCount += 1;
-        } else if (matchingConsent.status === 'WITHDRAWN') {
+        } else if (authoritativeConsent.status === 'WITHDRAWN') {
           revokedCount += 1;
         } else {
           pendingCount += 1;
           pendingTitles.push(
-            sanitizeLegalTitle(matchingConsent.document?.title ?? doc.title, doc.type),
+            sanitizeLegalTitle(authoritativeConsent.document?.title ?? doc.title, doc.type),
           );
         }
       } else {
-        if (doc.type === 'MINOR_DATA_CONSENT' && !student.isMinor) {
-          continue;
-        }
-        const signedSameType = childConsents.find(
-          (c) => c.documentType === doc.type && c.status === 'SIGNED',
-        );
-        if (!signedSameType) {
-          pendingCount += 1;
-          pendingTitles.push(sanitizeLegalTitle(doc.title, doc.type));
-        }
+        pendingCount += 1;
+        pendingTitles.push(sanitizeLegalTitle(doc.title, doc.type));
       }
     }
 
+    const activeDocTypes = new Set(activeLegalDocuments.map((doc) => doc.type));
     for (const consent of childConsents) {
       if (handledConsentIds.has(consent.id)) continue;
+      const expectedSubjectForType =
+        consent.documentType === 'MINOR_DATA_CONSENT'
+          ? studentId
+          : actorRole === 'PARENT'
+            ? parentUserId
+            : studentId;
+      if (consent.subjectUserId !== expectedSubjectForType) continue;
+      // Superseded older editions should not inflate pending reminders when a newer current doc exists
+      if (activeDocTypes.has(consent.documentType) && consent.status === 'PENDING') continue;
       if (consent.status === 'SIGNED') {
         signedCount += 1;
       } else if (consent.status === 'WITHDRAWN') {
@@ -1835,6 +1885,7 @@ export class ParentService {
     });
 
     const activeDocById = new Map(activeDocuments.map((doc) => [doc.id, doc]));
+    const linkedStudentIdSet = new Set(linkedStudentIds);
 
     const consents = rawConsents.map((consent) => {
       const meta = getLegalDocMetadata(consent.documentType);
@@ -1850,6 +1901,14 @@ export class ParentService {
       );
       const normalizedStatus = normalizeConsentApiStatus(consent.status);
       const subjectName = consent.subjectUser?.fullName ?? parentUser?.fullName ?? 'Ребёнок';
+      const isOwnConsent = consent.signerUserId === parentUserId;
+      const hasActiveSubjectAccess =
+        consent.subjectUserId === parentUserId || linkedStudentIdSet.has(consent.subjectUserId);
+      const canSign =
+        isOwnConsent &&
+        hasActiveSubjectAccess &&
+        (normalizedStatus === 'PENDING' || normalizedStatus === 'REVOKED');
+      const canWithdraw = isOwnConsent && normalizedStatus === 'SIGNED';
 
       return {
         id: consent.id,
@@ -1859,6 +1918,9 @@ export class ParentService {
         subjectUserId: consent.subjectUserId,
         signerUserId: consent.signerUserId,
         status: normalizedStatus,
+        isOwnConsent,
+        canSign,
+        canWithdraw,
         signedAt: consent.signedAt,
         revokedAt: consent.withdrawnAt ?? null,
         withdrawnAt: consent.withdrawnAt ?? null,
@@ -1885,7 +1947,7 @@ export class ParentService {
       };
     });
 
-    // Synthesize pending items for active documents not yet signed/created for linked children or parent
+    // Synthesize pending items for current active documents not yet signed/created for the right subject
     for (const doc of activeDocuments) {
       if (doc.type === 'MINOR_DATA_CONSENT') {
         for (const link of activeLinks) {
@@ -1895,7 +1957,8 @@ export class ParentService {
           const alreadyExists = consents.some(
             (c) =>
               c.subjectUserId === link.studentId &&
-              (c.documentId === doc.id || c.documentType === doc.type),
+              c.documentId === doc.id &&
+              (c.status === 'SIGNED' || c.signerUserId === parentUserId),
           );
           if (!alreadyExists) {
             const childUser = link.student?.user ?? null;
@@ -1908,6 +1971,9 @@ export class ParentService {
               subjectUserId: link.studentId,
               signerUserId: parentUserId,
               status: 'PENDING',
+              isOwnConsent: true,
+              canSign: true,
+              canWithdraw: false,
               signedAt: null,
               revokedAt: null,
               withdrawnAt: null,
@@ -1934,7 +2000,10 @@ export class ParentService {
         }
       } else {
         const alreadyExists = consents.some(
-          (c) => c.documentId === doc.id || c.documentType === doc.type,
+          (c) =>
+            c.subjectUserId === parentUserId &&
+            c.documentId === doc.id &&
+            c.signerUserId === parentUserId,
         );
         if (!alreadyExists) {
           const subjectUser = parentUser ?? null;
@@ -1946,6 +2015,9 @@ export class ParentService {
             subjectUserId: parentUserId,
             signerUserId: parentUserId,
             status: 'PENDING',
+            isOwnConsent: true,
+            canSign: true,
+            canWithdraw: false,
             signedAt: null,
             revokedAt: null,
             withdrawnAt: null,
@@ -2019,12 +2091,14 @@ export class ParentService {
     let signedConsent;
 
     if (existingConsent) {
+      if (existingConsent.signerUserId !== parentUserId) {
+        throw new ForbiddenException('Only the original signer can update this consent record');
+      }
       await this.assertCanManageSubjectConsent(parentUserId, existingConsent.subjectUserId);
 
       signedConsent = await this.prisma.consent.update({
         where: { id: existingConsent.id },
         data: {
-          signerUserId: parentUserId,
           status: 'SIGNED',
           signedAt: now,
           withdrawnAt: null,
@@ -2107,7 +2181,7 @@ export class ParentService {
       },
     });
 
-    return this.buildEnrichedConsentResponse(signedConsent);
+    return this.buildEnrichedConsentResponse(signedConsent, parentUserId, true);
   }
 
   async revokeConsent(
@@ -2124,7 +2198,9 @@ export class ParentService {
       throw new NotFoundException('Consent record not found');
     }
 
-    await this.assertCanManageSubjectConsent(parentUserId, existingConsent.subjectUserId);
+    if (existingConsent.signerUserId !== parentUserId) {
+      throw new ForbiddenException('Only the original signer can withdraw this consent');
+    }
 
     if (existingConsent.status === 'WITHDRAWN') {
       throw new ConflictException('Consent has already been withdrawn');
@@ -2169,22 +2245,31 @@ export class ParentService {
       },
     });
 
-    return this.buildEnrichedConsentResponse(revoked);
+    const hasActiveSubjectAccess = await this.hasActiveSubjectConsentAccess(
+      parentUserId,
+      revoked.subjectUserId,
+    );
+
+    return this.buildEnrichedConsentResponse(revoked, parentUserId, hasActiveSubjectAccess);
   }
 
-  private async buildEnrichedConsentResponse(consent: {
-    id: string;
-    documentId: string;
-    documentType: LegalDocType;
-    documentVersion: string;
-    subjectUserId: string;
-    signerUserId: string;
-    status: string;
-    signedAt: Date | null;
-    withdrawnAt: Date | null;
-    withdrawalReason: string | null;
-    updatedAt: Date;
-  }) {
+  private async buildEnrichedConsentResponse(
+    consent: {
+      id: string;
+      documentId: string;
+      documentType: LegalDocType;
+      documentVersion: string;
+      subjectUserId: string;
+      signerUserId: string;
+      status: string;
+      signedAt: Date | null;
+      withdrawnAt: Date | null;
+      withdrawalReason: string | null;
+      updatedAt: Date;
+    },
+    actorUserId: string,
+    hasActiveSubjectAccess: boolean,
+  ) {
     const [docRecord, subjectUser] = await Promise.all([
       this.prisma.legalDocument.findUnique({
         where: { id: consent.documentId },
@@ -2211,6 +2296,12 @@ export class ParentService {
     const sanitizedBody = sanitizeLegalBody(docRecord?.contentMarkdown, consent.documentType);
     const normalizedStatus = normalizeConsentApiStatus(consent.status);
     const subjectName = subjectUser?.fullName ?? 'Ребёнок';
+    const isOwnConsent = consent.signerUserId === actorUserId;
+    const canSign =
+      isOwnConsent &&
+      hasActiveSubjectAccess &&
+      (normalizedStatus === 'PENDING' || normalizedStatus === 'REVOKED');
+    const canWithdraw = isOwnConsent && normalizedStatus === 'SIGNED';
 
     return {
       id: consent.id,
@@ -2220,6 +2311,9 @@ export class ParentService {
       subjectUserId: consent.subjectUserId,
       signerUserId: consent.signerUserId,
       status: normalizedStatus,
+      isOwnConsent,
+      canSign,
+      canWithdraw,
       signedAt: consent.signedAt,
       revokedAt: consent.withdrawnAt ?? null,
       withdrawnAt: consent.withdrawnAt ?? null,
@@ -2246,12 +2340,12 @@ export class ParentService {
     };
   }
 
-  private async assertCanManageSubjectConsent(
+  private async hasActiveSubjectConsentAccess(
     parentUserId: string,
     subjectUserId: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (subjectUserId === parentUserId) {
-      return;
+      return true;
     }
 
     const link = await this.prisma.parentChildLink.findUnique({
@@ -2264,7 +2358,15 @@ export class ParentService {
       select: { status: true },
     });
 
-    if (!link || link.status !== 'ACTIVE') {
+    return Boolean(link && link.status === 'ACTIVE');
+  }
+
+  private async assertCanManageSubjectConsent(
+    parentUserId: string,
+    subjectUserId: string,
+  ): Promise<void> {
+    const allowed = await this.hasActiveSubjectConsentAccess(parentUserId, subjectUserId);
+    if (!allowed) {
       throw new ForbiddenException('Active parent-child link is required for child consent');
     }
   }

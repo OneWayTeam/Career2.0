@@ -2059,13 +2059,27 @@ export class InMemoryPrismaService {
             return false;
           return true;
         })
-        .map((er) => ({
-          ...er,
-          specialty: this.specialties.get(er.specialtyId) ?? {
-            code: '09.03.04',
-            title: 'Программная инженерия',
-          },
-        }));
+        .sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime())
+        .map((er) => {
+          const spec = this.specialties.get(er.specialtyId);
+          const org = spec ? this.organizations.get(spec.organizationId) : undefined;
+          return {
+            ...er,
+            specialty: spec
+              ? {
+                  ...spec,
+                  organization: org ? { shortName: org.shortName } : null,
+                }
+              : {
+                  id: er.specialtyId,
+                  code: '09.03.04',
+                  title: 'Программная инженерия',
+                  level: 'VO_BACHELOR',
+                  instituteName: null,
+                  organization: null,
+                },
+          };
+        });
     },
     create: async (args: { data: Record<string, unknown> }) => {
       const id = (args.data.id as string | undefined) ?? randomUUID();

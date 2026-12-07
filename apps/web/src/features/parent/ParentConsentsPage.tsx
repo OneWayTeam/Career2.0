@@ -1,4 +1,3 @@
-import { ApiError } from '@career-nav/api-contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -9,9 +8,10 @@ import {
   User,
   WifiOff,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import {
   applyConsentUpdateToBundle,
+  formatParentApiError,
   formatParentDate,
   type ParentConsentItem,
   type ParentConsentsBundle,
@@ -28,11 +28,42 @@ import './parent.css';
 
 type ConsentFilter = 'ALL' | ParentConsentStatus;
 
-function formatErrorMessage(cause: unknown, fallback: string): string {
-  if (cause instanceof ApiError && cause.message.trim().length > 0) {
-    return cause.message;
+function getWithdrawalConsequences(documentType: string): {
+  title: string;
+  description: string;
+} {
+  switch (documentType) {
+    case 'MINOR_DATA_CONSENT':
+      return {
+        title: 'Что изменится после отзыва согласия представителя',
+        description:
+          'Документ перейдёт в статус «Отозвано», отзыв сохранится в журнале аудита, а в сводном отчёте появится напоминание. Уже оформленные записи на профпробы и сохранённый прогресс при этом автоматически не удаляются — при необходимости вы сможете подписать согласие снова.',
+      };
+    case 'AI_PROCESSING_NOTICE':
+      return {
+        title: 'Что изменится после отзыва уведомления об ИИ-ассистенте',
+        description:
+          'Уведомление об использовании ИИ-ассистента «Нави» перейдёт в статус «Отозвано» с записью в журнале аудита. Сохранённые результаты диагностики, профпроб и маршрута останутся доступными, а документ можно подтвердить повторно в любой момент.',
+      };
+    case 'PRIVACY_POLICY':
+      return {
+        title: 'Что изменится после отзыва подтверждения политики данных',
+        description:
+          'Статус документа сменится на «Отозвано», отзыв зафиксируется в журнале аудита, а в отчёте появится напоминание о неподписанной редакции. Автоматического удаления уже созданных записей и отчётов не происходит.',
+      };
+    case 'TERMS_OF_USE':
+      return {
+        title: 'Что изменится после отзыва соглашения платформы',
+        description:
+          'Подтверждение правил пользования перейдёт в статус «Отозвано» с записью в журнале аудита и отобразится в напоминаниях отчёта. Ранее сохранённые материалы и просмотр профиля не блокируются автоматически; согласие можно подписать повторно.',
+      };
+    default:
+      return {
+        title: 'Что изменится после отзыва документа',
+        description:
+          'Документ перейдёт в статус «Отозвано», дата и причина отзыва сохранятся в журнале аудита, а в сводном отчёте появится напоминание. При необходимости вы сможете подписать документ повторно.',
+      };
   }
-  return fallback;
 }
 
 function getStatusMeta(status: ParentConsentStatus): {
@@ -118,6 +149,7 @@ export function ParentConsentsPage() {
   const isDemo = session?.source === 'mock';
 
   const [activeFilter, setActiveFilter] = useState<ConsentFilter>('ALL');
+  const filterTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [previewConsent, setPreviewConsent] = useState<ParentConsentItem | null>(null);
   const [signTarget, setSignTarget] = useState<ParentConsentItem | null>(null);
   const [signChecked, setSignChecked] = useState(false);
@@ -157,7 +189,7 @@ export function ParentConsentsPage() {
       showToast({ tone: 'success', message: 'Согласие подписано' });
     },
     onError: (cause) => {
-      const message = formatErrorMessage(
+      const message = formatParentApiError(
         cause,
         'Не удалось подписать согласие. Попробуйте ещё раз.',
       );
@@ -177,7 +209,7 @@ export function ParentConsentsPage() {
       showToast({ tone: 'info', message: 'Согласие отозвано' });
     },
     onError: (cause) => {
-      const message = formatErrorMessage(
+      const message = formatParentApiError(
         cause,
         'Не удалось отозвать согласие. Попробуйте ещё раз.',
       );
@@ -237,7 +269,30 @@ export function ParentConsentsPage() {
     { value: 'REVOKED', label: 'Отозваны', count: counts.revoked },
   ];
 
+  function handleFilterKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % filterTabs.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex = (currentIndex - 1 + filterTabs.length) % filterTabs.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = filterTabs.length - 1;
+    }
+
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextTab = filterTabs[nextIndex];
+    if (!nextTab) return;
+    setActiveFilter(nextTab.value);
+    filterTabRefs.current[nextIndex]?.focus();
+  }
+
   const emptyCopy = getEmptyFilterCopy(activeFilter);
+  const withdrawConsequences = withdrawTarget
+    ? getWithdrawalConsequences(withdrawTarget.documentType)
+    : null;
 
   return (
     <div className="parent-workspace parent-consents-page">
@@ -267,7 +322,7 @@ export function ParentConsentsPage() {
         <Card>
           <ErrorState
             title="Не удалось загрузить реестр согласий"
-            description={formatErrorMessage(
+            description={formatParentApiError(
               consentsQuery.error,
               'Проверьте подключение к серверу и повторите попытку.',
             )}
@@ -278,17 +333,22 @@ export function ParentConsentsPage() {
         <>
           <div className="parent-consents-toolbar">
             <div className="parent-consents-filters" role="tablist" aria-label="Фильтр по статусу">
-              {filterTabs.map((tab) => {
+              {filterTabs.map((tab, index) => {
                 const selected = activeFilter === tab.value;
                 return (
                   <button
                     key={tab.value}
+                    ref={(el) => {
+                      filterTabRefs.current[index] = el;
+                    }}
                     type="button"
                     role="tab"
+                    tabIndex={selected ? 0 : -1}
                     aria-selected={selected}
                     className="parent-consents-filter-tab"
                     data-active={selected ? 'true' : undefined}
                     onClick={() => setActiveFilter(tab.value)}
+                    onKeyDown={(event) => handleFilterKeyDown(event, index)}
                   >
                     <span>{tab.label}</span>
                     <span className="parent-consents-filter-count">({tab.count})</span>
@@ -381,21 +441,33 @@ export function ParentConsentsPage() {
                           <span>Текст документа</span>
                         </Button>
 
-                        {consent.status === 'PENDING' && (
+                        {!consent.isOwnConsent && (
+                          <span className="parent-step-meta">Оформлено другим представителем</span>
+                        )}
+
+                        {consent.canSign && consent.status === 'PENDING' && (
                           <Button variant="primary" onClick={() => openSignModal(consent)}>
                             <CheckCircle2 size={15} strokeWidth={1.75} aria-hidden="true" />
                             <span>Подписать</span>
                           </Button>
                         )}
 
-                        {consent.status === 'REVOKED' && (
+                        {consent.canSign && consent.status === 'REVOKED' && (
                           <Button variant="secondary" onClick={() => openSignModal(consent)}>
                             <CheckCircle2 size={15} strokeWidth={1.75} aria-hidden="true" />
                             <span>Подписать снова</span>
                           </Button>
                         )}
 
-                        {consent.status === 'SIGNED' && (
+                        {consent.isOwnConsent &&
+                          consent.status === 'REVOKED' &&
+                          !consent.canSign && (
+                            <span className="parent-step-meta">
+                              Связь с профилем отключена — повторная подпись недоступна
+                            </span>
+                          )}
+
+                        {consent.canWithdraw && consent.status === 'SIGNED' && (
                           <Button
                             variant="secondary"
                             className="parent-consent-withdraw-trigger"
@@ -543,22 +615,20 @@ export function ParentConsentsPage() {
               <span>{withdrawTarget.friendlyTitle}</span>
             </div>
 
-            <div className="parent-consent-warning-callout" role="note">
-              <AlertTriangle
-                size={18}
-                strokeWidth={1.75}
-                className="parent-consent-warning-icon"
-                aria-hidden="true"
-              />
-              <div className="parent-consent-warning-copy">
-                <strong>Последствия отзыва согласия</strong>
-                <p>
-                  До повторного подписания согласия для профиля ребёнка будут ограничены запись на
-                  очные и онлайн профпробы Колледжа ГУАП, передача анкеты абитуриента и формирование
-                  персональных рекомендаций.
-                </p>
+            {withdrawConsequences && (
+              <div className="parent-consent-warning-callout" role="note">
+                <AlertTriangle
+                  size={18}
+                  strokeWidth={1.75}
+                  className="parent-consent-warning-icon"
+                  aria-hidden="true"
+                />
+                <div className="parent-consent-warning-copy">
+                  <strong>{withdrawConsequences.title}</strong>
+                  <p>{withdrawConsequences.description}</p>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="parent-consent-field">
               <label htmlFor="consent-withdraw-reason">Причина отзыва (необязательно)</label>

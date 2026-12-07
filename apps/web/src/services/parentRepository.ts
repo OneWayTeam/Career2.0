@@ -167,6 +167,11 @@ export interface ParentReportTargetSpecialty {
 export interface ParentReportActiveApplication {
   id: string;
   specialtyId: string;
+  specialtyCode: string | null;
+  specialtyTitle: string | null;
+  specialtyLevel: 'SPO' | 'VO_BACHELOR' | 'VO_SPECIALIST' | null;
+  organizationName: string | null;
+  matchesTargetSpecialty: boolean;
   baseGrade: ParentBaseGrade;
   fundingType: ParentFundingType;
   status: string;
@@ -267,8 +272,12 @@ export interface ParentConsentItem {
   documentId: string;
   documentType: string;
   subjectUserId: string;
+  signerUserId: string | null;
   subjectName: string;
   status: ParentConsentStatus;
+  isOwnConsent: boolean;
+  canSign: boolean;
+  canWithdraw: boolean;
   friendlyTitle: string;
   purpose: string;
   isRequired: boolean;
@@ -474,8 +483,12 @@ const rawEnrichedConsentSchema = z.object({
   documentId: z.string(),
   documentType: z.string(),
   subjectUserId: z.string(),
+  signerUserId: z.string().nullable().optional(),
   subjectName: z.string().nullable().optional(),
   status: z.string(),
+  isOwnConsent: z.boolean().optional(),
+  canSign: z.boolean().optional(),
+  canWithdraw: z.boolean().optional(),
   friendlyTitle: z.string().nullable().optional(),
   purpose: z.string().nullable().optional(),
   isRequired: z.boolean().optional(),
@@ -587,6 +600,11 @@ const rawChildReportSchema = z.object({
     .object({
       id: z.string(),
       specialtyId: z.string(),
+      specialtyCode: z.string().nullable().optional(),
+      specialtyTitle: z.string().nullable().optional(),
+      specialtyLevel: z.enum(['SPO', 'VO_BACHELOR', 'VO_SPECIALIST']).nullable().optional(),
+      organizationName: z.string().nullable().optional(),
+      matchesTargetSpecialty: z.boolean().optional(),
       baseGrade: z.enum(['GRADE_9', 'GRADE_11']),
       fundingType: z.enum(['BUDGET', 'PAID']),
       status: z.string(),
@@ -1358,6 +1376,13 @@ function mapChildReport(raw: z.infer<typeof rawChildReportSchema>): ParentChildR
       ? {
           id: raw.activeApplication.id,
           specialtyId: raw.activeApplication.specialtyId,
+          specialtyCode: raw.activeApplication.specialtyCode?.trim() || null,
+          specialtyTitle: raw.activeApplication.specialtyTitle?.trim() || null,
+          specialtyLevel: raw.activeApplication.specialtyLevel ?? null,
+          organizationName: raw.activeApplication.organizationName?.trim() || null,
+          matchesTargetSpecialty:
+            raw.activeApplication.matchesTargetSpecialty ??
+            Boolean(targetSpecialty && raw.activeApplication.specialtyId === targetSpecialty.id),
           baseGrade: raw.activeApplication.baseGrade,
           fundingType: raw.activeApplication.fundingType,
           status: raw.activeApplication.status,
@@ -1476,14 +1501,23 @@ function mapConsentItem(item: z.infer<typeof rawEnrichedConsentSchema>): ParentC
   const reasonCandidate = sanitizeConsentText(item.withdrawalReason);
   const revokedAt = item.revokedAt ?? item.withdrawnAt ?? null;
 
+  const status = mapConsentStatus(item.status);
+  const isOwnConsent = item.isOwnConsent ?? true;
+  const canSign = item.canSign ?? (isOwnConsent && (status === 'PENDING' || status === 'REVOKED'));
+  const canWithdraw = item.canWithdraw ?? (isOwnConsent && status === 'SIGNED');
+
   return {
     id: item.id,
     documentId: item.documentId,
     documentType: item.documentType,
     subjectUserId: item.subjectUserId,
+    signerUserId: item.signerUserId ?? null,
     subjectName:
       item.subjectName?.trim() || item.subjectUser?.fullName?.trim() || 'Профиль ребёнка',
-    status: mapConsentStatus(item.status),
+    status,
+    isOwnConsent,
+    canSign,
+    canWithdraw,
     friendlyTitle: titleCandidate || fallback.title,
     purpose: purposeCandidate || fallback.purpose,
     isRequired: item.isRequired ?? fallback.isRequired,
@@ -1494,6 +1528,49 @@ function mapConsentItem(item: z.infer<typeof rawEnrichedConsentSchema>): ParentC
     withdrawalReason: reasonCandidate || null,
     updatedAt: item.updatedAt ?? item.signedAt ?? revokedAt ?? new Date().toISOString(),
   };
+}
+
+export function formatParentApiError(cause: unknown, fallback: string): string {
+  if (!(cause instanceof ApiError)) {
+    return fallback;
+  }
+
+  const normalized = cause.message.toLowerCase();
+  if (normalized.includes('only the original signer')) {
+    return 'Изменить или отозвать документ может только представитель, который его подписал.';
+  }
+  if (normalized.includes('active parent-child link')) {
+    return 'Для подписания документа нужна активная связь с профилем ребёнка.';
+  }
+  if (normalized.includes('already been withdrawn')) {
+    return 'Это согласие уже отозвано. Обновите список, чтобы увидеть актуальный статус.';
+  }
+  if (normalized.includes('only signed consents can be withdrawn')) {
+    return 'Отозвать можно только подписанное согласие.';
+  }
+  if (normalized.includes('consent record not found') || normalized.includes('not found')) {
+    return 'Документ или запись не найдены. Обновите страницу и повторите попытку.';
+  }
+
+  if (cause.statusCode === 401) {
+    return 'Сессия истекла. Войдите в кабинет повторно.';
+  }
+  if (cause.statusCode === 403) {
+    return 'Недостаточно прав для выполнения этого действия.';
+  }
+  if (cause.statusCode === 404) {
+    return 'Запрошенные данные не найдены.';
+  }
+  if (cause.statusCode === 409) {
+    return 'Статус документа уже изменился. Обновите список и попробуйте снова.';
+  }
+  if (cause.statusCode === 400) {
+    return 'Проверьте корректность данных и повторите попытку.';
+  }
+  if (cause.statusCode >= 500) {
+    return 'Сервер временно недоступен. Попробуйте повторить через несколько секунд.';
+  }
+  return fallback;
 }
 
 function computeConsentsCounts(consents: readonly ParentConsentItem[]): ParentConsentsCounts {
@@ -1859,6 +1936,11 @@ const DEMO_REPORTS: Record<string, ParentChildReport> = {
     activeApplication: {
       id: 'app-maria-1',
       specialtyId: 'spec-10-02-05',
+      specialtyCode: '10.02.05',
+      specialtyTitle: 'Обеспечение информационной безопасности автоматизированных систем',
+      specialtyLevel: 'SPO',
+      organizationName: 'Колледж ГУАП',
+      matchesTargetSpecialty: true,
       baseGrade: 'GRADE_9',
       fundingType: 'BUDGET',
       status: 'PENDING',
@@ -1996,8 +2078,12 @@ const INITIAL_DEMO_CONSENTS: ParentConsentItem[] = [
     documentId: 'doc-minor-data-v2',
     documentType: 'MINOR_DATA_CONSENT',
     subjectUserId: 'demo-student-alexey',
+    signerUserId: 'demo-parent',
     subjectName: 'Алексей Соколов',
     status: 'PENDING',
+    isOwnConsent: true,
+    canSign: true,
+    canWithdraw: false,
     friendlyTitle: 'Участие в профпробах и передача анкеты в приёмную комиссию',
     purpose:
       'Позволяет ребёнку участвовать в профориентационных профпробах Колледжа ГУАП и сохранять результаты в портфолио.',
@@ -2015,8 +2101,12 @@ const INITIAL_DEMO_CONSENTS: ParentConsentItem[] = [
     documentId: 'doc-privacy-v1',
     documentType: 'PRIVACY_POLICY',
     subjectUserId: 'demo-student-alexey',
+    signerUserId: 'demo-parent',
     subjectName: 'Алексей Соколов',
     status: 'SIGNED',
+    isOwnConsent: true,
+    canSign: false,
+    canWithdraw: true,
     friendlyTitle: 'Правила обработки данных профиля абитуриента',
     purpose:
       'Определяет порядок хранения анкеты школьника, среднего балла аттестата и этапов маршрута поступления.',
@@ -2034,8 +2124,12 @@ const INITIAL_DEMO_CONSENTS: ParentConsentItem[] = [
     documentId: 'doc-ai-notice-v1',
     documentType: 'AI_PROCESSING_NOTICE',
     subjectUserId: 'demo-student-maria',
+    signerUserId: 'demo-parent',
     subjectName: 'Мария Соколова',
     status: 'REVOKED',
+    isOwnConsent: true,
+    canSign: true,
+    canWithdraw: false,
     friendlyTitle: 'Персональные рекомендации по специальностям',
     purpose:
       'Позволяет подбирать подходящие направления СПО и ВО на основе интересов и результатов диагностики.',
@@ -2078,6 +2172,8 @@ export const parentDemoData = {
     const updated: ParentConsentItem = {
       ...existing,
       status: 'SIGNED',
+      canSign: false,
+      canWithdraw: existing.isOwnConsent,
       signedAt: nowIso,
       revokedAt: null,
       withdrawalReason: null,
@@ -2100,6 +2196,8 @@ export const parentDemoData = {
     const updated: ParentConsentItem = {
       ...existing,
       status: 'REVOKED',
+      canSign: existing.isOwnConsent,
+      canWithdraw: false,
       revokedAt: nowIso,
       withdrawalReason: cleanedReason || 'Отозвано родителем в веб-кабинете',
       updatedAt: nowIso,
