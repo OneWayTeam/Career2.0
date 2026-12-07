@@ -70,7 +70,15 @@ export class JwtAuthGuard implements CanActivate {
       }),
       this.prisma.session.findUnique({
         where: { id: payload.sid },
-        select: { id: true, userId: true, revokedAt: true, expiresAt: true },
+        select: {
+          id: true,
+          userId: true,
+          tokenFamilyId: true,
+          replacedBySessionId: true,
+          revokedAt: true,
+          revokeReason: true,
+          expiresAt: true,
+        },
       }),
     ]);
 
@@ -81,12 +89,31 @@ export class JwtAuthGuard implements CanActivate {
       });
     }
 
-    if (
-      !session ||
-      session.userId !== payload.sub ||
-      session.revokedAt !== null ||
-      session.expiresAt <= now
-    ) {
+    if (!session || session.userId !== payload.sub || session.expiresAt <= now) {
+      throw new UnauthorizedException({
+        code: 'SESSION_EXPIRED',
+        message: 'Session has been revoked or expired',
+      });
+    }
+
+    if (session.revokedAt !== null) {
+      if (session.revokeReason === 'ROTATED' && session.replacedBySessionId !== null) {
+        const activeFamilySession = await this.prisma.session.findFirst({
+          where: {
+            userId: payload.sub,
+            tokenFamilyId: session.tokenFamilyId,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+          select: { id: true },
+        });
+        if (activeFamilySession) {
+          throw new UnauthorizedException({
+            code: 'UNAUTHORIZED',
+            message: 'Access token superseded by session rotation',
+          });
+        }
+      }
       throw new UnauthorizedException({
         code: 'SESSION_EXPIRED',
         message: 'Session has been revoked or expired',

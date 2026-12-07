@@ -73,3 +73,29 @@ export const confirmEnrollmentSchema = z
   });
 
 export type ConfirmEnrollmentDto = z.infer<typeof confirmEnrollmentSchema>;
+
+const applicationStatusSchema = z.enum([
+  'PENDING',
+  'IN_REVIEW',
+  'RECOMMENDED',
+  'REJECTED',
+  'CONFIRMED',
+]);
+
+export const listApplicationsSchema = z.object({
+  status: applicationStatusSchema.optional(),
+  specialtyId: z.string().uuid().optional(),
+  search: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+});
+
+export const updateApplicationSchema = z
+  .object({
+    expectedStatus: applicationStatusSchema.exclude(['CONFIRMED']),
+    status: applicationStatusSchema.exclude(['CONFIRMED']),
+    comment: z.string().trim().min(1).max(1000),
+  })
+  .strict();
+
+export type ListApplicationsDto = z.infer<typeof listApplicationsSchema>;
+export type UpdateApplicationDto = z.infer<typeof updateApplicationSchema>;

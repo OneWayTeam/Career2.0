@@ -12,6 +12,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type {
   CreateCuratorNoteDto,
+  OrgAnalyticsPeriod,
   UpdateCuratorNoteDto,
   CreateOrgInviteDto,
   CreateStudentGroupDto,
@@ -28,6 +29,23 @@ function generateGroupInviteCode(length = 8): string {
     code += INVITE_ALPHABET[randomInt(0, INVITE_ALPHABET.length)] ?? 'G';
   }
   return code;
+}
+
+function analyticsRange(period: OrgAnalyticsPeriod, now: Date) {
+  // Reporting follows GUAP's Moscow calendar (UTC+3).
+  const offsetMs = 3 * 60 * 60 * 1000;
+  const local = new Date(now.getTime() + offsetMs);
+  const year = local.getUTCFullYear();
+  const month = local.getUTCMonth();
+  const start =
+    period === 'YEAR'
+      ? Date.UTC(month < 8 ? year - 1 : year, 8, 1)
+      : Date.UTC(year, period === 'QUARTER' ? month - (month % 3) : month, 1);
+  return { gte: new Date(start - offsetMs), lte: now };
+}
+
+function percent(part: number, total: number) {
+  return total ? Math.round((1000 * part) / total) / 10 : 0;
 }
 
 @Injectable()
@@ -565,11 +583,168 @@ export class OrganizationsService {
         }),
         this.prisma.course.count({ where: { ...trial, status: 'PUBLISHED' } }),
         this.prisma.enrollmentRequest.count({
-          where: { organizationId: orgId, status: 'PENDING' },
+          where: { organizationId: orgId, status: { in: ['PENDING', 'IN_REVIEW', 'RECOMMENDED'] } },
         }),
       ]);
 
     return { organization, activeStudents, pendingReviews, publishedTrials, admissionApplications };
+  }
+
+  async getSchoolAnalytics(orgId: string, period: OrgAnalyticsPeriod) {
+    const range = analyticsRange(period, new Date());
+    const school: Prisma.StudentProfileWhereInput = {
+      educationStage: { in: ['SCHOOL_9', 'SCHOOL_10_11'] },
+    };
+    const trial: Prisma.CourseWhereInput = {
+      organizationId: orgId,
+      isProTrial: true,
+      deletedAt: null,
+    };
+    const completion: Prisma.CourseEnrollmentWhereInput = {
+      status: 'COMPLETED',
+      completedAt: range,
+    };
+    const participation: Prisma.CourseEnrollmentWhereInput = {
+      OR: [{ startedAt: range, status: { in: ['IN_PROGRESS', 'COMPLETED'] } }, completion],
+    };
+    const cohort: Prisma.StudentProfileWhereInput = {
+      ...school,
+      OR: [
+        {
+          groupMemberships: {
+            some: { joinedAt: range, group: { organizationId: orgId, deletedAt: null } },
+          },
+        },
+        { courseEnrollments: { some: { ...participation, course: trial } } },
+      ],
+    };
+    const specialty: Prisma.SpecialtyWhereInput = {
+      organizationId: orgId,
+      level: 'SPO',
+      isActive: true,
+      deletedAt: null,
+    };
+    const goalQuery = this.prisma.careerRoadmap.groupBy({
+      by: ['currentGoalSpecialtyId'],
+      orderBy: { currentGoalSpecialtyId: 'asc' },
+      where: { student: cohort, currentGoalSpecialty: specialty },
+      _count: { _all: true } as const,
+    });
+    const participationQuery = this.prisma.courseEnrollment.groupBy({
+      by: ['courseId'],
+      orderBy: { courseId: 'asc' },
+      where: { ...participation, course: trial, student: school },
+      _count: { _all: true } as const,
+    });
+    const completionQuery = this.prisma.courseEnrollment.groupBy({
+      by: ['courseId'],
+      orderBy: { courseId: 'asc' },
+      where: { ...completion, course: trial, student: school },
+      _count: { _all: true } as const,
+    });
+    const scoreQuery = this.prisma.assignmentSubmission.groupBy({
+      by: ['assignmentId'],
+      orderBy: { assignmentId: 'asc' },
+      where: {
+        organizationId: orgId,
+        student: school,
+        submittedAt: range,
+        assignment: { deletedAt: null, course: trial },
+        totalScore: { not: null },
+        status: { in: ['ACCEPTED', 'REVISION_REQUIRED', 'AI_SCORED'] },
+      },
+      _sum: { totalScore: true } as const,
+      _count: { totalScore: true } as const,
+    });
+    const [
+      totalStudents,
+      completedStudents,
+      applicants,
+      goals,
+      specialties,
+      courses,
+      participationCounts,
+      completionCounts,
+      grades,
+    ] = await this.prisma.$transaction(
+      [
+        this.prisma.studentProfile.count({ where: cohort }),
+        this.prisma.studentProfile.count({
+          where: { ...school, courseEnrollments: { some: { ...completion, course: trial } } },
+        }),
+        this.prisma.studentProfile.count({
+          where: {
+            ...cohort,
+            enrollmentRequests: {
+              some: { organizationId: orgId, submittedAt: range, specialty: { level: 'SPO' } },
+            },
+          },
+        }),
+        goalQuery,
+        this.prisma.specialty.findMany({
+          where: specialty,
+          orderBy: { code: 'asc' },
+          select: { id: true, code: true, title: true },
+        }),
+        this.prisma.course.findMany({
+          where: {
+            ...trial,
+            OR: [
+              { status: 'PUBLISHED' },
+              { enrollments: { some: { ...participation, student: school } } },
+            ],
+          },
+          orderBy: { title: 'asc' },
+          select: {
+            id: true,
+            title: true,
+            deliveryFormat: true,
+            assignments: {
+              where: { deletedAt: null },
+              select: { id: true, maxScore: true },
+            },
+          },
+        }),
+        participationQuery,
+        completionQuery,
+        scoreQuery,
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+
+    const interest = new Map(goals.map((goal) => [goal.currentGoalSpecialtyId, goal._count._all]));
+    const participants = new Map(participationCounts.map((row) => [row.courseId, row._count._all]));
+    const completions = new Map(completionCounts.map((row) => [row.courseId, row._count._all]));
+    const scores = new Map(grades.map((row) => [row.assignmentId, row]));
+
+    return {
+      range: { from: range.gte, to: range.lte },
+      kpi: {
+        totalStudents,
+        completedStudents,
+        selectedSpecialty: goals.reduce((sum, goal) => sum + goal._count._all, 0),
+        conversionPercent: percent(applicants, totalStudents),
+      },
+      specialties: specialties.map((item) => ({ ...item, count: interest.get(item.id) ?? 0 })),
+      trials: courses.map(({ assignments, ...course }) => {
+        let scoreFraction = 0;
+        let gradedCount = 0;
+        for (const assignment of assignments) {
+          const grade = scores.get(assignment.id);
+          const max = Number(assignment.maxScore);
+          if (!grade || max <= 0) continue;
+          scoreFraction += Number(grade._sum.totalScore) / max;
+          gradedCount += grade._count.totalScore;
+        }
+        const count = participants.get(course.id) ?? 0;
+        return {
+          ...course,
+          participants: count,
+          completionPercent: percent(completions.get(course.id) ?? 0, count),
+          averageScorePercent: gradedCount ? percent(scoreFraction, gradedCount) : null,
+        };
+      }),
+    };
   }
 
   async getAnalyticsOverview(orgId: string) {
@@ -615,7 +790,7 @@ export class OrganizationsService {
         where: { group: { organizationId: orgId, deletedAt: null } },
       }),
       this.prisma.enrollmentRequest.count({
-        where: { organizationId: orgId, status: 'PENDING' },
+        where: { organizationId: orgId, status: { in: ['PENDING', 'IN_REVIEW', 'RECOMMENDED'] } },
       }),
       this.prisma.enrollmentRequest.count({
         where: { organizationId: orgId, status: 'CONFIRMED' },
