@@ -3477,14 +3477,21 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       ).status,
     ).toBe(403);
 
-    // Capture baseline counts (previous tests in this suite seed 3 LegalDocument rows)
-    const baselineRes = await request(server)
+    // Capture baseline counts via /admin/legal-versions (and verify /admin/legal-documents returns an array for mobile compatibility)
+    const baselineLegacyRes = await request(server)
       .get('/api/v1/admin/legal-documents')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(baselineLegacyRes.status).toBe(200);
+    expect(Array.isArray(baselineLegacyRes.body.data)).toBe(true);
+
+    const baselineRes = await request(server)
+      .get('/api/v1/admin/legal-versions')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(baselineRes.status).toBe(200);
     const baselineTotal = baselineRes.body.data.total as number;
     const baselineActive = baselineRes.body.data.activeCount as number;
     const baselineArchived = baselineRes.body.data.archivedCount as number;
+    expect(baselineLegacyRes.body.data).toHaveLength(baselineTotal);
 
     // 2. Seed dirty DB rows + SIGNED / PENDING / WITHDRAWN consents
     const dirtyPrivacyId = 'f7000000-0000-4000-8000-000000000001';
@@ -3590,9 +3597,9 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       },
     });
 
-    // 3. GET /admin/legal-documents (and GET /admin/legal-versions alias)
+    // 3. GET /admin/legal-versions (structured summary) and GET /admin/legal-documents (backwards-compatible array for mobile)
     const listRes = await request(server)
-      .get('/api/v1/admin/legal-documents')
+      .get('/api/v1/admin/legal-versions')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(listRes.status).toBe(200);
     expect(listRes.body.success).toBe(true);
@@ -3654,11 +3661,19 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     expect(fallbackItem?.title).toBe('Уведомление об использовании ИИ-помощника');
     expect(fallbackItem?.friendlyTypeLabel).toBe('Уведомление об использовании ИИ-помощника');
 
-    const aliasListRes = await request(server)
-      .get('/api/v1/admin/legal-versions')
+    // Mobile-compatible GET /admin/legal-documents returns sanitized array directly
+    const legacyArrayRes = await request(server)
+      .get('/api/v1/admin/legal-documents')
       .set('Authorization', `Bearer ${adminToken}`);
-    expect(aliasListRes.status).toBe(200);
-    expect(aliasListRes.body.data.total).toBe(listRes.body.data.total);
+    expect(legacyArrayRes.status).toBe(200);
+    expect(Array.isArray(legacyArrayRes.body.data)).toBe(true);
+    expect(legacyArrayRes.body.data).toHaveLength(listRes.body.data.total);
+    expect(forbiddenCitationRegex.test(JSON.stringify(legacyArrayRes.body.data))).toBe(false);
+    expect(
+      (legacyArrayRes.body.data as Array<{ id: string; signaturesCount: number }>).find(
+        (item) => item.id === dirtyPrivacyId,
+      ),
+    ).toMatchObject({ id: dirtyPrivacyId, signaturesCount: 2 });
 
     // 4. POST /admin/legal-versions publishes new active version at head and demotes previous active PRIVACY_POLICY
     const publishRes = await request(server)
@@ -3689,7 +3704,8 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       .get('/api/v1/admin/legal-documents')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(afterPublishRes.status).toBe(200);
-    const afterItems = afterPublishRes.body.data.items as Array<{
+    expect(Array.isArray(afterPublishRes.body.data)).toBe(true);
+    const afterItems = afterPublishRes.body.data as Array<{
       id: string;
       type: string;
       version: string;
@@ -4366,6 +4382,7 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
         targetType: string | null;
         targetId: string | null;
         details: Record<string, unknown>;
+        metadata: Record<string, unknown>;
       }>;
       total: number;
       page: number;
@@ -4421,6 +4438,8 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
         secret: '[REDACTED]',
       },
     });
+    // Backwards-compatible `metadata` mirror for mobile AdminAuditLogScreen — equally sanitized
+    expect(allData.items[0]?.metadata).toEqual(allData.items[0]?.details);
 
     const docItem = allData.items.find((item) => item.id === docLogId);
     expect(docItem).toMatchObject({

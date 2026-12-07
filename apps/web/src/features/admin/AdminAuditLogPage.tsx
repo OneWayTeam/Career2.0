@@ -327,16 +327,15 @@ export function AdminAuditLogPage() {
     }
     setExportingFormat('csv');
     try {
-      const allFiltered = (
-        await adminRepository.exportAllAuditLogs(
-          {
-            category: categoryFilter,
-            period: periodFilter,
-            search: debouncedSearch || undefined,
-          },
-          isDemo,
-        )
-      ).map(sanitizeEventForView);
+      const exportResult = await adminRepository.exportAllAuditLogs(
+        {
+          category: categoryFilter,
+          period: periodFilter,
+          search: debouncedSearch || undefined,
+        },
+        isDemo,
+      );
+      const allFiltered = exportResult.items.map(sanitizeEventForView);
       if (allFiltered.length === 0) {
         showToast({ tone: 'info', message: 'Нет событий для экспорта в CSV' });
         return;
@@ -344,10 +343,17 @@ export function AdminAuditLogPage() {
       const csvContent = buildAuditCsv(allFiltered);
       const dateStamp = new Date().toISOString().slice(0, 10);
       triggerBlobDownload(csvContent, 'text/csv;charset=utf-8', `audit-log-${dateStamp}.csv`);
-      showToast({
-        tone: 'success',
-        message: `Экспортировано событий в CSV: ${allFiltered.length}`,
-      });
+      if (exportResult.truncated) {
+        showToast({
+          tone: 'warning',
+          message: `Выгружено ${allFiltered.length} из ${exportResult.total} событий в CSV (экспорт ограничен — уточните фильтры)`,
+        });
+      } else {
+        showToast({
+          tone: 'success',
+          message: `Экспортировано событий в CSV: ${allFiltered.length}`,
+        });
+      }
     } catch {
       showToast({ tone: 'error', message: 'Не удалось выгрузить журнал аудита в CSV' });
     } finally {
@@ -364,16 +370,15 @@ export function AdminAuditLogPage() {
     }
     setExportingFormat('json');
     try {
-      const allFiltered = (
-        await adminRepository.exportAllAuditLogs(
-          {
-            category: categoryFilter,
-            period: periodFilter,
-            search: debouncedSearch || undefined,
-          },
-          isDemo,
-        )
-      ).map(sanitizeEventForView);
+      const exportResult = await adminRepository.exportAllAuditLogs(
+        {
+          category: categoryFilter,
+          period: periodFilter,
+          search: debouncedSearch || undefined,
+        },
+        isDemo,
+      );
+      const allFiltered = exportResult.items.map(sanitizeEventForView);
       if (allFiltered.length === 0) {
         showToast({ tone: 'info', message: 'Нет событий для экспорта в JSON' });
         return;
@@ -385,7 +390,9 @@ export function AdminAuditLogPage() {
           period: periodFilter,
           search: debouncedSearch || null,
         },
-        total: allFiltered.length,
+        total: exportResult.total,
+        exportedCount: allFiltered.length,
+        truncated: exportResult.truncated,
         items: allFiltered,
       };
       const jsonContent = JSON.stringify(payload, null, 2);
@@ -395,10 +402,17 @@ export function AdminAuditLogPage() {
         'application/json;charset=utf-8',
         `audit-log-${dateStamp}.json`,
       );
-      showToast({
-        tone: 'success',
-        message: `Экспортировано событий в JSON: ${allFiltered.length}`,
-      });
+      if (exportResult.truncated) {
+        showToast({
+          tone: 'warning',
+          message: `Выгружено ${allFiltered.length} из ${exportResult.total} событий в JSON (экспорт ограничен — уточните фильтры)`,
+        });
+      } else {
+        showToast({
+          tone: 'success',
+          message: `Экспортировано событий в JSON: ${allFiltered.length}`,
+        });
+      }
     } catch {
       showToast({ tone: 'error', message: 'Не удалось выгрузить журнал аудита в JSON' });
     } finally {

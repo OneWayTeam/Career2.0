@@ -193,7 +193,7 @@ export class AdminController {
 
   @Get('legal-versions')
   async listLegalVersions() {
-    return this.adminService.listLegalDocuments();
+    return this.adminService.listLegalVersions();
   }
 
   @Post('legal-documents')

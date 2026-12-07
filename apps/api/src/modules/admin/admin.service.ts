@@ -357,6 +357,8 @@ export interface AdminAuditLogItem {
   targetType: string | null;
   targetId: string | null;
   details: Record<string, unknown>;
+  /** Sanitized mirror of `details` kept for backwards compatibility with mobile AuditLogEntry consumers. */
+  metadata: Record<string, unknown>;
 }
 
 export interface AdminAuditLogCountsByCategory {
@@ -3165,13 +3167,17 @@ export class AdminService {
     };
   }
 
-  async listLegalDocuments(): Promise<AdminLegalDocumentsListResponse> {
+  async listLegalDocuments(): Promise<AdminLegalDocumentItem[]> {
     const rows: AdminLegalDocumentWithCount[] = await this.prisma.legalDocument.findMany({
       orderBy: [{ isCurrent: 'desc' }, { effectiveFrom: 'desc' }, { createdAt: 'desc' }],
       include: ADMIN_LEGAL_DOCUMENT_INCLUDE,
     });
 
-    const items = rows.map((row) => this.mapLegalDocumentItem(row, row._count?.consents ?? 0));
+    return rows.map((row) => this.mapLegalDocumentItem(row, row._count?.consents ?? 0));
+  }
+
+  async listLegalVersions(): Promise<AdminLegalDocumentsListResponse> {
+    const items = await this.listLegalDocuments();
     const activeCount = items.filter((item) => item.isCurrent).length;
 
     return {
@@ -3449,6 +3455,7 @@ export class AdminService {
       const category = classifyAuditCategory(row.action, row.targetType);
       const safeActorName = row.actor?.fullName ? sanitizeAuditString(row.actor.fullName) : '';
       const actorName = safeActorName && safeActorName !== '[REDACTED]' ? safeActorName : 'Система';
+      const safeDetails = sanitizeAuditDetails(row.metadata);
 
       return {
         id: row.id,
@@ -3465,7 +3472,8 @@ export class AdminService {
         ipAddress: formatSafeAuditIp(row.ipHash),
         targetType: row.targetType ?? null,
         targetId: row.targetId ?? null,
-        details: sanitizeAuditDetails(row.metadata),
+        details: safeDetails,
+        metadata: safeDetails,
       };
     });
 

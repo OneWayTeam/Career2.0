@@ -1603,9 +1603,13 @@ describe('AdminAuditLogPage — 3.4.4 Security Audit Log Filters, Details Drawer
       });
       const exportedJson = JSON.parse(exportedTexts[1]!) as {
         total: number;
+        exportedCount: number;
+        truncated: boolean;
         items: Array<{ id: string }>;
       };
       expect(exportedJson.total).toBe(4);
+      expect(exportedJson.exportedCount).toBe(4);
+      expect(exportedJson.truncated).toBe(false);
       expect(exportedJson.items.map((item) => item.id)).toEqual([
         page1Items[0]!.id,
         page1Items[1]!.id,
@@ -1615,6 +1619,77 @@ describe('AdminAuditLogPage — 3.4.4 Security Audit Log Filters, Details Drawer
     } finally {
       clickSpy.mockRestore();
       vi.stubGlobal('Blob', OriginalBlob);
+    }
+  });
+
+  it('PR #18: exportAllAuditLogs выгружает более 50 страниц без обрезания и явно сигнализирует truncated при ограничении', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const demoAll = adminDemoData.listAuditLogs({ page: 1, pageSize: 50 });
+    const baseItem = demoAll.items[0]!;
+
+    // 1) Over 50 pages (55 pages × 1 item) — must export ALL 55 pages without silent 50-page cutoff
+    const listSpy = vi
+      .spyOn(adminRepository, 'listAuditLogs')
+      .mockImplementation(async (params) => {
+        const p = params?.page ?? 1;
+        return {
+          items: [{ ...baseItem, id: `log-page-${p}` }],
+          total: 55,
+          page: p,
+          pageSize: 1,
+          totalPages: 55,
+          countsByCategory: demoAll.countsByCategory,
+        };
+      });
+
+    const fullExport = await adminRepository.exportAllAuditLogs({}, false);
+    expect(fullExport.items).toHaveLength(55);
+    expect(fullExport.total).toBe(55);
+    expect(fullExport.truncated).toBe(false);
+    expect(fullExport.items[54]?.id).toBe('log-page-55');
+    listSpy.mockRestore();
+
+    // 2) Explicit maxPages cap sets truncated=true and UI warns user instead of silent success
+    vi.spyOn(adminRepository, 'listAuditLogs').mockResolvedValue({
+      items: demoAll.items.slice(0, 2),
+      total: 10,
+      page: 1,
+      pageSize: 2,
+      totalPages: 5,
+      countsByCategory: demoAll.countsByCategory,
+    });
+    vi.spyOn(adminRepository, 'exportAllAuditLogs').mockResolvedValue({
+      items: demoAll.items.slice(0, 4),
+      total: 10,
+      truncated: true,
+    });
+
+    const OriginalBlob = globalThis.Blob;
+    vi.stubGlobal('Blob', OriginalBlob);
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:mock-truncated-export'),
+      revokeObjectURL: vi.fn(),
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+
+    try {
+      renderAuditLogPage('/admin/audit');
+      await screen.findByRole('table', { name: 'Журнал событий безопасности' });
+
+      await user.click(screen.getByRole('button', { name: 'Экспорт CSV' }));
+      await waitFor(() => {
+        expect(
+          screen.getAllByText(
+            'Выгружено 4 из 10 событий в CSV (экспорт ограничен — уточните фильтры)',
+          ).length,
+        ).toBeGreaterThan(0);
+      });
+    } finally {
+      clickSpy.mockRestore();
     }
   });
 

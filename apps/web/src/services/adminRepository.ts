@@ -3531,7 +3531,7 @@ export const adminRepository = {
 
   async listLegalDocuments(signal?: AbortSignal): Promise<AdminLegalDocumentsList> {
     const payload = await apiClient.request(
-      '/admin/legal-documents',
+      '/admin/legal-versions',
       legalDocumentsListResponseSchema,
       { signal },
     );
@@ -3604,14 +3604,17 @@ export const adminRepository = {
     params: Omit<AdminAuditLogsListParams, 'page' | 'pageSize'> = {},
     demo?: boolean,
     signal?: AbortSignal,
-  ): Promise<AdminAuditLogItem[]> {
-    const batchSize = 200;
-    const maxPages = 50;
+    options?: { batchSize?: number; maxPages?: number },
+  ): Promise<{ items: AdminAuditLogItem[]; total: number; truncated: boolean }> {
+    const batchSize = Math.max(1, Math.min(200, options?.batchSize ?? 200));
+    const maxPages =
+      options?.maxPages !== undefined ? Math.max(1, Math.floor(options.maxPages)) : undefined;
     const collected: AdminAuditLogItem[] = [];
     let currentPage = 1;
     let totalPages = 1;
+    let total = 0;
 
-    while (currentPage <= totalPages && currentPage <= maxPages) {
+    while (currentPage <= totalPages && (maxPages === undefined || currentPage <= maxPages)) {
       const pageResult = demo
         ? adminDemoData.listAuditLogs({
             ...params,
@@ -3626,13 +3629,22 @@ export const adminRepository = {
             },
             signal,
           );
+      total = Math.max(total, pageResult.total);
       collected.push(...pageResult.items);
       totalPages = Math.max(1, pageResult.totalPages);
       if (pageResult.items.length === 0) break;
       currentPage += 1;
     }
 
-    return collected;
+    const expectedTotal = Math.max(total, collected.length);
+    const truncated =
+      (maxPages !== undefined && currentPage <= totalPages) || collected.length < expectedTotal;
+
+    return {
+      items: collected,
+      total: expectedTotal,
+      truncated,
+    };
   },
 
   async extendOperatorSession(): Promise<AdminSessionExtension> {

@@ -1,5 +1,6 @@
 import { sha256Hash } from '../../../common';
 import {
+  AdminService,
   AUDIT_CATEGORY_LABELS,
   buildAuditCategoryWhere,
   buildAuditSearchWhere,
@@ -201,6 +202,68 @@ describe('Admin 3.4.4 audit log helpers', () => {
       expect(buildAuditCategoryWhere('CONTENT')).toHaveProperty('AND');
       expect(buildAuditCategoryWhere('ORGANIZATIONS')).toHaveProperty('AND');
       expect(buildAuditCategoryWhere('ADMIN')).toHaveProperty('NOT');
+    });
+
+    it('keeps mobile contract compatibility: listLegalDocuments returns an array and listAuditLogs includes sanitized metadata mirror', async () => {
+      const now = new Date('2026-12-07T12:00:00.000Z');
+      const prismaMock = {
+        legalDocument: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'doc-1',
+              type: 'PRIVACY_POLICY',
+              version: '1.0',
+              title: 'Политика обработки данных',
+              contentMarkdown: '# Политика',
+              isCurrent: true,
+              effectiveFrom: now,
+              createdAt: now,
+              _count: { consents: 3 },
+            },
+          ]),
+        },
+        auditLog: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'audit-1',
+              createdAt: now,
+              action: 'AUTH_LOGIN',
+              severity: 'INFO',
+              actorUserId: 'user-1',
+              actorRole: 'PLATFORM_ADMIN',
+              actor: { fullName: 'Иван Операторов', email: 'op@guap.test', role: 'PLATFORM_ADMIN' },
+              ipHash: null,
+              targetType: 'Session',
+              targetId: 'sess-1',
+              metadata: {
+                password: 'secret-value',
+                sessionId: 'sess-1',
+              },
+            },
+          ]),
+          count: jest.fn().mockResolvedValue(1),
+        },
+      };
+
+      const service = new AdminService(prismaMock as never, { log: jest.fn() } as never);
+
+      const legacyDocs = await service.listLegalDocuments();
+      expect(Array.isArray(legacyDocs)).toBe(true);
+      expect(legacyDocs).toHaveLength(1);
+      expect(legacyDocs[0]?.signaturesCount).toBe(3);
+
+      const versionsPayload = await service.listLegalVersions();
+      expect(versionsPayload.items).toHaveLength(1);
+      expect(versionsPayload.total).toBe(1);
+      expect(versionsPayload.activeCount).toBe(1);
+
+      const auditRes = await service.listAuditLogs({});
+      expect(auditRes.items).toHaveLength(1);
+      expect(auditRes.items[0]?.details).toEqual({
+        password: '[REDACTED]',
+        sessionId: 'sess-1',
+      });
+      expect(auditRes.items[0]?.metadata).toEqual(auditRes.items[0]?.details);
     });
   });
 });
