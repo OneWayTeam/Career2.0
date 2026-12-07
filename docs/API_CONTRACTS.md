@@ -151,18 +151,30 @@ flowchart LR
 ### 3.6 `ParentRepository`
 | Метод репозитория | HTTP Endpoint | Назначение |
 | --- | --- | --- |
-| `listChildren()` / `linkChildByCode(code)` | `GET/POST /api/v1/parent/children` | Список детей и привязка по коду (`P01`, `P08`) |
-| `getChildReport(childId)` | `GET /api/v1/parent/children/:id/report` | Отчёт диагностики и навыков ребёнка (`P02`) |
-| `listChildTrials(childId, filters)` | `GET /api/v1/parent/children/:id/trials` | Профпробы ребёнка (`P03`) |
-| `listConsents()` / `signConsent(id)` / `withdrawConsent(id, reason)` | `GET/POST /api/v1/parent/consents/*` | Юридические согласия (`P04–P06`) |
+| `listChildren()` / `linkChildByCode(code)` | `GET /api/v1/parent/children`, `POST /api/v1/parent/link-child` (алиас `POST /api/v1/parent/children/link`) | Список детей и привязка по одноразовому коду (`GUAP26`) |
+| `setActiveChild(childId)` | `PATCH /api/v1/parent/active-child` | Переключение активного ребёнка в кабинете родителя |
+| `getChildOverview(childId)` | `GET /api/v1/parent/children/:studentId/overview` | Сводка прогресса, маршрута, проб и уровня ребёнка |
+| `getChildReport(childId)` | `GET /api/v1/parent/children/:studentId/diagnostic-report` *(в 3.2 также `GET /api/v1/parent/children/:id/report`)* | Отчёт диагностики, компетенций, профпроб и заявок ребёнка (`P02`) |
+| `listConsents()` / `signConsent(id)` / `withdrawConsent(id, reason)` | `GET /api/v1/parent/consents`, `POST /api/v1/parent/consents/:id/sign`, `POST /api/v1/parent/consents/:id/revoke` *(в 3.2 также `POST /api/v1/parent/consents/:id/withdraw`)* | Юридические согласия законного представителя (`P04–P06`) |
 
 ### 3.7 `OrganizationRepository` (5 подролей)
-- **ORG_ADMIN:** `getDashboard`, `listStaff`, `updateStaffRoles`, `createInviteLink` (`/api/v1/org/:orgId/*`, `POST /api/v1/org/invites/:token/accept`).
-- **METHODIST:** `listCourses`, `upsertCourse`, `getCourseEditorBundle`, `saveCourseConstructor` (уроки с `description`, `imageUrls`, `attachments` и задания с рубриками), `publishCourse` (`/api/v1/org/:orgId/courses/*`).
-- **TEACHER_REVIEWER:** `listReviewQueue`, `submitReviewDecision` (`/api/v1/org/:orgId/submissions/*`).
-- **CURATOR:** `listGroups`, `regenerateGroupInviteCode` (`/api/v1/org/:orgId/groups/*`, `POST /api/v1/student/groups/join`).
-- **ADMISSIONS_CAREER:** `listEnrollmentRequests` / `getOrgAdmissions`, `decideEnrollmentRequest`, `updateSpecialtyCutoff`, `updateSpecialtyQuota` (`/api/v1/org/:orgId/admissions*`, `PATCH /api/v1/org/:orgId/specialties/:specialtyId/quota`).
+- **Общие и `ORG_ADMIN`:**
+  - `GET /api/v1/org/:orgId/dashboard` — сводные KPI дашборда организации (активные школьники, проверки, опубликованные профпробы, активные заявки);
+  - `PATCH /api/v1/org/:orgId/me/active-role` — переключение активной подроли мульти-ролевого сотрудника;
+  - `GET / PATCH /api/v1/org/:orgId`, `GET /api/v1/org/:orgId/members`, `POST /api/v1/org/:orgId/invites` (алиас `POST /api/v1/org/:orgId/members/invitations`), `PATCH /api/v1/org/:orgId/members/:memberId/approve`, `PATCH /api/v1/org/:orgId/members/:memberId/roles`, `DELETE /api/v1/org/:orgId/members/:memberId`;
+  - Приглашения: `POST /api/v1/org/invites/preview`, `POST /api/v1/org/invites/accept`, `POST /api/v1/org/invites/:token/accept`.
+- **`METHODIST`:** `GET / POST / PATCH / DELETE /api/v1/org/:orgId/courses/*`, `POST /api/v1/org/:orgId/courses/:id/publish`, `POST /api/v1/org/:orgId/courses/:id/unpublish`, модули `/modules/*`, уроки `/lessons/*`, задания и рубрики `/assignments/*`, тестовый прогон ИИ `/assignments/:id/test-ai-grading`.
+- **`TEACHER_REVIEWER`:** `GET /api/v1/org/:orgId/reviews` (веб-очередь профпроб с приоритетом апелляций и статистикой за день), `GET /api/v1/org/:orgId/submissions`, `GET /api/v1/org/:orgId/submissions/:id`, `POST /api/v1/org/:orgId/submissions/:id/evaluate`, `POST /api/v1/org/:orgId/submissions/:id/comments`.
+- **`CURATOR`:** `GET / POST / PATCH / DELETE /api/v1/org/:orgId/groups/*`, `POST /api/v1/org/:orgId/groups/:id/invite-code`, `GET /api/v1/org/:orgId/groups/:id/students`, `GET /api/v1/org/:orgId/students/:studentId/progress`, `POST / PATCH /api/v1/org/:orgId/students/:studentId/notes`, вступление студента `POST /api/v1/student/groups/join`.
+- **`ADMISSIONS_CAREER` & Аналитика:**
+  - `GET /api/v1/org/:orgId/applications` (алиас `GET /api/v1/org/:orgId/admissions`) — пагинированная очередь заявок с фильтрами `status`, `specialtyId`, `search`;
+  - `PATCH /api/v1/org/:orgId/applications/:id` — оптимистичный переход статуса заявки (`PENDING` / `IN_REVIEW` / `RECOMMENDED` / `CONFIRMED` / `REJECTED` с `expectedStatus` и защитой от гонок);
+  - `POST /api/v1/org/:orgId/admissions/confirm` — подтверждение/отклонение зачисления;
+  - `GET /api/v1/org/:orgId/specialties`, `PATCH /api/v1/org/:orgId/specialties/:id/passing-scores`, `PATCH /api/v1/org/:orgId/specialties/:specialtyId/admission` (алиас `/quota`) — обновление квот и проходных баллов СПО;
+  - `GET /api/v1/org/:orgId/analytics` (срез по периоду `MONTH | QUARTER | YEAR` по МСК) и `GET /api/v1/org/:orgId/analytics/overview`.
 
 ### 3.8 `AdminRepository` & `NotificationRepository`
-- **Admin:** `getPlatformDashboard`, `getSystemAnalytics`, `listOrganizations`, `decideOrganizationVerification`, `listDiagnosticQuestions`, `upsertDiagnosticQuestion`, `triggerImportExport`, `listLegalDocuments`, `publishLegalVersion`, `listConsentRegistry`, `listAiRequests`, `getAiRequestDetail`, `listAuditLogs` (`/api/v1/admin/*`).
-- **Notifications:** `listNotifications`, `markAsRead`, `getChannelPreferences`, `updateChannelPreferences`, `registerDeviceToken` (`/api/v1/notifications/*`).
+- **Admin (`/api/v1/admin/*`, строго `PLATFORM_ADMIN` с 2FA):**
+  - В `main`: `GET /admin/metrics/system`, `GET /admin/organizations`, `GET /admin/organizations/pending`, `PATCH /admin/organizations/:id/verify`, `GET / POST / PATCH / DELETE /admin/diagnostic-questions*`, `POST /admin/diagnostic-questions/import`, `GET / POST / PATCH / DELETE /admin/legal-documents*`, `GET /admin/consents`, `GET /admin/ai/requests`, `GET /admin/audit-logs`, `GET / PATCH /admin/feature-flags*`.
+  - Расширения админ-консоли в Группе 3 (PR 3.3): `GET /admin/dashboard`, `GET / PATCH /admin/users`, `GET / POST /admin/legal-versions`, `GET /admin/ai/monitor`.
+- **Notifications:** `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:id/read`, `POST /api/v1/notifications/read-all`, `GET / PATCH /api/v1/notifications/preferences`, `POST /api/v1/notifications/push-subscriptions`, `POST /api/v1/notifications/telegram/connect`.

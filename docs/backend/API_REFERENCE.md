@@ -1,7 +1,7 @@
 # Полный реестр REST API (`/api/v1/*`) — Career Navigator 2.0 (Карьерный навигатор ГУАП)
 
 > **Источник истины:** программно верифицировано по живой OpenAPI/Swagger спецификации NestJS (`/api/docs-json`, [`apps/api/src/main.ts`](../../apps/api/src/main.ts)) и всем 21 контроллерам в [`apps/api/src/`](../../apps/api/src/)  
-> **Объём API:** **151 HTTP-операция** по **127 уникальным маршрутам** под глобальным префиксом `/api/v1`  
+> **Объём API:** **165 HTTP-операций** (базовый реестр 1–151 + расширение веб-кабинетов организации и родителя 152–165) под глобальным префиксом `/api/v1`  
 > **Интерактивная документация:** `http://localhost:3000/api/docs` (OpenAPI JSON: `http://localhost:3000/api/docs-json`)  
 > **Связанные документы:** [ARCHITECTURE.md](./ARCHITECTURE.md), [AUTH_AND_RBAC.md](./AUTH_AND_RBAC.md), [DATABASE_TABLES.md](./DATABASE_TABLES.md), [SECURITY.md](./SECURITY.md).
 
@@ -54,7 +54,7 @@
 
 ---
 
-## 2. Сводный реестр всех 147 HTTP-операций (124 уникальных маршрута)
+## 2. Сводный реестр HTTP-операций (`/api/v1/*`)
 
 | # | Метод | Полный маршрут | Operation ID | Доступ / Роли | Краткое назначение |
 | --- | --- | --- | --- | --- | --- |
@@ -185,7 +185,7 @@
 | 129 | `DELETE` | `/api/v1/admin/diagnostic-questions/{id}` | `AdminController_deleteDiagnosticQuestion` | Строго `PLATFORM_ADMIN`. | Удаление неопубликованного/ошибочного вопроса диагностики (блокируется `RESTRICT`, если по вопросу уже есть ответы студентов). |
 | 130 | `POST` | `/api/v1/admin/diagnostic-questions/import` | `AdminController_importDiagnosticQuestions` | Строго `PLATFORM_ADMIN`. | Пакетный транзакционный импорт вопросов диагностики (до 500 вопросов за вызов) с опциями и весами. |
 | 131 | `GET` | `/api/v1/admin/legal-documents` | `AdminController_listLegalDocuments` | Строго `PLATFORM_ADMIN`. | Просмотр всех исторических и текущих версий юридических документов платформы. |
-| 132 | `POST` | `/api/v1/admin/legal-documents` | `AdminController_createLegalDocument` | Строго `PLATFORM_ADMIN`. | Публикация новой версии юридического документа 152-ФЗ с атомарным переключением флага `isCurrent`. |
+| 132 | `POST` | `/api/v1/admin/legal-documents` | `AdminController_createLegalDocument` | Строго `PLATFORM_ADMIN`. | Публикация новой версии юридического документа платформы с атомарным переключением флага `isCurrent`. |
 | 133 | `PATCH` | `/api/v1/admin/legal-documents/{id}` | `AdminController_updateLegalDocument` | Строго `PLATFORM_ADMIN`. | Обновление текста или статуса актуальности версии юридического документа. |
 | 134 | `DELETE` | `/api/v1/admin/legal-documents/{id}` | `AdminController_deleteLegalDocument` | Строго `PLATFORM_ADMIN`. | Удаление черновой версии юридического документа, на которую ещё нет подписанных согласий (`ON DELETE RESTRICT`). |
 | 135 | `GET` | `/api/v1/admin/audit-logs` | `AdminController_listAuditLogs` | Строго `PLATFORM_ADMIN`. | Фильтрация и пагинированный просмотр централизованного журнала информационной безопасности и аудита действий. |
@@ -198,13 +198,27 @@
 | 142 | `PATCH` | `/api/v1/org/{orgId}/specialties/{specialtyId}/quota` | `SpecialtiesController_updateOrgSpecialtyQuota` | `ORG_MEMBER` (`ADMISSIONS_CAREER`, `ORG_ADMIN`) или `PLATFORM_ADMIN`. | Точечное обновление бюджетных/платных квот мест и года приёма для специальности СПО. |
 | 143 | `POST` | `/api/v1/org/invites/{token}/accept` | `OrgInvitesController_acceptInvite` | Любая авторизованная роль. | Принятие приглашения сотрудника в организацию по токену с созданием `OrgMembership` и назначением подролей. |
 | 144 | `POST` | `/api/v1/student/groups/join` | `StudentController_joinGroup` | Строго `STUDENT`. | Вступление студента в учебную группу организации по коду приглашения (`inviteCode`). |
-| 145 | `GET` | `/api/v1/student/consents` | `StudentController_listConsents` | Строго `STUDENT`. | Просмотр зафиксированных согласий пользователя на обработку данных (152-ФЗ). |
+| 145 | `GET` | `/api/v1/student/consents` | `StudentController_listConsents` | Строго `STUDENT`. | Просмотр зафиксированных согласий пользователя на обработку персональных данных. |
 | 146 | `POST` | `/api/v1/student/consents` | `StudentController_signConsent` | Строго `STUDENT`. | Подписание или отзыв согласия пользователя по документу/типу согласия. |
 | 147 | `GET` | `/api/v1/admin/organizations` | `AdminController_listOrganizations` | Строго `PLATFORM_ADMIN`. | Реестр всех организаций платформы с фильтрацией по `status` и `search`. |
 | 148 | `GET` | `/api/v1/admin/consents` | `AdminController_listConsents` | Строго `PLATFORM_ADMIN`. | Просмотр журнала согласий пользователей (`userId`, `documentType`, `granted`). |
 | 149 | `GET` | `/api/v1/admin/ai/requests` | `AdminController_listAiRequests` | Строго `PLATFORM_ADMIN`. | Аудит ИИ-запросов и срабатываний `AiSafetyService` по платформе. |
 | 150 | `GET` | `/api/v1/admin/feature-flags` | `AdminController_listFeatureFlags` | Строго `PLATFORM_ADMIN`. | Получение списка feature flags платформы. |
 | 151 | `PATCH` | `/api/v1/admin/feature-flags/{key}` | `AdminController_updateFeatureFlag` | Строго `PLATFORM_ADMIN`. | Изменение состояния или конфигурации feature flag по ключу `key`. |
+| 152 | `GET` | `/api/v1/org/{orgId}/dashboard` | `OrganizationsController_getDashboard` | `ORG_MEMBER` (любая активная подроль) или `PLATFORM_ADMIN`. | Сводные KPI дашборда организации (активные школьники, проверки, опубликованные профпробы, активные заявки). |
+| 153 | `PATCH` | `/api/v1/org/{orgId}/me/active-role` | `OrganizationsController_setActiveSubRole` | `ORG_MEMBER` организации `:orgId`. | Переключение активной подроли мульти-ролевого сотрудника организации. |
+| 154 | `GET` | `/api/v1/org/{orgId}/analytics` | `OrganizationsController_getSchoolAnalytics` | `ORG_MEMBER` (`ORG_ADMIN`, `ADMISSIONS_CAREER`) или `PLATFORM_ADMIN`. | Аналитика профориентации и приёма за период (`MONTH | QUARTER | YEAR`, календарь МСК). |
+| 155 | `POST` | `/api/v1/org/{orgId}/members/invitations` | `OrganizationsController_createInvitation` | `ORG_MEMBER` (`ORG_ADMIN`) или `PLATFORM_ADMIN`. | Алиас создания приглашения сотрудника с email, ФИО и набором подролей. |
+| 156 | `POST` | `/api/v1/org/invites/preview` | `OrgInvitesController_previewInvite` | Публичный (`@Public()`). | Предпросмотр метаданных приглашения сотрудника организации по токену до входа/принятия. |
+| 157 | `POST` | `/api/v1/org/invites/accept` | `OrgInvitesController_acceptInviteBody` | Любая авторизованная роль. | Принятие приглашения сотрудника в организацию по токену в теле JSON. |
+| 158 | `POST` | `/api/v1/org/{orgId}/courses/{id}/unpublish` | `LearningOrgController_unpublishOrgCourse` | `ORG_MEMBER` (`METHODIST`, `ORG_ADMIN`) или `PLATFORM_ADMIN`. | Снятие профпробы/курса с публикации (перевод обратно в `DRAFT`). |
+| 159 | `GET` | `/api/v1/org/{orgId}/reviews` | `LearningOrgController_listReviews` | `ORG_MEMBER` (`TEACHER_REVIEWER`, `ORG_ADMIN`) или `PLATFORM_ADMIN`. | Веб-очередь работ по профпробам с приоритетом апелляций, вкладками статусов и счётчиком проверок за день. |
+| 160 | `PATCH` | `/api/v1/org/{orgId}/students/{studentId}/notes` | `OrganizationsController_updateStudentNote` | `ORG_MEMBER` (`CURATOR`, `ORG_ADMIN`) или `PLATFORM_ADMIN`. | Редактирование собственной педагогической заметки куратора по студенту группы. |
+| 161 | `GET` | `/api/v1/org/{orgId}/applications` | `AdmissionController_listOrgApplications` | `ORG_MEMBER` (`ADMISSIONS_CAREER`, `ORG_ADMIN`) или `PLATFORM_ADMIN`. | Пагинированная очередь заявок абитуриентов с фильтрацией по `status`, `specialtyId` и `search`. |
+| 162 | `PATCH` | `/api/v1/org/{orgId}/applications/{id}` | `AdmissionController_updateOrgApplication` | `ORG_MEMBER` (`ADMISSIONS_CAREER`, `ORG_ADMIN`) или `PLATFORM_ADMIN`. | Оптимистичное обновление статуса заявки (`PENDING`, `IN_REVIEW`, `RECOMMENDED`, `CONFIRMED`, `REJECTED`) с `expectedStatus`, уведомлением и аудитом. |
+| 163 | `PATCH` | `/api/v1/org/{orgId}/specialties/{specialtyId}/admission` | `SpecialtiesController_updateOrgSpecialtyQuota` | `ORG_MEMBER` (`ADMISSIONS_CAREER`, `ORG_ADMIN`) или `PLATFORM_ADMIN`. | Веб-алиас обновления квот и проходных баллов СПО для приёмной комиссии. |
+| 164 | `POST` | `/api/v1/parent/children/link` | `ParentController_linkChildAlias` | Роль `PARENT`. | Алиас привязки ребёнка к аккаунту родителя по одноразовому коду доступа (`GUAP26`). |
+| 165 | `PATCH` | `/api/v1/parent/active-child` | `ParentController_setActiveChild` | Роль `PARENT`. | Сохранение выбранного активного ребёнка в профиле родителя. |
 
 ---
 
@@ -584,7 +598,7 @@
 
 ---
 
-### 4. Юридические документы 152-ФЗ (`LegalController`)
+### 4. Юридические документы платформы (`LegalController`)
 
 #### 14. `GET /api/v1/legal/documents`
 
@@ -607,7 +621,7 @@
       "id": "uuid",
       "type": "PRIVACY_POLICY",
       "version": "1.0.0",
-      "title": "Политика обработки персональных данных (152-ФЗ)",
+      "title": "Политика обработки персональных данных",
       "isCurrent": true
     }
   ],
@@ -3923,7 +3937,7 @@ data: {"conversationId":"a1b2c3d4-0000-4000-8000-000000000001","usage":{"promptT
 #### 132. `POST /api/v1/admin/legal-documents`
 
 - **Контроллер / метод:** `AdminController_createLegalDocument`
-- **Назначение:** Публикация новой версии юридического документа 152-ФЗ с атомарным переключением флага `isCurrent`.
+- **Назначение:** Публикация новой версии юридического документа платформы с атомарным переключением флага `isCurrent`.
 - **Доступ (роли и подроли):** Строго `PLATFORM_ADMIN`.
 - **Цепочка Guards:** `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard` (`@Roles('PLATFORM_ADMIN')`)
 - **Параметры запроса (Path / Query / Headers / Body):** **Body (`createLegalDocumentSchema`):** `type` (`LegalDocType`), `version` (1–32), `title` (2–255), `contentMarkdown` (≥10), `effectiveFrom` (Date), `isCurrent` (boolean).
@@ -4093,5 +4107,28 @@ data: {"conversationId":"a1b2c3d4-0000-4000-8000-000000000001","usage":{"promptT
   - `GET /api/v1/admin/consents` — журнал согласий пользователей;
   - `GET /api/v1/admin/ai/requests` — лог ИИ-запросов и срабатываний защиты;
   - `GET /api/v1/admin/feature-flags`, `PATCH /api/v1/admin/feature-flags/{key}` — просмотр и обновление feature flags платформы.
+
+---
+
+### 20. Расширение API для веб-кабинетов организации (Группа 2) и родителя (Группа 3) (операции 152–165)
+
+- **152–157. Организация, приглашения и аналитика (`OrganizationsController`, `OrgInvitesController`):**
+  - `GET /api/v1/org/{orgId}/dashboard` — сводные KPI карточки дашборда организации (`activeStudents`, `pendingReviews`, `publishedTrials`, `admissionApplications`);
+  - `PATCH /api/v1/org/{orgId}/me/active-role` — переключение `activeSubRole` сотрудника;
+  - `GET /api/v1/org/{orgId}/analytics?period=MONTH|QUARTER|YEAR` — срез профориентации и конверсии в заявки по календарю МСК (`UTC+3`);
+  - `POST /api/v1/org/{orgId}/members/invitations`, `POST /api/v1/org/invites/preview`, `POST /api/v1/org/invites/accept` — полный цикл приглашения сотрудников с проверкой email и защитой от повторного принятия.
+- **158–160. Профпробы, проверка работ и кураторство (`LearningOrgController`, `OrganizationsController`):**
+  - `POST /api/v1/org/{orgId}/courses/{id}/unpublish` — снятие профпробы с публикации;
+  - `GET /api/v1/org/{orgId}/reviews` — очередь работ профпроб (`group=all|reviewing|appeals|ai|accepted|revision`, приоритет апелляций, `preliminaryAiScore`, `stats.checkedToday`);
+  - `PATCH /api/v1/org/{orgId}/students/{studentId}/notes` — редактирование заметки куратора.
+- **161–163. Приёмная комиссия и квоты СПО (`AdmissionController`, `SpecialtiesController`):**
+  - `GET /api/v1/org/{orgId}/applications` — пагинированный реестр заявок с фильтрами `status`, `specialtyId`, `search`;
+  - `PATCH /api/v1/org/{orgId}/applications/{id}` — оптимистичная смена статуса (`PENDING`, `IN_REVIEW`, `RECOMMENDED`, `CONFIRMED`, `REJECTED` с `expectedStatus`, сериализуемыми транзакциями, уведомлением студенту и записью в `audit_logs`);
+  - `PATCH /api/v1/org/{orgId}/specialties/{specialtyId}/admission` — алиас обновления квот и проходных баллов СПО.
+- **164–165. Кабинет родителя (`ParentController`):**
+  - `POST /api/v1/parent/children/link` и `PATCH /api/v1/parent/active-child` — привязка ребёнка по коду (`GUAP26`) и сохранение активного ребёнка.
+- **Контракты Группы 3 (PR 3.2 и 3.3, в ревью):**
+  - Родитель: `GET /api/v1/parent/children/:id/report`, `POST /api/v1/parent/consents/:id/withdraw`;
+  - Админ-консоль: `GET /api/v1/admin/dashboard`, `GET / PATCH /api/v1/admin/users`, `GET / POST /api/v1/admin/legal-versions`, `GET /api/v1/admin/ai/monitor`.
 
 ---

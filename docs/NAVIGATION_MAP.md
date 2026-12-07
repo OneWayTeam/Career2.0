@@ -1,7 +1,8 @@
-# Navigation Map — Career Navigator 2.0 (Mobile)
+# Navigation Map — Career Navigator 2.0 (Mobile & Web)
 
-> **Движок навигации:** **React Navigation v7** (подробное обоснование — в [ADR-002-navigation.md](./DECISIONS/ADR-002-navigation.md)).  
-> **Соответствие макетам:** 100% выровнено с [FIGMA_DESIGN_AUDIT.md](./FIGMA_DESIGN_AUDIT.md) и [FIGMA_SCREEN_INVENTORY.md](./FIGMA_SCREEN_INVENTORY.md).
+> **Мобильный движок:** **React Navigation v7** (см. [ADR-002-navigation.md](./DECISIONS/ADR-002-navigation.md)).  
+> **Веб-движок (`apps/web`):** **React Router DOM v7** (`BrowserRouter`, `RoleGuard`, `canAccessRoute`, `getVisibleWebNav` из `@career-nav/domain`; см. [WEB_ARCHITECTURE.md](./WEB_ARCHITECTURE.md)).  
+> **Соответствие макетам:** выровнено с [FIGMA_DESIGN_AUDIT.md](./FIGMA_DESIGN_AUDIT.md) и [FIGMA_SCREEN_INVENTORY.md](./FIGMA_SCREEN_INVENTORY.md).
 
 ---
 
@@ -123,3 +124,64 @@ flowchart TD
 | `careernav://org/reviews/:submissionId` | `ReviewWork` | `ORGANIZATION (TEACHER_REVIEWER)` |
 | `careernav://org/enrollments/:requestId` | `EnrollmentReview` | `ORGANIZATION (ADMISSIONS_CAREER)` |
 | `careernav://admin/organizations/:orgId` | `OrganizationDetail` | `PLATFORM_ADMIN` |
+
+---
+
+## 9. Web Navigation Tree (`apps/web`, React Router v7)
+
+Корневой маршрутизатор [`apps/web/src/router/AppRouter.tsx`](../apps/web/src/router/AppRouter.tsx) разделяет публичные страницы, контур авторизации и 4 изолированных ролевых пространства, защищённых компонентом `RoleGuard` поверх `canAccessRoute(role, activeOrgSubRole, pathname)` из `@career-nav/domain`.
+
+```mermaid
+flowchart TD
+    WebRoot["AppRouter (BrowserRouter)"] -->|Public| Landing["/ (LandingPage)"]
+    WebRoot -->|Auth| AuthWeb["/login, /login?dev=1, /register, /forgot-password, /reset-password, /operator/login, /org-invitation"]
+    WebRoot -->|RoleGuard STUDENT| StudentWeb["/student/* (Onboarding, ProfileSetup, Notifications, Settings)"]
+    WebRoot -->|RoleGuard PARENT| ParentWeb["/parent/* (ParentLayout + ChildSwitcherBar)"]
+    WebRoot -->|RoleGuard ORGANIZATION| OrgWeb["/org/* (OrgLayout + 5 OrgSubRole)"]
+    WebRoot -->|RoleGuard PLATFORM_ADMIN| AdminWeb["/admin/* (Operator Console, 2FA)"]
+```
+
+### 9.1 Публичные маршруты и авторизация (`apps/web`)
+
+| Маршрут | Страница / Компонент | Назначение |
+| --- | --- | --- |
+| `/` | `LandingPage` | Публичная промо-страница Карьерного навигатора ГУАП |
+| `/login` | `LoginPage` | Вход для `STUDENT`, `PARENT`, `ORGANIZATION` (поддерживает `?dev=1` для быстрого dev-входа) |
+| `/register` | `RegisterPage` | Регистрация ученика, родителя (с опциональным кодом `GUAP26`) или заявки организации |
+| `/forgot-password`, `/reset-password` | `ForgotPasswordPage`, `ResetPasswordPage` | Восстановление и сброс пароля по одноразовому токену |
+| `/operator/login` | `LoginPage (operator=true)` | Изолированный вход `PLATFORM_ADMIN` с обязательным 6-значным 2FA (dev-код: `123456`) |
+| `/org-invitation` | `OrgInvitationPage` | Предпросмотр и принятие приглашения сотрудника организации по токену |
+
+### 9.2 Кабинет организации (`/org/*`, динамическое меню `OrgLayout`)
+
+Боковое меню строится функцией `getVisibleWebNav('ORGANIZATION', activeOrgSubRole)` с возможностью переключения активной подроли для мульти-ролевых сотрудников (`PATCH /api/v1/org/:orgId/me/active-role`):
+
+| Маршрут | Экран | Доступные подроли (`OrgSubRole`) |
+| --- | --- | --- |
+| `/org` | `OrgDashboardPage` | Все 5 подролей (`PendingVerification`, если организация не в статусе `APPROVED`) |
+| `/org/team` | `OrgStaffPage` + `OrgStaffDialog` | `ORG_ADMIN` |
+| `/org/courses` | `OrgCoursesPage` + `OrgTrialEditor` | `METHODIST`, `ORG_ADMIN` |
+| `/org/reviews` | `OrgReviewsPage` | `TEACHER_REVIEWER`, `ORG_ADMIN` |
+| `/org/reviews/:id` | `OrgReviewDetailPage` | `TEACHER_REVIEWER`, `ORG_ADMIN` |
+| `/org/groups` | `OrgGroupsStudentsPage` | `CURATOR`, `ORG_ADMIN` |
+| `/org/admissions` | `OrgAdmissionsPage` + `OrgApplicationsQueue` | `ADMISSIONS_CAREER`, `ORG_ADMIN` |
+| `/org/analytics` (`/org/reports`) | `OrgAnalyticsPage` | `ORG_ADMIN`, `ADMISSIONS_CAREER` |
+| `/org/profile` (`/org/settings`) | `SettingsPage` | Все 5 подролей |
+| `/org/notifications` | `NotificationsPage` | Все 5 подролей |
+
+### 9.3 Кабинет родителя (`/parent/*`, `ParentLayout`)
+
+| Маршрут | Экран | Статус в `main` |
+| --- | --- | --- |
+| `/parent`, `/parent/overview` | `ParentDashboardPage` (+ `ChildSwitcherBar`, `LinkChildModal`) | Реализовано |
+| `/parent/progress` | `ParentProgressPage` | Реализовано |
+| `/parent/more` | `ParentMorePage` | Реализовано |
+| `/parent/notifications`, `/parent/settings` | `NotificationsPage`, `SettingsPage` | Реализовано |
+| `/parent/consents`, `/parent/reports` | Подписание/отзыв согласий и сводный отчёт ребёнка | Подключается в Группе 3 (3.2) |
+
+### 9.4 Кабинет школьника (`/student/*`) и Оператор платформы (`/admin/*`)
+
+| Пространство | Реализованные маршруты в `main` | Расширение (Группы 3–4) |
+| --- | --- | --- |
+| **Student (`/student/*`)** | `/student`, `/student/onboarding`, `/student/profile-setup`, `/student/notifications`, `/student/settings` | Траектория, диагностика, профпробы, специальности, калькулятор СПО, «Нави» |
+| **Platform Admin (`/admin/*`)** | `/admin`, `/admin/notifications`, `/admin/settings` | Консоль оператора с 30-мин. таймером: `/admin/overview`, `/admin/organizations`, `/admin/content`, `/admin/ai`, `/admin/audit` (Группа 3.3) |
