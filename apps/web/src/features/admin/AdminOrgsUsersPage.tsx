@@ -44,6 +44,7 @@ import {
   Skeleton,
   useToast,
 } from '@/ui';
+import { AdminUsersTab } from './AdminUsersTab';
 
 type AdminOrgsTab = 'organizations' | 'users';
 type OrgStatusFilter = 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -405,17 +406,7 @@ export function AdminOrgsUsersPage() {
       </div>
 
       {activeTab === 'users' ? (
-        <Card>
-          <EmptyState
-            title="Реестр пользователей"
-            description="Поиск пользователей, фильтрация по ролям, смена ролей и управление статусами учётных записей подключаются на следующем этапе подгруппы 3.3."
-            action={
-              <Button variant="secondary" onClick={() => handleTabChange('organizations')}>
-                Перейти к организациям
-              </Button>
-            }
-          />
-        </Card>
+        <AdminUsersTab isDemo={isDemo} />
       ) : (
         <section className="admin-orgs-section" aria-label="Реестр организаций">
           <div className="admin-toolbar">

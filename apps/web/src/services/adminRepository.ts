@@ -8,6 +8,7 @@ export const adminQueryKeys = {
   organizationsList: (params: AdminOrganizationsListParams) =>
     ['admin-organizations', params] as const,
   users: ['admin-users'] as const,
+  usersList: (params: AdminUsersListParams) => ['admin-users', params] as const,
 };
 
 export type AdminOrgVerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
@@ -15,6 +16,20 @@ export type AdminOrgVerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | '
 export interface AdminOrganizationsListParams {
   status?: 'PENDING' | 'APPROVED' | 'REJECTED';
   search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+const adminUserRoleSchema = z.enum(['STUDENT', 'PARENT', 'ORG_MEMBER', 'PLATFORM_ADMIN']);
+
+export type AdminUserRole = z.infer<typeof adminUserRoleSchema>;
+
+export type AdminUserStatusFilter = 'ACTIVE' | 'BLOCKED';
+
+export interface AdminUsersListParams {
+  search?: string;
+  role?: AdminUserRole;
+  status?: AdminUserStatusFilter;
   page?: number;
   pageSize?: number;
 }
@@ -122,6 +137,77 @@ function normalizeOrganizationMutationResponse(
     return {
       ...payload.organization,
       ...(payload.counts ? { counts: payload.counts } : {}),
+    };
+  }
+  return payload;
+}
+
+const adminUserItemSchema = z.object({
+  id: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  phone: z.string().nullable(),
+  role: adminUserRoleSchema,
+  status: z.string(),
+  isBlocked: z.boolean(),
+  organizationName: z.string().nullable(),
+  lastLoginAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export type AdminUserItem = z.infer<typeof adminUserItemSchema>;
+
+const adminUsersCountsByRoleSchema = z.object({
+  ALL: z.number().int().nonnegative(),
+  STUDENT: z.number().int().nonnegative(),
+  PARENT: z.number().int().nonnegative(),
+  ORG_MEMBER: z.number().int().nonnegative(),
+  PLATFORM_ADMIN: z.number().int().nonnegative(),
+});
+
+export type AdminUsersCountsByRole = z.infer<typeof adminUsersCountsByRoleSchema>;
+
+const adminUsersCountsByStatusSchema = z.object({
+  ALL: z.number().int().nonnegative(),
+  ACTIVE: z.number().int().nonnegative(),
+  BLOCKED: z.number().int().nonnegative(),
+});
+
+export type AdminUsersCountsByStatus = z.infer<typeof adminUsersCountsByStatusSchema>;
+
+const adminUsersListSchema = z.object({
+  items: z.array(adminUserItemSchema),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+  totalPages: z.number().int().nonnegative(),
+  countsByRole: adminUsersCountsByRoleSchema,
+  countsByStatus: adminUsersCountsByStatusSchema,
+});
+
+export type AdminUsersList = z.infer<typeof adminUsersListSchema>;
+
+const adminUserStatusMutationResponseSchema = z.union([
+  adminUserItemSchema.extend({
+    countsByStatus: adminUsersCountsByStatusSchema.optional(),
+  }),
+  z.object({
+    user: adminUserItemSchema,
+    countsByStatus: adminUsersCountsByStatusSchema.optional(),
+  }),
+]);
+
+export type AdminUserStatusMutationResult = AdminUserItem & {
+  countsByStatus?: AdminUsersCountsByStatus;
+};
+
+function normalizeUserStatusMutationResponse(
+  payload: z.infer<typeof adminUserStatusMutationResponseSchema>,
+): AdminUserStatusMutationResult {
+  if ('user' in payload) {
+    return {
+      ...payload.user,
+      ...(payload.countsByStatus ? { countsByStatus: payload.countsByStatus } : {}),
     };
   }
   return payload;
@@ -250,11 +336,165 @@ const INITIAL_DEMO_ORGANIZATIONS: readonly AdminOrganizationItem[] = [
   },
 ];
 
+const INITIAL_DEMO_USERS: readonly AdminUserItem[] = [
+  {
+    id: 'demo-PLATFORM_ADMIN',
+    fullName: 'Оператор платформы',
+    email: 'demo@guap.example',
+    phone: '+7 (812) 494-70-01',
+    role: 'PLATFORM_ADMIN',
+    status: 'ACTIVE',
+    isBlocked: false,
+    organizationName: null,
+    lastLoginAt: '2026-12-07T08:40:00.000Z',
+    createdAt: '2026-08-15T09:00:00.000Z',
+  },
+  {
+    id: 'admin-user-1',
+    fullName: 'Сергей Волков',
+    email: 'admin@guap-demo.ru',
+    phone: '+7 (812) 494-70-02',
+    role: 'PLATFORM_ADMIN',
+    status: 'ACTIVE',
+    isBlocked: false,
+    organizationName: null,
+    lastLoginAt: '2026-12-07T07:55:00.000Z',
+    createdAt: '2026-08-20T10:15:00.000Z',
+  },
+  {
+    id: 'demo-student-1',
+    fullName: 'Алина Соколова',
+    email: 'alina.sokolova@school9.ru',
+    phone: '+7 (921) 412-18-04',
+    role: 'STUDENT',
+    status: 'ACTIVE',
+    isBlocked: false,
+    organizationName: null,
+    lastLoginAt: '2026-12-06T19:12:00.000Z',
+    createdAt: '2026-09-10T11:30:00.000Z',
+  },
+  {
+    id: 'demo-student-2',
+    fullName: 'Максим Орлов',
+    email: 'm.orlov@lyceum239.ru',
+    phone: '+7 (911) 834-55-20',
+    role: 'STUDENT',
+    status: 'ACTIVE',
+    isBlocked: false,
+    organizationName: null,
+    lastLoginAt: '2026-12-05T16:40:00.000Z',
+    createdAt: '2026-09-18T14:05:00.000Z',
+  },
+  {
+    id: 'demo-student-3',
+    fullName: 'Дарья Смирнова',
+    email: 'daria.smirnova@spb-edu.ru',
+    phone: null,
+    role: 'STUDENT',
+    status: 'SUSPENDED',
+    isBlocked: true,
+    organizationName: null,
+    lastLoginAt: '2026-11-28T13:20:00.000Z',
+    createdAt: '2026-09-24T09:45:00.000Z',
+  },
+  {
+    id: 'demo-student-4',
+    fullName: 'Никита Лебедев',
+    email: 'n.lebedev@school-spb.ru',
+    phone: '+7 (952) 201-77-11',
+    role: 'STUDENT',
+    status: 'ACTIVE',
+    isBlocked: false,
+    organizationName: null,
+    lastLoginAt: '2026-12-06T12:15:00.000Z',
+    createdAt: '2026-10-03T15:10:00.000Z',
+  },
+  {
+    id: 'demo-parent-1',
+    fullName: 'Елена Соколова',
+    email: 'elena.sokolova@mail-demo.ru',
+    phone: '+7 (921) 412-18-01',
+    role: 'PARENT',
+    status: 'ACTIVE',
+    isBlocked: false,
+    organizationName: null,
+    lastLoginAt: '2026-12-06T18:05:00.000Z',
+    createdAt: '2026-09-10T11:45:00.000Z',
+  },
+  {
+    id: 'demo-parent-2',
+    fullName: 'Андрей Орлов',
+    email: 'andrey.orlov@mail-demo.ru',
+    phone: '+7 (911) 834-55-01',
+    role: 'PARENT',
+    status: 'ACTIVE',
+    isBlocked: false,
+    organizationName: null,
+    lastLoginAt: '2026-12-04T20:10:00.000Z',
+    createdAt: '2026-09-19T08:30:00.000Z',
+  },
+  {
+    id: 'demo-parent-3',
+    fullName: 'Ольга Павлова',
+    email: 'olga.pavlova@mail-demo.ru',
+    phone: '+7 (905) 740-19-82',
+    role: 'PARENT',
+    status: 'LOCKED',
+    isBlocked: true,
+    organizationName: null,
+    lastLoginAt: '2026-11-19T10:00:00.000Z',
+    createdAt: '2026-10-12T12:00:00.000Z',
+  },
+  {
+    id: 'demo-org-member-1',
+    fullName: 'Марина Волкова',
+    email: 'college@guap.ru',
+    phone: '+7 (812) 494-70-15',
+    role: 'ORG_MEMBER',
+    status: 'ACTIVE',
+    isBlocked: false,
+    organizationName: 'Колледж ГУАП',
+    lastLoginAt: '2026-12-07T06:50:00.000Z',
+    createdAt: '2026-09-01T09:10:00.000Z',
+  },
+  {
+    id: 'demo-org-member-2',
+    fullName: 'Алексей Морозов',
+    email: 'admissions@nevsky-it.edu.ru',
+    phone: '+7 (812) 560-44-12',
+    role: 'ORG_MEMBER',
+    status: 'ACTIVE',
+    isBlocked: false,
+    organizationName: 'ИТ-Колледж Невского района',
+    lastLoginAt: '2026-12-05T15:30:00.000Z',
+    createdAt: '2026-12-02T14:25:00.000Z',
+  },
+  {
+    id: 'demo-org-member-3',
+    fullName: 'Дмитрий Ковалёв',
+    email: 'partners@adtspb.ru',
+    phone: '+7 (812) 679-24-30',
+    role: 'ORG_MEMBER',
+    status: 'ACTIVE',
+    isBlocked: false,
+    organizationName: 'Академия цифровых технологий',
+    lastLoginAt: null,
+    createdAt: '2026-10-01T10:15:00.000Z',
+  },
+];
+
 function cloneDemoOrganizations(): AdminOrganizationItem[] {
   return INITIAL_DEMO_ORGANIZATIONS.map((org) => ({ ...org }));
 }
 
+function cloneDemoUsers(): AdminUserItem[] {
+  return INITIAL_DEMO_USERS.map((user) => ({ ...user }));
+}
+
 let demoOrganizations: AdminOrganizationItem[] = cloneDemoOrganizations();
+let demoUsers: AdminUserItem[] = cloneDemoUsers();
+
+const INITIAL_DEMO_BLOCKED_USERS_COUNT = INITIAL_DEMO_USERS.filter((u) => u.isBlocked).length;
 
 function computeDemoOrganizationCounts(): AdminOrganizationsCounts {
   return {
@@ -265,19 +505,41 @@ function computeDemoOrganizationCounts(): AdminOrganizationsCounts {
   };
 }
 
+function computeDemoUserCountsByRole(): AdminUsersCountsByRole {
+  return {
+    ALL: demoUsers.length,
+    STUDENT: demoUsers.filter((item) => item.role === 'STUDENT').length,
+    PARENT: demoUsers.filter((item) => item.role === 'PARENT').length,
+    ORG_MEMBER: demoUsers.filter((item) => item.role === 'ORG_MEMBER').length,
+    PLATFORM_ADMIN: demoUsers.filter((item) => item.role === 'PLATFORM_ADMIN').length,
+  };
+}
+
+function computeDemoUserCountsByStatus(): AdminUsersCountsByStatus {
+  const blocked = demoUsers.filter((item) => item.isBlocked).length;
+  return {
+    ALL: demoUsers.length,
+    ACTIVE: demoUsers.length - blocked,
+    BLOCKED: blocked,
+  };
+}
+
 export function resetDemoAdminState(): void {
   demoOrganizations = cloneDemoOrganizations();
+  demoUsers = cloneDemoUsers();
 }
 
 export const adminDemoData = {
   getDashboard(): AdminDashboard {
     const counts = computeDemoOrganizationCounts();
+    const blockedDelta =
+      demoUsers.filter((item) => item.isBlocked).length - INITIAL_DEMO_BLOCKED_USERS_COUNT;
     return {
       generatedAt: new Date().toISOString(),
       users: {
         total: 1248,
-        active: 1236,
-        blocked: 12,
+        active: Math.max(0, 1236 - blockedDelta),
+        blocked: Math.max(0, 12 + blockedDelta),
         byRole: {
           STUDENT: 842,
           PARENT: 318,
@@ -390,6 +652,76 @@ export const adminDemoData = {
       counts: computeDemoOrganizationCounts(),
     };
   },
+
+  listUsers(params: AdminUsersListParams = {}): AdminUsersList {
+    const query = params.search?.trim().toLowerCase() ?? '';
+    const page = params.page && params.page > 0 ? params.page : 1;
+    const pageSize = params.pageSize && params.pageSize > 0 ? params.pageSize : 20;
+
+    const countsByRole = computeDemoUserCountsByRole();
+    const countsByStatus = computeDemoUserCountsByStatus();
+
+    const filtered = demoUsers.filter((user) => {
+      if (params.role && user.role !== params.role) return false;
+      if (params.status === 'ACTIVE' && user.isBlocked) return false;
+      if (params.status === 'BLOCKED' && !user.isBlocked) return false;
+      if (!query) return true;
+      return (
+        user.fullName.toLowerCase().includes(query) || user.email.toLowerCase().includes(query)
+      );
+    });
+
+    const total = filtered.length;
+    const totalPages = total === 0 ? 1 : Math.ceil(total / pageSize);
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * pageSize;
+
+    return {
+      items: filtered.slice(start, start + pageSize).map((item) => ({ ...item })),
+      total,
+      page: safePage,
+      pageSize,
+      totalPages,
+      countsByRole,
+      countsByStatus,
+    };
+  },
+
+  updateUserStatus(
+    id: string,
+    status: 'ACTIVE' | 'SUSPENDED',
+    _reason?: string,
+  ): AdminUserStatusMutationResult {
+    const index = demoUsers.findIndex((item) => item.id === id);
+    if (index === -1) {
+      throw new Error('Пользователь не найден');
+    }
+    const existing = demoUsers[index];
+    if (!existing) {
+      throw new Error('Пользователь не найден');
+    }
+
+    const currentUser = useAuthStore.getState().user;
+    if (
+      currentUser &&
+      (currentUser.id === existing.id ||
+        currentUser.email.trim().toLowerCase() === existing.email.trim().toLowerCase())
+    ) {
+      throw new Error('Нельзя изменить статус собственной учётной записи администратора');
+    }
+
+    const updated: AdminUserItem = {
+      ...existing,
+      status,
+      isBlocked: status !== 'ACTIVE',
+    };
+    demoUsers[index] = updated;
+
+    return {
+      ...updated,
+      countsByStatus: computeDemoUserCountsByStatus(),
+    };
+  },
 };
 
 export const adminRepository = {
@@ -451,6 +783,47 @@ export const adminRepository = {
       },
     );
     return normalizeOrganizationMutationResponse(payload);
+  },
+
+  async listUsers(
+    params: AdminUsersListParams = {},
+    signal?: AbortSignal,
+  ): Promise<AdminUsersList> {
+    const trimmedSearch = params.search?.trim();
+    return apiClient.request('/admin/users', adminUsersListSchema, {
+      query: {
+        search: trimmedSearch ? trimmedSearch : undefined,
+        role: params.role,
+        status: params.status,
+        page: params.page,
+        pageSize: params.pageSize,
+      },
+      signal,
+    });
+  },
+
+  async updateUserStatus(
+    id: string,
+    status: 'ACTIVE' | 'SUSPENDED',
+    reason?: string,
+    demo?: boolean,
+  ): Promise<AdminUserStatusMutationResult> {
+    const trimmedReason = reason?.trim();
+    if (demo) {
+      return adminDemoData.updateUserStatus(id, status, trimmedReason || undefined);
+    }
+    const payload = await apiClient.request(
+      `/admin/users/${id}/status`,
+      adminUserStatusMutationResponseSchema,
+      {
+        method: 'PATCH',
+        body: {
+          status,
+          ...(trimmedReason ? { reason: trimmedReason } : {}),
+        },
+      },
+    );
+    return normalizeUserStatusMutationResponse(payload);
   },
 
   async extendOperatorSession(): Promise<AdminSessionExtension> {

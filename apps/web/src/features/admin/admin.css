@@ -1533,6 +1533,217 @@
 }
 
 /* ============================================================================
+ * Users Registry, Role Pills, Self-Block Guard & Pagination (3.3.4)
+ * ============================================================================ */
+
+.admin-users-section {
+  display: grid;
+  gap: var(--cn-space-16);
+  min-inline-size: 0;
+}
+
+.admin-users-subheader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+  min-inline-size: 0;
+}
+
+.admin-users-subheader-copy {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.admin-users-heading {
+  margin: 0;
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  color: var(--cn-text-primary);
+}
+
+.admin-users-controls {
+  display: grid;
+  gap: var(--cn-space-12);
+  min-inline-size: 0;
+}
+
+.admin-role-filters {
+  padding-block-end: 2px;
+}
+
+.admin-user-identity {
+  display: grid;
+  gap: 3px;
+  min-inline-size: 0;
+}
+
+.admin-user-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cn-space-8);
+  min-inline-size: 0;
+}
+
+.admin-self-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--cn-primary) 34%, transparent);
+  background: color-mix(in srgb, var(--cn-primary) 14%, var(--cn-surface-subtle));
+  color: var(--cn-text-link);
+  font: var(--cn-type-caption-font);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-user-role-cell {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.admin-role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-role-pill[data-tone='brand'] {
+  border-color: color-mix(in srgb, var(--cn-primary) 32%, transparent);
+  background: color-mix(in srgb, var(--cn-primary) 14%, var(--cn-surface-subtle));
+  color: var(--cn-text-link);
+}
+
+.admin-role-pill[data-tone='success'] {
+  border-color: color-mix(in srgb, var(--cn-success) 34%, transparent);
+  background: var(--cn-success-bg);
+  color: var(--cn-success);
+}
+
+.admin-role-pill[data-tone='warning'] {
+  border-color: color-mix(in srgb, var(--cn-warning) 36%, transparent);
+  background: color-mix(in srgb, var(--cn-warning) 16%, var(--cn-surface-subtle));
+  color: var(--cn-warning);
+}
+
+.admin-role-pill[data-tone='neutral'] {
+  border-color: var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-secondary);
+}
+
+.admin-user-org-sub {
+  font: var(--cn-type-caption-font);
+  color: var(--cn-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.admin-user-action-self.ui-button:disabled {
+  border-color: var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-secondary);
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.admin-drawer-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cn-space-10, 0.625rem);
+}
+
+.admin-drawer-self-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cn-space-10, 0.625rem);
+  padding: var(--cn-space-12);
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--cn-primary) 34%, transparent);
+  background: color-mix(in srgb, var(--cn-primary) 10%, var(--cn-surface));
+  color: var(--cn-text-primary);
+}
+
+.admin-drawer-self-note svg {
+  color: var(--cn-text-link);
+  flex-shrink: 0;
+  margin-block-start: 2px;
+}
+
+.admin-drawer-self-note strong {
+  display: block;
+  font: var(--cn-type-caption-font);
+  font-weight: 700;
+  color: var(--cn-text-link);
+  margin-block-end: 2px;
+}
+
+.admin-drawer-self-note p {
+  margin: 0;
+  font: var(--cn-type-body-small-font);
+  color: var(--cn-text-primary);
+  line-height: 1.45;
+}
+
+.admin-pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+  padding: var(--cn-space-12) var(--cn-space-16);
+  border-radius: 0.625rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface);
+  box-shadow: var(--admin-surface-shadow);
+  min-inline-size: 0;
+}
+
+.admin-pagination-summary {
+  font: var(--cn-type-caption-font);
+  color: var(--cn-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cn-space-8);
+}
+
+.admin-pagination-page {
+  font: var(--cn-type-caption-font);
+  font-weight: 600;
+  color: var(--cn-text-primary);
+  font-variant-numeric: tabular-nums;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+.admin-pagination-btn.ui-button {
+  min-block-size: 2.125rem;
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+/* ============================================================================
  * Focus & Responsive Breakpoints
  * ============================================================================ */
 
@@ -1633,6 +1844,15 @@
   .admin-drawer-footer-actions .ui-button,
   .admin-modal-actions .ui-button {
     flex: 1 1 auto;
+  }
+
+  .admin-pagination-bar {
+    padding: var(--cn-space-12);
+  }
+
+  .admin-pagination-controls {
+    inline-size: 100%;
+    justify-content: space-between;
   }
 }
 

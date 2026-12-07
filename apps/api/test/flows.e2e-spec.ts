@@ -2560,4 +2560,358 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       rejected: initialCounts.rejected,
     });
   });
+
+  it('Admin 3.3.4: GET /api/v1/admin/users and PATCH /api/v1/admin/users/:id/status support search, role/status filters, pagination, session revocation, audit logs, and strict self-block protection', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('AdminUsersPass123!');
+
+    const adminUserId = 'd1000000-0000-4000-8000-000000000001';
+    const adminToken = await signAccessToken({
+      id: adminUserId,
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+    const studentToken = await signAccessToken({
+      id: 'd1000000-0000-4000-8000-000000000002',
+      email: 'dashboard.student@guap.test',
+      role: 'STUDENT',
+    });
+
+    // 1. Non-admin roles receive 403 on both GET /admin/users and PATCH /admin/users/:id/status
+    const forbiddenListRes = await request(server)
+      .get('/api/v1/admin/users')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(forbiddenListRes.status).toBe(403);
+
+    const forbiddenPatchRes = await request(server)
+      .patch(`/api/v1/admin/users/${adminUserId}/status`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ status: 'SUSPENDED' });
+    expect(forbiddenPatchRes.status).toBe(403);
+
+    // Capture baseline counts before seeding dedicated 3.3.4 fixtures
+    const baselineRes = await request(server)
+      .get('/api/v1/admin/users')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(baselineRes.status).toBe(200);
+    const baselineCountsByRole = baselineRes.body.data.countsByRole as {
+      ALL: number;
+      STUDENT: number;
+      PARENT: number;
+      ORG_MEMBER: number;
+      PLATFORM_ADMIN: number;
+    };
+    const baselineCountsByStatus = baselineRes.body.data.countsByStatus as {
+      ALL: number;
+      ACTIVE: number;
+      BLOCKED: number;
+    };
+
+    // Seed dedicated 3.3.4 fixtures
+    const orgId = 'f3000000-0000-4000-8000-000000000001';
+    await prisma.organization.create({
+      data: {
+        id: orgId,
+        shortName: 'ГУАП-Тест-334',
+        fullName: 'Тестовая организация пользователей 3.3.4',
+        inn: '7812334455',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'APPROVED',
+      },
+    });
+
+    const activeStudentId = 'f4000000-0000-4000-8000-000000000001';
+    const activeOrgMemberId = 'f4000000-0000-4000-8000-000000000002';
+    const lockedParentId = 'f4000000-0000-4000-8000-000000000003';
+    const deletedUserId = 'f4000000-0000-4000-8000-000000000004';
+    const unknownUserId = 'f4000000-0000-4000-8000-000000000099';
+
+    await prisma.user.create({
+      data: {
+        id: activeStudentId,
+        email: 'registry.student334@guap.test',
+        phone: '+7 (921) 111-22-33',
+        passwordHash,
+        fullName: 'Елена Соколова-Тест',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        lastLoginAt: new Date('2026-04-01T12:00:00.000Z'),
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: activeOrgMemberId,
+        email: 'registry.org334@guap.test',
+        phone: '+7 (812) 222-33-44',
+        passwordHash,
+        fullName: 'Виктор Морозов-Представитель',
+        role: 'ORG_MEMBER',
+        status: 'ACTIVE',
+      },
+    });
+    await prisma.orgMember.create({
+      data: {
+        userId: activeOrgMemberId,
+        organizationId: orgId,
+        subRoles: ['ORG_ADMIN'],
+        activeSubRole: 'ORG_ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: lockedParentId,
+        email: 'registry.locked334@guap.test',
+        passwordHash,
+        fullName: 'Николай Волков-Заблокирован',
+        role: 'PARENT',
+        status: 'LOCKED',
+        failedLoginAttempts: 5,
+        lockedUntil: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: deletedUserId,
+        email: 'registry.deleted334@guap.test',
+        passwordHash,
+        fullName: 'Удалённый Пользователь 334',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        deletedAt: new Date(),
+      },
+    });
+
+    // Seed an active session for activeStudentId so we verify session revocation on block
+    const activeStudentSession = await prisma.session.create({
+      data: {
+        userId: activeStudentId,
+        tokenFamilyId: 'f5000000-0000-4000-8000-000000000001',
+        refreshTokenHash: 'hash-session-active-student-334',
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      },
+    });
+
+    // 2. Search by fullName (case-insensitive) + verify exact contract & no passwordHash leaked
+    const searchNameRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ search: 'соколова-тест' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchNameRes.status).toBe(200);
+    expect(searchNameRes.body.data.total).toBe(1);
+    expect(searchNameRes.body.data.totalPages).toBe(1);
+    expect(searchNameRes.body.data.items).toHaveLength(1);
+    const studentItem = searchNameRes.body.data.items[0] as Record<string, unknown>;
+    expect(studentItem).toMatchObject({
+      id: activeStudentId,
+      fullName: 'Елена Соколова-Тест',
+      email: 'registry.student334@guap.test',
+      phone: '+7 (921) 111-22-33',
+      role: 'STUDENT',
+      status: 'ACTIVE',
+      isBlocked: false,
+      organizationName: null,
+      lastLoginAt: '2026-04-01T12:00:00.000Z',
+    });
+    expect(typeof studentItem.createdAt).toBe('string');
+    expect('passwordHash' in studentItem).toBe(false);
+    expect(searchNameRes.body.data.countsByRole).toEqual({
+      ALL: baselineCountsByRole.ALL + 3,
+      STUDENT: baselineCountsByRole.STUDENT + 1,
+      PARENT: baselineCountsByRole.PARENT + 1,
+      ORG_MEMBER: baselineCountsByRole.ORG_MEMBER + 1,
+      PLATFORM_ADMIN: baselineCountsByRole.PLATFORM_ADMIN,
+    });
+    expect(searchNameRes.body.data.countsByStatus).toEqual({
+      ALL: baselineCountsByStatus.ALL + 3,
+      ACTIVE: baselineCountsByStatus.ACTIVE + 2,
+      BLOCKED: baselineCountsByStatus.BLOCKED + 1,
+    });
+
+    // 3. Search by email & verify soft-deleted user is never returned
+    const searchEmailRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ search: 'REGISTRY.ORG334@GUAP.TEST' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchEmailRes.status).toBe(200);
+    expect(searchEmailRes.body.data.total).toBe(1);
+    expect(searchEmailRes.body.data.items[0]).toMatchObject({
+      id: activeOrgMemberId,
+      role: 'ORG_MEMBER',
+      organizationName: 'ГУАП-Тест-334',
+      isBlocked: false,
+    });
+
+    const searchDeletedRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ search: 'registry.deleted334@guap.test' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchDeletedRes.status).toBe(200);
+    expect(searchDeletedRes.body.data.total).toBe(0);
+    expect(searchDeletedRes.body.data.items).toEqual([]);
+
+    // 4. Filter by role (STUDENT & ORGANIZATION alias -> ORG_MEMBER)
+    const studentRoleRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ role: 'STUDENT', pageSize: 100 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(studentRoleRes.status).toBe(200);
+    expect(studentRoleRes.body.data.total).toBe(baselineCountsByRole.STUDENT + 1);
+    for (const item of studentRoleRes.body.data.items as Array<Record<string, unknown>>) {
+      expect(item.role).toBe('STUDENT');
+      expect('passwordHash' in item).toBe(false);
+    }
+
+    const orgAliasRoleRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ role: 'ORGANIZATION', pageSize: 100 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(orgAliasRoleRes.status).toBe(200);
+    expect(orgAliasRoleRes.body.data.total).toBe(baselineCountsByRole.ORG_MEMBER + 1);
+    expect(
+      (
+        orgAliasRoleRes.body.data.items as Array<{ id: string; organizationName: string | null }>
+      ).find((u) => u.id === activeOrgMemberId),
+    ).toMatchObject({
+      id: activeOrgMemberId,
+      organizationName: 'ГУАП-Тест-334',
+    });
+
+    // 5. Filter by status (ACTIVE & BLOCKED covering both SUSPENDED and LOCKED)
+    const blockedStatusRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ status: 'BLOCKED', pageSize: 100 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(blockedStatusRes.status).toBe(200);
+    expect(blockedStatusRes.body.data.total).toBe(baselineCountsByStatus.BLOCKED + 1);
+    const blockedItems = blockedStatusRes.body.data.items as Array<{
+      id: string;
+      status: string;
+      isBlocked: boolean;
+    }>;
+    expect(blockedItems.every((u) => u.isBlocked && u.status !== 'ACTIVE')).toBe(true);
+    expect(blockedItems.some((u) => u.id === lockedParentId && u.status === 'LOCKED')).toBe(true);
+
+    const activeStatusRes = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ status: 'ACTIVE', pageSize: 100 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(activeStatusRes.status).toBe(200);
+    expect(activeStatusRes.body.data.total).toBe(baselineCountsByStatus.ACTIVE + 2);
+    expect(
+      (activeStatusRes.body.data.items as Array<{ status: string; isBlocked: boolean }>).every(
+        (u) => u.status === 'ACTIVE' && !u.isBlocked,
+      ),
+    ).toBe(true);
+
+    // 6. Pagination
+    const page1Res = await request(server)
+      .get('/api/v1/admin/users')
+      .query({ page: 1, pageSize: 2 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(page1Res.status).toBe(200);
+    expect(page1Res.body.data.page).toBe(1);
+    expect(page1Res.body.data.pageSize).toBe(2);
+    expect(page1Res.body.data.items).toHaveLength(2);
+    expect(page1Res.body.data.total).toBe(baselineCountsByRole.ALL + 3);
+    expect(page1Res.body.data.totalPages).toBe(Math.ceil((baselineCountsByRole.ALL + 3) / 2));
+
+    // 7. STRICT SERVER-SIDE SELF-BLOCK PROTECTION
+    const selfBlockRes = await request(server)
+      .patch(`/api/v1/admin/users/${adminUserId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'SUSPENDED', reason: 'Попытка заблокировать самого себя' });
+    expect([400, 403]).toContain(selfBlockRes.status);
+    expect(selfBlockRes.body.success).toBe(false);
+    expect(prisma.users.get(adminUserId)?.status).toBe('ACTIVE');
+
+    // 8. Unknown & soft-deleted users return 404
+    const unknownPatchRes = await request(server)
+      .patch(`/api/v1/admin/users/${unknownUserId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'SUSPENDED' });
+    expect(unknownPatchRes.status).toBe(404);
+
+    const deletedPatchRes = await request(server)
+      .patch(`/api/v1/admin/users/${deletedUserId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'SUSPENDED' });
+    expect(deletedPatchRes.status).toBe(404);
+
+    // 9. Block active student using BLOCKED alias -> persisted as SUSPENDED, session revoked, audit logged
+    const blockReason = 'Нарушение правил платформы';
+    const blockRes = await request(server)
+      .patch(`/api/v1/admin/users/${activeStudentId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'BLOCKED', reason: `  ${blockReason}  ` });
+    expect(blockRes.status).toBe(200);
+    expect(blockRes.body.success).toBe(true);
+    expect(blockRes.body.data).toMatchObject({
+      id: activeStudentId,
+      fullName: 'Елена Соколова-Тест',
+      email: 'registry.student334@guap.test',
+      role: 'STUDENT',
+      status: 'SUSPENDED',
+      isBlocked: true,
+      countsByStatus: {
+        ALL: baselineCountsByStatus.ALL + 3,
+        ACTIVE: baselineCountsByStatus.ACTIVE + 1,
+        BLOCKED: baselineCountsByStatus.BLOCKED + 2,
+      },
+    });
+    expect('passwordHash' in (blockRes.body.data as Record<string, unknown>)).toBe(false);
+
+    // Verify active session was revoked
+    const revokedSession = prisma.sessions.get(activeStudentSession.id);
+    expect(revokedSession?.revokedAt).toBeInstanceOf(Date);
+    expect(revokedSession?.revokeReason).toBe('ADMIN_SUSPENDED');
+
+    // Verify USER_SUSPENDED audit log entry
+    const suspendAudit = [...prisma.auditLogs]
+      .reverse()
+      .find((entry) => entry.action === 'USER_SUSPENDED' && entry.targetId === activeStudentId);
+    expect(suspendAudit).toBeDefined();
+    expect(suspendAudit?.actorUserId).toBe(adminUserId);
+    expect(suspendAudit?.metadata).toMatchObject({
+      previousStatus: 'ACTIVE',
+      newStatus: 'SUSPENDED',
+      reason: blockReason,
+      revokedSessionsCount: 1,
+    });
+
+    // 10. Unblock locked parent back to ACTIVE -> clears lockedUntil & failedLoginAttempts, logs USER_ACTIVATED
+    const unblockRes = await request(server)
+      .patch(`/api/v1/admin/users/${lockedParentId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'ACTIVE', reason: 'Проверка пройдена, доступ восстановлен' });
+    expect(unblockRes.status).toBe(200);
+    expect(unblockRes.body.success).toBe(true);
+    expect(unblockRes.body.data).toMatchObject({
+      id: lockedParentId,
+      status: 'ACTIVE',
+      isBlocked: false,
+      countsByStatus: {
+        ALL: baselineCountsByStatus.ALL + 3,
+        ACTIVE: baselineCountsByStatus.ACTIVE + 2,
+        BLOCKED: baselineCountsByStatus.BLOCKED + 1,
+      },
+    });
+
+    const unlockedUser = prisma.users.get(lockedParentId);
+    expect(unlockedUser?.status).toBe('ACTIVE');
+    expect(unlockedUser?.lockedUntil).toBeNull();
+    expect(unlockedUser?.failedLoginAttempts).toBe(0);
+
+    const activateAudit = [...prisma.auditLogs]
+      .reverse()
+      .find((entry) => entry.action === 'USER_ACTIVATED' && entry.targetId === lockedParentId);
+    expect(activateAudit).toBeDefined();
+    expect(activateAudit?.actorUserId).toBe(adminUserId);
+    expect(activateAudit?.metadata).toMatchObject({
+      previousStatus: 'LOCKED',
+      newStatus: 'ACTIVE',
+      reason: 'Проверка пройдена, доступ восстановлен',
+    });
+  });
 });

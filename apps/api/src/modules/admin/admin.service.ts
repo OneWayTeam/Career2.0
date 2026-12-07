@@ -1,5 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { OrgVerificationStatus, Prisma } from '@prisma/client';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { OrgVerificationStatus, Prisma, UserRole, UserStatus } from '@prisma/client';
 import { buildPaginationMeta, parsePagination } from '../../common';
 import { getEnvConfig } from '../../config/env.config';
 import { PrismaService } from '../../database/prisma.service';
@@ -12,9 +12,11 @@ import type {
   ListAdminAiRequestsQueryDto,
   ListAdminConsentsQueryDto,
   ListAdminOrganizationsQueryDto,
+  ListAdminUsersQueryDto,
   ListAuditLogsQueryDto,
   ListDiagnosticQuestionsQueryDto,
   RejectOrganizationDto,
+  UpdateAdminUserStatusDto,
   UpdateDiagnosticQuestionDto,
   UpdateFeatureFlagDto,
   UpdateLegalDocumentDto,
@@ -104,6 +106,77 @@ export interface AdminOrganizationsListResponse {
 export interface AdminOrganizationVerificationResponse extends AdminOrganizationListItem {
   counts: AdminOrganizationCounts;
 }
+
+export interface AdminUserItem {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  role: UserRole;
+  status: UserStatus;
+  isBlocked: boolean;
+  organizationName: string | null;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminUsersCountsByRole {
+  ALL: number;
+  STUDENT: number;
+  PARENT: number;
+  ORG_MEMBER: number;
+  PLATFORM_ADMIN: number;
+}
+
+export interface AdminUsersCountsByStatus {
+  ALL: number;
+  ACTIVE: number;
+  BLOCKED: number;
+}
+
+export interface AdminUsersListResponse {
+  items: AdminUserItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  countsByRole: AdminUsersCountsByRole;
+  countsByStatus: AdminUsersCountsByStatus;
+}
+
+export interface AdminUpdateUserStatusResponse extends AdminUserItem {
+  countsByStatus: AdminUsersCountsByStatus;
+}
+
+const ADMIN_USER_SELECT = {
+  id: true,
+  fullName: true,
+  email: true,
+  phone: true,
+  role: true,
+  status: true,
+  lastLoginAt: true,
+  createdAt: true,
+  orgMemberships: {
+    where: {
+      status: 'ACTIVE' as const,
+      organization: { deletedAt: null },
+    },
+    orderBy: { invitedAt: 'asc' as const },
+    take: 1,
+    select: {
+      organization: {
+        select: {
+          shortName: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.UserSelect;
+
+type AdminUserRecord = Prisma.UserGetPayload<{
+  select: typeof ADMIN_USER_SELECT;
+}>;
 
 const ADMIN_ORGANIZATION_INCLUDE = {
   verifications: {
@@ -412,6 +485,201 @@ export class AdminService {
       page,
       pageSize,
       counts,
+    };
+  }
+
+  private mapAdminUserItem(user: AdminUserRecord): AdminUserItem {
+    const organizationName =
+      user.role === 'ORG_MEMBER' ? (user.orgMemberships[0]?.organization?.shortName ?? null) : null;
+
+    return {
+      id: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      phone: user.phone ?? null,
+      role: user.role,
+      status: user.status,
+      isBlocked: user.status !== 'ACTIVE',
+      organizationName,
+      lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
+      createdAt: user.createdAt.toISOString(),
+    };
+  }
+
+  private async getUserCountsByRole(): Promise<AdminUsersCountsByRole> {
+    const rows = await this.prisma.user.groupBy({
+      by: ['role'],
+      where: { deletedAt: null },
+      _count: { _all: true },
+    });
+
+    const counts: AdminUsersCountsByRole = {
+      ALL: 0,
+      STUDENT: 0,
+      PARENT: 0,
+      ORG_MEMBER: 0,
+      PLATFORM_ADMIN: 0,
+    };
+
+    for (const row of rows) {
+      counts[row.role] = row._count._all;
+      counts.ALL += row._count._all;
+    }
+
+    return counts;
+  }
+
+  private async getUserCountsByStatus(): Promise<AdminUsersCountsByStatus> {
+    const [all, active, blocked] = await Promise.all([
+      this.prisma.user.count({ where: { deletedAt: null } }),
+      this.prisma.user.count({ where: { deletedAt: null, status: 'ACTIVE' } }),
+      this.prisma.user.count({
+        where: { deletedAt: null, status: { in: ['SUSPENDED', 'LOCKED'] } },
+      }),
+    ]);
+
+    return {
+      ALL: all,
+      ACTIVE: active,
+      BLOCKED: blocked,
+    };
+  }
+
+  async listUsers(query: ListAdminUsersQueryDto): Promise<AdminUsersListResponse> {
+    const {
+      page,
+      limit: pageSize,
+      skip,
+      take,
+    } = parsePagination({
+      page: query.page,
+      limit: query.pageSize ?? query.limit,
+    });
+
+    const normalizedRole: UserRole | undefined =
+      query.role === 'ORGANIZATION' ? 'ORG_MEMBER' : query.role;
+
+    const statusFilter: Prisma.EnumUserStatusFilter | UserStatus | undefined =
+      query.status === 'BLOCKED' ? { in: ['SUSPENDED', 'LOCKED'] } : query.status;
+
+    const where: Prisma.UserWhereInput = {
+      deletedAt: null,
+      ...(normalizedRole ? { role: normalizedRole } : {}),
+      ...(statusFilter ? { status: statusFilter } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              { fullName: { contains: query.search, mode: 'insensitive' } },
+              { email: { contains: query.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [users, total, countsByRole, countsByStatus] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip,
+        take,
+        select: ADMIN_USER_SELECT,
+      }),
+      this.prisma.user.count({ where }),
+      this.getUserCountsByRole(),
+      this.getUserCountsByStatus(),
+    ]);
+
+    const { totalPages } = buildPaginationMeta(total, page, pageSize);
+
+    return {
+      items: users.map((user) => this.mapAdminUserItem(user)),
+      total,
+      page,
+      pageSize,
+      totalPages,
+      countsByRole,
+      countsByStatus,
+    };
+  }
+
+  async updateUserStatus(
+    userId: string,
+    dto: UpdateAdminUserStatusDto,
+    ctx: AdminActorContext,
+  ): Promise<AdminUpdateUserStatusResponse> {
+    if (userId === ctx.adminUserId) {
+      throw new BadRequestException(
+        'Нельзя изменить статус собственной учётной записи администратора',
+      );
+    }
+
+    const existing = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: { id: true, status: true, role: true, email: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('User not found');
+    }
+
+    const targetStatus: UserStatus = dto.status === 'BLOCKED' ? 'SUSPENDED' : dto.status;
+    const normalizedReason = dto.reason?.trim() ? dto.reason.trim() : null;
+    const now = new Date();
+
+    const { updatedUser, revokedSessionsCount } = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: userId },
+        data: {
+          status: targetStatus,
+          ...(targetStatus === 'ACTIVE'
+            ? {
+                lockedUntil: null,
+                failedLoginAttempts: 0,
+              }
+            : {}),
+        },
+        select: ADMIN_USER_SELECT,
+      });
+
+      let revokedCount = 0;
+      if (targetStatus !== 'ACTIVE') {
+        const revoked = await tx.session.updateMany({
+          where: { userId, revokedAt: null },
+          data: {
+            revokedAt: now,
+            revokeReason: 'ADMIN_SUSPENDED',
+          },
+        });
+        revokedCount = revoked.count;
+      }
+
+      return { updatedUser: user, revokedSessionsCount: revokedCount };
+    });
+
+    const auditAction = targetStatus === 'ACTIVE' ? 'USER_ACTIVATED' : 'USER_SUSPENDED';
+
+    await this.auditService.log({
+      actorUserId: ctx.adminUserId,
+      actorRole: 'PLATFORM_ADMIN',
+      action: auditAction,
+      entityType: 'User',
+      entityId: userId,
+      severity: targetStatus === 'ACTIVE' ? 'INFO' : 'WARNING',
+      ipAddress: ctx.ipAddress,
+      correlationId: ctx.correlationId,
+      metadata: {
+        previousStatus: existing.status,
+        newStatus: targetStatus,
+        reason: normalizedReason,
+        revokedSessionsCount,
+      },
+    });
+
+    const countsByStatus = await this.getUserCountsByStatus();
+
+    return {
+      ...this.mapAdminUserItem(updatedUser),
+      countsByStatus,
     };
   }
 

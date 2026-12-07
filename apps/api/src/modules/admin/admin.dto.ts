@@ -144,6 +144,38 @@ export const listAdminOrganizationsQuerySchema = z.object({
 
 export type ListAdminOrganizationsQueryDto = z.infer<typeof listAdminOrganizationsQuerySchema>;
 
+export const listAdminUsersQuerySchema = z.object({
+  search: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().trim().min(1).max(120).optional(),
+  ),
+  role: z.preprocess(
+    (v) => (typeof v === 'string' && (v.trim() === '' || v.trim() === 'ALL') ? undefined : v),
+    z.enum(['STUDENT', 'PARENT', 'ORG_MEMBER', 'ORGANIZATION', 'PLATFORM_ADMIN']).optional(),
+  ),
+  status: z.preprocess(
+    (v) => (typeof v === 'string' && (v.trim() === '' || v.trim() === 'ALL') ? undefined : v),
+    z.enum(['ACTIVE', 'SUSPENDED', 'BLOCKED', 'LOCKED']).optional(),
+  ),
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export type ListAdminUsersQueryDto = z.infer<typeof listAdminUsersQuerySchema>;
+
+export const updateAdminUserStatusSchema = z
+  .object({
+    status: z.enum(['ACTIVE', 'SUSPENDED', 'BLOCKED']),
+    reason: z.preprocess(
+      (v) => (v === null || (typeof v === 'string' && v.trim() === '') ? undefined : v),
+      z.string().trim().max(500).optional(),
+    ),
+  })
+  .strict();
+
+export type UpdateAdminUserStatusDto = z.infer<typeof updateAdminUserStatusSchema>;
+
 export const listAdminConsentsQuerySchema = z.object({
   status: z.enum(['PENDING', 'SIGNED', 'WITHDRAWN']).optional(),
   documentType: z

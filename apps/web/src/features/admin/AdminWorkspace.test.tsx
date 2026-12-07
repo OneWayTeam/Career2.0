@@ -630,6 +630,9 @@ describe('AdminOrgsUsersPage organizations registry & requisites drawer (3.3.2)'
     vi.spyOn(adminRepository, 'listOrganizations').mockImplementation(async (params) =>
       adminDemoData.listOrganizations(params),
     );
+    vi.spyOn(adminRepository, 'listUsers').mockImplementation(async (params) =>
+      adminDemoData.listUsers(params),
+    );
 
     renderWithProviders(<AdminOrgsUsersPage />, {
       initialEntries: ['/admin/organizations?tab=users'],
@@ -640,6 +643,7 @@ describe('AdminOrgsUsersPage organizations registry & requisites drawer (3.3.2)'
       'true',
     );
     expect(screen.getByRole('heading', { name: 'Реестр пользователей' })).toBeVisible();
+    expect(await screen.findByText('Алина Соколова')).toBeVisible();
 
     await user.click(screen.getByRole('tab', { name: 'Организации' }));
     expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/admin/organizations');
@@ -954,5 +958,342 @@ describe('AdminOrgsUsersPage organization approval & rejection modals (3.3.3)', 
     expect(adminDemoData.listOrganizations().counts.pending).toBe(1);
     resetDemoAdminState();
     expect(adminDemoData.listOrganizations().counts.pending).toBe(2);
+  });
+});
+
+describe('AdminOrgsUsersPage users registry, pagination & block/unblock with self-block guard (3.3.4)', () => {
+  it('filters users by role and status, searches by ФИО and email, and navigates pagination', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const listUsersSpy = vi
+      .spyOn(adminRepository, 'listUsers')
+      .mockImplementation(async (params) => adminDemoData.listUsers(params));
+
+    renderWithProviders(<AdminOrgsUsersPage />, {
+      initialEntries: ['/admin/organizations?tab=users'],
+    });
+
+    expect(await screen.findByText('Алина Соколова')).toBeVisible();
+    expect(screen.getByText('Страница 1 из 2')).toBeVisible();
+    expect(screen.getAllByText('Показано 1–10 из 12').length).toBeGreaterThan(0);
+
+    const prevButton = screen.getByRole('button', { name: 'Назад' });
+    const nextButton = screen.getByRole('button', { name: 'Вперёд' });
+    expect(prevButton).toBeDisabled();
+    expect(nextButton).toBeEnabled();
+
+    await user.click(nextButton);
+    await waitFor(() => {
+      expect(listUsersSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 2, pageSize: 10 }),
+        expect.any(AbortSignal),
+      );
+      expect(screen.getByText('Страница 2 из 2')).toBeVisible();
+      expect(screen.getByText('Алексей Морозов')).toBeVisible();
+      expect(screen.getByText('Дмитрий Ковалёв')).toBeVisible();
+    });
+    expect(screen.getByRole('button', { name: 'Вперёд' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Назад' }));
+    await waitFor(() => {
+      expect(screen.getByText('Страница 1 из 2')).toBeVisible();
+      expect(screen.getByText('Алина Соколова')).toBeVisible();
+    });
+
+    const roleGroup = within(screen.getByRole('group', { name: 'Фильтр пользователей по роли' }));
+    expect(roleGroup.getByRole('button', { name: /Все\s*12/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(roleGroup.getByRole('button', { name: /Школьники\s*4/ })).toBeVisible();
+    expect(roleGroup.getByRole('button', { name: /Родители\s*3/ })).toBeVisible();
+    expect(roleGroup.getByRole('button', { name: /Организации\s*3/ })).toBeVisible();
+    expect(roleGroup.getByRole('button', { name: /Администраторы\s*2/ })).toBeVisible();
+
+    await user.click(roleGroup.getByRole('button', { name: /Организации/ }));
+    await waitFor(() => {
+      expect(listUsersSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ role: 'ORG_MEMBER', page: 1 }),
+        expect.any(AbortSignal),
+      );
+      expect(screen.getByText('Марина Волкова')).toBeVisible();
+      expect(screen.getByText('Колледж ГУАП')).toBeVisible();
+      expect(screen.queryByText('Алина Соколова')).not.toBeInTheDocument();
+    });
+
+    await user.click(roleGroup.getByRole('button', { name: /Школьники/ }));
+    await waitFor(() => {
+      expect(listUsersSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ role: 'STUDENT', page: 1 }),
+        expect.any(AbortSignal),
+      );
+      expect(screen.getByText('Алина Соколова')).toBeVisible();
+      expect(screen.queryByText('Марина Волкова')).not.toBeInTheDocument();
+    });
+
+    await user.click(roleGroup.getByRole('button', { name: /Родители/ }));
+    await waitFor(() => {
+      expect(listUsersSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ role: 'PARENT', page: 1 }),
+        expect.any(AbortSignal),
+      );
+      expect(screen.getByText('Елена Соколова')).toBeVisible();
+    });
+
+    await user.click(roleGroup.getByRole('button', { name: /Администраторы/ }));
+    await waitFor(() => {
+      expect(listUsersSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ role: 'PLATFORM_ADMIN', page: 1 }),
+        expect.any(AbortSignal),
+      );
+      expect(screen.getByText('Сергей Волков')).toBeVisible();
+    });
+
+    await user.click(roleGroup.getByRole('button', { name: /Все/ }));
+    await waitFor(() => {
+      expect(screen.getByText('Алина Соколова')).toBeVisible();
+    });
+
+    const statusGroup = within(
+      screen.getByRole('group', { name: 'Фильтр пользователей по статусу' }),
+    );
+    expect(statusGroup.getByRole('button', { name: /Все статусы\s*12/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(statusGroup.getByRole('button', { name: /Активные\s*10/ })).toBeVisible();
+    expect(statusGroup.getByRole('button', { name: /Заблокированные\s*2/ })).toBeVisible();
+
+    await user.click(statusGroup.getByRole('button', { name: /Заблокированные/ }));
+    await waitFor(() => {
+      expect(listUsersSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'BLOCKED', page: 1 }),
+        expect.any(AbortSignal),
+      );
+      expect(screen.getByText('Дарья Смирнова')).toBeVisible();
+      expect(screen.getByText('Ольга Павлова')).toBeVisible();
+      expect(screen.queryByText('Алина Соколова')).not.toBeInTheDocument();
+    });
+
+    await user.click(statusGroup.getByRole('button', { name: /Все статусы/ }));
+    await waitFor(() => {
+      expect(screen.getByText('Алина Соколова')).toBeVisible();
+    });
+
+    const searchBox = screen.getByRole('searchbox', {
+      name: 'Поиск пользователей по ФИО или email',
+    });
+    await user.type(searchBox, 'college@guap.ru');
+    await waitFor(() => {
+      expect(listUsersSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ search: 'college@guap.ru', page: 1 }),
+        expect.any(AbortSignal),
+      );
+      expect(screen.getByText('Марина Волкова')).toBeVisible();
+      expect(screen.queryByText('Алина Соколова')).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Очистить поиск' }));
+    await waitFor(() => {
+      expect(screen.getByText('Алина Соколова')).toBeVisible();
+    });
+
+    await user.type(searchBox, 'Максим Орлов');
+    await waitFor(() => {
+      expect(screen.getByText('Максим Орлов')).toBeVisible();
+      expect(screen.queryByText('Алина Соколова')).not.toBeInTheDocument();
+    });
+
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+  });
+
+  it('enforces strict self-block protection in table row, detail drawer, and demo mutation', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api', {
+      id: 'different-live-id',
+      email: 'ADMIN@GUAP-DEMO.RU',
+      fullName: 'Сергей Волков',
+    });
+    vi.spyOn(adminRepository, 'listUsers').mockImplementation(async (params) =>
+      adminDemoData.listUsers(params),
+    );
+    const updateStatusSpy = vi.spyOn(adminRepository, 'updateUserStatus');
+
+    renderWithProviders(<AdminOrgsUsersPage />, {
+      initialEntries: ['/admin/organizations?tab=users'],
+    });
+
+    const selfNameNode = await screen.findByText('Сергей Волков');
+    const selfRow = selfNameNode.closest('tr');
+    if (!selfRow) throw new Error('Ожидалась строка текущего администратора в таблице');
+
+    expect(within(selfRow).getByText('Текущий аккаунт')).toBeVisible();
+    const selfBlockBtn = within(selfRow).getByRole('button', {
+      name: 'Нельзя заблокировать текущий аккаунт Сергей Волков',
+    });
+    expect(selfBlockBtn).toBeDisabled();
+
+    await user.click(
+      within(selfRow).getByRole('button', { name: 'Карточка пользователя Сергей Волков' }),
+    );
+
+    const drawer = screen.getByRole('dialog', { name: 'Сергей Волков' });
+    const drawerScope = within(drawer);
+    expect(drawerScope.getByText('Текущий аккаунт')).toBeVisible();
+    expect(drawerScope.getByText('Защита текущего оператора')).toBeVisible();
+    expect(
+      drawerScope.getByRole('button', { name: 'Нельзя заблокировать текущий аккаунт' }),
+    ).toBeDisabled();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+    expect(updateStatusSpy).not.toHaveBeenCalled();
+
+    expect(() => adminDemoData.updateUserStatus('admin-user-1', 'SUSPENDED')).toThrow(
+      /собственной учётной записи/i,
+    );
+  });
+
+  it('blocks and unblocks another user via confirmation modal, updates drawer/table/counts and shows Toasts', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'listUsers').mockImplementation(async (params) =>
+      adminDemoData.listUsers(params),
+    );
+    const updateStatusSpy = vi
+      .spyOn(adminRepository, 'updateUserStatus')
+      .mockImplementation(async (id, status, reason) =>
+        adminDemoData.updateUserStatus(id, status, reason),
+      );
+
+    renderWithProviders(<AdminOrgsUsersPage />, {
+      initialEntries: ['/admin/organizations?tab=users'],
+    });
+
+    expect(await screen.findByText('Алина Соколова')).toBeVisible();
+
+    const statusGroup = within(
+      screen.getByRole('group', { name: 'Фильтр пользователей по статусу' }),
+    );
+    expect(statusGroup.getByRole('button', { name: /Активные\s*10/ })).toBeVisible();
+    expect(statusGroup.getByRole('button', { name: /Заблокированные\s*2/ })).toBeVisible();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Заблокировать пользователя Алина Соколова' }),
+    );
+
+    const blockModal = screen.getByRole('dialog', { name: 'Заблокировать пользователя' });
+    const blockScope = within(blockModal);
+    expect(blockScope.getByText('Алина Соколова')).toBeVisible();
+    expect(blockScope.getByText('alina.sokolova@school9.ru')).toBeVisible();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+
+    const reasonTextarea = blockScope.getByLabelText('Причина блокировки');
+    await user.type(reasonTextarea, 'Проверка службы безопасности');
+    await user.click(blockScope.getByRole('button', { name: 'Заблокировать' }));
+
+    await waitFor(() => {
+      expect(updateStatusSpy).toHaveBeenCalledWith(
+        'demo-student-1',
+        'SUSPENDED',
+        'Проверка службы безопасности',
+        false,
+      );
+      expect(
+        screen.queryByRole('dialog', { name: 'Заблокировать пользователя' }),
+      ).not.toBeInTheDocument();
+    });
+
+    const alinaRow = screen.getByText('Алина Соколова').closest('tr');
+    if (!alinaRow) throw new Error('Ожидалась строка пользователя Алина Соколова');
+    expect(within(alinaRow).getByText('Заблокирован')).toBeVisible();
+    expect(statusGroup.getByRole('button', { name: /Активные\s*9/ })).toBeVisible();
+    expect(statusGroup.getByRole('button', { name: /Заблокированные\s*3/ })).toBeVisible();
+
+    const toastList = screen.getByRole('list', { name: 'Уведомления' });
+    expect(within(toastList).getByText('Пользователь заблокирован')).toBeVisible();
+
+    await user.click(
+      within(alinaRow).getByRole('button', { name: 'Карточка пользователя Алина Соколова' }),
+    );
+    const drawer = screen.getByRole('dialog', { name: 'Алина Соколова' });
+    const drawerScope = within(drawer);
+    expect(drawerScope.getByText('alina.sokolova@school9.ru')).toBeVisible();
+    expect(drawerScope.getByText('+7 (921) 412-18-04')).toBeVisible();
+    expect(drawerScope.getByText('Заблокирован')).toBeVisible();
+
+    await user.click(drawerScope.getByRole('button', { name: 'Разблокировать' }));
+    const unblockModal = screen.getByRole('dialog', { name: 'Разблокировать пользователя' });
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+    await user.click(within(unblockModal).getByRole('button', { name: 'Разблокировать' }));
+
+    await waitFor(() => {
+      expect(updateStatusSpy).toHaveBeenCalledWith('demo-student-1', 'ACTIVE', undefined, false);
+      expect(
+        screen.queryByRole('dialog', { name: 'Разблокировать пользователя' }),
+      ).not.toBeInTheDocument();
+      expect(drawerScope.getByText('Активен')).toBeVisible();
+    });
+
+    expect(statusGroup.getByRole('button', { name: /Активные\s*10/ })).toBeVisible();
+    expect(statusGroup.getByRole('button', { name: /Заблокированные\s*2/ })).toBeVisible();
+    expect(within(toastList).getByText('Пользователь разблокирован')).toBeVisible();
+  });
+
+  it('calls GET /admin/users and PATCH /admin/users/:id/status and resets demo state cleanly', async () => {
+    const sampleList = adminDemoData.listUsers({ page: 1, pageSize: 10 });
+    const sampleUpdated = {
+      ...sampleList.items[2]!,
+      status: 'SUSPENDED',
+      isBlocked: true,
+      countsByStatus: { ALL: 12, ACTIVE: 9, BLOCKED: 3 },
+    };
+
+    const requestSpy = vi
+      .spyOn(apiClient, 'request')
+      .mockResolvedValueOnce(sampleList)
+      .mockResolvedValueOnce(sampleUpdated);
+
+    const listResult = await adminRepository.listUsers({
+      search: '  alina  ',
+      role: 'STUDENT',
+      status: 'ACTIVE',
+      page: 1,
+      pageSize: 10,
+    });
+    expect(requestSpy).toHaveBeenNthCalledWith(1, '/admin/users', expect.anything(), {
+      query: {
+        search: 'alina',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        page: 1,
+        pageSize: 10,
+      },
+      signal: undefined,
+    });
+    expect(listResult.items.length).toBe(10);
+
+    const statusResult = await adminRepository.updateUserStatus(
+      'user-uuid-1',
+      'SUSPENDED',
+      '  Нарушение правил  ',
+    );
+    expect(requestSpy).toHaveBeenNthCalledWith(
+      2,
+      '/admin/users/user-uuid-1/status',
+      expect.anything(),
+      {
+        method: 'PATCH',
+        body: {
+          status: 'SUSPENDED',
+          reason: 'Нарушение правил',
+        },
+      },
+    );
+    expect(statusResult.isBlocked).toBe(true);
+    expect(statusResult.countsByStatus?.BLOCKED).toBe(3);
+
+    await adminRepository.updateUserStatus('demo-student-1', 'SUSPENDED', 'Тест', true);
+    expect(adminDemoData.listUsers().countsByStatus.BLOCKED).toBe(3);
+    resetDemoAdminState();
+    expect(adminDemoData.listUsers().countsByStatus.BLOCKED).toBe(2);
   });
 });

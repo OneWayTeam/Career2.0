@@ -604,6 +604,24 @@ function matchesStringFilter(value: string, filter: unknown): boolean {
   return true;
 }
 
+function matchesUserWhere(user: UserRecord, where: Record<string, unknown>): boolean {
+  if (where.id !== undefined && !matchesStringFilter(user.id, where.id)) return false;
+  if (where.email !== undefined && !matchesStringFilter(user.email, where.email)) return false;
+  if (where.fullName !== undefined && !matchesStringFilter(user.fullName, where.fullName)) {
+    return false;
+  }
+  if (where.role !== undefined && !matchesStringFilter(user.role, where.role)) return false;
+  if (where.status !== undefined && !matchesStringFilter(user.status, where.status)) return false;
+  if (where.deletedAt === null && user.deletedAt !== null) return false;
+  if (Array.isArray(where.OR)) {
+    const matched = where.OR.some(
+      (clause) => isObjectRecord(clause) && matchesUserWhere(user, clause),
+    );
+    if (!matched) return false;
+  }
+  return true;
+}
+
 function matchesOrganizationWhere(
   org: OrganizationRecord,
   where: Record<string, unknown>,
@@ -750,7 +768,12 @@ export class InMemoryPrismaService {
     const studentProfile = this.studentProfiles.get(u.id) ?? null;
     const parentProfile = this.parentProfiles.get(u.id) ?? null;
     const orgMemberships = [...this.orgMembers.values()]
-      .filter((m) => m.userId === u.id && m.status === 'ACTIVE')
+      .filter((m) => {
+        if (m.userId !== u.id || m.status !== 'ACTIVE') return false;
+        const org = this.organizations.get(m.organizationId) ?? null;
+        return org !== null && org.deletedAt === null;
+      })
+      .sort((a, b) => a.invitedAt.getTime() - b.invitedAt.getTime())
       .map((m) => ({
         ...m,
         organization: this.organizations.get(m.organizationId) ?? null,
@@ -803,9 +826,7 @@ export class InMemoryPrismaService {
     findFirst: async (args: { where?: Record<string, unknown> }) => {
       const where = args.where ?? {};
       for (const u of this.users.values()) {
-        if (where.id !== undefined && u.id !== where.id) continue;
-        if (where.email !== undefined && u.email !== where.email) continue;
-        if (where.deletedAt === null && u.deletedAt !== null) continue;
+        if (!matchesUserWhere(u, where)) continue;
         return this.hydrateUser(u);
       }
       return null;
@@ -827,22 +848,44 @@ export class InMemoryPrismaService {
       if (!found) throw new Error('User not found');
       return found;
     },
-    findMany: async (args?: { where?: Record<string, unknown> }) => {
+    findMany: async (args?: {
+      where?: Record<string, unknown>;
+      orderBy?: Record<string, 'asc' | 'desc'> | Array<Record<string, 'asc' | 'desc'>>;
+      skip?: number;
+      take?: number;
+    }) => {
       const where = args?.where ?? {};
-      const results: Array<ReturnType<InMemoryPrismaService['hydrateUser']>> = [];
-      for (const u of this.users.values()) {
-        if (where.id !== undefined && !matchesStringFilter(u.id, where.id)) continue;
-        if (where.email !== undefined && !matchesStringFilter(u.email, where.email)) continue;
-        if (where.role !== undefined && !matchesStringFilter(u.role, where.role)) continue;
-        if (where.status !== undefined && !matchesStringFilter(u.status, where.status)) continue;
-        if (where.deletedAt === null && u.deletedAt !== null) continue;
-        results.push(this.hydrateUser(u));
+      const matched = [...this.users.values()].filter((u) => matchesUserWhere(u, where));
+
+      if (args?.orderBy) {
+        const orderEntries = Array.isArray(args.orderBy) ? args.orderBy : [args.orderBy];
+        matched.sort((a, b) => {
+          for (const entry of orderEntries) {
+            if (entry.createdAt) {
+              const diff = a.createdAt.getTime() - b.createdAt.getTime();
+              if (diff !== 0) return entry.createdAt === 'desc' ? -diff : diff;
+            }
+            if (entry.id) {
+              const diff = a.id.localeCompare(b.id);
+              if (diff !== 0) return entry.id === 'desc' ? -diff : diff;
+            }
+            if (entry.fullName) {
+              const diff = a.fullName.localeCompare(b.fullName);
+              if (diff !== 0) return entry.fullName === 'desc' ? -diff : diff;
+            }
+          }
+          return 0;
+        });
       }
-      return results;
+
+      const start = args?.skip ?? 0;
+      const end = args?.take !== undefined ? start + args.take : undefined;
+      return matched.slice(start, end).map((u) => this.hydrateUser(u));
     },
     create: async (args: { data: Record<string, unknown> }) => {
       const now = new Date();
       const id = (args.data.id as string | undefined) ?? randomUUID();
+      const createdAt = (args.data.createdAt as Date | undefined) ?? now;
       const record: UserRecord = {
         id,
         email: String(args.data.email),
@@ -853,12 +896,12 @@ export class InMemoryPrismaService {
         role: (args.data.role as UserRole | undefined) ?? 'STUDENT',
         status: (args.data.status as UserStatus | undefined) ?? 'ACTIVE',
         emailVerifiedAt: (args.data.emailVerifiedAt as Date | null | undefined) ?? null,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-        lastLoginAt: null,
+        failedLoginAttempts: Number(args.data.failedLoginAttempts ?? 0),
+        lockedUntil: (args.data.lockedUntil as Date | null | undefined) ?? null,
+        lastLoginAt: (args.data.lastLoginAt as Date | null | undefined) ?? null,
         deletedAt: (args.data.deletedAt as Date | null | undefined) ?? null,
-        createdAt: now,
-        updatedAt: now,
+        createdAt,
+        updatedAt: (args.data.updatedAt as Date | undefined) ?? createdAt,
       };
       this.users.set(id, record);
       return this.hydrateUser(record);
@@ -867,9 +910,7 @@ export class InMemoryPrismaService {
       const where = args?.where ?? {};
       let count = 0;
       for (const u of this.users.values()) {
-        if (where.deletedAt === null && u.deletedAt !== null) continue;
-        if (where.role !== undefined && !matchesStringFilter(u.role, where.role)) continue;
-        if (where.status !== undefined && !matchesStringFilter(u.status, where.status)) continue;
+        if (!matchesUserWhere(u, where)) continue;
         count += 1;
       }
       return count;
@@ -882,8 +923,7 @@ export class InMemoryPrismaService {
       const where = args.where ?? {};
       const grouped = new Map<UserRole, number>();
       for (const u of this.users.values()) {
-        if (where.deletedAt === null && u.deletedAt !== null) continue;
-        if (where.status !== undefined && !matchesStringFilter(u.status, where.status)) continue;
+        if (!matchesUserWhere(u, where)) continue;
         grouped.set(u.role, (grouped.get(u.role) ?? 0) + 1);
       }
       return [...grouped.entries()].map(([role, total]) => ({
@@ -908,6 +948,8 @@ export class InMemoryPrismaService {
         ...(args.data.passwordHash !== undefined
           ? { passwordHash: String(args.data.passwordHash) }
           : {}),
+        ...(args.data.role !== undefined ? { role: args.data.role as UserRole } : {}),
+        ...(args.data.status !== undefined ? { status: args.data.status as UserStatus } : {}),
         ...(args.data.failedLoginAttempts !== undefined
           ? { failedLoginAttempts: Number(args.data.failedLoginAttempts) }
           : {}),
@@ -919,6 +961,9 @@ export class InMemoryPrismaService {
           : {}),
         ...(args.data.emailVerifiedAt !== undefined
           ? { emailVerifiedAt: (args.data.emailVerifiedAt as Date | null) ?? null }
+          : {}),
+        ...(args.data.deletedAt !== undefined
+          ? { deletedAt: (args.data.deletedAt as Date | null) ?? null }
           : {}),
         updatedAt: new Date(),
       };
