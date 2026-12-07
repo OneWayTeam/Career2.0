@@ -23,7 +23,7 @@ interface AdminShellContextValue {
   openLogoutModal: () => void;
   sessionRemainingSeconds: number;
   sessionTtlMinutes: number;
-  resetSessionCountdown: (ttlMinutes: number) => void;
+  resetSessionCountdown: (ttlMinutes: number, expiresAtIso?: string | null) => void;
 }
 
 const AdminShellContext = createContext<AdminShellContextValue | null>(null);
@@ -56,7 +56,7 @@ function isNavItemCurrent(href: string, normalizedPath: string): 'page' | undefi
 }
 
 export function AdminLayout({ children }: { children: ReactNode }) {
-  const { session, logout, isBusy } = useAuthStore();
+  const { session, sessionExpiresAt, logout, isBusy } = useAuthStore();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -81,6 +81,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   } = useOperatorSessionCountdown({
     userId: session?.user.id,
     ttlMinutes: dashboardQuery.data?.sessionTtlMinutes,
+    sessionExpiresAt: sessionExpiresAt ?? session?.expiresAt ?? null,
   });
 
   const normalizedPath = pathname.replace(/\/$/, '') || '/';

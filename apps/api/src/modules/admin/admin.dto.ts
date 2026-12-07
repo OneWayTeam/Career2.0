@@ -1,9 +1,23 @@
 import { z } from 'zod';
 
-export const verifyOrganizationSchema = z.object({
-  decision: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']),
-  comment: z.string().trim().max(1000).optional(),
-});
+export const verifyOrganizationSchema = z
+  .object({
+    decision: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']),
+    comment: z.string().trim().max(1000).optional(),
+    reason: z.string().trim().max(1000).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.decision === 'REJECTED') {
+      const effectiveReason = (data.comment ?? data.reason ?? '').trim();
+      if (effectiveReason.length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['comment'],
+          message: 'Rejection reason must be at least 3 characters',
+        });
+      }
+    }
+  });
 
 export type VerifyOrganizationDto = z.infer<typeof verifyOrganizationSchema>;
 

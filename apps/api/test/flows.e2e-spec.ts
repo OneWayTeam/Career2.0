@@ -2914,4 +2914,139 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       reason: 'Проверка пройдена, доступ восстановлен',
     });
   });
+
+  it('PR #13 regression: blocking active user immediately rejects issued JWT, PATCH /verify requires rejection reason, and auth returns server sessionExpiresAt', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+    const passwordHash = await hashPassword('Pr13Regression123!');
+
+    const adminId = 'd1000000-0000-4000-8000-000000000001';
+    const targetStudentId = 'a8000000-0000-4000-8000-000000000001';
+    const orgForPatchVerifyId = 'a8000000-0000-4000-8000-000000000002';
+
+    const adminToken = await signAccessToken({
+      id: adminId,
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+
+    // 1. Real login for target student creates a real session + JWT
+    await prisma.user.create({
+      data: {
+        id: targetStudentId,
+        email: 'pr13.active.student@guap.test',
+        passwordHash,
+        fullName: 'Никита Активный',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: targetStudentId,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        onboardingCompleted: true,
+      },
+    });
+
+    const studentLogin = await request(server)
+      .post('/api/v1/auth/login')
+      .send({ email: 'pr13.active.student@guap.test', password: 'Pr13Regression123!' });
+    expect(studentLogin.status).toBe(200);
+    expect(typeof studentLogin.body.data.sessionExpiresAt).toBe('string');
+    const studentJwt = String(studentLogin.body.data.accessToken);
+    const studentRefreshToken = String(studentLogin.body.data.refreshToken);
+
+    // Protected route works before blocking and returns server sessionExpiresAt
+    const meBeforeBlock = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${studentJwt}`);
+    expect(meBeforeBlock.status).toBe(200);
+    expect(meBeforeBlock.body.data.sessionExpiresAt).toBe(studentLogin.body.data.sessionExpiresAt);
+
+    // Refresh returns fresh server sessionExpiresAt
+    const refreshRes = await request(server)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: studentRefreshToken });
+    expect(refreshRes.status).toBe(200);
+    expect(typeof refreshRes.body.data.sessionExpiresAt).toBe('string');
+    const rotatedJwt = String(refreshRes.body.data.accessToken);
+
+    // Rotated old JWT is rejected immediately; new rotated JWT works
+    const oldJwtAfterRotate = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${studentJwt}`);
+    expect(oldJwtAfterRotate.status).toBe(401);
+
+    const newJwtBeforeBlock = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${rotatedJwt}`);
+    expect(newJwtBeforeBlock.status).toBe(200);
+
+    // Admin blocks the user -> previously issued valid JWT is IMMEDIATELY rejected on protected routes!
+    const blockRes = await request(server)
+      .patch(`/api/v1/admin/users/${targetStudentId}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'SUSPENDED', reason: 'Блокировка для проверки отзыва JWT' });
+    expect(blockRes.status).toBe(200);
+
+    const meAfterBlock = await request(server)
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${rotatedJwt}`);
+    expect(meAfterBlock.status).toBe(401);
+
+    // 2. PATCH /admin/organizations/:id/verify rejects REJECTED without reason (or too short), and accepts with valid reason
+    await prisma.organization.create({
+      data: {
+        id: orgForPatchVerifyId,
+        shortName: 'Колледж Проверка PATCH',
+        fullName: 'ГБПОУ Колледж Проверка PATCH',
+        inn: '7810777888',
+        ogrn: '1027800777888',
+        city: 'Санкт-Петербург',
+        verificationStatus: 'PENDING',
+      },
+    });
+
+    const rejectWithoutReason = await request(server)
+      .patch(`/api/v1/admin/organizations/${orgForPatchVerifyId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'REJECTED' });
+    expect(rejectWithoutReason.status).toBe(400);
+
+    const rejectBlankReason = await request(server)
+      .patch(`/api/v1/admin/organizations/${orgForPatchVerifyId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'REJECTED', comment: '  ' });
+    expect(rejectBlankReason.status).toBe(400);
+
+    const rejectValidPatch = await request(server)
+      .patch(`/api/v1/admin/organizations/${orgForPatchVerifyId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'REJECTED', comment: 'Отсутствует лицензия в пакете документов' });
+    expect(rejectValidPatch.status).toBe(200);
+    expect(rejectValidPatch.body.data).toMatchObject({
+      id: orgForPatchVerifyId,
+      verificationStatus: 'REJECTED',
+      rejectionReason: 'Отсутствует лицензия в пакете документов',
+    });
+
+    // Audit log recorded for PATCH verify rejection
+    const verifyAudit = [...prisma.auditLogs]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === 'ORGANIZATION_REJECTED' && entry.targetId === orgForPatchVerifyId,
+      );
+    expect(verifyAudit).toBeDefined();
+
+    // 3. GET /admin/organizations includes totalPages
+    const orgsPageRes = await request(server)
+      .get('/api/v1/admin/organizations')
+      .query({ page: 1, pageSize: 2 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(orgsPageRes.status).toBe(200);
+    expect(orgsPageRes.body.data.totalPages).toBeGreaterThanOrEqual(1);
+  });
 });

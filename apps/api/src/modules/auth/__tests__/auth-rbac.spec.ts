@@ -373,7 +373,24 @@ describe('Auth & RBAC Security Suite', () => {
 
       const reflector = new Reflector();
       jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
-      const mockPrisma = { orgMember: { findMany: jest.fn().mockResolvedValue([]) } };
+      const mockPrisma = {
+        user: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'user-cookie-1',
+            status: 'ACTIVE',
+            deletedAt: null,
+          }),
+        },
+        session: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'sess-cookie-1',
+            userId: 'user-cookie-1',
+            revokedAt: null,
+            expiresAt: new Date(Date.now() + 60_000),
+          }),
+        },
+        orgMember: { findMany: jest.fn().mockResolvedValue([]) },
+      };
       const guard = new JwtAuthGuard(reflector, jwtService, mockPrisma as unknown as PrismaService);
 
       const request: { headers: Record<string, string>; user?: AuthenticatedUser } = {
@@ -393,6 +410,23 @@ describe('Auth & RBAC Security Suite', () => {
       await expect(guard.canActivate(ctx)).resolves.toBe(true);
       expect(request.user?.id).toBe('user-cookie-1');
       expect(request.user?.role).toBe('STUDENT');
+
+      // Suspended account with otherwise valid JWT is rejected immediately
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'user-cookie-1',
+        status: 'SUSPENDED',
+        deletedAt: null,
+      });
+      await expect(guard.canActivate(ctx)).rejects.toThrow();
+
+      // Revoked session with otherwise valid JWT is rejected immediately
+      mockPrisma.session.findUnique.mockResolvedValueOnce({
+        id: 'sess-cookie-1',
+        userId: 'user-cookie-1',
+        revokedAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      await expect(guard.canActivate(ctx)).rejects.toThrow();
     });
 
     it('encrypts/decrypts MFA secrets (AES-256-GCM) and verifies RFC 6238 TOTP codes', () => {

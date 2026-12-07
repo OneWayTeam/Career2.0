@@ -445,21 +445,19 @@ describe('AdminOverviewPage KPIs, session timer, quick nav & settings/logout (3.
     expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
   });
 
-  it('counts down operator session timer, calls POST /auth/refresh and resets to 30:00 with Toast on «Продлить на 30 минут»', async () => {
+  it('counts down operator session timer, calls unified apiClient.refreshSession and resets to server expiresAt with Toast on «Продлить на 30 минут»', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     authenticateAdmin('api');
     vi.spyOn(adminRepository, 'getDashboard').mockResolvedValue(createDashboardFixture());
-    const requestSpy = vi.spyOn(apiClient, 'request').mockResolvedValue({
-      accessToken: 'refreshed-operator-token',
-      expiresIn: 900,
+    const refreshSpy = vi.spyOn(apiClient, 'refreshSession').mockImplementation(async () => ({
+      sessionExpiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+      idleTimeoutMinutes: 30,
       user: {
         id: 'admin-user-1',
         email: 'admin@guap-demo.ru',
         fullName: 'Сергей Волков',
-        role: 'PLATFORM_ADMIN',
       },
-    });
-    const acceptSpy = vi.spyOn(apiClient, 'acceptToken').mockImplementation(() => undefined);
+    }));
 
     renderWithProviders(<AdminOverviewPage />);
 
@@ -475,22 +473,35 @@ describe('AdminOverviewPage KPIs, session timer, quick nav & settings/logout (3.
     fireEvent.click(extendBtn);
 
     await waitFor(() => {
-      expect(requestSpy).toHaveBeenCalledWith('/auth/refresh', expect.anything(), {
-        method: 'POST',
-        body: {},
-        cookieOnly: true,
-      });
-      expect(acceptSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          accessToken: 'refreshed-operator-token',
-          expiresIn: 900,
-        }),
-      );
+      expect(refreshSpy).toHaveBeenCalledTimes(1);
       expect(countdown).toHaveTextContent('30:00');
     });
 
     const toastList = screen.getByRole('list', { name: 'Уведомления' });
     expect(within(toastList).getByText('Сессия продлена на 30 минут')).toBeVisible();
+  });
+
+  it('syncs operator countdown with actual server expiresAt on restore and automatic background refresh', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const twelveMinLater = new Date(Date.now() + 12 * 60_000).toISOString();
+    authenticateAdmin('api');
+    useAuthStore.setState({ sessionExpiresAt: twelveMinLater });
+    vi.spyOn(adminRepository, 'getDashboard').mockResolvedValue(createDashboardFixture());
+
+    renderWithProviders(<AdminOverviewPage />);
+
+    const countdown = await screen.findByTestId('admin-session-countdown');
+    expect(countdown).toHaveTextContent('12:00');
+
+    // Simulate background 401 token refresh updating server sessionExpiresAt via apiClient
+    const twentyEightMinLater = new Date(Date.now() + 28 * 60_000).toISOString();
+    act(() => {
+      apiClient.setSessionExpiresAt(twentyEightMinLater, 30);
+    });
+
+    await waitFor(() => {
+      expect(countdown).toHaveTextContent('28:00');
+    });
   });
 
   it('triggers logout confirmation modal from «Настройки аккаунта и выход» card', async () => {
@@ -544,39 +555,62 @@ describe('AdminOverviewPage KPIs, session timer, quick nav & settings/logout (3.
     expect(getSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('extends operator session via POST /auth/refresh and updates apiClient token', async () => {
+  it('extends operator session via unified apiClient.refreshSession and returns server expiresAt', async () => {
     authenticateAdmin('api');
-    const requestSpy = vi.spyOn(apiClient, 'request').mockResolvedValue({
-      accessToken: 'rotated-access-token',
-      expiresIn: 900,
+    const serverExpiresAt = new Date(Date.now() + 25 * 60_000).toISOString();
+    const refreshSpy = vi.spyOn(apiClient, 'refreshSession').mockResolvedValue({
+      sessionExpiresAt: serverExpiresAt,
+      idleTimeoutMinutes: 30,
       user: {
         id: 'admin-user-1',
         email: 'admin@guap-demo.ru',
         fullName: 'Сергей Волков',
-        role: 'PLATFORM_ADMIN',
       },
     });
-    const acceptSpy = vi.spyOn(apiClient, 'acceptToken').mockImplementation(() => undefined);
 
     const result = await adminRepository.extendOperatorSession();
 
-    expect(requestSpy).toHaveBeenCalledWith('/auth/refresh', expect.anything(), {
-      method: 'POST',
-      body: {},
-      cookieOnly: true,
-    });
-    expect(acceptSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        accessToken: 'rotated-access-token',
-        expiresIn: 900,
-      }),
-    );
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
     expect(result.extended).toBe(true);
     expect(result.sessionTtlMinutes).toBe(30);
+    expect(result.expiresAt).toBe(serverExpiresAt);
   });
 });
 
 describe('AdminOrgsUsersPage organizations registry & requisites drawer (3.3.2)', () => {
+  it('supports pagination controls across pages in the organizations registry', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const baseItems = adminDemoData.listOrganizations().items;
+    const listSpy = vi
+      .spyOn(adminRepository, 'listOrganizations')
+      .mockImplementation(async (params) => {
+        const page = params?.page ?? 1;
+        return {
+          items: page === 1 ? [baseItems[0]!] : [baseItems[1]!],
+          total: 25,
+          page,
+          pageSize: 20,
+          totalPages: 2,
+          counts: { all: 25, pending: 5, approved: 18, rejected: 2 },
+        };
+      });
+
+    renderWithProviders(<AdminOrgsUsersPage />, { initialEntries: ['/admin/organizations'] });
+
+    expect(await screen.findByText('Страница 1 из 2')).toBeVisible();
+    const nextBtn = screen.getByRole('button', { name: 'Вперёд' });
+    const prevBtn = screen.getByRole('button', { name: 'Назад' });
+    expect(prevBtn).toBeDisabled();
+    expect(nextBtn).not.toBeDisabled();
+
+    await user.click(nextBtn);
+    expect(await screen.findByText('Страница 2 из 2')).toBeVisible();
+    expect(listSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 2, pageSize: 20 }),
+      expect.anything(),
+    );
+  });
   it('renders status filter counts, filters by status across all 4 buttons, and searches by name and INN', async () => {
     const user = userEvent.setup();
     authenticateAdmin('api');

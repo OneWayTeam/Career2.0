@@ -4,6 +4,8 @@ import {
   AlertCircle,
   BookOpen,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FileText,
   GraduationCap,
   Mail,
@@ -53,6 +55,8 @@ const SECTION_TABS = [
   { value: 'organizations', label: 'Организации' },
   { value: 'users', label: 'Пользователи' },
 ] as const;
+
+const ORG_PAGE_SIZE = 20;
 
 function resolveOrgStatus(status: AdminOrgVerificationStatus): {
   label: string;
@@ -150,15 +154,18 @@ export function AdminOrgsUsersPage() {
   const [approveTarget, setApproveTarget] = useState<AdminOrganizationItem | null>(null);
   const [rejectTarget, setRejectTarget] = useState<AdminOrganizationItem | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [orgPage, setOrgPage] = useState(1);
 
   useEffect(() => {
     const trimmed = searchInput.trim();
     if (!trimmed) {
       setDebouncedSearch('');
+      setOrgPage(1);
       return;
     }
     const timer = window.setTimeout(() => {
       setDebouncedSearch(trimmed);
+      setOrgPage(1);
     }, 180);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
@@ -166,8 +173,8 @@ export function AdminOrgsUsersPage() {
   const queryParams = {
     status: statusFilter === 'ALL' ? undefined : statusFilter,
     search: debouncedSearch || undefined,
-    page: 1,
-    pageSize: 50,
+    page: orgPage,
+    pageSize: ORG_PAGE_SIZE,
   };
 
   const orgsQuery = useQuery({
@@ -323,6 +330,22 @@ export function AdminOrgsUsersPage() {
 
   const data = orgsQuery.data;
   const items = data?.items ?? [];
+  const totalOrgs = data?.total ?? 0;
+  const currentOrgPage = data?.page ?? orgPage;
+  const effectiveOrgPageSize = data?.pageSize ?? ORG_PAGE_SIZE;
+  const totalOrgPages = Math.max(
+    1,
+    data?.totalPages ?? Math.ceil(totalOrgs / Math.max(1, effectiveOrgPageSize)),
+  );
+  const orgRangeStart = totalOrgs === 0 ? 0 : (currentOrgPage - 1) * effectiveOrgPageSize + 1;
+  const orgRangeEnd = Math.min(totalOrgs, orgRangeStart + items.length - 1);
+
+  useEffect(() => {
+    if (data && totalOrgPages > 0 && orgPage > totalOrgPages) {
+      setOrgPage(totalOrgPages);
+    }
+  }, [data, orgPage, totalOrgPages]);
+
   const counts: AdminOrganizationsCounts = data?.counts ?? {
     all: 0,
     pending: 0,
@@ -345,6 +368,7 @@ export function AdminOrgsUsersPage() {
     setSearchInput('');
     setDebouncedSearch('');
     setStatusFilter('ALL');
+    setOrgPage(1);
   }
 
   const hasActiveFilters = Boolean(searchInput.trim()) || statusFilter !== 'ALL';
@@ -374,7 +398,11 @@ export function AdminOrgsUsersPage() {
           <div className="admin-page-header-meta">
             {data && (
               <span className="admin-updated-at">
-                Показано {items.length} из {data.total}
+                {totalOrgs === 0
+                  ? 'Показано 0 из 0'
+                  : totalOrgPages > 1
+                    ? `Показано ${orgRangeStart}–${orgRangeEnd} из ${totalOrgs}`
+                    : `Показано ${items.length} из ${totalOrgs}`}
               </span>
             )}
             <Button
@@ -451,7 +479,10 @@ export function AdminOrgsUsersPage() {
                   type="button"
                   className="admin-status-filter-btn"
                   aria-pressed={statusFilter === option.value}
-                  onClick={() => setStatusFilter(option.value)}
+                  onClick={() => {
+                    setStatusFilter(option.value);
+                    setOrgPage(1);
+                  }}
                 >
                   <span>{option.label}</span>
                   <span className="admin-status-filter-count">{option.count}</span>
@@ -489,117 +520,155 @@ export function AdminOrgsUsersPage() {
               />
             </Card>
           ) : (
-            <div className="admin-orgs-table-surface">
-              <table className="admin-orgs-table" aria-label="Список организаций платформы">
-                <thead>
-                  <tr>
-                    <th scope="col">Организация</th>
-                    <th scope="col">ИНН / ОГРН</th>
-                    <th scope="col">Контакт</th>
-                    <th scope="col">Состав и программы</th>
-                    <th scope="col">Статус</th>
-                    <th scope="col" className="admin-col-actions">
-                      Действия
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((org) => {
-                    const status = resolveOrgStatus(org.verificationStatus);
-                    return (
-                      <tr
-                        key={org.id}
-                        className="admin-orgs-row"
-                        onClick={() => setSelectedOrg(org)}
-                      >
-                        <td className="admin-org-cell-primary">
-                          <div className="admin-org-identity">
-                            <strong className="admin-org-name">{org.shortName}</strong>
-                            <span className="admin-org-fullname">{org.fullName}</span>
-                            <span className="admin-org-city">
-                              <MapPin size={13} strokeWidth={1.75} aria-hidden="true" />
-                              <span>{org.city}</span>
+            <>
+              <div className="admin-orgs-table-surface">
+                <table className="admin-orgs-table" aria-label="Список организаций платформы">
+                  <thead>
+                    <tr>
+                      <th scope="col">Организация</th>
+                      <th scope="col">ИНН / ОГРН</th>
+                      <th scope="col">Контакт</th>
+                      <th scope="col">Состав и программы</th>
+                      <th scope="col">Статус</th>
+                      <th scope="col" className="admin-col-actions">
+                        Действия
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((org) => {
+                      const status = resolveOrgStatus(org.verificationStatus);
+                      return (
+                        <tr
+                          key={org.id}
+                          className="admin-orgs-row"
+                          onClick={() => setSelectedOrg(org)}
+                        >
+                          <td className="admin-org-cell-primary">
+                            <div className="admin-org-identity">
+                              <strong className="admin-org-name">{org.shortName}</strong>
+                              <span className="admin-org-fullname">{org.fullName}</span>
+                              <span className="admin-org-city">
+                                <MapPin size={13} strokeWidth={1.75} aria-hidden="true" />
+                                <span>{org.city}</span>
+                              </span>
+                            </div>
+                          </td>
+                          <td data-label="ИНН / ОГРН">
+                            <div className="admin-org-codes">
+                              <span className="admin-mono">ИНН {org.inn}</span>
+                              <span className="admin-mono admin-muted">
+                                {org.ogrn ? `ОГРН ${org.ogrn}` : 'ОГРН не указан'}
+                              </span>
+                            </div>
+                          </td>
+                          <td data-label="Контакт">
+                            <div className="admin-org-contact">
+                              <span>{org.contactName ?? 'Не указан'}</span>
+                              <span className="admin-muted">
+                                {org.contactEmail ?? org.contactPhone ?? 'Нет контакта'}
+                              </span>
+                            </div>
+                          </td>
+                          <td data-label="Показатели">
+                            <div className="admin-org-stats">
+                              <span>Сотрудники: {org.membersCount}</span>
+                              <span className="admin-muted">Программы: {org.programsCount}</span>
+                            </div>
+                          </td>
+                          <td data-label="Статус">
+                            <span className="admin-status-inline" data-tone={status.tone}>
+                              <span className="admin-status-dot" aria-hidden="true" />
+                              <span>{status.label}</span>
                             </span>
-                          </div>
-                        </td>
-                        <td data-label="ИНН / ОГРН">
-                          <div className="admin-org-codes">
-                            <span className="admin-mono">ИНН {org.inn}</span>
-                            <span className="admin-mono admin-muted">
-                              {org.ogrn ? `ОГРН ${org.ogrn}` : 'ОГРН не указан'}
-                            </span>
-                          </div>
-                        </td>
-                        <td data-label="Контакт">
-                          <div className="admin-org-contact">
-                            <span>{org.contactName ?? 'Не указан'}</span>
-                            <span className="admin-muted">
-                              {org.contactEmail ?? org.contactPhone ?? 'Нет контакта'}
-                            </span>
-                          </div>
-                        </td>
-                        <td data-label="Показатели">
-                          <div className="admin-org-stats">
-                            <span>Сотрудники: {org.membersCount}</span>
-                            <span className="admin-muted">Программы: {org.programsCount}</span>
-                          </div>
-                        </td>
-                        <td data-label="Статус">
-                          <span className="admin-status-inline" data-tone={status.tone}>
-                            <span className="admin-status-dot" aria-hidden="true" />
-                            <span>{status.label}</span>
-                          </span>
-                        </td>
-                        <td className="admin-org-cell-actions">
-                          <div className="admin-org-actions">
-                            {canApproveOrg(org.verificationStatus) && (
+                          </td>
+                          <td className="admin-org-cell-actions">
+                            <div className="admin-org-actions">
+                              {canApproveOrg(org.verificationStatus) && (
+                                <Button
+                                  variant="secondary"
+                                  className="admin-org-action-btn admin-org-action-approve"
+                                  aria-label={`Одобрить организацию ${org.shortName}`}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    openApproveModal(org);
+                                  }}
+                                >
+                                  <CheckCircle2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                                  <span>Одобрить</span>
+                                </Button>
+                              )}
+                              {canRejectOrg(org.verificationStatus) && (
+                                <Button
+                                  variant="secondary"
+                                  className="admin-org-action-btn admin-org-action-reject"
+                                  aria-label={`Отклонить заявку ${org.shortName}`}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    openRejectModal(org);
+                                  }}
+                                >
+                                  <XCircle size={15} strokeWidth={1.75} aria-hidden="true" />
+                                  <span>Отклонить</span>
+                                </Button>
+                              )}
                               <Button
                                 variant="secondary"
-                                className="admin-org-action-btn admin-org-action-approve"
-                                aria-label={`Одобрить организацию ${org.shortName}`}
+                                className="admin-org-action-btn admin-org-details-btn"
+                                aria-label={`Реквизиты организации ${org.shortName}`}
                                 onClick={(event) => {
                                   event.stopPropagation();
-                                  openApproveModal(org);
+                                  setSelectedOrg(org);
                                 }}
                               >
-                                <CheckCircle2 size={15} strokeWidth={1.75} aria-hidden="true" />
-                                <span>Одобрить</span>
+                                <FileText size={15} strokeWidth={1.75} aria-hidden="true" />
+                                <span>Реквизиты</span>
                               </Button>
-                            )}
-                            {canRejectOrg(org.verificationStatus) && (
-                              <Button
-                                variant="secondary"
-                                className="admin-org-action-btn admin-org-action-reject"
-                                aria-label={`Отклонить заявку ${org.shortName}`}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  openRejectModal(org);
-                                }}
-                              >
-                                <XCircle size={15} strokeWidth={1.75} aria-hidden="true" />
-                                <span>Отклонить</span>
-                              </Button>
-                            )}
-                            <Button
-                              variant="secondary"
-                              className="admin-org-action-btn admin-org-details-btn"
-                              aria-label={`Реквизиты организации ${org.shortName}`}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setSelectedOrg(org);
-                              }}
-                            >
-                              <FileText size={15} strokeWidth={1.75} aria-hidden="true" />
-                              <span>Реквизиты</span>
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="admin-pagination-bar">
+                <span className="admin-pagination-summary">
+                  {totalOrgPages > 1
+                    ? `Показано ${orgRangeStart}–${orgRangeEnd} из ${totalOrgs}`
+                    : `Показано ${items.length} из ${totalOrgs}`}
+                </span>
+
+                {totalOrgPages > 1 && (
+                  <nav
+                    className="admin-pagination-controls"
+                    aria-label="Страницы реестра организаций"
+                  >
+                    <Button
+                      variant="secondary"
+                      className="admin-pagination-btn"
+                      disabled={currentOrgPage <= 1 || orgsQuery.isFetching}
+                      onClick={() => setOrgPage((prev) => Math.max(1, prev - 1))}
+                    >
+                      <ChevronLeft size={15} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Назад</span>
+                    </Button>
+                    <span className="admin-pagination-page">
+                      Страница {currentOrgPage} из {totalOrgPages}
+                    </span>
+                    <Button
+                      variant="secondary"
+                      className="admin-pagination-btn"
+                      disabled={currentOrgPage >= totalOrgPages || orgsQuery.isFetching}
+                      onClick={() => setOrgPage((prev) => Math.min(totalOrgPages, prev + 1))}
+                    >
+                      <span>Вперёд</span>
+                      <ChevronRight size={15} strokeWidth={1.75} aria-hidden="true" />
+                    </Button>
+                  </nav>
+                )}
+              </div>
+            </>
           )}
         </section>
       )}
