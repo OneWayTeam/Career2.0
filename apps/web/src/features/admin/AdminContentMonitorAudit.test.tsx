@@ -40,7 +40,14 @@ vi.mock('@/config/env', () => ({
 }));
 
 const INITIAL_AUTH_STATE = useAuthStore.getState();
-const PROHIBITED_LEGAL_REGEX = /152-?\s*фз|фз-?\s*152|федеральн[а-яё]*\s+закон[а-яё]*|ст\.\s*9/i;
+const PROHIBITED_LEGAL_REGEX =
+  /152-?\s*фз|фз-?\s*152|федеральн[а-яё\w]*\s+закон[а-яё\w]*|ст\.\s*9/i;
+const SECRET_LEAK_REGEX =
+  /sk-[A-Za-z0-9_-]{4,}|Bearer\s+[A-Za-z0-9._-]+|AIza[A-Za-z0-9_-]{4,}|api[_-]?key\s*[:=]/i;
+
+function expectNoProhibitedLegalCopy() {
+  expect(PROHIBITED_LEGAL_REGEX.test(document.body.textContent ?? '')).toBe(false);
+}
 
 function installNativeDialogMethods() {
   const panel = HTMLDialogElement.prototype;
@@ -293,6 +300,7 @@ describe('AdminContentDiagnosticsPage — 3.4.1 Diagnostics Question Bank & JSON
     await user.click(screen.getByRole('button', { name: 'Добавить вопрос' }));
     const createDialog = screen.getByRole('dialog', { name: 'Новый вопрос диагностики' });
     expect(createDialog).toBeVisible();
+    expectNoProhibitedLegalCopy();
 
     const promptField = within(createDialog).getByLabelText('Формулировка вопроса');
     fireEvent.change(promptField, { target: { value: createdQuestion.prompt } });
@@ -326,6 +334,7 @@ describe('AdminContentDiagnosticsPage — 3.4.1 Diagnostics Question Bank & JSON
 
     await user.click(screen.getByRole('button', { name: 'Редактировать вопрос Q-001' }));
     const editDialog = screen.getByRole('dialog', { name: 'Редактирование вопроса Q-001' });
+    expectNoProhibitedLegalCopy();
     const editPrompt = within(editDialog).getByLabelText('Формулировка вопроса');
     fireEvent.change(editPrompt, { target: { value: updatedFirst.prompt } });
 
@@ -455,6 +464,7 @@ describe('AdminContentDiagnosticsPage — 3.4.1 Diagnostics Question Bank & JSON
     const importDialog = screen.getByRole('dialog', {
       name: 'Импорт вопросов диагностики (JSON)',
     });
+    expectNoProhibitedLegalCopy();
     const textarea = within(importDialog).getByLabelText('JSON-данные для импорта');
     const submitBtn = within(importDialog).getByRole('button', {
       name: 'Проверить и импортировать',
@@ -466,6 +476,7 @@ describe('AdminContentDiagnosticsPage — 3.4.1 Diagnostics Question Bank & JSON
     const syntaxAlert = within(importDialog).getByRole('alert');
     expect(syntaxAlert).toHaveTextContent('Некорректный синтаксис JSON');
     expect(importSpy).not.toHaveBeenCalled();
+    expectNoProhibitedLegalCopy();
 
     fireEvent.change(textarea, {
       target: {
@@ -480,6 +491,7 @@ describe('AdminContentDiagnosticsPage — 3.4.1 Diagnostics Question Bank & JSON
     expect(schemaAlert).toHaveTextContent('questions[0].type');
     expect(schemaAlert).toHaveTextContent('questions[0].prompt');
     expect(importSpy).not.toHaveBeenCalled();
+    expectNoProhibitedLegalCopy();
 
     fireEvent.change(textarea, {
       target: {
@@ -555,6 +567,7 @@ describe('AdminContentDiagnosticsPage — 3.4.1 Diagnostics Question Bank & JSON
 
     await user.click(screen.getByRole('button', { name: 'Удалить вопрос Q-001' }));
     const deleteDialog = screen.getByRole('dialog', { name: 'Удалить вопрос диагностики' });
+    expectNoProhibitedLegalCopy();
     await user.click(within(deleteDialog).getByRole('button', { name: 'Удалить вопрос' }));
 
     await waitFor(() => {
@@ -947,6 +960,11 @@ describe('AdminAiMonitorPage — 3.4.3 AI Monitor KPIs, Providers, 7-Day Chart &
     expect(firstDayButton).toHaveAttribute('title', expect.stringContaining('всего 74'));
     expect(firstDayButton).toHaveAttribute('title', expect.stringContaining('fallback 2'));
 
+    await user.click(firstDayButton);
+    expect(firstDayButton).toHaveAttribute('data-selected', 'true');
+    expect(screen.getByText('Всего: 74')).toBeVisible();
+    expect(screen.getByText('Fallback: 2')).toBeVisible();
+
     monitorSpy.mockResolvedValueOnce({
       ...demoMonitor,
       periodDays: 14,
@@ -973,7 +991,9 @@ describe('AdminAiMonitorPage — 3.4.3 AI Monitor KPIs, Providers, 7-Day Chart &
       expect(monitorSpy).toHaveBeenCalledTimes(3);
     });
 
-    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+    const pageText = document.body.textContent ?? '';
+    expect(pageText).not.toMatch(SECRET_LEAK_REGEX);
+    expectNoProhibitedLegalCopy();
   });
 
   it('фильтрует последние запросы к ИИ по провайдеру и статусу и открывает Drawer с деталями запроса', async () => {
@@ -1165,6 +1185,26 @@ describe('AdminAuditLogPage — 3.4.4 Security Audit Log Filters, Details Drawer
     });
     expect(within(table).getByText('Успешный вход оператора в панель управления')).toBeVisible();
 
+    await user.click(within(categoryGroup).getByRole('button', { name: /Организации\s*2/ }));
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(2);
+    });
+    expect(within(table).getByText('Верификация организации одобрена')).toBeVisible();
+
+    await user.click(within(categoryGroup).getByRole('button', { name: /Контент\s*2/ }));
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(2);
+    });
+    expect(within(table).getByText('Выполнен пакетный импорт вопросов диагностики')).toBeVisible();
+
+    await user.click(within(categoryGroup).getByRole('button', { name: /Администрирование\s*3/ }));
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(3);
+    });
+    expect(
+      within(table).getByText('Учётная запись пользователя временно заблокирована'),
+    ).toBeVisible();
+
     await user.click(within(categoryGroup).getByRole('button', { name: /Все/ }));
     await waitFor(() => {
       expect(within(table).getAllByRole('row').slice(1)).toHaveLength(12);
@@ -1191,6 +1231,17 @@ describe('AdminAuditLogPage — 3.4.4 Security Audit Log Filters, Details Drawer
     expect(
       within(table).getByText('Подписано согласие родителя на участие школьника'),
     ).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Очистить поиск' }));
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(12);
+    });
+
+    await user.type(searchInput, 'DIAGNOSTIC_QUESTIONS_IMPORTED');
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(1);
+    });
+    expect(within(table).getByText('Выполнен пакетный импорт вопросов диагностики')).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Очистить поиск' }));
     await waitFor(() => {
@@ -1433,5 +1484,53 @@ describe('AdminAuditLogPage — 3.4.4 Security Audit Log Filters, Details Drawer
     expect(fullText).not.toContain(rawPassword);
     expect(fullText).not.toContain('AuditSecretToken123');
     expect(fullText).not.toContain(rawOpenAiKey);
+  });
+
+  it('переключает страницы журнала аудита кнопками «Вперёд» и «Назад»', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const demoPage = adminDemoData.listAuditLogs();
+    const firstItem = demoPage.items[0]!;
+    const secondItem = demoPage.items[1]!;
+
+    const listSpy = vi
+      .spyOn(adminRepository, 'listAuditLogs')
+      .mockImplementation(async (params) => {
+        const requestedPage = params?.page ?? 1;
+        const item = requestedPage === 1 ? firstItem : secondItem;
+        return {
+          items: [item],
+          total: 26,
+          page: requestedPage,
+          pageSize: 25,
+          totalPages: 2,
+          countsByCategory: demoPage.countsByCategory,
+        };
+      });
+
+    renderAuditLogPage('/admin/audit');
+
+    const table = await screen.findByRole('table', { name: 'Журнал событий безопасности' });
+    expect(within(table).getByText(firstItem.actionLabel)).toBeVisible();
+    expect(screen.getByText('Страница 1 из 2')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Назад' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Вперёд' }));
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 2, pageSize: 25 }),
+        expect.any(AbortSignal),
+      );
+      expect(screen.getByText('Страница 2 из 2')).toBeVisible();
+      expect(within(table).getByText(secondItem.actionLabel)).toBeVisible();
+    });
+    expect(screen.getByRole('button', { name: 'Вперёд' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Назад' }));
+    await waitFor(() => {
+      expect(screen.getByText('Страница 1 из 2')).toBeVisible();
+      expect(within(table).getByText(firstItem.actionLabel)).toBeVisible();
+    });
+    expectNoProhibitedLegalCopy();
   });
 });
