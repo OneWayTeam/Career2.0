@@ -1945,6 +1945,13 @@
   min-inline-size: 0;
 }
 
+.admin-option-weights-stack {
+  display: grid;
+  gap: var(--cn-space-8);
+  min-inline-size: 0;
+  justify-items: start;
+}
+
 .admin-option-weight-controls {
   display: flex;
   flex-wrap: wrap;

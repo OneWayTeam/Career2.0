@@ -730,3 +730,132 @@
   gap: var(--cn-space-8);
   color: var(--cn-text-primary);
 }
+
+.org-course-editor,
+.org-course-editor-workspace {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--cn-space-16);
+}
+
+.org-course-editor-layout {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--cn-space-16);
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .org-course-editor-layout {
+    grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  }
+}
+
+.org-course-editor-sidebar,
+.org-course-editor-workspace {
+  min-inline-size: 0;
+  padding: var(--cn-space-16);
+  border: 1px solid var(--cn-border);
+  border-radius: var(--cn-radius-md);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.org-course-editor-sidebar .org-lesson-section,
+.org-course-editor-workspace .org-lesson-content-editor {
+  padding: 0;
+  border: 0;
+}
+
+.org-course-editor-sidebar .org-lesson-list > li {
+  padding: var(--cn-space-8) 0;
+  border: 0;
+  border-block-end: 1px solid var(--cn-border);
+  border-radius: 0;
+}
+
+.org-course-editor-sidebar .org-lesson-summary {
+  display: block;
+}
+
+.org-course-editor-sidebar .org-lesson-title {
+  max-inline-size: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.org-course-editor-sidebar [aria-current='page'] {
+  background: var(--cn-surface-subtle);
+  color: var(--cn-primary);
+}
+
+.org-course-editor-sidebar .ui-button {
+  min-block-size: 2.75rem;
+}
+
+.org-lesson-module + .org-lesson-module {
+  border-block-start: 1px solid var(--cn-border);
+  padding-block-start: var(--cn-space-12);
+}
+
+.org-course-editor-breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cn-space-8);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  color: var(--cn-text-secondary);
+}
+
+.org-course-editor-breadcrumbs li + li::before {
+  content: '/';
+  margin-inline-end: var(--cn-space-8);
+}
+
+.org-lesson-module-lessons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--cn-space-8);
+}
+
+.org-lesson-title {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--cn-text-primary);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.org-lesson-title:hover:not(:disabled) {
+  color: var(--cn-primary);
+  text-decoration: underline;
+}
+
+.org-lesson-title:focus-visible {
+  outline: 2px solid var(--cn-border-focus);
+  outline-offset: 2px;
+  border-radius: var(--cn-radius-sm);
+}
+
+.org-lesson-title:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 640px) {
+  .org-lesson-title {
+    font: var(--cn-type-body-small-font);
+  }
+}

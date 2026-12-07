@@ -111,7 +111,7 @@ const roleMatrix = workspaces.flatMap(([role, home]) =>
 
 test.each(roleMatrix)(
   '$role при открытии $path получает доступ только к своему кабинету',
-  ({ role, home, path }) => {
+  async ({ role, home, path }) => {
     authenticate(role, role === 'ORGANIZATION' ? 'METHODIST' : undefined);
     open(path);
 
@@ -122,12 +122,10 @@ test.each(roleMatrix)(
         ? 'Колледж (ФПТИ) СПО ГУАП'
         : role === 'PARENT'
           ? 'Кабинет родителя'
-          : role === 'PLATFORM_ADMIN'
-            ? 'Пульт оператора'
-            : 'Личный кабинет';
-    expect(screen.getByRole('heading', { name: heading })).toBeVisible();
-    if (role !== 'ORGANIZATION' && role !== 'PARENT' && role !== 'PLATFORM_ADMIN')
-      expect(screen.getByText('Тестовый пользователь')).toBeVisible();
+          : role === 'STUDENT'
+            ? 'Информационные системы и программирование'
+            : 'Пульт оператора';
+    expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
   },
 );
 
@@ -511,6 +509,21 @@ test('разделы /org/settings, /org/profile и /org/notifications откр�
   expect(screen.getByRole('heading', { name: /Уведомления/ })).toBeVisible();
 });
 
+test('разделы /parent/reports и /parent/consents открывают реальные страницы вместо заглушек', async () => {
+  authenticate('PARENT');
+  open('/parent/reports');
+  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Сводный отчёт' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Распечатать отчёт' })).toBeVisible();
+
+  cleanup();
+  authenticate('PARENT');
+  open('/parent/consents');
+  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Согласия родителей' })).toBeVisible();
+  expect(await screen.findByRole('tab', { name: /Все\s*\(/ })).toBeVisible();
+});
+
 test('/admin/overview открывает реальный AdminOverviewPage внутри AdminLayout', async () => {
   authenticate('PLATFORM_ADMIN');
   open('/admin/overview');
@@ -769,18 +782,3 @@ test.each(blockedAdminRoleCases)(
     expect(screen.queryByRole('heading', { name: 'Журнал аудита' })).not.toBeInTheDocument();
   },
 );
-
-test('разделы /parent/reports и /parent/consents открывают реальные страницы вместо заглушек', async () => {
-  authenticate('PARENT');
-  open('/parent/reports');
-  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
-  expect(await screen.findByRole('heading', { name: 'Сводный отчёт' })).toBeVisible();
-  expect(await screen.findByRole('button', { name: 'Распечатать отчёт' })).toBeVisible();
-
-  cleanup();
-  authenticate('PARENT');
-  open('/parent/consents');
-  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
-  expect(await screen.findByRole('heading', { name: 'Согласия родителей' })).toBeVisible();
-  expect(await screen.findByRole('tab', { name: /Все\s*\(/ })).toBeVisible();
-});

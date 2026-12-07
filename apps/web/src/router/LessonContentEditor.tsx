@@ -1,9 +1,10 @@
-import { type FormEvent, useId, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button, Input } from '@/ui';
 import {
   assignmentFromApi,
   getAssignmentMaxScore,
   validateAssignmentDraft,
+  type AssignmentCheckMode,
   type AssignmentDraft,
 } from '@/services/assignmentModel';
 import type { OrgTrialLesson } from '@/services/orgTrialsRepository';
@@ -22,6 +23,19 @@ type LessonContent = Pick<
   | 'imageUrls'
   | 'attachments'
 > & { assignment: AssignmentDraft | null };
+
+const lessonTypeLabels: Record<OrgTrialLesson['type'], string> = {
+  THEORY: 'Теория',
+  CHECKLIST: 'Практика',
+  ASSIGNMENT: 'Практика с заданием',
+  VIDEO: 'Видео',
+};
+
+const assignmentModeLabels: Record<AssignmentCheckMode, string> = {
+  AUTO_TEST: 'Автоматическая проверка',
+  AI_RUBRIC: 'Проверка по критериям (ИИ)',
+  MANUAL_REVIEW: 'Проверка преподавателем',
+};
 
 const snippets = [
   { label: '+ Заголовок', text: '\n## Новый раздел\n' },
@@ -104,15 +118,18 @@ export function LessonContentEditor({
   busy,
   onSave,
   onClose,
+  onDirtyChange,
 }: {
   lesson: OrgTrialLesson;
   organizationId: string;
   busy: boolean;
   onSave: (content: LessonContent) => Promise<void>;
   onClose: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const id = useId();
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const onDirtyChangeRef = useRef(onDirtyChange);
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState('');
   const [values, setValues] = useState<LessonContent>({
@@ -127,6 +144,22 @@ export function LessonContentEditor({
     attachments: lesson.attachments ?? [],
     assignment: lesson.assignment ? assignmentFromApi(lesson.assignment) : null,
   });
+  const [baselineSnapshot, setBaselineSnapshot] = useState(() => JSON.stringify(values));
+  const dirty = JSON.stringify(values) !== baselineSnapshot;
+
+  useEffect(() => {
+    onDirtyChangeRef.current = onDirtyChange;
+  }, [onDirtyChange]);
+
+  useEffect(() => {
+    onDirtyChangeRef.current?.(dirty);
+  }, [dirty]);
+
+  useEffect(() => {
+    return () => {
+      onDirtyChangeRef.current?.(false);
+    };
+  }, []);
 
   function insert(text: string) {
     const field = textarea.current;
@@ -185,80 +218,145 @@ export function LessonContentEditor({
         imageUrls: values.imageUrls ?? [],
         attachments: values.attachments ?? [],
       });
+      setBaselineSnapshot(JSON.stringify(values));
     } catch {
       setError('Не удалось сохранить урок. Попробуйте ещё раз.');
     }
   }
+
+  const trimmedVideoUrl = values.videoUrl?.trim() ?? '';
+  const validVideoHref = trimmedVideoUrl ? safeVideoHref(trimmedVideoUrl) : undefined;
+  const hasPreviewBody = Boolean(
+    values.description?.trim() ||
+    values.theoryMarkdown?.trim() ||
+    trimmedVideoUrl ||
+    values.videoTranscript?.trim() ||
+    values.imageUrls?.length ||
+    values.attachments?.length ||
+    values.assignment,
+  );
 
   return (
     <section className="org-lesson-content-editor" aria-label={`Редактор урока ${lesson.title}`}>
       <div className="org-trial-toolbar">
         <h3>Редактор урока</h3>
         <div className="org-staff-actions">
-          <Button variant={preview ? 'quiet' : 'secondary'} onClick={() => setPreview(false)}>
+          <Button
+            type="button"
+            variant={preview ? 'quiet' : 'secondary'}
+            aria-pressed={!preview}
+            onClick={() => setPreview(false)}
+          >
             Редактор
           </Button>
-          <Button variant={preview ? 'secondary' : 'quiet'} onClick={() => setPreview(true)}>
-            Предпросмотр
+          <Button
+            type="button"
+            variant={preview ? 'secondary' : 'quiet'}
+            aria-pressed={preview}
+            onClick={() => setPreview(true)}
+          >
+            Предпросмотр урока
           </Button>
         </div>
       </div>
       {preview ? (
-        <article className="org-lesson-preview">
-          {values.description && <p>{values.description}</p>}
-          {renderMarkdown(values.theoryMarkdown ?? '')}
-          {values.videoUrl && (
+        <section className="org-lesson-preview" aria-label="Предпросмотр урока">
+          <header>
+            <h3>{values.title.trim() || 'Урок без названия'}</h3>
             <p>
-              {safeVideoHref(values.videoUrl) ? (
-                <a href={safeVideoHref(values.videoUrl)} target="_blank" rel="noreferrer">
-                  Открыть видео или презентацию
-                </a>
-              ) : (
-                'Проверьте ссылку на видео или презентацию.'
-              )}
+              {lessonTypeLabels[values.type] ?? values.type} ·{' '}
+              {Number.isFinite(values.durationMinutes) && values.durationMinutes > 0
+                ? `${values.durationMinutes} мин`
+                : 'Длительность не указана'}
             </p>
-          )}
-          {values.videoTranscript && <blockquote>{values.videoTranscript}</blockquote>}
-          {!!values.imageUrls?.length && (
-            <div className="org-lesson-photo-strip">
-              {values.imageUrls.map((url, index) => (
-                <div className="org-lesson-photo" key={`${url}-${index}`}>
-                  <LessonImage url={url} alt={`Фото урока ${index + 1}`} />
-                </div>
-              ))}
-            </div>
-          )}
-          {!!values.attachments?.length && (
-            <ul className="org-lesson-attachment-list">
-              {values.attachments.map((attachment, index) => (
-                <li key={attachment.id ?? attachment.fileId ?? `${attachment.url}-${index}`}>
-                  <LessonAttachmentLink attachment={attachment} />
-                </li>
-              ))}
-            </ul>
-          )}
-          {values.assignment && (
-            <section aria-label="Практическое задание">
-              <h3>{values.assignment.title || 'Практическое задание'}</h3>
-              <p>{values.assignment.instructions}</p>
-              <p>
-                Проходной балл: {values.assignment.passingScore} из{' '}
-                {getAssignmentMaxScore(values.assignment)}
-              </p>
+          </header>
+          {values.description?.trim() && <p>{values.description.trim()}</p>}
+          {values.theoryMarkdown?.trim() && (
+            <section aria-labelledby={`${id}-preview-theory`}>
+              <h4 id={`${id}-preview-theory`}>Теория</h4>
+              {renderMarkdown(values.theoryMarkdown)}
             </section>
           )}
-          {!values.description &&
-            !values.theoryMarkdown &&
-            !values.videoUrl &&
-            !values.videoTranscript &&
-            !values.imageUrls?.length &&
-            !values.attachments?.length &&
-            !values.assignment && <p>Добавьте описание или материал для предпросмотра.</p>}
-        </article>
+          {(trimmedVideoUrl || values.videoTranscript?.trim()) && (
+            <section aria-labelledby={`${id}-preview-video`}>
+              <h4 id={`${id}-preview-video`}>Видеоматериалы</h4>
+              {trimmedVideoUrl && (
+                <p>
+                  {validVideoHref ? (
+                    <a href={validVideoHref} target="_blank" rel="noreferrer">
+                      Открыть видео или презентацию
+                    </a>
+                  ) : (
+                    'Проверьте ссылку на видео или презентацию.'
+                  )}
+                </p>
+              )}
+              {values.videoTranscript?.trim() && (
+                <blockquote>{values.videoTranscript.trim()}</blockquote>
+              )}
+            </section>
+          )}
+          {!!values.imageUrls?.length && (
+            <section aria-labelledby={`${id}-preview-images`}>
+              <h4 id={`${id}-preview-images`}>Иллюстрации</h4>
+              <div className="org-lesson-photo-strip">
+                {values.imageUrls.map((url, index) => (
+                  <div className="org-lesson-photo" key={`${url}-${index}`}>
+                    <LessonImage url={url} alt={`Фото урока ${index + 1}`} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {!!values.attachments?.length && (
+            <section aria-labelledby={`${id}-preview-attachments`}>
+              <h4 id={`${id}-preview-attachments`}>Материалы для скачивания</h4>
+              <ul className="org-lesson-attachment-list">
+                {values.attachments.map((attachment, index) => (
+                  <li key={attachment.id ?? attachment.fileId ?? `${attachment.url}-${index}`}>
+                    <LessonAttachmentLink attachment={attachment} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {values.assignment && (
+            <section aria-labelledby={`${id}-preview-assignment`}>
+              <h4 id={`${id}-preview-assignment`}>
+                {values.assignment.title.trim() || 'Практическое задание'}
+              </h4>
+              <p>{values.assignment.instructions.trim() || 'Инструкция пока не добавлена.'}</p>
+              <p>
+                {assignmentModeLabels[values.assignment.evaluationMode]} · Проходной балл:{' '}
+                {values.assignment.passingScore} из {getAssignmentMaxScore(values.assignment)}
+              </p>
+              {values.assignment.allowFileUpload && (
+                <p>Для выполнения можно прикрепить файл (режим чтения).</p>
+              )}
+              {values.assignment.evaluationMode !== 'AUTO_TEST' &&
+                values.assignment.criteria.length > 0 && (
+                  <div>
+                    <h5>Критерии оценивания</h5>
+                    <ul>
+                      {values.assignment.criteria.map((criterion, index) => (
+                        <li key={criterion.key}>
+                          <strong>{criterion.title.trim() || `Критерий ${index + 1}`}</strong> —{' '}
+                          {Number.isFinite(criterion.maxScore) ? criterion.maxScore : 0} б.
+                          {criterion.description.trim() ? `: ${criterion.description.trim()}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+            </section>
+          )}
+          {!hasPreviewBody && <p>Добавьте описание или материал для предпросмотра.</p>}
+        </section>
       ) : (
         <form className="auth-form" onSubmit={(event) => void submit(event)} noValidate>
           <Input
             label="Название урока"
+            disabled={busy}
             value={values.title}
             onChange={(event) => setValues({ ...values, title: event.currentTarget.value })}
           />
@@ -267,15 +365,19 @@ export function LessonContentEditor({
             <select
               id={`${id}-type`}
               className="ui-theme-select"
+              disabled={busy}
               value={values.type}
               onChange={(event) =>
                 setValues({ ...values, type: event.currentTarget.value as OrgTrialLesson['type'] })
               }
             >
-              <option value="THEORY">Теория</option>
-              <option value="CHECKLIST">Практика</option>
-              <option value="ASSIGNMENT">Практика с заданием</option>
-              <option value="VIDEO">Видео</option>
+              {(Object.entries(lessonTypeLabels) as [OrgTrialLesson['type'], string][]).map(
+                ([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ),
+              )}
             </select>
           </div>
           <Input
@@ -283,6 +385,7 @@ export function LessonContentEditor({
             type="number"
             min="1"
             max="600"
+            disabled={busy}
             value={values.durationMinutes}
             onChange={(event) =>
               setValues({ ...values, durationMinutes: event.currentTarget.valueAsNumber })
@@ -292,6 +395,7 @@ export function LessonContentEditor({
             <span>Краткое описание урока</span>
             <textarea
               rows={3}
+              disabled={busy}
               value={values.description ?? ''}
               onChange={(event) => setValues({ ...values, description: event.currentTarget.value })}
             />
@@ -315,6 +419,7 @@ export function LessonContentEditor({
               {snippets.map((item) => (
                 <Button
                   key={item.label}
+                  type="button"
                   variant="quiet"
                   disabled={busy}
                   onClick={() => insert(item.text)}
@@ -327,6 +432,7 @@ export function LessonContentEditor({
               ref={textarea}
               id={`${id}-markdown`}
               rows={14}
+              disabled={busy}
               value={values.theoryMarkdown ?? ''}
               onChange={(event) =>
                 setValues({ ...values, theoryMarkdown: event.currentTarget.value })
@@ -336,6 +442,7 @@ export function LessonContentEditor({
           <Input
             label="Ссылка на видео или презентацию"
             type="url"
+            disabled={busy}
             value={values.videoUrl ?? ''}
             onChange={(event) => setValues({ ...values, videoUrl: event.currentTarget.value })}
           />
@@ -343,6 +450,7 @@ export function LessonContentEditor({
             <span>Заметки видеоразбора</span>
             <textarea
               rows={4}
+              disabled={busy}
               value={values.videoTranscript ?? ''}
               onChange={(event) =>
                 setValues({ ...values, videoTranscript: event.currentTarget.value })
@@ -351,6 +459,7 @@ export function LessonContentEditor({
           </label>
           {error && <p role="alert">{error}</p>}
           <div className="org-staff-actions">
+            {dirty && <span role="status">Есть несохранённые изменения</span>}
             <Button type="submit" disabled={busy}>
               Сохранить урок
             </Button>

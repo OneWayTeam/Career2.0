@@ -20,6 +20,10 @@ import type {
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PARENT_INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 
+function formatInviteCode(code: string): string {
+  return code.length === 8 ? `NAVI-${code.slice(0, 4)}-${code.slice(4)}` : code;
+}
+
 function generateRandomInviteCode(length = 8): string {
   let code = '';
   for (let i = 0; i < length; i += 1) {
@@ -93,12 +97,31 @@ export class StudentService {
       },
     });
 
+    const activeInvite = await this.prisma.parentAccessCode.findFirst({
+      where: {
+        studentId: studentUserId,
+        usedAt: null,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
     return {
       user,
       profile: {
         ...profile,
         gpaOrExamScore: Number(profile.gpaOrExamScore),
       },
+      activeAccessCode: activeInvite
+        ? {
+            id: activeInvite.id,
+            code: activeInvite.code,
+            formattedCode: formatInviteCode(activeInvite.code),
+            expiresAt: activeInvite.expiresAt,
+            createdAt: activeInvite.createdAt,
+          }
+        : null,
     };
   }
 
@@ -219,34 +242,48 @@ export class StudentService {
       create: { userId: studentUserId },
     });
 
-    const expiresAt = new Date(Date.now() + PARENT_INVITE_TTL_MS);
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + PARENT_INVITE_TTL_MS);
     const visibilityScope = {
       canViewDiagnostics: dto.canViewDiagnostics,
       canViewTrials: dto.canViewTrials,
       canViewRoadmap: dto.canViewRoadmap,
     };
 
-    let createdInvite = null;
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const candidateCode = generateRandomInviteCode(8);
-      const existing = await this.prisma.parentAccessCode.findUnique({
-        where: { code: candidateCode },
-        select: { id: true },
-      });
-      if (existing) {
-        continue;
-      }
-
-      createdInvite = await this.prisma.parentAccessCode.create({
-        data: {
-          code: candidateCode,
+    const createdInvite = await this.prisma.$transaction(async (tx) => {
+      await tx.parentAccessCode.updateMany({
+        where: {
           studentId: studentUserId,
-          visibilityScope: visibilityScope as Prisma.InputJsonValue,
-          expiresAt,
+          usedAt: null,
+          revokedAt: null,
+        },
+        data: {
+          revokedAt: now,
         },
       });
-      break;
-    }
+
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const candidateCode = generateRandomInviteCode(8);
+        const existing = await tx.parentAccessCode.findUnique({
+          where: { code: candidateCode },
+          select: { id: true },
+        });
+        if (existing) {
+          continue;
+        }
+
+        return tx.parentAccessCode.create({
+          data: {
+            code: candidateCode,
+            studentId: studentUserId,
+            visibilityScope: visibilityScope as Prisma.InputJsonValue,
+            expiresAt,
+          },
+        });
+      }
+
+      return null;
+    });
 
     if (!createdInvite) {
       throw new ConflictException('Failed to generate unique parent invite code');
@@ -269,7 +306,7 @@ export class StudentService {
     return {
       id: createdInvite.id,
       code: createdInvite.code,
-      formattedCode: `NAVI-${createdInvite.code.slice(0, 4)}-${createdInvite.code.slice(4)}`,
+      formattedCode: formatInviteCode(createdInvite.code),
       visibilityScope,
       expiresAt: createdInvite.expiresAt,
       createdAt: createdInvite.createdAt,

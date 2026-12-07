@@ -1,6 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { OrgTrialLesson } from '../src/services/orgTrialsRepository';
 
 type Role = 'STUDENT' | 'PARENT' | 'ORG_MEMBER' | 'PLATFORM_ADMIN';
+
+const TRIAL_LESSON = {
+  id: 'lesson-a',
+  title: 'Схема подключения контроллера',
+  type: 'THEORY',
+  durationMinutes: 30,
+  moduleOrder: 1,
+  moduleTitle: 'Модуль 1',
+  orderIndex: 1,
+  description: 'Подробный разбор входных и выходных каналов промышленного контроллера.',
+  theoryMarkdown: null,
+  videoUrl: null,
+  videoTranscript: null,
+} satisfies OrgTrialLesson;
 
 async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) {
   let role = initialRole;
@@ -100,6 +115,22 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
       data = [
         { ...trial, status: trialStatus },
         { ...trial, status: trialStatus, id: 'course', title: 'Обычный курс', isProTrial: false },
+      ];
+    } else if (
+      request.method() === 'GET' &&
+      path === '/org/guap/courses/trial' &&
+      role === 'ORG_MEMBER'
+    ) {
+      data = { ...trial, status: trialStatus, lessons: [TRIAL_LESSON] };
+    } else if (request.method() === 'GET' && path === '/specialties') {
+      data = [
+        {
+          id: 'program',
+          code: '15.02.14',
+          title: 'Автоматизация',
+          instituteName: 'Колледж (ФПТИ) СПО ГУАП',
+          passingGpa: 4.5,
+        },
       ];
     } else if (
       request.method() === 'POST' &&
@@ -242,8 +273,115 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
           rejected: 1,
         },
       };
+    } else if (path === '/student/profile' && role === 'STUDENT') {
+      data = {
+        user: {
+          id: 'test-user',
+          email: 'account@guap.example',
+          fullName: 'Тестовый пользователь',
+          phone: '+7 (921) 555-26-09',
+        },
+        profile: {
+          birthDate: '2009-05-14',
+          educationStage: 'SCHOOL_9',
+          gradeOrCourse: '9 класс',
+          city: 'Санкт-Петербург',
+          region: 'Санкт-Петербург',
+          gpaOrExamScore: 4.65,
+          interests: ['Программная инженерия'],
+          onboardingCompleted: true,
+          xp: 420,
+          level: 2,
+        },
+        activeAccessCode: {
+          code: 'GUAP26',
+          formattedCode: 'GUAP26',
+          expiresAt: '2026-12-31T23:59:00.000Z',
+        },
+      };
+    } else if (path === '/roadmap' && role === 'STUDENT') {
+      data = {
+        id: 'rm-student-1',
+        studentId: 'test-user',
+        currentGoalTitle: 'Информационные системы и программирование',
+        currentGoalSpecialtyId: 'spec-09-02-07',
+        currentGoalSpecialty: {
+          id: 'spec-09-02-07',
+          code: '09.02.07',
+          title: 'Информационные системы и программирование',
+          level: 'SPO',
+        },
+        completionPercent: 33,
+        nodes: [
+          {
+            id: 'node-1',
+            roadmapId: 'rm-student-1',
+            orderIndex: 1,
+            title: 'Заполнить профиль и аттестат',
+            description: 'Укажите средний балл аттестата.',
+            category: 'DIAGNOSTIC',
+            status: 'COMPLETED',
+            targetRoute: '/student/profile',
+            xpReward: 100,
+            completedAt: '2026-11-28T12:00:00.000Z',
+          },
+          {
+            id: 'node-2',
+            roadmapId: 'rm-student-1',
+            orderIndex: 2,
+            title: 'Пройти онлайн-профпробу',
+            description: 'Решите практический кейс Колледжа ГУАП.',
+            category: 'TRIAL',
+            status: 'ACTIVE',
+            targetRoute: '/student/trials',
+            xpReward: 200,
+            completedAt: null,
+          },
+        ],
+      };
+    } else if (path === '/gamification/me' && role === 'STUDENT') {
+      data = {
+        xp: 420,
+        level: 2,
+        streak: { currentStreakDays: 4 },
+        achievements: [
+          {
+            id: 'ach-1',
+            code: 'PROFILE_READY',
+            type: 'ROADMAP_BADGE',
+            title: 'Старт траектории ГУАП',
+            subtitle: 'Профиль школьника заполнен',
+            xpBonus: 100,
+            progressPercent: 100,
+            earnedAt: '2026-11-28T12:00:00.000Z',
+          },
+        ],
+      };
+    } else if (
+      request.method() === 'GET' &&
+      (path === '/specialties/09.02.07' || path === '/specialties/spec-09-02-07')
+    ) {
+      data = {
+        id: 'spec-09-02-07',
+        code: '09.02.07',
+        title: 'Информационные системы и программирование',
+        directionName: 'Информатика',
+        organization: {
+          shortName: 'Колледж ГУАП',
+          fullName: 'Колледж (ФПТИ) СПО ГУАП',
+        },
+        passingScores: [
+          {
+            year: 2025,
+            baseGrade: 'GRADE_9',
+            fundingType: 'BUDGET',
+            passingScore: 4.68,
+            placesCount: 75,
+          },
+        ],
+      };
     } else if (path === '/notifications' && role) {
-      data = { unreadCount: 2 };
+      data = { items: [], unreadCount: 2 };
     } else {
       status = 401;
     }
@@ -259,6 +397,55 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
   return endpoints;
 }
 
+async function readAuthoringSplitLayout(page: Page) {
+  return page.evaluate(() => {
+    const container = document.querySelector<HTMLElement>('.org-course-editor-layout');
+    if (!container) {
+      throw new Error('Missing .org-course-editor-layout');
+    }
+    const style = getComputedStyle(container);
+    const [first, second] = Array.from(container.children).map((child) =>
+      child.getBoundingClientRect(),
+    );
+    if (!first || !second) {
+      throw new Error('Expected two children in .org-course-editor-layout');
+    }
+    const columnTracks =
+      style.display === 'grid'
+        ? style.gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length
+        : style.display === 'flex' && style.flexDirection === 'row'
+          ? 2
+          : 1;
+
+    return {
+      columnTracks,
+      sideBySide: second.left >= first.right - 2,
+      stacked: second.top >= first.bottom - 2,
+    };
+  });
+}
+
+async function assertNoOverflowAndSelectedControl(page: Page, expectedWidth: number) {
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+  expect(overflow.clientWidth).toBe(expectedWidth);
+
+  const selectedControl = page
+    .getByRole('region', { name: 'Уроки профпробы' })
+    .locator('[aria-current="page"]')
+    .or(page.getByRole('button', { name: 'Предпросмотр урока', pressed: true }))
+    .first();
+  await expect(selectedControl).toBeVisible();
+  const box = await selectedControl.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) throw new Error('Expected selected control bounding box');
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(expectedWidth + 1);
+}
+
 test('гость входит с защищённого URL и после выхода теряет доступ к кабинету', async ({ page }) => {
   await mockApi(page);
   await page.goto('/student');
@@ -267,8 +454,10 @@ test('гость входит с защищённого URL и после вых
   await page.getByLabel('Пароль', { exact: true }).fill('local-test');
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
   await expect(page).toHaveURL(/\/student$/);
-  await expect(page.getByText('Непрочитанные уведомления')).toBeVisible();
-  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Центр уведомлений (2)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Меню аккаунта: Тестовый пользователь' }).click();
+  await page.getByRole('menuitem', { name: 'Выйти', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Выйти', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/student');
   await expect(page).toHaveURL(/\/login$/);
@@ -291,7 +480,7 @@ for (const [role, foreignPath, home] of [
           ? 'Кабинет родителя'
           : role === 'PLATFORM_ADMIN'
             ? 'Пульт оператора'
-            : 'Личный кабинет';
+            : 'Информационные системы и программирование';
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     if (role === 'ORG_MEMBER') {
       await expect(page.getByRole('region', { name: 'Показатели организации' })).toBeVisible();
@@ -338,6 +527,80 @@ test('методист находит профпробу по коду и мен
   expect(endpoints).toContain('/org/guap/courses/trial/unpublish');
 });
 
+test('методист открывает редактор паспорта и урока, предпросмотр и адаптивную сетку в обеих темах', async ({
+  page,
+}) => {
+  await mockApi(page, 'ORG_MEMBER', 'METHODIST');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/org/courses');
+
+  await page.getByRole('button', { name: 'Редактировать', exact: true }).click();
+  await expect(page).toHaveURL(/\/org\/courses\/trial\/edit$/);
+  await expect(page.locator('form')).toBeVisible();
+  await expect(page.getByLabel('Название', { exact: true })).toHaveValue(
+    'Монтаж промышленного контроллера',
+  );
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('button', { name: `Редактировать урок ${TRIAL_LESSON.title}` }).click();
+  await expect(page).toHaveURL(/\/org\/courses\/trial\/lessons\/lesson-a$/);
+  await expect(page.getByRole('navigation', { name: 'Хлебные крошки' })).toBeVisible();
+
+  const previewButton = page.getByRole('button', { name: 'Предпросмотр урока' });
+  await previewButton.click();
+  await expect(page.getByText(TRIAL_LESSON.description)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(previewButton).toHaveAttribute('aria-pressed', 'true');
+
+  const desktopLayout = await readAuthoringSplitLayout(page);
+  expect(desktopLayout.columnTracks).toBeGreaterThanOrEqual(2);
+  expect(desktopLayout.sideBySide).toBe(true);
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await assertNoOverflowAndSelectedControl(page, 1440);
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await assertNoOverflowAndSelectedControl(page, 1440);
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const tabletLayout = await readAuthoringSplitLayout(page);
+  expect(tabletLayout.columnTracks).toBe(1);
+  expect(tabletLayout.stacked).toBe(true);
+  await assertNoOverflowAndSelectedControl(page, 768);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileLayout = await readAuthoringSplitLayout(page);
+  expect(mobileLayout.columnTracks).toBe(1);
+  expect(mobileLayout.stacked).toBe(true);
+  await assertNoOverflowAndSelectedControl(page, 390);
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await assertNoOverflowAndSelectedControl(page, 390);
+});
+
+test('администратор организации просматривает список курсов, но прямые URL создания и редактирования недоступны', async ({
+  page,
+}) => {
+  await mockApi(page, 'ORG_MEMBER', 'ORG_ADMIN');
+  await page.goto('/org/courses');
+  await expect(page.getByRole('heading', { name: 'Профпробы', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Монтаж промышленного контроллера' }),
+  ).toBeVisible();
+
+  for (const deniedPath of [
+    '/org/courses/new',
+    '/org/courses/trial/edit',
+    '/org/courses/trial/lessons/lesson-a',
+  ]) {
+    await page.goto(deniedPath);
+    await expect(page.getByRole('heading', { name: 'Недостаточно прав' })).toBeVisible();
+  }
+});
+
 test('оператор использует отдельный маршрут входа и обязательное поле 2FA', async ({ page }) => {
   const endpoints = await mockApi(page);
   await page.goto('/operator/login');
@@ -361,14 +624,18 @@ test('переходы по ссылке кабинета и логотипу с
     if (request.isNavigationRequest()) documents.push(new URL(request.url()).pathname);
   });
   await page.goto('/student');
-  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Информационные системы и программирование' }),
+  ).toBeVisible();
 
-  await page.getByRole('link', { name: 'Личный кабинет' }).click();
+  await page.getByRole('link', { name: 'Главная' }).click();
   await page.getByRole('link', { name: 'Карьерный навигатор ГУАП' }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.getByRole('link', { name: 'Войти в кабинет' }).click();
   await expect(page).toHaveURL(/\/student$/);
-  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Информационные системы и программирование' }),
+  ).toBeVisible();
 
   expect(documents).toEqual(['/student']);
   expect(endpoints.filter((path) => path === '/me')).toHaveLength(1);
@@ -446,5 +713,7 @@ test('сквозное восстановление пароля проходи�
   await page.getByLabel('Пароль', { exact: true }).fill('NewGuapPass2026');
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
   await expect(page).toHaveURL(/\/student$/);
-  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Информационные системы и программирование' }),
+  ).toBeVisible();
 });

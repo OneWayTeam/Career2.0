@@ -235,6 +235,7 @@ export function AdminAuditLogPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
   const [selectedEvent, setSelectedEvent] = useState<AdminAuditLogItem | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<'csv' | 'json' | null>(null);
 
   useEffect(() => {
     const trimmed = searchInput.trim();
@@ -317,48 +318,106 @@ export function AdminAuditLogPage() {
     setPage(1);
   }
 
-  function handleExportCsv() {
-    if (safeItems.length === 0) {
-      showToast({ tone: 'info', message: 'Нет событий для экспорта в CSV' });
+  async function handleExportCsv() {
+    if (total === 0 || exportingFormat !== null) {
+      if (total === 0) {
+        showToast({ tone: 'info', message: 'Нет событий для экспорта в CSV' });
+      }
       return;
     }
-    const csvContent = buildAuditCsv(safeItems);
-    const dateStamp = new Date().toISOString().slice(0, 10);
-    triggerBlobDownload(csvContent, 'text/csv;charset=utf-8', `audit-log-${dateStamp}.csv`);
-    showToast({
-      tone: 'success',
-      message: `Экспортировано событий в CSV: ${safeItems.length}`,
-    });
+    setExportingFormat('csv');
+    try {
+      const exportResult = await adminRepository.exportAllAuditLogs(
+        {
+          category: categoryFilter,
+          period: periodFilter,
+          search: debouncedSearch || undefined,
+        },
+        isDemo,
+      );
+      const allFiltered = exportResult.items.map(sanitizeEventForView);
+      if (allFiltered.length === 0) {
+        showToast({ tone: 'info', message: 'Нет событий для экспорта в CSV' });
+        return;
+      }
+      const csvContent = buildAuditCsv(allFiltered);
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      triggerBlobDownload(csvContent, 'text/csv;charset=utf-8', `audit-log-${dateStamp}.csv`);
+      if (exportResult.truncated) {
+        showToast({
+          tone: 'warning',
+          message: `Выгружено ${allFiltered.length} из ${exportResult.total} событий в CSV (экспорт ограничен — уточните фильтры)`,
+        });
+      } else {
+        showToast({
+          tone: 'success',
+          message: `Экспортировано событий в CSV: ${allFiltered.length}`,
+        });
+      }
+    } catch {
+      showToast({ tone: 'error', message: 'Не удалось выгрузить журнал аудита в CSV' });
+    } finally {
+      setExportingFormat(null);
+    }
   }
 
-  function handleExportJson() {
-    if (safeItems.length === 0) {
-      showToast({ tone: 'info', message: 'Нет событий для экспорта в JSON' });
+  async function handleExportJson() {
+    if (total === 0 || exportingFormat !== null) {
+      if (total === 0) {
+        showToast({ tone: 'info', message: 'Нет событий для экспорта в JSON' });
+      }
       return;
     }
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      filters: {
-        category: categoryFilter,
-        period: periodFilter,
-        search: debouncedSearch || null,
-      },
-      page: currentPage,
-      pageSize,
-      total,
-      items: safeItems,
-    };
-    const jsonContent = JSON.stringify(payload, null, 2);
-    const dateStamp = new Date().toISOString().slice(0, 10);
-    triggerBlobDownload(
-      jsonContent,
-      'application/json;charset=utf-8',
-      `audit-log-${dateStamp}.json`,
-    );
-    showToast({
-      tone: 'success',
-      message: `Экспортировано событий в JSON: ${safeItems.length}`,
-    });
+    setExportingFormat('json');
+    try {
+      const exportResult = await adminRepository.exportAllAuditLogs(
+        {
+          category: categoryFilter,
+          period: periodFilter,
+          search: debouncedSearch || undefined,
+        },
+        isDemo,
+      );
+      const allFiltered = exportResult.items.map(sanitizeEventForView);
+      if (allFiltered.length === 0) {
+        showToast({ tone: 'info', message: 'Нет событий для экспорта в JSON' });
+        return;
+      }
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        filters: {
+          category: categoryFilter,
+          period: periodFilter,
+          search: debouncedSearch || null,
+        },
+        total: exportResult.total,
+        exportedCount: allFiltered.length,
+        truncated: exportResult.truncated,
+        items: allFiltered,
+      };
+      const jsonContent = JSON.stringify(payload, null, 2);
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      triggerBlobDownload(
+        jsonContent,
+        'application/json;charset=utf-8',
+        `audit-log-${dateStamp}.json`,
+      );
+      if (exportResult.truncated) {
+        showToast({
+          tone: 'warning',
+          message: `Выгружено ${allFiltered.length} из ${exportResult.total} событий в JSON (экспорт ограничен — уточните фильтры)`,
+        });
+      } else {
+        showToast({
+          tone: 'success',
+          message: `Экспортировано событий в JSON: ${allFiltered.length}`,
+        });
+      }
+    } catch {
+      showToast({ tone: 'error', message: 'Не удалось выгрузить журнал аудита в JSON' });
+    } finally {
+      setExportingFormat(null);
+    }
   }
 
   return (
@@ -372,13 +431,21 @@ export function AdminAuditLogPage() {
         </div>
 
         <div className="admin-page-header-meta admin-content-actions">
-          <Button variant="secondary" disabled={safeItems.length === 0} onClick={handleExportCsv}>
+          <Button
+            variant="secondary"
+            disabled={total === 0 || exportingFormat !== null}
+            onClick={() => void handleExportCsv()}
+          >
             <Download size={15} strokeWidth={1.75} aria-hidden="true" />
-            <span>Экспорт CSV</span>
+            <span>{exportingFormat === 'csv' ? 'Экспорт…' : 'Экспорт CSV'}</span>
           </Button>
-          <Button variant="secondary" disabled={safeItems.length === 0} onClick={handleExportJson}>
+          <Button
+            variant="secondary"
+            disabled={total === 0 || exportingFormat !== null}
+            onClick={() => void handleExportJson()}
+          >
             <FileJson size={15} strokeWidth={1.75} aria-hidden="true" />
-            <span>Экспорт JSON</span>
+            <span>{exportingFormat === 'json' ? 'Экспорт…' : 'Экспорт JSON'}</span>
           </Button>
           <Button
             variant="secondary"

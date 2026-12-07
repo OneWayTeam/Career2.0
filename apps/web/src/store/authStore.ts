@@ -50,6 +50,7 @@ interface AuthState {
   clearLocalSession: () => void;
   switchDemoRole: (role: SignedInRole, subRole?: OrgSubRole) => void;
   markOnboardingCompleted: () => void;
+  syncUserProfile: (patch: { fullName?: string; phone?: string }) => void;
 }
 
 function resetSessionData() {
@@ -257,6 +258,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const current = get().session;
     if (!current) return;
     set({ session: { ...current, onboardingCompleted: true } });
+  },
+  syncUserProfile(patch) {
+    const { user, session } = get();
+    if (!user || !session) return;
+    const nextUser: User = {
+      ...user,
+      ...(patch.fullName !== undefined ? { fullName: patch.fullName } : {}),
+      ...(patch.phone !== undefined ? { phone: patch.phone || undefined } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    set({
+      user: nextUser,
+      session: { ...session, user: nextUser },
+    });
   },
 }));
 

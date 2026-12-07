@@ -98,12 +98,18 @@ const QUESTION_TYPE_OPTIONS: ReadonlyArray<{ value: DiagnosticQuestionType; labe
   { value: 'SCENARIO', label: 'Ситуационный сценарий (SCENARIO)' },
 ];
 
-interface OptionDraft {
+interface OptionWeightDraft {
   key: string;
-  label: string;
-  description: string;
   skillId: string;
   weight: string;
+}
+
+interface OptionDraft {
+  key: string;
+  id?: string;
+  label: string;
+  description: string;
+  weights: OptionWeightDraft[];
 }
 
 interface QuestionFormState {
@@ -123,13 +129,20 @@ interface QuestionFormState {
   options: OptionDraft[];
 }
 
+function createWeightDraft(index: number, skillId = '', weight = '5'): OptionWeightDraft {
+  return {
+    key: `wt-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    skillId,
+    weight,
+  };
+}
+
 function createOptionDraft(index: number, defaultSkillId = ''): OptionDraft {
   return {
     key: `opt-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
     label: '',
     description: '',
-    skillId: defaultSkillId,
-    weight: '5',
+    weights: [createWeightDraft(0, defaultSkillId, '5')],
   };
 }
 
@@ -178,10 +191,17 @@ function buildEditFormState(question: AdminDiagnosticQuestion): QuestionFormStat
       question.options.length > 0
         ? question.options.map((opt, idx) => ({
             key: opt.id ?? `existing-${idx}`,
+            ...(opt.id ? { id: opt.id } : {}),
             label: opt.label,
             description: opt.description ?? '',
-            skillId: opt.weights[0]?.skillId ?? question.primarySkillId ?? '',
-            weight: opt.weights[0] !== undefined ? String(opt.weights[0].weight) : '5',
+            weights:
+              opt.weights.length > 0
+                ? opt.weights.map((w, wIdx) => ({
+                    key: `${opt.id ?? `existing-${idx}`}-w-${wIdx}-${w.skillId}`,
+                    skillId: w.skillId,
+                    weight: String(w.weight),
+                  }))
+                : [createWeightDraft(0, question.primarySkillId ?? '', '5')],
           }))
         : [],
   };
@@ -780,28 +800,25 @@ export function AdminContentDiagnosticsPage() {
       for (const [idx, draft] of formState.options.entries()) {
         const label = draft.label.trim();
         if (!label) continue;
-        const parsedWeight = Number(draft.weight);
-        if (
-          draft.skillId &&
-          (!Number.isFinite(parsedWeight) || parsedWeight < -100 || parsedWeight > 100)
-        ) {
-          setFormError(`Вес варианта №${idx + 1} должен быть числом от -100 до 100.`);
-          return;
+        const resolvedWeights: Array<{ skillId: string; weight: number }> = [];
+        for (const weightDraft of draft.weights) {
+          if (!weightDraft.skillId) continue;
+          const parsedWeight = Number(weightDraft.weight);
+          if (!Number.isFinite(parsedWeight) || parsedWeight < -100 || parsedWeight > 100) {
+            setFormError(`Вес варианта №${idx + 1} должен быть числом от -100 до 100.`);
+            return;
+          }
+          resolvedWeights.push({
+            skillId: weightDraft.skillId,
+            weight: parsedWeight,
+          });
         }
         cleanedOptions.push({
+          ...(draft.id ? { id: draft.id } : {}),
           orderIndex: cleanedOptions.length,
           label,
           ...(draft.description.trim() ? { description: draft.description.trim() } : {}),
-          ...(draft.skillId
-            ? {
-                weights: [
-                  {
-                    skillId: draft.skillId,
-                    weight: Number.isFinite(parsedWeight) ? parsedWeight : 0,
-                  },
-                ],
-              }
-            : {}),
+          weights: resolvedWeights,
         });
       }
       options = cleanedOptions;
@@ -1524,61 +1541,141 @@ export function AdminContentDiagnosticsPage() {
                           }));
                         }}
                       />
-                      <div className="admin-option-weight-controls">
-                        <select
-                          className="admin-select"
-                          aria-label={`Компетенция варианта ${index + 1}`}
-                          value={option.skillId}
-                          disabled={isEditorBusy}
-                          onChange={(event) => {
-                            const nextSkillId = event.currentTarget.value;
-                            setFormState((prev) => ({
-                              ...prev,
-                              options: prev.options.map((item) =>
-                                item.key === option.key ? { ...item, skillId: nextSkillId } : item,
-                              ),
-                            }));
-                          }}
-                        >
-                          <option value="">Без веса</option>
-                          {availableSkills.map((skill) => (
-                            <option key={skill.id} value={skill.id}>
-                              {skill.code}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="number"
-                          className="admin-text-input admin-weight-input"
-                          aria-label={`Вес варианта ${index + 1}`}
-                          min={-100}
-                          max={100}
-                          step="0.5"
-                          value={option.weight}
-                          disabled={isEditorBusy || !option.skillId}
-                          onChange={(event) => {
-                            const nextWeight = event.currentTarget.value;
-                            setFormState((prev) => ({
-                              ...prev,
-                              options: prev.options.map((item) =>
-                                item.key === option.key ? { ...item, weight: nextWeight } : item,
-                              ),
-                            }));
-                          }}
-                        />
+                      <div className="admin-option-weights-stack">
+                        {option.weights.map((weightRow, wIdx) => (
+                          <div key={weightRow.key} className="admin-option-weight-controls">
+                            <select
+                              className="admin-select"
+                              aria-label={
+                                wIdx === 0
+                                  ? `Компетенция варианта ${index + 1}`
+                                  : `Компетенция ${wIdx + 1} варианта ${index + 1}`
+                              }
+                              value={weightRow.skillId}
+                              disabled={isEditorBusy}
+                              onChange={(event) => {
+                                const nextSkillId = event.currentTarget.value;
+                                setFormState((prev) => ({
+                                  ...prev,
+                                  options: prev.options.map((item) =>
+                                    item.key === option.key
+                                      ? {
+                                          ...item,
+                                          weights: item.weights.map((w) =>
+                                            w.key === weightRow.key
+                                              ? { ...w, skillId: nextSkillId }
+                                              : w,
+                                          ),
+                                        }
+                                      : item,
+                                  ),
+                                }));
+                              }}
+                            >
+                              <option value="">Без веса</option>
+                              {availableSkills.map((skill) => (
+                                <option key={skill.id} value={skill.id}>
+                                  {skill.code}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="number"
+                              className="admin-text-input admin-weight-input"
+                              aria-label={
+                                wIdx === 0
+                                  ? `Вес варианта ${index + 1}`
+                                  : `Вес ${wIdx + 1} варианта ${index + 1}`
+                              }
+                              min={-100}
+                              max={100}
+                              step="0.5"
+                              value={weightRow.weight}
+                              disabled={isEditorBusy || !weightRow.skillId}
+                              onChange={(event) => {
+                                const nextWeight = event.currentTarget.value;
+                                setFormState((prev) => ({
+                                  ...prev,
+                                  options: prev.options.map((item) =>
+                                    item.key === option.key
+                                      ? {
+                                          ...item,
+                                          weights: item.weights.map((w) =>
+                                            w.key === weightRow.key
+                                              ? { ...w, weight: nextWeight }
+                                              : w,
+                                          ),
+                                        }
+                                      : item,
+                                  ),
+                                }));
+                              }}
+                            />
+                            {wIdx === 0 ? (
+                              <Button
+                                variant="quiet"
+                                iconOnly
+                                aria-label={`Удалить вариант ${index + 1}`}
+                                disabled={isEditorBusy}
+                                onClick={() =>
+                                  setFormState((prev) => ({
+                                    ...prev,
+                                    options: prev.options.filter((item) => item.key !== option.key),
+                                  }))
+                                }
+                              >
+                                <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="quiet"
+                                iconOnly
+                                aria-label={`Удалить вес ${wIdx + 1} варианта ${index + 1}`}
+                                disabled={isEditorBusy}
+                                onClick={() =>
+                                  setFormState((prev) => ({
+                                    ...prev,
+                                    options: prev.options.map((item) =>
+                                      item.key === option.key
+                                        ? {
+                                            ...item,
+                                            weights: item.weights.filter(
+                                              (w) => w.key !== weightRow.key,
+                                            ),
+                                          }
+                                        : item,
+                                    ),
+                                  }))
+                                }
+                              >
+                                <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                              </Button>
+                            )}
+                          </div>
+                        ))}
                         <Button
                           variant="quiet"
-                          iconOnly
-                          aria-label={`Удалить вариант ${index + 1}`}
+                          className="admin-org-action-btn"
                           disabled={isEditorBusy}
                           onClick={() =>
                             setFormState((prev) => ({
                               ...prev,
-                              options: prev.options.filter((item) => item.key !== option.key),
+                              options: prev.options.map((item) =>
+                                item.key === option.key
+                                  ? {
+                                      ...item,
+                                      weights: [
+                                        ...item.weights,
+                                        createWeightDraft(item.weights.length, '', '5'),
+                                      ],
+                                    }
+                                  : item,
+                              ),
                             }))
                           }
                         >
-                          <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                          <Plus size={13} strokeWidth={1.75} aria-hidden="true" />
+                          <span>Вес</span>
                         </Button>
                       </div>
                     </div>

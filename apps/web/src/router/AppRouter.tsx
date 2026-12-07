@@ -29,6 +29,13 @@ import {
   ParentReportsPage,
 } from '@/features/parent';
 import { SettingsPage } from '@/features/settings/SettingsPage';
+import {
+  AchievementsPage,
+  MorePage,
+  ProfilePage,
+  StudentDashboardPage,
+  StudentLayout,
+} from '@/features/student';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
 import { SessionEffects } from '@/store/SessionEffects';
@@ -39,6 +46,7 @@ import { OrgAnalyticsPage } from './OrgAnalyticsPage';
 import { OrgAdmissionsPage } from './OrgAdmissionsPage';
 import { OrgDashboardPage, PendingVerification } from './OrgDashboardPage';
 import { OrgCoursesPage } from './OrgCoursesPage';
+import { OrgTrialEditor } from './OrgTrialEditor';
 import { OrgReviewDetailPage } from './OrgReviewDetailPage';
 import { OrgGroupsStudentsPage } from './OrgGroupsStudentsPage';
 import { OrgReviewsPage } from './OrgReviewsPage';
@@ -49,6 +57,15 @@ import { ThemeSelect } from './ThemeSelect';
 import './session.css';
 
 type WorkspaceRole = keyof typeof roleHomes;
+
+function decodeRouteParam(value?: string) {
+  if (!value) return undefined;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return undefined;
+  }
+}
 
 function SessionLoading() {
   return (
@@ -128,6 +145,7 @@ function WorkspaceLayout({ children, role }: { children: ReactNode; role: Worksp
 
   if (role === 'ORGANIZATION') return <OrgLayout>{children}</OrgLayout>;
   if (role === 'PARENT') return <ParentLayout>{children}</ParentLayout>;
+  if (role === 'STUDENT') return <StudentLayout>{children}</StudentLayout>;
   if (role === 'PLATFORM_ADMIN') return <AdminLayout>{children}</AdminLayout>;
 
   const normalizedPath = pathname.replace(/\/$/, '') || '/';
@@ -274,14 +292,90 @@ function Workspace({ role }: { role: WorkspaceRole }) {
   ) {
     return <SettingsPage />;
   }
-  if (role === 'STUDENT' && normalizedPath === '/student/onboarding') {
-    if (session?.onboardingCompleted === true) {
-      return <Navigate to="/student" replace />;
+  if (role === 'STUDENT') {
+    if (normalizedPath === '/student/onboarding') {
+      if (session?.onboardingCompleted === true) {
+        return <Navigate to="/student" replace />;
+      }
+      return <OnboardingPage />;
     }
-    return <OnboardingPage />;
-  }
-  if (role === 'STUDENT' && normalizedPath === '/student/profile-setup') {
-    return <ProfileSetupPage />;
+    if (normalizedPath === '/student/profile-setup') {
+      return <ProfileSetupPage />;
+    }
+    if (normalizedPath === '/student') {
+      return <StudentDashboardPage />;
+    }
+    if (normalizedPath === '/student/more') {
+      return <MorePage />;
+    }
+    if (normalizedPath === '/student/profile') {
+      return <ProfilePage />;
+    }
+    if (normalizedPath === '/student/achievements') {
+      return <AchievementsPage />;
+    }
+    const studentSections: Record<string, { title: string; description: string }> = {
+      '/student/learning': {
+        title: 'Обучение и профпробы',
+        description:
+          'Раздел диагностики, онлайн-профпроб и карты маршрута подключается на следующем этапе.',
+      },
+      '/student/trials': {
+        title: 'Онлайн-профпробы ГУАП',
+        description: 'Каталог практических профпроб Колледжа ГУАП подключается в подгруппе 1.3.',
+      },
+      '/student/diagnostics': {
+        title: 'Адаптивная диагностика',
+        description: 'Тест склонностей и карта компетенций подключаются в подгруппе 1.2.',
+      },
+      '/student/skills': {
+        title: 'Профиль навыков',
+        description: 'Раздел оценки Hard и Soft компетенций подключается в подгруппе 1.2.',
+      },
+      '/student/roadmap': {
+        title: 'Карта маршрута ГУАП',
+        description:
+          'Интерактивная карта этапов поступления в Колледж СПО ГУАП подключается в подгруппе 1.2.',
+      },
+      '/student/admission': {
+        title: 'Поступление в Колледж ГУАП',
+        description:
+          'Каталог специальностей СПО и калькулятор аттестата подключаются в подгруппе 1.4.',
+      },
+      '/student/specialties': {
+        title: 'Специальности СПО ГУАП',
+        description: 'Справочник специальностей и проходных баллов подключается в подгруппе 1.4.',
+      },
+      '/student/calculator': {
+        title: 'Калькулятор аттестата',
+        description: 'Расчёт шансов на бюджет и контракт СПО подключается в подгруппе 1.4.',
+      },
+      '/student/matching': {
+        title: 'Подбор по интересам',
+        description: 'Персональный рейтинг специальностей СПО подключается в подгруппе 1.4.',
+      },
+      '/student/admission-analytics': {
+        title: 'Аналитика приёма',
+        description: 'Динамика проходных баллов Колледжа ГУАП подключается в подгруппе 1.4.',
+      },
+      '/student/navi': {
+        title: 'Нави · Консультант',
+        description:
+          'Диалог с ИИ-консультантом по поступлению в ГУАП подключается в подгруппе 1.5.',
+      },
+    };
+    const plannedSection = studentSections[normalizedPath];
+    if (plannedSection) {
+      return (
+        <Card>
+          <EmptyState
+            title={plannedSection.title}
+            description={plannedSection.description}
+            action={<Link to="/student">Вернуться на главную</Link>}
+          />
+        </Card>
+      );
+    }
   }
   if (role === 'PARENT') {
     if (normalizedPath === '/parent' || normalizedPath === '/parent/overview') {
@@ -327,6 +421,21 @@ function Workspace({ role }: { role: WorkspaceRole }) {
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
       : undefined;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/courses') return <OrgCoursesPage />;
+  if (role === 'ORGANIZATION') {
+    const isNewCourse = normalizedPath === '/org/courses/new';
+    const courseEditMatch = /^\/org\/courses\/([^/]+)\/edit$/.exec(normalizedPath);
+    const lessonEditMatch = /^\/org\/courses\/([^/]+)\/lessons\/([^/]+)$/.exec(normalizedPath);
+    const matchedCourseId = decodeRouteParam(courseEditMatch?.[1] ?? lessonEditMatch?.[1]);
+    const matchedLessonId = decodeRouteParam(lessonEditMatch?.[2]);
+    if (
+      isNewCourse ||
+      (matchedCourseId &&
+        matchedCourseId !== 'new' &&
+        (!lessonEditMatch || Boolean(matchedLessonId)))
+    ) {
+      return <OrgTrialEditor courseId={matchedCourseId} lessonId={matchedLessonId} />;
+    }
+  }
   if (
     role === 'ORGANIZATION' &&
     (normalizedPath === '/org/analytics' || normalizedPath === '/org/reports')

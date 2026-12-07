@@ -214,6 +214,7 @@ export interface DiagnosticOptionWeightInput {
 }
 
 export interface DiagnosticOptionInput {
+  id?: string;
   orderIndex: number;
   label: string;
   description?: string;
@@ -2848,6 +2849,7 @@ export const adminDemoData = {
       options:
         dto.options !== undefined
           ? dto.options.map((opt, optIdx) => ({
+              ...(opt.id ? { id: opt.id } : {}),
               orderIndex: opt.orderIndex ?? optIdx,
               label: opt.label.trim(),
               description: opt.description?.trim() || null,
@@ -3529,7 +3531,7 @@ export const adminRepository = {
 
   async listLegalDocuments(signal?: AbortSignal): Promise<AdminLegalDocumentsList> {
     const payload = await apiClient.request(
-      '/admin/legal-documents',
+      '/admin/legal-versions',
       legalDocumentsListResponseSchema,
       { signal },
     );
@@ -3596,6 +3598,53 @@ export const adminRepository = {
       signal,
     });
     return sanitizeAdminAuditLogsList(payload);
+  },
+
+  async exportAllAuditLogs(
+    params: Omit<AdminAuditLogsListParams, 'page' | 'pageSize'> = {},
+    demo?: boolean,
+    signal?: AbortSignal,
+    options?: { batchSize?: number; maxPages?: number },
+  ): Promise<{ items: AdminAuditLogItem[]; total: number; truncated: boolean }> {
+    const batchSize = Math.max(1, Math.min(200, options?.batchSize ?? 200));
+    const maxPages =
+      options?.maxPages !== undefined ? Math.max(1, Math.floor(options.maxPages)) : undefined;
+    const collected: AdminAuditLogItem[] = [];
+    let currentPage = 1;
+    let totalPages = 1;
+    let total = 0;
+
+    while (currentPage <= totalPages && (maxPages === undefined || currentPage <= maxPages)) {
+      const pageResult = demo
+        ? adminDemoData.listAuditLogs({
+            ...params,
+            page: currentPage,
+            pageSize: batchSize,
+          })
+        : await this.listAuditLogs(
+            {
+              ...params,
+              page: currentPage,
+              pageSize: batchSize,
+            },
+            signal,
+          );
+      total = Math.max(total, pageResult.total);
+      collected.push(...pageResult.items);
+      totalPages = Math.max(1, pageResult.totalPages);
+      if (pageResult.items.length === 0) break;
+      currentPage += 1;
+    }
+
+    const expectedTotal = Math.max(total, collected.length);
+    const truncated =
+      (maxPages !== undefined && currentPage <= totalPages) || collected.length < expectedTotal;
+
+    return {
+      items: collected,
+      total: expectedTotal,
+      truncated,
+    };
   },
 
   async extendOperatorSession(): Promise<AdminSessionExtension> {
