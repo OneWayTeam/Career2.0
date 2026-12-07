@@ -244,16 +244,63 @@ export const updateLegalDocumentSchema = z.object({
 
 export type UpdateLegalDocumentDto = z.infer<typeof updateLegalDocumentSchema>;
 
+const normalizeUpperOptional = (v: unknown) => {
+  if (typeof v !== 'string') return v;
+  const trimmed = v.trim();
+  return trimmed === '' ? undefined : trimmed.toUpperCase();
+};
+
+const normalizeSeverityOptional = (v: unknown) => {
+  if (typeof v !== 'string') return v;
+  const trimmed = v.trim().toUpperCase();
+  return trimmed === '' || trimmed === 'ALL' ? undefined : trimmed;
+};
+
+export const auditLogCategorySchema = z.enum([
+  'AUTH',
+  'ORGANIZATIONS',
+  'CONTENT',
+  'DOCUMENTS',
+  'ADMIN',
+]);
+
+export type AuditLogCategoryDto = z.infer<typeof auditLogCategorySchema>;
+
+export const auditLogCategoryFilterSchema = z.enum([
+  'ALL',
+  'AUTH',
+  'ORGANIZATIONS',
+  'CONTENT',
+  'DOCUMENTS',
+  'ADMIN',
+]);
+
+export type AuditLogCategoryFilterDto = z.infer<typeof auditLogCategoryFilterSchema>;
+
+export const auditLogPeriodSchema = z.enum(['ALL', '24H', '7D', '30D']);
+
+export type AuditLogPeriodDto = z.infer<typeof auditLogPeriodSchema>;
+
 export const listAuditLogsQuerySchema = z.object({
-  action: z.string().trim().max(96).optional(),
-  severity: z.enum(['INFO', 'WARNING', 'CRITICAL']).optional(),
-  actorUserId: z.string().uuid().optional(),
-  entityType: z.string().trim().max(64).optional(),
-  organizationId: z.string().uuid().optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
+  category: z.preprocess(normalizeUpperOptional, auditLogCategoryFilterSchema.optional()),
+  search: z.preprocess(emptyStringToUndefined, z.string().trim().min(1).max(160).optional()),
+  period: z.preprocess(normalizeUpperOptional, auditLogPeriodSchema.optional()),
+  action: z.preprocess(emptyStringToUndefined, z.string().trim().max(96).optional()),
+  severity: z.preprocess(
+    normalizeSeverityOptional,
+    z.enum(['INFO', 'WARNING', 'CRITICAL']).optional(),
+  ),
+  actorUserId: z.preprocess(emptyStringToUndefined, z.string().uuid().optional()),
+  entityType: z.preprocess(emptyStringToUndefined, z.string().trim().max(64).optional()),
+  organizationId: z.preprocess(emptyStringToUndefined, z.string().uuid().optional()),
+  from: z.preprocess(emptyStringToUndefined, z.coerce.date().optional()),
+  to: z.preprocess(emptyStringToUndefined, z.coerce.date().optional()),
+  page: z.preprocess(emptyStringToUndefined, z.coerce.number().int().min(1).optional()),
+  pageSize: z.preprocess(
+    emptyStringToUndefined,
+    z.coerce.number().int().min(1).max(200).optional(),
+  ),
+  limit: z.preprocess(emptyStringToUndefined, z.coerce.number().int().min(1).max(200).optional()),
 });
 
 export type ListAuditLogsQueryDto = z.infer<typeof listAuditLogsQuerySchema>;

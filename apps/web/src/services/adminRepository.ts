@@ -14,6 +14,8 @@ export const adminQueryKeys = {
     ['admin-diagnostic-questions', params] as const,
   legalDocuments: ['admin-legal-documents'] as const,
   aiMonitor: (days?: number) => ['admin-ai-monitor', days ?? 7] as const,
+  auditLogs: ['admin-audit-logs'] as const,
+  auditLogsList: (params: AdminAuditLogsListParams) => ['admin-audit-logs', params] as const,
 };
 
 export type AdminOrgVerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
@@ -1207,7 +1209,7 @@ export function redactSecretTokens(raw: string | null | undefined): string {
     .replace(/AIza[A-Za-z0-9_-]{4,}/g, '[REDACTED]')
     .replace(/\b(?:gsk_|gh[pousr]_|xox[baprs]-)[A-Za-z0-9_-]{6,}/g, '[REDACTED]')
     .replace(
-      /\b(api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|secret[_-]?key|client[_-]?secret|authorization|token|secret)\s*([:=])\s*["']?[^\s"',;}\])]+["']?/gi,
+      /\b(api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|secret[_-]?key|client[_-]?secret|authorization|password|passwd|token|secret)\s*([:=])\s*["']?[^\s"',;}\])]+["']?/gi,
       '$1$2[REDACTED]',
     );
 }
@@ -1273,6 +1275,483 @@ export function sanitizeAdminAiMonitor(
       };
     }),
   };
+}
+
+export const adminAuditCategorySchema = z.enum([
+  'AUTH',
+  'ORGANIZATIONS',
+  'CONTENT',
+  'DOCUMENTS',
+  'ADMIN',
+]);
+
+export type AdminAuditCategory = z.infer<typeof adminAuditCategorySchema>;
+
+export type AdminAuditCategoryFilter = 'ALL' | AdminAuditCategory;
+
+export const adminAuditPeriodSchema = z.enum(['ALL', '24H', '7D', '30D']);
+
+export type AdminAuditPeriod = z.infer<typeof adminAuditPeriodSchema>;
+
+export const adminAuditSeveritySchema = z.enum(['INFO', 'WARNING', 'CRITICAL']);
+
+export type AdminAuditSeverity = z.infer<typeof adminAuditSeveritySchema>;
+
+export interface AdminAuditLogsListParams {
+  category?: AdminAuditCategoryFilter;
+  search?: string;
+  period?: AdminAuditPeriod;
+  severity?: AdminAuditSeverity;
+  page?: number;
+  pageSize?: number;
+}
+
+export const ADMIN_AUDIT_CATEGORY_LABELS: Record<AdminAuditCategory, string> = {
+  AUTH: 'Авторизация',
+  ORGANIZATIONS: 'Организации',
+  CONTENT: 'Контент',
+  DOCUMENTS: 'Документы и согласия',
+  ADMIN: 'Администрирование',
+};
+
+export const ADMIN_AUDIT_PERIOD_LABELS: Record<AdminAuditPeriod, string> = {
+  ALL: 'За всё время',
+  '24H': 'За 24 часа',
+  '7D': 'За 7 дней',
+  '30D': 'За 30 дней',
+};
+
+export const ADMIN_AUDIT_SEVERITY_LABELS: Record<AdminAuditSeverity, string> = {
+  INFO: 'Инфо',
+  WARNING: 'Внимание',
+  CRITICAL: 'Критично',
+};
+
+const rawAdminAuditLogItemSchema = z.object({
+  id: z.string().min(1),
+  createdAt: z.string().min(1),
+  action: z.string().min(1),
+  actionLabel: z.string(),
+  category: adminAuditCategorySchema,
+  categoryLabel: z.string(),
+  severity: adminAuditSeveritySchema,
+  actorUserId: z.string().nullable().optional(),
+  actorName: z.string().nullable().optional(),
+  actorEmail: z.string().nullable().optional(),
+  actorRole: z.string().nullable().optional(),
+  ipAddress: z.string().nullable().optional(),
+  targetType: z.string().nullable().optional(),
+  targetId: z.string().nullable().optional(),
+  details: z.record(z.string(), z.unknown()).nullable().optional(),
+});
+
+const adminAuditCountsByCategorySchema = z.object({
+  ALL: z.number().int().nonnegative(),
+  AUTH: z.number().int().nonnegative(),
+  ORGANIZATIONS: z.number().int().nonnegative(),
+  CONTENT: z.number().int().nonnegative(),
+  DOCUMENTS: z.number().int().nonnegative(),
+  ADMIN: z.number().int().nonnegative(),
+});
+
+const adminAuditLogsListResponseSchema = z.object({
+  items: z.array(rawAdminAuditLogItemSchema),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+  totalPages: z.number().int().nonnegative(),
+  countsByCategory: adminAuditCountsByCategorySchema,
+});
+
+export type AdminAuditCountsByCategory = z.infer<typeof adminAuditCountsByCategorySchema>;
+
+export interface AdminAuditLogItem {
+  id: string;
+  createdAt: string;
+  action: string;
+  actionLabel: string;
+  category: AdminAuditCategory;
+  categoryLabel: string;
+  severity: AdminAuditSeverity;
+  actorUserId: string | null;
+  actorName: string;
+  actorEmail: string | null;
+  actorRole: string | null;
+  ipAddress: string | null;
+  targetType: string | null;
+  targetId: string | null;
+  details: Record<string, unknown>;
+}
+
+export interface AdminAuditLogsList {
+  items: AdminAuditLogItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  countsByCategory: AdminAuditCountsByCategory;
+}
+
+const SENSITIVE_AUDIT_KEY_REGEX =
+  /password|passwd|pwd|secret|token|authorization|api[_-]?key|cookie|credential|private[_-]?key|jwt/i;
+
+export function sanitizeAuditText(raw: string | null | undefined): string {
+  if (!raw) return '';
+  return sanitizeLegalCopy(redactSecretTokens(raw));
+}
+
+function sanitizeAuditValue(value: unknown, depth: number): unknown {
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'string') {
+    return sanitizeAuditText(value);
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return value;
+  }
+  if (depth >= 6) {
+    return '[TRUNCATED]';
+  }
+  if (Array.isArray(value)) {
+    return value.map((entry) => sanitizeAuditValue(entry, depth + 1));
+  }
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+      const safeKey = sanitizeAuditText(key) || key;
+      if (SENSITIVE_AUDIT_KEY_REGEX.test(key)) {
+        out[safeKey] = '[REDACTED]';
+      } else {
+        out[safeKey] = sanitizeAuditValue(nested, depth + 1);
+      }
+    }
+    return out;
+  }
+  return sanitizeAuditText(String(value));
+}
+
+export function sanitizeAuditDetails(
+  raw: Record<string, unknown> | null | undefined,
+): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const sanitized = sanitizeAuditValue(raw, 0);
+  if (sanitized && typeof sanitized === 'object' && !Array.isArray(sanitized)) {
+    return sanitized as Record<string, unknown>;
+  }
+  return {};
+}
+
+export function sanitizeAdminAuditLogItem(
+  raw: z.infer<typeof rawAdminAuditLogItemSchema>,
+): AdminAuditLogItem {
+  const safeAction = sanitizeAuditText(raw.action) || raw.action;
+  const safeActionLabel = sanitizeAuditText(raw.actionLabel) || safeAction;
+  const safeCategoryLabel =
+    sanitizeAuditText(raw.categoryLabel) || ADMIN_AUDIT_CATEGORY_LABELS[raw.category];
+  const safeActorName = sanitizeAuditText(raw.actorName) || 'Система';
+  const safeActorEmail = raw.actorEmail ? sanitizeAuditText(raw.actorEmail) || null : null;
+  const safeActorRole = raw.actorRole ? sanitizeAuditText(raw.actorRole) || null : null;
+  const safeIp = raw.ipAddress ? sanitizeAuditText(raw.ipAddress) || null : null;
+  const safeTargetType = raw.targetType ? sanitizeAuditText(raw.targetType) || null : null;
+  const safeTargetId = raw.targetId ? sanitizeAuditText(raw.targetId) || null : null;
+
+  return {
+    id: raw.id,
+    createdAt: raw.createdAt,
+    action: safeAction,
+    actionLabel: safeActionLabel,
+    category: raw.category,
+    categoryLabel: safeCategoryLabel,
+    severity: raw.severity,
+    actorUserId: raw.actorUserId ?? null,
+    actorName: safeActorName,
+    actorEmail: safeActorEmail,
+    actorRole: safeActorRole,
+    ipAddress: safeIp,
+    targetType: safeTargetType,
+    targetId: safeTargetId,
+    details: sanitizeAuditDetails(raw.details),
+  };
+}
+
+function sanitizeAdminAuditLogsList(
+  raw: z.infer<typeof adminAuditLogsListResponseSchema>,
+): AdminAuditLogsList {
+  return {
+    items: raw.items.map(sanitizeAdminAuditLogItem),
+    total: raw.total,
+    page: raw.page,
+    pageSize: raw.pageSize,
+    totalPages: raw.totalPages,
+    countsByCategory: raw.countsByCategory,
+  };
+}
+
+const AUDIT_PERIOD_MS: Record<Exclude<AdminAuditPeriod, 'ALL'>, number> = {
+  '24H': 24 * 60 * 60 * 1000,
+  '7D': 7 * 24 * 60 * 60 * 1000,
+  '30D': 30 * 24 * 60 * 60 * 1000,
+};
+
+function buildDemoAuditLogs(): AdminAuditLogItem[] {
+  const now = Date.now();
+  const hoursAgo = (h: number) => new Date(now - h * 60 * 60 * 1000).toISOString();
+  const daysAgo = (d: number) => new Date(now - d * 24 * 60 * 60 * 1000).toISOString();
+
+  return [
+    {
+      id: 'audit-001',
+      createdAt: hoursAgo(1),
+      action: 'AUTH_LOGIN_SUCCESS',
+      actionLabel: 'Успешный вход оператора в панель управления',
+      category: 'AUTH',
+      categoryLabel: 'Авторизация',
+      severity: 'INFO',
+      actorUserId: 'admin-user-1',
+      actorName: 'Сергей Волков',
+      actorEmail: 'admin@guap-demo.ru',
+      actorRole: 'PLATFORM_ADMIN',
+      ipAddress: '10.42.18.104',
+      targetType: 'SESSION',
+      targetId: 'sess-9a41c2',
+      details: {
+        mfaVerified: true,
+        channel: 'web-operator',
+        userAgent: 'Chrome 131 / Windows 11',
+      },
+    },
+    {
+      id: 'audit-002',
+      createdAt: hoursAgo(3),
+      action: 'ORGANIZATION_APPROVED',
+      actionLabel: 'Верификация организации одобрена',
+      category: 'ORGANIZATIONS',
+      categoryLabel: 'Организации',
+      severity: 'INFO',
+      actorUserId: 'admin-user-1',
+      actorName: 'Сергей Волков',
+      actorEmail: 'admin@guap-demo.ru',
+      actorRole: 'PLATFORM_ADMIN',
+      ipAddress: '10.42.18.104',
+      targetType: 'ORGANIZATION',
+      targetId: 'demo-org-guap-college',
+      details: {
+        shortName: 'Колледж ГУАП',
+        inn: '7812003110',
+        previousStatus: 'PENDING',
+        newStatus: 'APPROVED',
+      },
+    },
+    {
+      id: 'audit-003',
+      createdAt: hoursAgo(6),
+      action: 'DIAGNOSTIC_QUESTION_UPDATED',
+      actionLabel: 'Обновлён вопрос банка адаптивной диагностики',
+      category: 'CONTENT',
+      categoryLabel: 'Контент',
+      severity: 'INFO',
+      actorUserId: 'admin-user-1',
+      actorName: 'Сергей Волков',
+      actorEmail: 'admin@guap-demo.ru',
+      actorRole: 'PLATFORM_ADMIN',
+      ipAddress: '10.42.18.104',
+      targetType: 'DIAGNOSTIC_QUESTION',
+      targetId: 'Q-004',
+      details: {
+        phase: 'CLARIFYING',
+        track: 'Аэрокосмическая инженерия',
+        changedFields: ['prompt', 'options'],
+      },
+    },
+    {
+      id: 'audit-004',
+      createdAt: hoursAgo(11),
+      action: 'AUTH_LOGIN_FAILED',
+      actionLabel: 'Неудачная попытка входа в операторский контур',
+      category: 'AUTH',
+      categoryLabel: 'Авторизация',
+      severity: 'WARNING',
+      actorUserId: null,
+      actorName: 'Неизвестный клиент',
+      actorEmail: 'unknown-op@external.test',
+      actorRole: null,
+      ipAddress: '185.220.101.44',
+      targetType: 'AUTH',
+      targetId: 'login-attempt-409',
+      details: {
+        reason: 'INVALID_CREDENTIALS',
+        attemptsInWindow: 4,
+        blockedTemporarily: false,
+      },
+    },
+    {
+      id: 'audit-005',
+      createdAt: hoursAgo(18),
+      action: 'LEGAL_VERSION_PUBLISHED',
+      actionLabel: 'Опубликована новая редакция документа платформы',
+      category: 'DOCUMENTS',
+      categoryLabel: 'Документы и согласия',
+      severity: 'INFO',
+      actorUserId: 'admin-user-1',
+      actorName: 'Сергей Волков',
+      actorEmail: 'admin@guap-demo.ru',
+      actorRole: 'PLATFORM_ADMIN',
+      ipAddress: '10.42.18.104',
+      targetType: 'LEGAL_DOCUMENT',
+      targetId: 'PRIVACY_POLICY:v2.0',
+      details: {
+        documentType: 'PRIVACY_POLICY',
+        version: '2.0',
+        title: 'Политика обработки данных платформы ГУАП',
+      },
+    },
+    {
+      id: 'audit-006',
+      createdAt: daysAgo(2),
+      action: 'USER_STATUS_SUSPENDED',
+      actionLabel: 'Учётная запись пользователя временно заблокирована',
+      category: 'ADMIN',
+      categoryLabel: 'Администрирование',
+      severity: 'CRITICAL',
+      actorUserId: 'admin-user-1',
+      actorName: 'Сергей Волков',
+      actorEmail: 'admin@guap-demo.ru',
+      actorRole: 'PLATFORM_ADMIN',
+      ipAddress: '10.42.18.104',
+      targetType: 'USER',
+      targetId: 'demo-student-3',
+      details: {
+        targetEmail: 'daria.smirnova@spb-edu.ru',
+        previousStatus: 'ACTIVE',
+        nextStatus: 'SUSPENDED',
+        reason: 'Подозрительная автоматизированная активность в диагностике',
+      },
+    },
+    {
+      id: 'audit-007',
+      createdAt: daysAgo(4),
+      action: 'ORGANIZATION_REJECTED',
+      actionLabel: 'Заявка организации на верификацию отклонена',
+      category: 'ORGANIZATIONS',
+      categoryLabel: 'Организации',
+      severity: 'WARNING',
+      actorUserId: 'demo-PLATFORM_ADMIN',
+      actorName: 'Оператор платформы',
+      actorEmail: 'demo@guap.example',
+      actorRole: 'PLATFORM_ADMIN',
+      ipAddress: '10.42.19.12',
+      targetType: 'ORGANIZATION',
+      targetId: 'demo-org-orbita',
+      details: {
+        shortName: 'Учебный центр «Орбита»',
+        reason: 'Не приложена скан-копия лицензии на образовательную деятельность',
+      },
+    },
+    {
+      id: 'audit-008',
+      createdAt: daysAgo(5),
+      action: 'CONSENT_SIGNED',
+      actionLabel: 'Подписано согласие родителя на участие школьника',
+      category: 'DOCUMENTS',
+      categoryLabel: 'Документы и согласия',
+      severity: 'INFO',
+      actorUserId: 'demo-parent-1',
+      actorName: 'Елена Соколова',
+      actorEmail: 'elena.sokolova@mail-demo.ru',
+      actorRole: 'PARENT',
+      ipAddress: '91.122.45.78',
+      targetType: 'CONSENT',
+      targetId: 'consent-7741',
+      details: {
+        documentType: 'MINOR_DATA_CONSENT',
+        version: '1.4',
+        studentProfileId: 'demo-student-1',
+      },
+    },
+    {
+      id: 'audit-009',
+      createdAt: daysAgo(12),
+      action: 'DIAGNOSTIC_QUESTIONS_IMPORTED',
+      actionLabel: 'Выполнен пакетный импорт вопросов диагностики',
+      category: 'CONTENT',
+      categoryLabel: 'Контент',
+      severity: 'INFO',
+      actorUserId: 'demo-PLATFORM_ADMIN',
+      actorName: 'Оператор платформы',
+      actorEmail: 'demo@guap.example',
+      actorRole: 'PLATFORM_ADMIN',
+      ipAddress: '10.42.19.12',
+      targetType: 'DIAGNOSTIC',
+      targetId: DEMO_DIAGNOSTIC_ID,
+      details: {
+        importedCount: 6,
+        updatedCount: 2,
+        source: 'json-upload',
+      },
+    },
+    {
+      id: 'audit-010',
+      createdAt: daysAgo(16),
+      action: 'FEATURE_FLAG_UPDATED',
+      actionLabel: 'Изменена конфигурация параметров платформы',
+      category: 'ADMIN',
+      categoryLabel: 'Администрирование',
+      severity: 'WARNING',
+      actorUserId: 'admin-user-1',
+      actorName: 'Сергей Волков',
+      actorEmail: 'admin@guap-demo.ru',
+      actorRole: 'PLATFORM_ADMIN',
+      ipAddress: '10.42.18.104',
+      targetType: 'FEATURE_FLAG',
+      targetId: 'ai-navi-fallback-routing',
+      details: {
+        previousEnabled: false,
+        nextEnabled: true,
+        rolloutPercent: 100,
+      },
+    },
+    {
+      id: 'audit-011',
+      createdAt: daysAgo(24),
+      action: 'AUTH_SESSION_EXTENDED',
+      actionLabel: 'Продлена активная сессия оператора',
+      category: 'AUTH',
+      categoryLabel: 'Авторизация',
+      severity: 'INFO',
+      actorUserId: 'demo-PLATFORM_ADMIN',
+      actorName: 'Оператор платформы',
+      actorEmail: 'demo@guap.example',
+      actorRole: 'PLATFORM_ADMIN',
+      ipAddress: '10.42.19.12',
+      targetType: 'SESSION',
+      targetId: 'sess-6e21b0',
+      details: {
+        ttlMinutes: 30,
+        method: 'refresh-cookie-rotation',
+      },
+    },
+    {
+      id: 'audit-012',
+      createdAt: daysAgo(45),
+      action: 'ADMIN_ROLE_POLICY_REVIEWED',
+      actionLabel: 'Проведена плановая ревизия прав администраторов',
+      category: 'ADMIN',
+      categoryLabel: 'Администрирование',
+      severity: 'INFO',
+      actorUserId: 'admin-user-1',
+      actorName: 'Сергей Волков',
+      actorEmail: 'admin@guap-demo.ru',
+      actorRole: 'PLATFORM_ADMIN',
+      ipAddress: '10.42.18.104',
+      targetType: 'POLICY',
+      targetId: 'rbac-matrix-2026',
+      details: {
+        reviewedAccounts: 7,
+        mfaCoveragePercent: 100,
+      },
+    },
+  ];
 }
 
 const RUSSIAN_WEEKDAY_SHORT = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] as const;
@@ -2639,6 +3118,74 @@ export const adminDemoData = {
       recentRequests,
     };
   },
+
+  listAuditLogs(params: AdminAuditLogsListParams = {}): AdminAuditLogsList {
+    const allLogs = buildDemoAuditLogs();
+    const period: AdminAuditPeriod = params.period ?? 'ALL';
+    const category: AdminAuditCategoryFilter = params.category ?? 'ALL';
+    const query = params.search?.trim().toLowerCase() ?? '';
+    const page = params.page && params.page > 0 ? params.page : 1;
+    const pageSize = params.pageSize && params.pageSize > 0 ? params.pageSize : 25;
+    const now = Date.now();
+
+    const baseFiltered = allLogs.filter((item) => {
+      if (period !== 'ALL') {
+        const cutoff = now - AUDIT_PERIOD_MS[period];
+        const ts = Date.parse(item.createdAt);
+        if (!Number.isFinite(ts) || ts < cutoff) return false;
+      }
+      if (params.severity && item.severity !== params.severity) {
+        return false;
+      }
+      if (!query) return true;
+      const haystack = [
+        item.action,
+        item.actionLabel,
+        item.categoryLabel,
+        item.actorName,
+        item.actorEmail ?? '',
+        item.actorRole ?? '',
+        item.ipAddress ?? '',
+        item.targetType ?? '',
+        item.targetId ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+
+    const countsByCategory: AdminAuditCountsByCategory = {
+      ALL: baseFiltered.length,
+      AUTH: 0,
+      ORGANIZATIONS: 0,
+      CONTENT: 0,
+      DOCUMENTS: 0,
+      ADMIN: 0,
+    };
+    for (const item of baseFiltered) {
+      countsByCategory[item.category] += 1;
+    }
+
+    const categoryFiltered =
+      category === 'ALL' ? baseFiltered : baseFiltered.filter((item) => item.category === category);
+
+    const total = categoryFiltered.length;
+    const totalPages = total === 0 ? 1 : Math.ceil(total / pageSize);
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * pageSize;
+
+    return {
+      items: categoryFiltered.slice(start, start + pageSize).map((item) => ({
+        ...item,
+        details: { ...item.details },
+      })),
+      total,
+      page: safePage,
+      pageSize,
+      totalPages,
+      countsByCategory,
+    };
+  },
 };
 
 export const adminRepository = {
@@ -3040,6 +3587,25 @@ export const adminRepository = {
       signal,
     });
     return sanitizeAdminAiMonitor(payload);
+  },
+
+  async listAuditLogs(
+    params: AdminAuditLogsListParams = {},
+    signal?: AbortSignal,
+  ): Promise<AdminAuditLogsList> {
+    const trimmedSearch = params.search?.trim();
+    const payload = await apiClient.request('/admin/audit-logs', adminAuditLogsListResponseSchema, {
+      query: {
+        category: params.category && params.category !== 'ALL' ? params.category : undefined,
+        search: trimmedSearch ? trimmedSearch : undefined,
+        period: params.period && params.period !== 'ALL' ? params.period : undefined,
+        severity: params.severity,
+        page: params.page,
+        pageSize: params.pageSize,
+      },
+      signal,
+    });
+    return sanitizeAdminAuditLogsList(payload);
   },
 
   async extendOperatorSession(): Promise<AdminSessionExtension> {

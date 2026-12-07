@@ -4169,4 +4169,422 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       else process.env.GIGACHAT_CLIENT_SECRET = prevEnv.GIGACHAT_CLIENT_SECRET;
     }
   });
+
+  it('Admin 3.4.4: GET /api/v1/admin/audit-logs supports category/search/period/severity filters, Russian labels, countsByCategory, secret & legal sanitization, and 403 for non-admin', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+
+    const adminUserId = 'd1000000-0000-4000-8000-000000000001';
+    const studentUserId = 'd1000000-0000-4000-8000-000000000002';
+    const adminToken = await signAccessToken({
+      id: adminUserId,
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+    const studentToken = await signAccessToken({
+      id: studentUserId,
+      email: 'dashboard.student@guap.test',
+      role: 'STUDENT',
+    });
+
+    // 1. Non-admin role receives 403
+    const forbiddenRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(forbiddenRes.status).toBe(403);
+
+    // Clear prior suite audit logs for deterministic 3.4.4 assertions
+    prisma.auditLogs.length = 0;
+
+    // Seed dedicated actor for actor search verification
+    const auditActorId = 'a3440000-0000-4000-8000-000000000099';
+    const passwordHash = await hashPassword('AuditActorPass123!');
+    await prisma.user.create({
+      data: {
+        id: auditActorId,
+        email: 'audit.operator344@guap.test',
+        passwordHash,
+        fullName: 'Сергей Аудиторов',
+        role: 'PLATFORM_ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+
+    const dirtyTokenA = '152-\u0424\u0417';
+    const dirtyTokenB = '\u0424\u0417-152';
+    const dirtyLawPhrase =
+      '\u0424\u0435\u0434\u0435\u0440\u0430\u043B\u044C\u043D\u044B\u0439 \u0437\u0430\u043A\u043E\u043D';
+    const dirtyArticle = '\u0421\u0442. 9';
+    const forbiddenCitationRegex = new RegExp(
+      '152[\\s-]*\\u0444\\u0437|\\u0444\\u0437[\\s-]*152|\\u0444\\u0435\\u0434\\u0435\\u0440\\u0430\\u043B\\u044C\\u043D[\\u0430-\\u044F\\u0451]*\\s+\\u0437\\u0430\\u043A\\u043E\\u043D|\\u0441\\u0442\\.\\s*9',
+      'iu',
+    );
+
+    const nowMs = Date.now();
+    const hoursAgo = (hours: number) => new Date(nowMs - hours * 60 * 60 * 1000);
+    const daysAgo = (days: number) => new Date(nowMs - days * 24 * 60 * 60 * 1000);
+
+    const authLogId = 'a3440000-0000-4000-8000-000000000001';
+    const orgLogId = 'a3440000-0000-4000-8000-000000000002';
+    const contentLogId = 'a3440000-0000-4000-8000-000000000003';
+    const docLogId = 'a3440000-0000-4000-8000-000000000004';
+    const adminLogId = 'a3440000-0000-4000-8000-000000000005';
+    const oldLogId = 'a3440000-0000-4000-8000-000000000006';
+
+    const authIpHash = 'deadbeef1234567890abcdef1234567890abcdef1234567890abcdef12345678';
+
+    await prisma.auditLog.create({
+      data: {
+        id: authLogId,
+        actorUserId: auditActorId,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'AUTH_OPERATOR_SESSION_EXTENDED',
+        targetType: 'Session',
+        targetId: 'sess-344-01',
+        severity: 'INFO',
+        ipHash: authIpHash,
+        metadata: {
+          password: 'PlaintextPassword344!',
+          authorization: 'Bearer sk-audit-secret-344',
+          nested: {
+            token: 'tok_nested_344',
+            secret: 'sec_nested_344',
+            rawError: 'Failed with AIzaAuditGoogleKey344 and password=inline_pwd_344',
+          },
+          sessionTtlMinutes: 30,
+        },
+        createdAt: hoursAgo(2),
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        id: orgLogId,
+        actorUserId: adminUserId,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'ORGANIZATION_APPROVED',
+        targetType: 'Organization',
+        targetId: 'org-344-guap',
+        severity: 'INFO',
+        ipHash: '192.168.44.10',
+        metadata: {
+          comment: 'Верификация ГУАП успешно завершена',
+        },
+        createdAt: hoursAgo(6),
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        id: contentLogId,
+        actorUserId: adminUserId,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'ADMIN_DIAGNOSTIC_QUESTION_CREATE',
+        targetType: 'DiagnosticQuestion',
+        targetId: 'dq-344-target',
+        severity: 'INFO',
+        ipHash: '10.44.0.5',
+        metadata: {
+          orderIndex: 12,
+        },
+        createdAt: daysAgo(3),
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        id: docLogId,
+        actorUserId: null,
+        actorRole: null,
+        action: 'ADMIN_LEGAL_DOCUMENT_PUBLISH',
+        targetType: 'LegalDocument',
+        targetId: 'doc-344-privacy',
+        severity: 'WARNING',
+        ipHash: null,
+        metadata: {
+          title: `Политика обработки данных (${dirtyTokenA})`,
+          note: `Публикация в соответствии с ${dirtyLawPhrase} № ${dirtyTokenB} (${dirtyArticle})`,
+        },
+        createdAt: daysAgo(5),
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        id: adminLogId,
+        actorUserId: auditActorId,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'USER_SUSPENDED',
+        targetType: 'User',
+        targetId: 'user-344-blocked',
+        severity: 'CRITICAL',
+        ipHash: '172.16.44.8',
+        metadata: {
+          reason: 'Подозрительная активность',
+          revokedSessionsCount: 3,
+        },
+        createdAt: daysAgo(12),
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        id: oldLogId,
+        actorUserId: adminUserId,
+        actorRole: 'PLATFORM_ADMIN',
+        action: 'AUTH_LOGIN',
+        targetType: 'Session',
+        targetId: 'sess-344-old',
+        severity: 'INFO',
+        ipHash: '10.0.0.99',
+        metadata: {},
+        createdAt: daysAgo(45),
+      },
+    });
+
+    // 2. Full unfiltered query: exact contract, countsByCategory, Russian labels, secret & legal scrubbing
+    const allRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(allRes.status).toBe(200);
+    expect(allRes.body.success).toBe(true);
+
+    const allData = allRes.body.data as {
+      items: Array<{
+        id: string;
+        createdAt: string;
+        action: string;
+        actionLabel: string;
+        category: string;
+        categoryLabel: string;
+        severity: string;
+        actorUserId: string | null;
+        actorName: string;
+        actorEmail: string | null;
+        actorRole: string | null;
+        ipAddress: string | null;
+        targetType: string | null;
+        targetId: string | null;
+        details: Record<string, unknown>;
+      }>;
+      total: number;
+      page: number;
+      pageSize: number;
+      totalPages: number;
+      countsByCategory: {
+        ALL: number;
+        AUTH: number;
+        ORGANIZATIONS: number;
+        CONTENT: number;
+        DOCUMENTS: number;
+        ADMIN: number;
+      };
+    };
+
+    expect(allData.total).toBe(6);
+    expect(allData.page).toBe(1);
+    expect(allData.pageSize).toBe(25);
+    expect(allData.totalPages).toBe(1);
+    expect(allData.items).toHaveLength(6);
+    expect(allData.countsByCategory).toEqual({
+      ALL: 6,
+      AUTH: 2,
+      ORGANIZATIONS: 1,
+      CONTENT: 1,
+      DOCUMENTS: 1,
+      ADMIN: 1,
+    });
+
+    // Verify newest-first ordering and exact mapped items
+    expect(allData.items[0]?.id).toBe(authLogId);
+    expect(allData.items[0]).toMatchObject({
+      id: authLogId,
+      action: 'AUTH_OPERATOR_SESSION_EXTENDED',
+      actionLabel: 'Продление операторской сессии',
+      category: 'AUTH',
+      categoryLabel: 'Авторизация',
+      severity: 'INFO',
+      actorUserId: auditActorId,
+      actorName: 'Сергей Аудиторов',
+      actorEmail: 'audit.operator344@guap.test',
+      actorRole: 'PLATFORM_ADMIN',
+      ipAddress: 'sha256:deadbeef1234',
+      targetType: 'Session',
+      targetId: 'sess-344-01',
+    });
+    expect(allData.items[0]?.details).toMatchObject({
+      password: '[REDACTED]',
+      authorization: '[REDACTED]',
+      sessionTtlMinutes: 30,
+      nested: {
+        token: '[REDACTED]',
+        secret: '[REDACTED]',
+      },
+    });
+
+    const docItem = allData.items.find((item) => item.id === docLogId);
+    expect(docItem).toMatchObject({
+      id: docLogId,
+      action: 'ADMIN_LEGAL_DOCUMENT_PUBLISH',
+      actionLabel: 'Публикация редакции документа платформы',
+      category: 'DOCUMENTS',
+      categoryLabel: 'Документы и согласия',
+      severity: 'WARNING',
+      actorUserId: null,
+      actorName: 'Система',
+      actorEmail: null,
+      actorRole: null,
+      ipAddress: null,
+      targetType: 'LegalDocument',
+      targetId: 'doc-344-privacy',
+    });
+
+    // ZERO leaked secrets or forbidden legal citations in the entire payload
+    const serializedAll = JSON.stringify(allRes.body);
+    expect(serializedAll).not.toContain('PlaintextPassword344!');
+    expect(serializedAll).not.toContain('sk-audit-secret-344');
+    expect(serializedAll).not.toContain('Bearer sk-');
+    expect(serializedAll).not.toContain('tok_nested_344');
+    expect(serializedAll).not.toContain('sec_nested_344');
+    expect(serializedAll).not.toContain('AIzaAuditGoogleKey344');
+    expect(serializedAll).not.toContain('inline_pwd_344');
+    expect(forbiddenCitationRegex.test(serializedAll)).toBe(false);
+
+    // 3. Category filtering keeps countsByCategory across all categories
+    const authOnlyRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ category: 'AUTH' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(authOnlyRes.status).toBe(200);
+    expect(authOnlyRes.body.data.total).toBe(2);
+    expect(
+      (authOnlyRes.body.data.items as Array<{ category: string }>).every(
+        (i) => i.category === 'AUTH',
+      ),
+    ).toBe(true);
+    expect(authOnlyRes.body.data.countsByCategory).toEqual({
+      ALL: 6,
+      AUTH: 2,
+      ORGANIZATIONS: 1,
+      CONTENT: 1,
+      DOCUMENTS: 1,
+      ADMIN: 1,
+    });
+
+    const docsOnlyRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ category: 'DOCUMENTS' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(docsOnlyRes.status).toBe(200);
+    expect(docsOnlyRes.body.data.total).toBe(1);
+    expect(docsOnlyRes.body.data.items[0].id).toBe(docLogId);
+
+    // 4. Period filtering: 24H (2 logs), 7D (4 logs), 30D (5 logs)
+    const period24hRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ period: '24H' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(period24hRes.status).toBe(200);
+    expect(period24hRes.body.data.total).toBe(2);
+    expect(period24hRes.body.data.countsByCategory).toEqual({
+      ALL: 2,
+      AUTH: 1,
+      ORGANIZATIONS: 1,
+      CONTENT: 0,
+      DOCUMENTS: 0,
+      ADMIN: 0,
+    });
+
+    const period7dRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ period: '7D' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(period7dRes.status).toBe(200);
+    expect(period7dRes.body.data.total).toBe(4);
+    expect(period7dRes.body.data.countsByCategory).toEqual({
+      ALL: 4,
+      AUTH: 1,
+      ORGANIZATIONS: 1,
+      CONTENT: 1,
+      DOCUMENTS: 1,
+      ADMIN: 0,
+    });
+
+    const period30dRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ period: '30D' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(period30dRes.status).toBe(200);
+    expect(period30dRes.body.data.total).toBe(5);
+
+    // 5. Search by actor name, actor email, IP / ipHash prefix, action code, Russian actionLabel, and targetId
+    const searchActorNameRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ search: '  аудиторов  ' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchActorNameRes.status).toBe(200);
+    expect(searchActorNameRes.body.data.total).toBe(2);
+
+    const searchActorEmailRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ search: 'audit.operator344@guap.test', category: 'ADMIN' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchActorEmailRes.status).toBe(200);
+    expect(searchActorEmailRes.body.data.total).toBe(1);
+    expect(searchActorEmailRes.body.data.items[0].id).toBe(adminLogId);
+
+    const searchIpRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ search: '192.168.44' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchIpRes.status).toBe(200);
+    expect(searchIpRes.body.data.total).toBe(1);
+    expect(searchIpRes.body.data.items[0].id).toBe(orgLogId);
+
+    const searchIpHashRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ search: 'deadbeef1234' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchIpHashRes.status).toBe(200);
+    expect(searchIpHashRes.body.data.total).toBe(1);
+    expect(searchIpHashRes.body.data.items[0].id).toBe(authLogId);
+
+    const searchRussianLabelRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ search: 'Создание вопроса диагностики' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchRussianLabelRes.status).toBe(200);
+    expect(searchRussianLabelRes.body.data.total).toBe(1);
+    expect(searchRussianLabelRes.body.data.items[0].id).toBe(contentLogId);
+
+    const searchActionCodeRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ search: 'USER_SUSPENDED' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchActionCodeRes.status).toBe(200);
+    expect(searchActionCodeRes.body.data.total).toBe(1);
+    expect(searchActionCodeRes.body.data.items[0].id).toBe(adminLogId);
+
+    // 6. Severity filter + pagination (pageSize / limit)
+    const criticalRes = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ severity: 'CRITICAL' })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(criticalRes.status).toBe(200);
+    expect(criticalRes.body.data.total).toBe(1);
+    expect(criticalRes.body.data.items[0].id).toBe(adminLogId);
+
+    const page2Res = await request(server)
+      .get('/api/v1/admin/audit-logs')
+      .query({ page: 2, pageSize: 2 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(page2Res.status).toBe(200);
+    expect(page2Res.body.data.page).toBe(2);
+    expect(page2Res.body.data.pageSize).toBe(2);
+    expect(page2Res.body.data.total).toBe(6);
+    expect(page2Res.body.data.totalPages).toBe(3);
+    expect(page2Res.body.data.items).toHaveLength(2);
+    expect(page2Res.body.data.items[0].id).toBe(contentLogId);
+    expect(page2Res.body.data.items[1].id).toBe(docLogId);
+  });
 });

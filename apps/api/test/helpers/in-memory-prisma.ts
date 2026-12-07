@@ -3813,7 +3813,7 @@ export class InMemoryPrismaService {
   readonly auditLog = {
     create: async (args: { data: Record<string, unknown> }) => {
       const record: AuditLogRecord = {
-        id: randomUUID(),
+        id: (args.data.id as string | undefined) ?? randomUUID(),
         actorUserId: (args.data.actorUserId as string | null | undefined) ?? null,
         actorRole: (args.data.actorRole as UserRole | null | undefined) ?? null,
         organizationId: (args.data.organizationId as string | null | undefined) ?? null,

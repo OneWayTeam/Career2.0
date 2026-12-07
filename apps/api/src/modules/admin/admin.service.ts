@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type {
   AiPromptPurpose,
+  AuditSeverity,
   DiagnosticQuestionCategory,
   DiagnosticQuestionType,
   LegalDocType,
@@ -335,6 +336,311 @@ export interface AdminAiMonitorResponse {
   providers: AdminAiProviderSummary[];
   dailyRequests: AdminAiDailyPoint[];
   recentRequests: AdminAiRecentRequestItem[];
+}
+
+export type AdminAuditLogCategory = 'AUTH' | 'ORGANIZATIONS' | 'CONTENT' | 'DOCUMENTS' | 'ADMIN';
+
+export interface AdminAuditLogItem {
+  id: string;
+  createdAt: string;
+  action: string;
+  actionLabel: string;
+  category: AdminAuditLogCategory;
+  categoryLabel: string;
+  severity: AuditSeverity;
+  actorUserId: string | null;
+  actorName: string;
+  actorEmail: string | null;
+  actorRole: UserRole | null;
+  ipAddress: string | null;
+  targetType: string | null;
+  targetId: string | null;
+  details: Record<string, unknown>;
+}
+
+export interface AdminAuditLogCountsByCategory {
+  ALL: number;
+  AUTH: number;
+  ORGANIZATIONS: number;
+  CONTENT: number;
+  DOCUMENTS: number;
+  ADMIN: number;
+}
+
+export interface AdminAuditLogsListResponse {
+  items: AdminAuditLogItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  countsByCategory: AdminAuditLogCountsByCategory;
+}
+
+export const AUDIT_CATEGORY_LABELS: Record<AdminAuditLogCategory, string> = {
+  AUTH: 'Авторизация',
+  ORGANIZATIONS: 'Организации',
+  CONTENT: 'Контент',
+  DOCUMENTS: 'Документы и согласия',
+  ADMIN: 'Администрирование',
+};
+
+const AUDIT_DOCUMENTS_TOKEN_REGEX =
+  /(?:^|_)(?:LEGAL|LEGAL_DOC|CONSENT|DOCUMENT|DOCUMENTS|PRIVACY|TERMS_OF_USE|AGREEMENT)(?:_|$)/;
+const AUDIT_AUTH_TOKEN_REGEX =
+  /(?:^|_)(?:AUTH|LOGIN|LOGOUT|SIGNIN|SIGNOUT|REFRESH|REGISTER|PASSWORD|MFA|TOTP|SESSION|TOKEN_REUSE|OPERATOR_EXTEND)(?:_|$)/;
+const AUDIT_CONTENT_TOKEN_REGEX =
+  /(?:^|_)(?:DIAGNOSTIC|DIAGNOSTICS|QUESTION|QUESTIONS|COURSE|COURSES|LESSON|LESSONS|TRIAL|TRIALS|RUBRIC|RUBRICS|ASSIGNMENT|SUBMISSION|SKILL|SKILLS)(?:_|$)/;
+const AUDIT_ORGANIZATIONS_TOKEN_REGEX =
+  /(?:^|_)(?:ORG|ORGANIZATION|ORGANIZATIONS|VERIFICATION|INVITE|INVITES|MEMBER|MEMBERS|ADMISSION|ENROLLMENT|SPECIALTY|SPECIALTIES|GROUP)(?:_|$)/;
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  // AUTH
+  AUTH_LOGIN: 'Вход в систему',
+  AUTH_OPERATOR_LOGIN: 'Вход оператора в панель управления',
+  AUTH_LOGIN_FAILED: 'Неудачная попытка входа',
+  AUTH_REGISTER: 'Регистрация пользователя',
+  AUTH_LOGOUT: 'Выход из системы',
+  AUTH_LOGOUT_ALL: 'Завершение всех активных сессий',
+  AUTH_REFRESH: 'Обновление токена доступа',
+  AUTH_TOKEN_REFRESH: 'Обновление токена доступа',
+  AUTH_OPERATOR_SESSION_EXTENDED: 'Продление операторской сессии',
+  AUTH_ACCOUNT_LOCKED: 'Временная блокировка учётной записи',
+  AUTH_PASSWORD_RESET_REQUESTED: 'Запрос на сброс пароля',
+  AUTH_PASSWORD_RESET: 'Сброс пароля пользователя',
+  AUTH_PASSWORD_CHANGED: 'Смена пароля пользователя',
+  AUTH_MFA_ENABLED: 'Подключение двухфакторной аутентификации',
+  AUTH_MFA_DISABLED: 'Отключение двухфакторной аутентификации',
+  REFRESH_TOKEN_REUSE_DETECTED: 'Обнаружено повторное использование токена обновления',
+
+  // ORGANIZATIONS
+  ORGANIZATION_APPROVED: 'Одобрение организации',
+  ORGANIZATION_REJECTED: 'Отклонение заявки организации',
+  ORGANIZATION_SUSPENDED: 'Приостановка организации',
+  ORGANIZATION_VERIFIED: 'Верификация организации',
+  ORGANIZATION_SETTINGS_UPDATED: 'Обновление настроек организации',
+  ORG_INVITE_CREATED: 'Создание приглашения сотрудника организации',
+  ORG_INVITE_ACCEPTED: 'Принятие приглашения в организацию',
+  ORG_INVITE_REVOKED: 'Отзыв приглашения сотрудника организации',
+  ORG_INVITE_ROLES_UPDATED: 'Изменение ролей в приглашении организации',
+  ORG_MEMBER_APPROVED: 'Подтверждение участника организации',
+  ORG_MEMBER_ROLES_UPDATED: 'Обновление ролей участника организации',
+  ORG_MEMBER_DEACTIVATED: 'Деактивация участника организации',
+  GROUP_INVITE_CODE_REGENERATED: 'Обновление кода приглашения учебной группы',
+  STUDENT_GROUP_JOINED: 'Присоединение школьника к учебной группе',
+  ADMISSION_CHANCE_SNAPSHOT: 'Расчёт вероятности поступления',
+  ADMISSION_ENROLLMENT_SUBMITTED: 'Подача заявки на подтверждение зачисления',
+  ADMISSION_ENROLLMENT_CONFIRMED: 'Подтверждение зачисления абитуриента',
+  ADMISSION_ENROLLMENT_REJECTED: 'Отклонение заявки на зачисление',
+  SPECIALTY_PASSING_SCORES_UPDATED: 'Обновление проходных баллов специальности',
+  SPECIALTY_QUOTA_UPDATED: 'Обновление квот приёма специальности',
+
+  // CONTENT
+  ADMIN_DIAGNOSTIC_QUESTION_CREATE: 'Создание вопроса диагностики',
+  ADMIN_DIAGNOSTIC_QUESTION_UPDATE: 'Обновление вопроса диагностики',
+  ADMIN_DIAGNOSTIC_QUESTION_DELETE: 'Удаление вопроса диагностики',
+  ADMIN_DIAGNOSTIC_QUESTIONS_IMPORT: 'Массовый импорт вопросов диагностики',
+  COURSE_PUBLISHED: 'Публикация курса или профпробы',
+  COURSE_UNPUBLISHED: 'Снятие курса с публикации',
+  COURSE_CREATED: 'Создание курса или профпробы',
+  COURSE_UPDATED: 'Обновление курса или профпробы',
+  LESSON_CREATED: 'Создание урока',
+  LESSON_UPDATED: 'Обновление урока',
+  SUBMISSION_EVALUATED: 'Оценка практического задания',
+  SUBMISSION_APPEALED_TO_MANUAL: 'Передача задания на ручную проверку',
+
+  // DOCUMENTS
+  ADMIN_LEGAL_DOCUMENT_PUBLISH: 'Публикация редакции документа платформы',
+  ADMIN_LEGAL_DOCUMENT_UPDATE: 'Обновление документа платформы',
+  ADMIN_LEGAL_DOCUMENT_DELETE: 'Удаление документа платформы',
+  STUDENT_CONSENT_SIGNED: 'Подписание согласия пользователем',
+  PARENT_CONSENT_SIGNED: 'Подписание согласия родителем',
+  PARENT_CONSENT_REVOKED: 'Отзыв согласия родителем',
+  CONSENT_SIGNED: 'Подписание согласия',
+  CONSENT_REVOKED: 'Отзыв согласия',
+  CONSENT_WITHDRAWN: 'Отзыв согласия',
+
+  // ADMIN & SYSTEM
+  USER_SUSPENDED: 'Блокировка пользователя',
+  USER_BLOCKED: 'Блокировка пользователя',
+  USER_ACTIVATED: 'Разблокировка пользователя',
+  USER_STATUS_UPDATED: 'Изменение статуса пользователя',
+  USER_ROLE_UPDATED: 'Изменение роли пользователя',
+  ADMIN_FEATURE_FLAG_UPDATE: 'Изменение флага функциональности',
+  FEATURE_FLAG_UPDATED: 'Изменение флага функциональности',
+  AI_PROVIDER_FALLBACK: 'Переключение ИИ на резервный провайдер',
+  PARENT_CHILD_LINKED: 'Привязка профиля родителя к школьнику',
+  PARENT_INVITE_CREATED: 'Создание кода приглашения для родителя',
+  STUDENT_PROFILE_UPDATED: 'Обновление профиля школьника',
+  STORAGE_UPLOAD_URL_ISSUED: 'Выдача ссылки для загрузки файла',
+  STORAGE_DOWNLOAD_URL_ISSUED: 'Выдача ссылки для скачивания файла',
+  STORAGE_FILE_DELETED: 'Удаление файла из хранилища',
+  TELEGRAM_CHANNEL_CONNECTED: 'Подключение Telegram-уведомлений',
+  NOTIFICATION_CHANNELS_DELIVERED: 'Доставка уведомлений по каналам',
+  BACKGROUND_JOB_MOVED_TO_DLQ: 'Перемещение фоновой задачи в очередь ошибок',
+};
+
+const AUDIT_KV_SECRET_REGEX =
+  /\b(?:password|passwd|pwd|secret|token|authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|jwt|cookie)["']?\s*[:=]\s*["']?[^\s"',;}]+["']?/gi;
+const AUDIT_JWT_REGEX = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
+
+const AUDIT_SENSITIVE_KEY_TOKEN_REGEX =
+  /(?:^|_)(?:PASSWORD|PASSWD|PWD|SECRET|SECRETS|TOKEN|TOKENS|AUTHORIZATION|API_KEY|PRIVATE_KEY|ACCESS_KEY|BEARER|COOKIE|COOKIES|CREDENTIAL|CREDENTIALS|JWT)(?:_|$)/;
+const AUDIT_NON_SECRET_TOKEN_COUNT_KEYS = new Set([
+  'PROMPT_TOKENS',
+  'COMPLETION_TOKENS',
+  'TOTAL_TOKENS',
+]);
+const AUDIT_SHA_HEX_REGEX = /^[a-f0-9]{32,64}$/i;
+const AUDIT_DETAILS_MAX_DEPTH = 8;
+
+function normalizeAuditToken(value: string | null | undefined): string {
+  if (!value) {
+    return '';
+  }
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toUpperCase();
+}
+
+export function classifyAuditCategory(
+  action: string,
+  targetType?: string | null,
+): AdminAuditLogCategory {
+  const normalizedAction = normalizeAuditToken(action);
+  const normalizedTarget = normalizeAuditToken(targetType);
+  const combined = normalizedTarget ? `${normalizedAction}_${normalizedTarget}` : normalizedAction;
+
+  if (AUDIT_DOCUMENTS_TOKEN_REGEX.test(combined)) {
+    return 'DOCUMENTS';
+  }
+  if (AUDIT_AUTH_TOKEN_REGEX.test(combined)) {
+    return 'AUTH';
+  }
+  if (AUDIT_CONTENT_TOKEN_REGEX.test(combined)) {
+    return 'CONTENT';
+  }
+  if (AUDIT_ORGANIZATIONS_TOKEN_REGEX.test(combined)) {
+    return 'ORGANIZATIONS';
+  }
+  return 'ADMIN';
+}
+
+export function sanitizeAuditString(raw: string): string {
+  if (!raw) {
+    return raw;
+  }
+
+  const secretsRedacted = redactAiSecrets(raw)
+    .replace(AUDIT_KV_SECRET_REGEX, '[REDACTED]')
+    .replace(AUDIT_JWT_REGEX, '[REDACTED]');
+
+  return stripLegacyStatutoryCitations(secretsRedacted)
+    .replace(/[ \t\u00A0]{2,}/g, ' ')
+    .replace(/[ \t]+([.,;:!?])/g, '$1')
+    .trim();
+}
+
+export function translateAuditAction(action: string): string {
+  const normalized = normalizeAuditToken(action);
+  const mapped = AUDIT_ACTION_LABELS[normalized];
+  if (mapped) {
+    return mapped;
+  }
+
+  let verbPrefix = 'Системное событие';
+  if (/(?:^|_)(?:CREATE|CREATED|ADD|ADDED)$/.test(normalized)) {
+    verbPrefix = 'Создание записи';
+  } else if (/(?:^|_)(?:UPDATE|UPDATED|EDIT|EDITED|CHANGE|CHANGED)$/.test(normalized)) {
+    verbPrefix = 'Обновление параметров';
+  } else if (/(?:^|_)(?:DELETE|DELETED|REMOVE|REMOVED|REVOKED)$/.test(normalized)) {
+    verbPrefix = 'Удаление или отзыв';
+  } else if (/(?:^|_)(?:PUBLISH|PUBLISHED)$/.test(normalized)) {
+    verbPrefix = 'Публикация';
+  } else if (/(?:^|_)(?:APPROVE|APPROVED|CONFIRM|CONFIRMED)$/.test(normalized)) {
+    verbPrefix = 'Подтверждение действия';
+  } else if (/(?:^|_)(?:REJECT|REJECTED|DENY|DENIED)$/.test(normalized)) {
+    verbPrefix = 'Отклонение действия';
+  }
+
+  const cleanedCode = sanitizeAuditString(action).replace(/_/g, ' ').trim();
+  if (!cleanedCode || cleanedCode === '[REDACTED]') {
+    return verbPrefix;
+  }
+
+  return `${verbPrefix}: ${cleanedCode}`;
+}
+
+function isSensitiveAuditKey(key: string): boolean {
+  const normalized = normalizeAuditToken(key);
+  if (!normalized || AUDIT_NON_SECRET_TOKEN_COUNT_KEYS.has(normalized)) {
+    return false;
+  }
+  return AUDIT_SENSITIVE_KEY_TOKEN_REGEX.test(normalized);
+}
+
+function sanitizeAuditValue(value: unknown, depth: number): unknown {
+  if (depth > AUDIT_DETAILS_MAX_DEPTH) {
+    return '[TRUNCATED]';
+  }
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value === 'string') {
+    return sanitizeAuditString(value);
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return value;
+  }
+  if (typeof value === 'bigint') {
+    return value.toString();
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeAuditValue(item, depth + 1));
+  }
+  if (typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const sanitized: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(record)) {
+      if (isSensitiveAuditKey(key)) {
+        sanitized[key] = '[REDACTED]';
+      } else {
+        sanitized[key] = sanitizeAuditValue(val, depth + 1);
+      }
+    }
+    return sanitized;
+  }
+  return sanitizeAuditString(String(value));
+}
+
+export function sanitizeAuditDetails(metadata: unknown): Record<string, unknown> {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    return {};
+  }
+  const sanitized = sanitizeAuditValue(metadata, 0);
+  if (sanitized && typeof sanitized === 'object' && !Array.isArray(sanitized)) {
+    return sanitized as Record<string, unknown>;
+  }
+  return {};
+}
+
+export function formatSafeAuditIp(ipHash: string | null | undefined): string | null {
+  const trimmed = ipHash?.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (AUDIT_SHA_HEX_REGEX.test(trimmed)) {
+    return `sha256:${trimmed.slice(0, 12)}`;
+  }
+  const scrubbed = sanitizeAuditString(trimmed);
+  if (!scrubbed || scrubbed === '[REDACTED]') {
+    return null;
+  }
+  return scrubbed.slice(0, 45);
 }
 
 const AI_SECRET_ENV_KEYS = [
@@ -2793,10 +3099,38 @@ export class AdminService {
     return { deleted: true, id };
   }
 
-  async listAuditLogs(query: ListAuditLogsQueryDto) {
-    const { page, limit, skip, take } = parsePagination(query);
+  async listAuditLogs(query: ListAuditLogsQueryDto): Promise<AdminAuditLogsListResponse> {
+    const {
+      page,
+      limit: pageSize,
+      skip,
+      take,
+    } = parsePagination(
+      {
+        page: query.page,
+        limit: query.pageSize ?? query.limit,
+      },
+      25,
+      200,
+    );
+
+    const now = new Date();
+    let periodStart: Date | undefined;
+    if (query.period === '24H') {
+      periodStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    } else if (query.period === '7D') {
+      periodStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    } else if (query.period === '30D') {
+      periodStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    }
+
     const createdAtFilter: Prisma.DateTimeFilter = {};
-    if (query.from) {
+    if (periodStart && query.from) {
+      createdAtFilter.gte =
+        periodStart.getTime() >= query.from.getTime() ? periodStart : query.from;
+    } else if (periodStart) {
+      createdAtFilter.gte = periodStart;
+    } else if (query.from) {
       createdAtFilter.gte = query.from;
     }
     if (query.to) {
@@ -2809,32 +3143,106 @@ export class AdminService {
       ...(query.actorUserId ? { actorUserId: query.actorUserId } : {}),
       ...(query.entityType ? { targetType: query.entityType } : {}),
       ...(query.organizationId ? { organizationId: query.organizationId } : {}),
-      ...(query.from || query.to ? { createdAt: createdAtFilter } : {}),
+      ...(createdAtFilter.gte || createdAtFilter.lte ? { createdAt: createdAtFilter } : {}),
     };
 
-    const [items, total] = await Promise.all([
-      this.prisma.auditLog.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-        include: {
-          actor: {
-            select: {
-              id: true,
-              email: true,
-              fullName: true,
-              role: true,
-            },
+    const rows = await this.prisma.auditLog.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        actor: {
+          select: {
+            id: true,
+            email: true,
+            fullName: true,
+            role: true,
           },
         },
-      }),
-      this.prisma.auditLog.count({ where }),
-    ]);
+      },
+    });
+
+    const countsByCategory: AdminAuditLogCountsByCategory = {
+      ALL: 0,
+      AUTH: 0,
+      ORGANIZATIONS: 0,
+      CONTENT: 0,
+      DOCUMENTS: 0,
+      ADMIN: 0,
+    };
+
+    const mapped = rows.map((row) => {
+      const category = classifyAuditCategory(row.action, row.targetType);
+      countsByCategory.ALL += 1;
+      countsByCategory[category] += 1;
+
+      const safeActorName = row.actor?.fullName ? sanitizeAuditString(row.actor.fullName) : '';
+      const actorName = safeActorName && safeActorName !== '[REDACTED]' ? safeActorName : 'Система';
+
+      const item: AdminAuditLogItem = {
+        id: row.id,
+        createdAt: row.createdAt.toISOString(),
+        action: row.action,
+        actionLabel: translateAuditAction(row.action),
+        category,
+        categoryLabel: AUDIT_CATEGORY_LABELS[category],
+        severity: row.severity,
+        actorUserId: row.actorUserId ?? null,
+        actorName,
+        actorEmail: row.actor?.email ?? null,
+        actorRole: row.actorRole ?? row.actor?.role ?? null,
+        ipAddress: formatSafeAuditIp(row.ipHash),
+        targetType: row.targetType ?? null,
+        targetId: row.targetId ?? null,
+        details: sanitizeAuditDetails(row.metadata),
+      };
+
+      return {
+        item,
+        rawIpHash: row.ipHash ?? null,
+      };
+    });
+
+    const selectedCategory =
+      query.category && query.category !== 'ALL' ? query.category : undefined;
+    const searchNeedle = query.search?.trim().toLowerCase() ?? '';
+
+    const filtered = mapped.filter(({ item, rawIpHash }) => {
+      if (selectedCategory && item.category !== selectedCategory) {
+        return false;
+      }
+      if (searchNeedle) {
+        const haystacks: Array<string | null | undefined> = [
+          item.actorName,
+          item.actorEmail,
+          item.ipAddress,
+          rawIpHash,
+          item.action,
+          item.actionLabel,
+          item.targetType,
+          item.targetId,
+        ];
+        const matched = haystacks.some(
+          (candidate) =>
+            typeof candidate === 'string' && candidate.toLowerCase().includes(searchNeedle),
+        );
+        if (!matched) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const total = filtered.length;
+    const { totalPages } = buildPaginationMeta(total, page, pageSize);
+    const items = filtered.slice(skip, skip + take).map((entry) => entry.item);
 
     return {
-      data: items,
-      meta: buildPaginationMeta(total, page, limit),
+      items,
+      total,
+      page,
+      pageSize,
+      totalPages,
+      countsByCategory,
     };
   }
 

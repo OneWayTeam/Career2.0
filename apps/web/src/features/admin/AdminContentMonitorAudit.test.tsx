@@ -6,6 +6,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type AdminAiMonitor,
+  type AdminAuditLogItem,
+  type AdminAuditLogsList,
   type AdminDiagnosticQuestion,
   type AdminDiagnosticQuestionsList,
   type AdminLegalDocumentItem,
@@ -16,6 +18,7 @@ import {
   DIAGNOSTIC_DEMO_SKILLS,
   redactSecretTokens,
   resetDemoAdminState,
+  sanitizeAuditDetails,
   sanitizeLegalCopy,
 } from '@/services/adminRepository';
 import { queryClient as appQueryClient } from '@/services/queryClient';
@@ -24,6 +27,7 @@ import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { ToastProvider } from '@/ui';
 import { AdminAiMonitorPage } from './AdminAiMonitorPage';
+import { AdminAuditLogPage } from './AdminAuditLogPage';
 import { AdminContentDiagnosticsPage } from './AdminContentDiagnosticsPage';
 import { AdminLayout } from './AdminLayout';
 
@@ -1084,5 +1088,350 @@ describe('AdminAiMonitorPage — 3.4.3 AI Monitor KPIs, Providers, 7-Day Chart &
     expect(renderedText).not.toMatch(/sk-[A-Za-z0-9_-]{6,}/);
     expect(renderedText).not.toMatch(/Bearer\s+[A-Za-z0-9._-]+/i);
     expect(renderedText).not.toMatch(PROHIBITED_LEGAL_REGEX);
+  });
+});
+
+function renderAuditLogPage(initialPath = '/admin/audit') {
+  const testQueryClient = createTestQueryClient();
+  return {
+    testQueryClient,
+    ...render(
+      <QueryClientProvider client={testQueryClient}>
+        <MemoryRouter initialEntries={[initialPath]}>
+          <ThemeProvider>
+            <ToastProvider>
+              <Routes>
+                <Route
+                  path="/admin/audit"
+                  element={
+                    <AdminLayout>
+                      <AdminAuditLogPage />
+                    </AdminLayout>
+                  }
+                />
+              </Routes>
+              <CurrentPath />
+            </ToastProvider>
+          </ThemeProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  };
+}
+
+describe('AdminAuditLogPage — 3.4.4 Security Audit Log Filters, Details Drawer & CSV/JSON Export', () => {
+  it('фильтрует журнал аудита по категориям, поиску (актор/IP/действие), периоду и переключает пагинацию', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const listSpy = vi
+      .spyOn(adminRepository, 'listAuditLogs')
+      .mockImplementation(async (params) => adminDemoData.listAuditLogs(params));
+
+    renderAuditLogPage('/admin/audit');
+
+    expect(screen.getByRole('heading', { name: 'Журнал аудита' })).toBeVisible();
+
+    const table = await screen.findByRole('table', { name: 'Журнал событий безопасности' });
+    expect(within(table).getAllByRole('row').slice(1)).toHaveLength(12);
+
+    const categoryGroup = screen.getByRole('group', { name: 'Фильтр событий по категории' });
+    expect(within(categoryGroup).getByRole('button', { name: /Все\s*12/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(categoryGroup).getByRole('button', { name: /Авторизация\s*3/ })).toBeVisible();
+    expect(within(categoryGroup).getByRole('button', { name: /Организации\s*2/ })).toBeVisible();
+    expect(within(categoryGroup).getByRole('button', { name: /Контент\s*2/ })).toBeVisible();
+    expect(
+      within(categoryGroup).getByRole('button', { name: /Документы и согласия\s*2/ }),
+    ).toBeVisible();
+    expect(
+      within(categoryGroup).getByRole('button', { name: /Администрирование\s*3/ }),
+    ).toBeVisible();
+
+    await user.click(
+      within(categoryGroup).getByRole('button', { name: /Документы и согласия\s*2/ }),
+    );
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(2);
+    });
+    expect(
+      within(table).getByText('Опубликована новая редакция документа платформы'),
+    ).toBeVisible();
+
+    await user.click(within(categoryGroup).getByRole('button', { name: /Авторизация\s*3/ }));
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(3);
+    });
+    expect(within(table).getByText('Успешный вход оператора в панель управления')).toBeVisible();
+
+    await user.click(within(categoryGroup).getByRole('button', { name: /Все/ }));
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(12);
+    });
+
+    const searchInput = screen.getByRole('searchbox', {
+      name: 'Поиск по актору, IP или действию',
+    });
+    await user.type(searchInput, '185.220.101.44');
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(1);
+    });
+    expect(within(table).getByText('Неудачная попытка входа в операторский контур')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Очистить поиск' }));
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(12);
+    });
+
+    await user.type(searchInput, 'Елена Соколова');
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(1);
+    });
+    expect(
+      within(table).getByText('Подписано согласие родителя на участие школьника'),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Очистить поиск' }));
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(12);
+    });
+
+    const periodSelect = screen.getByRole('combobox', { name: 'Период событий аудита' });
+    await user.selectOptions(periodSelect, '24H');
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ period: '24H', page: 1 }),
+        expect.any(AbortSignal),
+      );
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(5);
+    });
+
+    await user.selectOptions(periodSelect, '7D');
+    await waitFor(() => {
+      expect(within(table).getAllByRole('row').slice(1)).toHaveLength(8);
+    });
+
+    expect(screen.getByText('Страница 1 из 1')).toBeVisible();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+  });
+
+  it('открывает Drawer с деталями события и форматированным JSON-блоком метаданных', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'listAuditLogs').mockImplementation(async (params) =>
+      adminDemoData.listAuditLogs(params),
+    );
+
+    renderAuditLogPage('/admin/audit');
+
+    const table = await screen.findByRole('table', { name: 'Журнал событий безопасности' });
+    await user.click(
+      within(table).getByRole('button', {
+        name: 'Детали события Верификация организации одобрена',
+      }),
+    );
+
+    const drawer = screen.getByRole('dialog', { name: 'Детали события аудита' });
+    expect(drawer).toBeVisible();
+    expect(within(drawer).getByText('audit-002')).toBeVisible();
+    expect(within(drawer).getByText('ORGANIZATION_APPROVED')).toBeVisible();
+    expect(within(drawer).getByText('Сергей Волков')).toBeVisible();
+    expect(within(drawer).getByText('admin@guap-demo.ru')).toBeVisible();
+    expect(within(drawer).getByText('10.42.18.104')).toBeVisible();
+    expect(within(drawer).getByText('ORGANIZATION · demo-org-guap-college')).toBeVisible();
+
+    const jsonPre = within(drawer).getByLabelText('JSON-метаданные события');
+    expect(jsonPre.tagName).toBe('PRE');
+    expect(jsonPre.textContent ?? '').toContain('"shortName": "Колледж ГУАП"');
+    expect(jsonPre.textContent ?? '').toContain('"inn": "7812003110"');
+    expect(jsonPre.textContent ?? '').toContain('"newStatus": "APPROVED"');
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+  });
+
+  it('экспортирует отфильтрованный журнал в CSV (с UTF-8 BOM) и JSON через Blob URL с Toast', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'listAuditLogs').mockImplementation(async (params) =>
+      adminDemoData.listAuditLogs(params),
+    );
+
+    const origCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const origRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    const capturedBlobs: Blob[] = [];
+    const createObjectURLSpy = vi.fn((blob: Blob) => {
+      capturedBlobs.push(blob);
+      return `blob:https://career.guap/audit-export-${capturedBlobs.length}`;
+    });
+    const revokeObjectURLSpy = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      writable: true,
+      value: createObjectURLSpy,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      writable: true,
+      value: revokeObjectURLSpy,
+    });
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    try {
+      renderAuditLogPage('/admin/audit');
+      const table = await screen.findByRole('table', { name: 'Журнал событий безопасности' });
+
+      const categoryGroup = screen.getByRole('group', { name: 'Фильтр событий по категории' });
+      await user.click(within(categoryGroup).getByRole('button', { name: /Организации\s*2/ }));
+      await waitFor(() => {
+        expect(within(table).getAllByRole('row').slice(1)).toHaveLength(2);
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Экспорт CSV' }));
+      expect(createObjectURLSpy).toHaveBeenCalledTimes(1);
+      expect(anchorClickSpy).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:https://career.guap/audit-export-1');
+
+      const csvBlob = capturedBlobs[0];
+      expect(csvBlob).toBeInstanceOf(Blob);
+      const readBlobBytes = (blob: Blob) =>
+        new Promise<Uint8Array>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+          reader.onerror = () => reject(reader.error ?? new Error('Failed to read blob'));
+          reader.readAsArrayBuffer(blob);
+        });
+      const csvBytes = await readBlobBytes(csvBlob!);
+      expect(Array.from(csvBytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+      const csvText = new TextDecoder('utf-8').decode(csvBytes);
+      expect(csvText).toContain('Верификация организации одобрена');
+      expect(csvText).toContain('ORGANIZATION_APPROVED');
+      expect(csvText).not.toMatch(PROHIBITED_LEGAL_REGEX);
+
+      const toastList = screen.getByRole('list', { name: 'Уведомления' });
+      expect(await within(toastList).findByText('Экспортировано событий в CSV: 2')).toBeVisible();
+
+      await user.click(screen.getByRole('button', { name: 'Экспорт JSON' }));
+      expect(createObjectURLSpy).toHaveBeenCalledTimes(2);
+      expect(anchorClickSpy).toHaveBeenCalledTimes(2);
+      expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:https://career.guap/audit-export-2');
+
+      const jsonBlob = capturedBlobs[1];
+      expect(jsonBlob).toBeInstanceOf(Blob);
+      const jsonText = new TextDecoder('utf-8').decode(await readBlobBytes(jsonBlob!));
+      const parsedExport = JSON.parse(jsonText) as {
+        filters: { category: string };
+        items: AdminAuditLogItem[];
+      };
+      expect(parsedExport.filters.category).toBe('ORGANIZATIONS');
+      expect(parsedExport.items).toHaveLength(2);
+      expect(jsonText).not.toMatch(PROHIBITED_LEGAL_REGEX);
+
+      expect(await within(toastList).findByText('Экспортировано событий в JSON: 2')).toBeVisible();
+    } finally {
+      if (origCreateObjectURL) {
+        Object.defineProperty(URL, 'createObjectURL', origCreateObjectURL);
+      } else {
+        Reflect.deleteProperty(URL, 'createObjectURL');
+      }
+      if (origRevokeObjectURL) {
+        Object.defineProperty(URL, 'revokeObjectURL', origRevokeObjectURL);
+      } else {
+        Reflect.deleteProperty(URL, 'revokeObjectURL');
+      }
+    }
+  });
+
+  it('маскирует секреты и очищает запрещённые юридические формулировки в таблице и Drawer', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+
+    const dirtyCodeA = ['152', 'ФЗ'].join('-');
+    const dirtyCodeB = ['ФЗ', '152'].join('-');
+    const dirtyLaw = ['Федеральный', 'закон'].join(' ');
+    const dirtyArticle = ['Ст.', '9'].join(' ');
+    const rawBearer = ['Bearer', 'eyJhbGciOi.AuditSecretToken123'].join(' ');
+    const rawOpenAiKey = ['sk', 'live', 'AuditSecretKey777888'].join('-');
+    const rawPassword = 'SuperSecretPassword!99';
+
+    const scrubbedDetails = sanitizeAuditDetails({
+      note: `Подписано согласно ${dirtyCodeA} и ${dirtyArticle}`,
+      password: rawPassword,
+      authHeader: rawBearer,
+      nested: {
+        apiKey: rawOpenAiKey,
+        summary: `Проверка по ${dirtyLaw} (${dirtyCodeB})`,
+      },
+    });
+    const scrubbedDetailsStr = JSON.stringify(scrubbedDetails);
+    expect(scrubbedDetailsStr).not.toMatch(PROHIBITED_LEGAL_REGEX);
+    expect(scrubbedDetailsStr).not.toContain(rawPassword);
+    expect(scrubbedDetailsStr).not.toContain('AuditSecretToken123');
+    expect(scrubbedDetailsStr).not.toContain(rawOpenAiKey);
+    expect(scrubbedDetailsStr).toContain('[REDACTED]');
+
+    const dirtyList: AdminAuditLogsList = {
+      items: [
+        {
+          id: 'audit-dirty-1',
+          createdAt: '2026-12-07T08:30:00.000Z',
+          action: 'CONSENT_SIGNED',
+          actionLabel: `Подписано согласие (${dirtyCodeA}, ${dirtyArticle})`,
+          category: 'DOCUMENTS',
+          categoryLabel: `Документы по ${dirtyCodeB}`,
+          severity: 'WARNING',
+          actorUserId: 'user-dirty-1',
+          actorName: 'Ирина Петрова',
+          actorEmail: 'irina.petrova@school.ru',
+          actorRole: 'PARENT',
+          ipAddress: '10.10.20.30',
+          targetType: 'CONSENT',
+          targetId: 'consent-900',
+          details: {
+            legalNote: `Документ опубликован согласно ${dirtyLaw} (${dirtyCodeA})`,
+            authorization: rawBearer,
+            password: rawPassword,
+            gatewayError: `Rejected key ${rawOpenAiKey}`,
+          },
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 25,
+      totalPages: 1,
+      countsByCategory: {
+        ALL: 1,
+        AUTH: 0,
+        ORGANIZATIONS: 0,
+        CONTENT: 0,
+        DOCUMENTS: 1,
+        ADMIN: 0,
+      },
+    };
+
+    vi.spyOn(adminRepository, 'listAuditLogs').mockResolvedValue(dirtyList);
+
+    renderAuditLogPage('/admin/audit');
+
+    const table = await screen.findByRole('table', { name: 'Журнал событий безопасности' });
+    expect(within(table).getByText('Подписано согласие')).toBeVisible();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+
+    await user.click(within(table).getByRole('button', { name: /Детали события/ }));
+
+    const drawer = screen.getByRole('dialog', { name: 'Детали события аудита' });
+    expect(drawer).toBeVisible();
+    const jsonPre = within(drawer).getByLabelText('JSON-метаданные события');
+    expect(jsonPre.textContent ?? '').toContain('[REDACTED]');
+    expect(jsonPre.textContent ?? '').not.toContain(rawPassword);
+    expect(jsonPre.textContent ?? '').not.toContain('AuditSecretToken123');
+    expect(jsonPre.textContent ?? '').not.toContain(rawOpenAiKey);
+
+    const fullText = document.body.textContent ?? '';
+    expect(fullText).not.toMatch(PROHIBITED_LEGAL_REGEX);
+    expect(fullText).not.toContain(rawPassword);
+    expect(fullText).not.toContain('AuditSecretToken123');
+    expect(fullText).not.toContain(rawOpenAiKey);
   });
 });

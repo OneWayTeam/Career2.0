@@ -2483,6 +2483,68 @@
 }
 
 /* ============================================================================
+ * Security Audit Log — Filters, Responsive Ledger & Dark-Safe JSON Drawer (3.4.4)
+ * ============================================================================ */
+
+.admin-audit-action-code {
+  font-size: 0.72rem;
+  color: var(--cn-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.admin-audit-json-pre {
+  margin: 0;
+  padding: var(--cn-space-12);
+  border-radius: 0.5rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-primary);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  max-block-size: 20rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.admin-audit-json-pre code {
+  font-family: inherit;
+  color: inherit;
+  background: transparent;
+}
+
+@media (max-width: 55.99rem) {
+  .admin-audit-row td.admin-audit-action-cell {
+    order: -1;
+  }
+}
+
+@media (min-width: 56rem) {
+  .admin-audit-table thead th {
+    padding: var(--cn-space-12) var(--cn-space-12);
+  }
+
+  .admin-audit-table tbody td {
+    padding: var(--cn-space-12) var(--cn-space-12);
+  }
+
+  .admin-audit-table td.admin-audit-time-cell,
+  .admin-audit-table td.admin-audit-ip-cell,
+  .admin-audit-table td.admin-org-cell-actions {
+    white-space: nowrap;
+  }
+
+  .admin-audit-table td.admin-audit-action-cell {
+    max-inline-size: 18rem;
+  }
+
+  .admin-audit-table td.admin-audit-actor-cell {
+    max-inline-size: 13.5rem;
+  }
+}
+
+/* ============================================================================
  * Focus & Responsive Breakpoints
  * ============================================================================ */
 

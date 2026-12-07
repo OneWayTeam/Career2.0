@@ -6,6 +6,7 @@ import { App } from '@/App';
 import { env } from '@/config/env';
 import {
   AdminAiMonitorPage,
+  AdminAuditLogPage,
   AdminContentDiagnosticsPage,
   AdminLayout,
   AdminOrgsUsersPage,
@@ -328,24 +329,8 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     if (normalizedPath === '/admin/ai') {
       return <AdminAiMonitorPage />;
     }
-    const adminPlaceholders: Record<string, { title: string; description: string }> = {
-      '/admin/audit': {
-        title: 'Журнал аудита',
-        description:
-          'Фильтрация и экспорт системного аудита подключаются на следующем этапе подгруппы 3.4.',
-      },
-    };
-    const placeholder = adminPlaceholders[normalizedPath];
-    if (placeholder) {
-      return (
-        <Card>
-          <EmptyState
-            title={placeholder.title}
-            description={placeholder.description}
-            action={<Link to="/admin/overview">Вернуться на обзор</Link>}
-          />
-        </Card>
-      );
+    if (normalizedPath === '/admin/audit') {
+      return <AdminAuditLogPage />;
     }
   }
 
