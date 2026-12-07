@@ -2373,17 +2373,16 @@
   }
 }
 
-@page {
+@page parent-report-page {
   size: A4;
   margin: 14mm;
 }
 
 @media print {
-  :root,
-  :root[data-theme='dark'],
-  html,
-  body,
-  .parent-shell {
+  :root.parent-print-report-active,
+  :root.parent-print-report-active[data-theme='dark'],
+  :root.parent-print-report-active body,
+  :root.parent-print-report-active .parent-shell {
     --cn-background: #ffffff !important;
     --cn-surface: #ffffff !important;
     --cn-surface-subtle: #f8fafc !important;
@@ -2405,18 +2404,18 @@
     print-color-adjust: exact;
   }
 
-  .ui-topbar,
-  .ui-sidebar,
-  .ui-skip-link,
-  .ui-toast-stack,
-  .ui-drawer,
-  dialog,
-  .parent-no-print,
-  .parent-switcher-bar {
+  :root.parent-print-report-active .ui-topbar,
+  :root.parent-print-report-active .ui-sidebar,
+  :root.parent-print-report-active .ui-skip-link,
+  :root.parent-print-report-active .ui-toast-stack,
+  :root.parent-print-report-active .ui-drawer,
+  :root.parent-print-report-active dialog,
+  :root.parent-print-report-active .parent-no-print,
+  :root.parent-print-report-active .parent-switcher-bar {
     display: none !important;
   }
 
-  .ui-layout {
+  :root.parent-print-report-active .ui-layout {
     display: block !important;
     background: #ffffff !important;
     color: #0f172a !important;
@@ -2424,9 +2423,9 @@
     margin: 0 !important;
   }
 
-  .ui-main,
-  .parent-workspace,
-  .parent-reports-page {
+  :root.parent-print-report-active .ui-main,
+  :root.parent-print-report-active .parent-workspace,
+  :root.parent-print-report-active .parent-reports-page {
     display: block !important;
     padding: 0 !important;
     margin: 0 !important;
@@ -2435,15 +2434,16 @@
     color: #0f172a !important;
   }
 
-  .parent-report-sheet {
+  :root.parent-print-report-active .parent-report-sheet {
+    page: parent-report-page;
     display: grid !important;
     gap: 12pt !important;
     background: #ffffff !important;
     color: #0f172a !important;
   }
 
-  .parent-report-masthead,
-  .parent-report-section {
+  :root.parent-print-report-active .parent-report-masthead,
+  :root.parent-print-report-active .parent-report-section {
     background: #ffffff !important;
     color: #0f172a !important;
     border: 1px solid #cbd5e1 !important;
@@ -2454,11 +2454,11 @@
     page-break-inside: avoid;
   }
 
-  .parent-report-gpa-panel,
-  .parent-report-quota-card,
-  .parent-report-application-note,
-  .parent-report-consents-callout,
-  .parent-report-rec-item {
+  :root.parent-print-report-active .parent-report-gpa-panel,
+  :root.parent-print-report-active .parent-report-quota-card,
+  :root.parent-print-report-active .parent-report-application-note,
+  :root.parent-print-report-active .parent-report-consents-callout,
+  :root.parent-print-report-active .parent-report-rec-item {
     background: #ffffff !important;
     color: #0f172a !important;
     border: 1px solid #cbd5e1 !important;
@@ -2467,19 +2467,19 @@
     page-break-inside: avoid;
   }
 
-  .parent-report-quota-grid {
+  :root.parent-print-report-active .parent-report-quota-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 10pt !important;
   }
 
-  .parent-report-two-col {
+  :root.parent-print-report-active .parent-report-two-col {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 12pt !important;
   }
 
-  .parent-trial-row,
-  .parent-specialty-item,
-  .parent-report-step-item {
+  :root.parent-print-report-active .parent-trial-row,
+  :root.parent-print-report-active .parent-specialty-item,
+  :root.parent-print-report-active .parent-report-step-item {
     break-inside: avoid;
     page-break-inside: avoid;
   }

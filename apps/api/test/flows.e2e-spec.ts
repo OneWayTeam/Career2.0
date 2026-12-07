@@ -1981,13 +1981,13 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       calculatedAt: new Date(),
     });
 
-    // Consents for fullStudentId: docTermsId SIGNED, docAiId WITHDRAWN, docPrivacyId & docMinorId pending (uncreated)
+    // Consents: docTermsId SIGNED by parent, docAiId WITHDRAWN by parent, docPrivacyId (parent) & docMinorId (child) pending
     await prisma.consent.create({
       data: {
         documentId: docTermsId,
         documentType: 'TERMS_OF_USE',
         documentVersion: '1.0.0',
-        subjectUserId: fullStudentId,
+        subjectUserId: parentId,
         signerUserId: parentId,
         status: 'SIGNED',
         signedAt: new Date(),
@@ -1998,7 +1998,7 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
         documentId: docAiId,
         documentType: 'AI_PROCESSING_NOTICE',
         documentVersion: '1.0.0',
-        subjectUserId: fullStudentId,
+        subjectUserId: parentId,
         signerUserId: parentId,
         status: 'WITHDRAWN',
         withdrawnAt: new Date(),
@@ -2450,13 +2450,13 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       },
     });
 
-    // 1 SIGNED (TERMS_OF_USE), 1 WITHDRAWN -> REVOKED (AI_PROCESSING_NOTICE), 2 PENDING (MINOR_DATA_CONSENT for child, PRIVACY_POLICY)
+    // 1 SIGNED (TERMS_OF_USE for parent), 1 WITHDRAWN -> REVOKED (AI_PROCESSING_NOTICE for parent), 3 PENDING (MINOR_DATA_CONSENT for 2 children, PRIVACY_POLICY for parent)
     await prisma.consent.create({
       data: {
         documentId: docTermsId,
         documentType: 'TERMS_OF_USE',
         documentVersion: '1.0.0',
-        subjectUserId: childId,
+        subjectUserId: parentId,
         signerUserId: parentId,
         status: 'SIGNED',
         signedAt: new Date('2026-02-10T10:00:00.000Z'),
@@ -2467,7 +2467,7 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
         documentId: docAiId,
         documentType: 'AI_PROCESSING_NOTICE',
         documentVersion: '1.0.0',
-        subjectUserId: childId,
+        subjectUserId: parentId,
         signerUserId: parentId,
         status: 'WITHDRAWN',
         withdrawnAt: new Date('2026-02-15T12:00:00.000Z'),
@@ -2675,5 +2675,356 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       .set('Authorization', `Bearer ${parentToken}`)
       .send({});
     expect(invalidSignRes.status).toBe(400);
+  });
+
+  it('PR #12 regression: document editions, report reminders parity, signer permissions, unlinked self-withdraw, and separate application specialty', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma } = ctx;
+    const parentAId = 'f1000000-0000-4000-8000-000000000001';
+    const parentBId = 'f1000000-0000-4000-8000-000000000002';
+    const childId = 'f2000000-0000-4000-8000-000000000001';
+    const oldMinorDocId = 'f3000000-0000-4000-8000-000000000001';
+    const currentMinorDocId = 'f3000000-0000-4000-8000-000000000002';
+    const currentPrivacyDocId = 'f3000000-0000-4000-8000-000000000003';
+    const otherSpecialtyId = 'f4000000-0000-4000-8000-000000000001';
+    const passwordHash = await hashPassword('ParentReg123!');
+
+    await prisma.user.create({
+      data: {
+        id: parentAId,
+        email: 'parent.reg.a@guap.test',
+        passwordHash,
+        fullName: 'Ольга Смирнова',
+        role: 'PARENT',
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: parentBId,
+        email: 'parent.reg.b@guap.test',
+        passwordHash,
+        fullName: 'Игорь Смирнов',
+        role: 'PARENT',
+      },
+    });
+    await prisma.user.create({
+      data: {
+        id: childId,
+        email: 'student.reg.child@guap.test',
+        passwordHash,
+        fullName: 'Максим Смирнов',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.parentProfile.create({ data: { userId: parentAId } });
+    await prisma.parentProfile.create({ data: { userId: parentBId } });
+    await prisma.studentProfile.create({
+      data: {
+        userId: childId,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        gradeOrCourse: '9 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('4.70'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'PENDING',
+        xp: 200,
+        level: 2,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId: parentAId,
+        studentId: childId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId: parentBId,
+        studentId: childId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+
+    // Clear existing legal docs to test exact edition matching deterministically
+    prisma.legalDocuments.clear();
+    prisma.legalDocuments.set(oldMinorDocId, {
+      id: oldMinorDocId,
+      type: 'MINOR_DATA_CONSENT',
+      version: '1.0',
+      title: 'Согласие родителя (редакция 1.0)',
+      contentMarkdown: 'Старая редакция документа.',
+      effectiveFrom: new Date('2025-01-01T00:00:00.000Z'),
+      isCurrent: false,
+      publishedByAdminId: parentAId,
+      createdAt: new Date('2025-01-01T00:00:00.000Z'),
+    });
+    prisma.legalDocuments.set(currentMinorDocId, {
+      id: currentMinorDocId,
+      type: 'MINOR_DATA_CONSENT',
+      version: '2.0',
+      title: 'Согласие родителя (редакция 2.0)',
+      contentMarkdown: 'Актуальная редакция документа.',
+      effectiveFrom: new Date('2026-09-01T00:00:00.000Z'),
+      isCurrent: true,
+      publishedByAdminId: parentAId,
+      createdAt: new Date('2026-09-01T00:00:00.000Z'),
+    });
+    prisma.legalDocuments.set(currentPrivacyDocId, {
+      id: currentPrivacyDocId,
+      type: 'PRIVACY_POLICY',
+      version: '1.0',
+      title: 'Политика обработки данных профиля',
+      contentMarkdown: 'Актуальная политика обработки данных.',
+      effectiveFrom: new Date('2026-09-01T00:00:00.000Z'),
+      isCurrent: true,
+      publishedByAdminId: parentAId,
+      createdAt: new Date('2026-09-01T00:00:00.000Z'),
+    });
+
+    // Parent A signed OLD minor edition (v1.0), and CHILD signed current privacy policy
+    const now = new Date();
+    prisma.consents.set('f5000000-0000-4000-8000-000000000001', {
+      id: 'f5000000-0000-4000-8000-000000000001',
+      documentId: oldMinorDocId,
+      documentType: 'MINOR_DATA_CONSENT',
+      documentVersion: '1.0',
+      subjectUserId: childId,
+      signerUserId: parentAId,
+      status: 'SIGNED',
+      signedAt: now,
+      withdrawnAt: null,
+      withdrawalReason: null,
+      ipHash: null,
+      userAgent: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    prisma.consents.set('f5000000-0000-4000-8000-000000000002', {
+      id: 'f5000000-0000-4000-8000-000000000002',
+      documentId: currentPrivacyDocId,
+      documentType: 'PRIVACY_POLICY',
+      documentVersion: '1.0',
+      subjectUserId: childId,
+      signerUserId: childId,
+      status: 'SIGNED',
+      signedAt: now,
+      withdrawnAt: null,
+      withdrawalReason: null,
+      ipHash: null,
+      userAgent: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    // Roadmap goal = FLOW_IDS.specialtySoftware, active application = otherSpecialtyId (DIFFERENT specialty)
+    prisma.specialties.set(otherSpecialtyId, {
+      id: otherSpecialtyId,
+      organizationId: FLOW_IDS.orgGuap,
+      code: '09.02.01',
+      title: 'Компьютерные системы и комплексы',
+      level: 'SPO',
+      directionName: 'Информатика и вычислительная техника',
+      instituteName: 'Колледж ГУАП',
+      durationYears: new Prisma.Decimal('3.8'),
+      description: 'Вторая специальность для проверки отчёта.',
+      requiredExams: [],
+      keySkills: [],
+      averageJuniorSalaryRub: 75000,
+      isActive: true,
+      deletedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await prisma.careerRoadmap.create({
+      data: {
+        studentId: childId,
+        currentGoalTitle: 'Цель — Информационные системы',
+        currentGoalSpecialtyId: FLOW_IDS.specialtySoftware,
+        completionPercent: 50,
+        steps: { create: [] },
+      },
+    });
+    await prisma.enrollmentRequest.create({
+      data: {
+        id: 'f6000000-0000-4000-8000-000000000001',
+        studentId: childId,
+        organizationId: FLOW_IDS.orgGuap,
+        specialtyId: otherSpecialtyId,
+        baseGrade: 'GRADE_9',
+        fundingType: 'PAID',
+        examScore: new Prisma.Decimal('4.70'),
+        status: 'PENDING',
+      },
+    });
+
+    const loginA = await request(server)
+      .post('/api/v1/auth/login')
+      .send({ email: 'parent.reg.a@guap.test', password: 'ParentReg123!' });
+    expect(loginA.status).toBe(200);
+    const tokenA = String(loginA.body.data.accessToken);
+
+    const loginB = await request(server)
+      .post('/api/v1/auth/login')
+      .send({ email: 'parent.reg.b@guap.test', password: 'ParentReg123!' });
+    expect(loginB.status).toBe(200);
+    const tokenB = String(loginB.body.data.accessToken);
+
+    // 1. Old minor v1.0 must NOT hide current minor v2.0, and child's privacy policy must NOT hide parent's privacy policy
+    const listA1 = await request(server)
+      .get('/api/v1/parent/consents')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(listA1.status).toBe(200);
+    const itemsA1 = listA1.body.data.consents as Array<{
+      id: string;
+      documentId: string;
+      subjectUserId: string;
+      status: string;
+      isOwnConsent: boolean;
+      canSign: boolean;
+      canWithdraw: boolean;
+    }>;
+    expect(
+      itemsA1.some(
+        (c) =>
+          c.id === `pending:${currentMinorDocId}:${childId}` &&
+          c.status === 'PENDING' &&
+          c.canSign === true,
+      ),
+    ).toBe(true);
+    expect(
+      itemsA1.some(
+        (c) =>
+          c.id === `pending:${currentPrivacyDocId}:${parentAId}` &&
+          c.status === 'PENDING' &&
+          c.canSign === true,
+      ),
+    ).toBe(true);
+    // Child's own privacy consent is read-only for Parent A
+    const childPrivacyForA = itemsA1.find(
+      (c) => c.documentId === currentPrivacyDocId && c.subjectUserId === childId,
+    );
+    expect(childPrivacyForA).toMatchObject({
+      isOwnConsent: false,
+      canSign: false,
+      canWithdraw: false,
+    });
+
+    // 2. Parent A signs both current documents -> report must NOT remind about already signed parent/child docs
+    const signMinorA = await request(server)
+      .post(`/api/v1/parent/consents/pending:${currentMinorDocId}:${childId}/sign`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ studentId: childId });
+    expect([200, 201]).toContain(signMinorA.status);
+    const signedMinorId = String(signMinorA.body.data.id);
+
+    const signPrivacyA = await request(server)
+      .post(`/api/v1/parent/consents/pending:${currentPrivacyDocId}:${parentAId}/sign`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({});
+    expect([200, 201]).toContain(signPrivacyA.status);
+
+    const reportA = await request(server)
+      .get(`/api/v1/parent/children/${childId}/report`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(reportA.status).toBe(200);
+    expect(reportA.body.data.consentsSummary.pendingCount).toBe(0);
+    expect(reportA.body.data.consentsSummary.pendingTitles).toEqual([]);
+    expect(
+      (reportA.body.data.recommendations as Array<{ category: string }>).some(
+        (r) => r.category === 'CONSENTS',
+      ),
+    ).toBe(false);
+
+    // 5. Active application for DIFFERENT specialty carries its own specialty details and matchesTargetSpecialty: false
+    expect(reportA.body.data.targetSpecialty.id).toBe(FLOW_IDS.specialtySoftware);
+    expect(reportA.body.data.activeApplication).toMatchObject({
+      specialtyId: otherSpecialtyId,
+      specialtyCode: '09.02.01',
+      specialtyTitle: 'Компьютерные системы и комплексы',
+      matchesTargetSpecialty: false,
+      fundingType: 'PAID',
+    });
+
+    // 3a. Parent B sees Parent A's signed consent as read-only and cannot withdraw or re-sign/overwrite signerUserId
+    const listB = await request(server)
+      .get('/api/v1/parent/consents')
+      .set('Authorization', `Bearer ${tokenB}`);
+    expect(listB.status).toBe(200);
+    const minorForB = (
+      listB.body.data.consents as Array<{
+        id: string;
+        isOwnConsent: boolean;
+        canSign: boolean;
+        canWithdraw: boolean;
+      }>
+    ).find((c) => c.id === signedMinorId);
+    expect(minorForB).toMatchObject({
+      isOwnConsent: false,
+      canSign: false,
+      canWithdraw: false,
+    });
+
+    const withdrawByB = await request(server)
+      .post(`/api/v1/parent/consents/${signedMinorId}/withdraw`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ reason: 'Несанкционированный отзыв' });
+    expect(withdrawByB.status).toBe(403);
+
+    const resignByB = await request(server)
+      .post(`/api/v1/parent/consents/${signedMinorId}/sign`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({});
+    expect(resignByB.status).toBe(403);
+    expect(prisma.consents.get(signedMinorId)?.signerUserId).toBe(parentAId);
+
+    // 3b. After disconnecting Parent A's link to childId, Parent A STILL sees their own signed consent with canWithdraw=true and CAN withdraw it, but CANNOT re-sign it
+    for (const [key, link] of prisma.parentChildLinks.entries()) {
+      if (link.parentId === parentAId && link.studentId === childId) {
+        prisma.parentChildLinks.set(key, { ...link, status: 'REVOKED' });
+      }
+    }
+    const listAAfterUnlink = await request(server)
+      .get('/api/v1/parent/consents')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(listAAfterUnlink.status).toBe(200);
+    const ownAfterUnlink = (
+      listAAfterUnlink.body.data.consents as Array<{
+        id: string;
+        isOwnConsent: boolean;
+        canSign: boolean;
+        canWithdraw: boolean;
+      }>
+    ).find((c) => c.id === signedMinorId);
+    expect(ownAfterUnlink).toMatchObject({
+      isOwnConsent: true,
+      canSign: false,
+      canWithdraw: true,
+    });
+
+    const withdrawOwnAfterUnlink = await request(server)
+      .post(`/api/v1/parent/consents/${signedMinorId}/withdraw`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ reason: 'Отзыв после отключения связи' });
+    expect([200, 201]).toContain(withdrawOwnAfterUnlink.status);
+    expect(withdrawOwnAfterUnlink.body.data).toMatchObject({
+      id: signedMinorId,
+      status: 'REVOKED',
+      canSign: false,
+      canWithdraw: false,
+    });
+
+    const resignAfterUnlink = await request(server)
+      .post(`/api/v1/parent/consents/${signedMinorId}/sign`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({});
+    expect(resignAfterUnlink.status).toBe(403);
   });
 });

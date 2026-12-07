@@ -1,4 +1,3 @@
-import { ApiError } from '@career-nav/api-contracts';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -16,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   formatEducationStage,
+  formatParentApiError,
   formatParentDate,
   formatPassingConditions,
   formatRublesPerYear,
@@ -44,13 +44,6 @@ import {
   ParentStatusText,
 } from './ParentVisuals';
 import './parent.css';
-
-function formatErrorMessage(cause: unknown, fallback: string): string {
-  if (cause instanceof ApiError && cause.message.trim().length > 0) {
-    return cause.message;
-  }
-  return fallback;
-}
 
 function getAdmissionBandMeta(band: ParentAdmissionChanceBand): {
   label: string;
@@ -83,9 +76,14 @@ function getPriorityMeta(priority: ParentRecommendationPriority): {
 function formatApplicationStatus(status: string): string {
   switch (status) {
     case 'PENDING':
+      return 'Новая заявка';
+    case 'IN_REVIEW':
       return 'На рассмотрении';
+    case 'RECOMMENDED':
+      return 'Рекомендован к зачислению';
     case 'SUBMITTED':
       return 'Подана';
+    case 'CONFIRMED':
     case 'APPROVED':
     case 'ENROLLED':
       return 'Одобрена';
@@ -294,9 +292,9 @@ function ReportBody({ report }: { report: ParentChildReport }) {
                 )}
               </div>
 
-              {report.activeApplication && (
+              {report.activeApplication && report.activeApplication.matchesTargetSpecialty && (
                 <div className="parent-report-application-note">
-                  <span className="parent-instrument-label">Активная заявка</span>
+                  <span className="parent-instrument-label">Заявка на целевую специальность</span>
                   <strong>{formatApplicationStatus(report.activeApplication.status)}</strong>
                   <span className="parent-instrument-caption">
                     {report.activeApplication.fundingType === 'BUDGET' ? 'Бюджет' : 'Платное'} ·{' '}
@@ -308,6 +306,33 @@ function ReportBody({ report }: { report: ParentChildReport }) {
                 </div>
               )}
             </div>
+
+            {report.activeApplication && !report.activeApplication.matchesTargetSpecialty && (
+              <div
+                className="parent-report-application-note parent-report-application-other"
+                role="note"
+              >
+                <span className="parent-instrument-label">
+                  Активная заявка подана на другую специальность
+                </span>
+                <strong>
+                  {[report.activeApplication.specialtyCode, report.activeApplication.specialtyTitle]
+                    .filter(Boolean)
+                    .join(' · ') || 'Другая специальность'}
+                </strong>
+                <span className="parent-instrument-caption">
+                  Статус: {formatApplicationStatus(report.activeApplication.status)} ·{' '}
+                  {report.activeApplication.fundingType === 'BUDGET' ? 'Бюджет' : 'Платное'} ·{' '}
+                  {report.activeApplication.baseGrade === 'GRADE_11' ? '11 кл.' : '9 кл.'}
+                  {report.activeApplication.organizationName
+                    ? ` · ${report.activeApplication.organizationName}`
+                    : ''}
+                  {report.activeApplication.submittedAt
+                    ? ` · ${formatParentDate(report.activeApplication.submittedAt)}`
+                    : ''}
+                </span>
+              </div>
+            )}
 
             <div className="parent-report-gpa-panel">
               <div className="parent-instrument-head">
@@ -734,6 +759,13 @@ export function ParentReportsPage() {
   const isDemo = session?.source === 'mock';
   const [linkOpen, setLinkOpen] = useState(false);
 
+  useEffect(() => {
+    document.documentElement.classList.add('parent-print-report-active');
+    return () => {
+      document.documentElement.classList.remove('parent-print-report-active');
+    };
+  }, []);
+
   const childrenQuery = useQuery({
     queryKey: parentQueryKeys.children,
     queryFn: ({ signal }) =>
@@ -809,7 +841,7 @@ export function ParentReportsPage() {
         <Card>
           <ErrorState
             title="Не удалось загрузить список детей"
-            description={formatErrorMessage(
+            description={formatParentApiError(
               childrenQuery.error,
               'Проверьте подключение к сети и попробуйте обновить данные.',
             )}
@@ -846,7 +878,7 @@ export function ParentReportsPage() {
             <Card>
               <ErrorState
                 title="Не удалось сформировать сводный отчёт"
-                description={formatErrorMessage(
+                description={formatParentApiError(
                   reportQuery.error,
                   'Попробуйте повторить запрос через несколько секунд.',
                 )}

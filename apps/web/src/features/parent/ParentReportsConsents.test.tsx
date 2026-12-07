@@ -1,6 +1,7 @@
+import { ApiError } from '@career-nav/api-contracts';
 import type { User } from '@career-nav/shared-types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -528,8 +529,10 @@ describe('ParentConsentsPage', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Отозвать' }));
 
-    expect(screen.getByText('Последствия отзыва согласия')).toBeInTheDocument();
-    expect(screen.getByText(/профпробы Колледжа ГУАП/i)).toBeInTheDocument();
+    expect(
+      screen.getByText('Что изменится после отзыва подтверждения политики данных'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/журнале аудита/i)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
 
     const reasonInput = screen.getByLabelText('Причина отзыва (необязательно)');
@@ -655,7 +658,160 @@ describe('ParentConsentsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Отмена' }));
 
     await user.click(screen.getByRole('button', { name: 'Отозвать' }));
-    expect(screen.getByText('Последствия отзыва согласия')).toBeInTheDocument();
+    expect(
+      screen.getByText('Что изменится после отзыва подтверждения политики данных'),
+    ).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(FORBIDDEN_LEGAL_RE);
+  });
+
+  it('PR #12 regression: signer permissions, per-doc withdrawal consequences, tablist keyboard nav, Russian API errors, separate app specialty, and scoped print class', async () => {
+    const user = userEvent.setup();
+    authenticateParent('api');
+
+    // 1. Report with active application for a DIFFERENT specialty + print class lifecycle
+    vi.spyOn(parentRepository, 'listChildren').mockResolvedValue([
+      parentDemoData.getChildren()[0]!,
+    ]);
+    const baseReport = parentDemoData.getReport('demo-student-alexey');
+    vi.spyOn(parentRepository, 'getChildReport').mockResolvedValue({
+      ...baseReport,
+      activeApplication: {
+        id: 'app-other-1',
+        specialtyId: 'spec-09-02-01',
+        specialtyCode: '09.02.01',
+        specialtyTitle: 'Компьютерные системы и комплексы',
+        specialtyLevel: 'SPO',
+        organizationName: 'Колледж ГУАП',
+        matchesTargetSpecialty: false,
+        baseGrade: 'GRADE_9',
+        fundingType: 'PAID',
+        status: 'IN_REVIEW',
+        submittedAt: '2026-09-18T10:00:00.000Z',
+      },
+    });
+
+    const reportRender = renderReportsPage(<ParentReportsPage />);
+    expect(
+      await screen.findByText('Активная заявка подана на другую специальность'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('09.02.01 · Компьютерные системы и комплексы')).toBeInTheDocument();
+    expect(document.documentElement.classList.contains('parent-print-report-active')).toBe(true);
+    reportRender.unmount();
+    expect(document.documentElement.classList.contains('parent-print-report-active')).toBe(false);
+
+    // 2. Consents: another signer read-only, unlinked revoked read-only, keyboard nav, per-doc consequences, Russian ApiError
+    vi.spyOn(parentRepository, 'listConsents').mockResolvedValue({
+      consents: [
+        {
+          id: 'consent-other-signer',
+          documentId: 'doc-minor-2',
+          documentType: 'MINOR_DATA_CONSENT',
+          subjectUserId: 'child-1',
+          signerUserId: 'parent-other',
+          subjectName: 'Алексей Соколов',
+          status: 'SIGNED',
+          isOwnConsent: false,
+          canSign: false,
+          canWithdraw: false,
+          friendlyTitle: 'Согласие законного представителя',
+          purpose: 'Участие в профпробах',
+          isRequired: true,
+          documentVersion: '2.0',
+          documentBody: 'Текст согласия.',
+          signedAt: '2026-09-01T10:00:00.000Z',
+          revokedAt: null,
+          withdrawalReason: null,
+          updatedAt: '2026-09-01T10:00:00.000Z',
+        },
+        {
+          id: 'consent-own-unlinked-revoked',
+          documentId: 'doc-minor-1',
+          documentType: 'MINOR_DATA_CONSENT',
+          subjectUserId: 'child-old',
+          signerUserId: 'parent-1',
+          subjectName: 'Бывший профиль',
+          status: 'REVOKED',
+          isOwnConsent: true,
+          canSign: false,
+          canWithdraw: false,
+          friendlyTitle: 'Согласие законного представителя (архив)',
+          purpose: 'Участие в профпробах',
+          isRequired: true,
+          documentVersion: '1.0',
+          documentBody: 'Текст согласия.',
+          signedAt: '2026-08-01T10:00:00.000Z',
+          revokedAt: '2026-09-10T10:00:00.000Z',
+          withdrawalReason: 'Отзыв после отключения связи',
+          updatedAt: '2026-09-10T10:00:00.000Z',
+        },
+        {
+          id: 'consent-own-ai-signed',
+          documentId: 'doc-ai-1',
+          documentType: 'AI_PROCESSING_NOTICE',
+          subjectUserId: 'parent-1',
+          signerUserId: 'parent-1',
+          subjectName: 'Елена Соколова',
+          status: 'SIGNED',
+          isOwnConsent: true,
+          canSign: false,
+          canWithdraw: true,
+          friendlyTitle: 'Уведомление об ИИ-ассистенте «Нави»',
+          purpose: 'Персональные подсказки',
+          isRequired: false,
+          documentVersion: '1.0',
+          documentBody: 'Текст уведомления.',
+          signedAt: '2026-09-01T10:00:00.000Z',
+          revokedAt: null,
+          withdrawalReason: null,
+          updatedAt: '2026-09-01T10:00:00.000Z',
+        },
+      ],
+      counts: { all: 3, pending: 0, signed: 2, revoked: 1 },
+    });
+
+    vi.spyOn(parentRepository, 'withdrawConsent').mockRejectedValue(
+      new ApiError({
+        code: 'FORBIDDEN',
+        statusCode: 403,
+        message: 'Only the original signer can withdraw this consent',
+      }),
+    );
+
+    renderReportsPage(<ParentConsentsPage />);
+    expect(await screen.findByText('Оформлено другим представителем')).toBeInTheDocument();
+    expect(
+      screen.getByText('Связь с профилем отключена — повторная подпись недоступна'),
+    ).toBeInTheDocument();
+    // Only the own signed consent gets an «Отозвать» button
+    expect(screen.getAllByRole('button', { name: 'Отозвать' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Подписать снова' })).not.toBeInTheDocument();
+
+    // Keyboard navigation on filter tablist
+    const allTab = screen.getByRole('tab', { name: /Все/ });
+    const pendingTab = screen.getByRole('tab', { name: /Ожидают/ });
+    const revokedTab = screen.getByRole('tab', { name: /Отозваны/ });
+    allTab.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(pendingTab).toHaveAttribute('aria-selected', 'true');
+    expect(pendingTab).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(revokedTab).toHaveAttribute('aria-selected', 'true');
+    expect(revokedTab).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(allTab).toHaveAttribute('aria-selected', 'true');
+    expect(allTab).toHaveFocus();
+
+    // Per-document withdrawal copy for AI_PROCESSING_NOTICE + Russian ApiError translation
+    await user.click(screen.getByRole('button', { name: 'Отозвать' }));
+    expect(
+      screen.getByText('Что изменится после отзыва уведомления об ИИ-ассистенте'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/будут ограничены запись/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Отозвать согласие' }));
+    const withdrawDialog = screen.getByRole('dialog');
+    expect(await within(withdrawDialog).findByRole('alert')).toHaveTextContent(
+      'Изменить или отозвать документ может только представитель, который его подписал.',
+    );
   });
 });
