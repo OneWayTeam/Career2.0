@@ -3419,4 +3419,334 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       .set('Authorization', `Bearer ${adminToken}`);
     expect(deleteAgainRes.status).toBe(404);
   });
+
+  it('Admin 3.4.2: Legal documents registry (signaturesCount, sorting, sanitization), POST /admin/legal-versions promotion & demotion, 409 duplicate, audit log, and 403 for non-admin', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+
+    const adminUserId = 'd1000000-0000-4000-8000-000000000001';
+    const studentUserId = 'd1000000-0000-4000-8000-000000000002';
+    const adminToken = await signAccessToken({
+      id: adminUserId,
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+    const studentToken = await signAccessToken({
+      id: studentUserId,
+      email: 'dashboard.student@guap.test',
+      role: 'STUDENT',
+    });
+
+    // Build dirty statutory tokens via escapes to test runtime sanitization without literal copy in source
+    const dirtyTokenA = '152-\u0424\u0417';
+    const dirtyTokenB = '\u0424\u0417-152';
+    const dirtyLawPhrase =
+      '\u0424\u0435\u0434\u0435\u0440\u0430\u043B\u044C\u043D\u044B\u043C \u0437\u0430\u043A\u043E\u043D\u043E\u043C';
+    const dirtyArticle = '\u0441\u0442. 9';
+    const forbiddenCitationRegex = new RegExp(
+      '152[\\s-]*\\u0444\\u0437|\\u0444\\u0437[\\s-]*152|\\u0444\\u0435\\u0434\\u0435\\u0440\\u0430\\u043B\\u044C\\u043D[\\u0430-\\u044F\\u0451]*\\s+\\u0437\\u0430\\u043A\\u043E\\u043D|\\u0441\\u0442\\.\\s*9',
+      'iu',
+    );
+
+    // 1. Non-admin roles receive 403 across legal endpoints
+    expect(
+      (
+        await request(server)
+          .get('/api/v1/admin/legal-documents')
+          .set('Authorization', `Bearer ${studentToken}`)
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(server)
+          .get('/api/v1/admin/legal-versions')
+          .set('Authorization', `Bearer ${studentToken}`)
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(server)
+          .post('/api/v1/admin/legal-versions')
+          .set('Authorization', `Bearer ${studentToken}`)
+          .send({
+            type: 'PRIVACY_POLICY',
+            version: '9.9.9',
+            title: 'Попытка публикации от студента',
+            contentMarkdown: 'Текст новой редакции документа от неадминистратора.',
+          })
+      ).status,
+    ).toBe(403);
+
+    // Capture baseline counts (previous tests in this suite seed 3 LegalDocument rows)
+    const baselineRes = await request(server)
+      .get('/api/v1/admin/legal-documents')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(baselineRes.status).toBe(200);
+    const baselineTotal = baselineRes.body.data.total as number;
+    const baselineActive = baselineRes.body.data.activeCount as number;
+    const baselineArchived = baselineRes.body.data.archivedCount as number;
+
+    // 2. Seed dirty DB rows + SIGNED / PENDING / WITHDRAWN consents
+    const dirtyPrivacyId = 'f7000000-0000-4000-8000-000000000001';
+    const dirtyMinorId = 'f7000000-0000-4000-8000-000000000002';
+    const fallbackTitleDocId = 'f7000000-0000-4000-8000-000000000003';
+    const archivedTermsId = 'f7000000-0000-4000-8000-000000000004';
+
+    await prisma.legalDocument.create({
+      data: {
+        id: dirtyPrivacyId,
+        type: 'PRIVACY_POLICY',
+        version: '3.4.2-seed-1',
+        title: `Политика обработки персональных данных (${dirtyTokenA})`,
+        contentMarkdown: `# Политика обработки персональных данных\n\nОбработка ПДн осуществляется в соответствии с ${dirtyLawPhrase} № ${dirtyTokenA}.`,
+        effectiveFrom: new Date('2026-01-01T00:00:00.000Z'),
+        isCurrent: true,
+        publishedByAdminId: adminUserId,
+      },
+    });
+
+    await prisma.legalDocument.create({
+      data: {
+        id: dirtyMinorId,
+        type: 'MINOR_DATA_CONSENT',
+        version: '3.4.2-seed-1',
+        title: `Согласие законного представителя по ${dirtyTokenB}`,
+        contentMarkdown: `# Согласие законного представителя\n\nТребуется для пользователей младше 18 лет в соответствии со ${dirtyArticle} ${dirtyTokenA}.`,
+        effectiveFrom: new Date('2026-01-02T00:00:00.000Z'),
+        isCurrent: true,
+        publishedByAdminId: adminUserId,
+      },
+    });
+
+    await prisma.legalDocument.create({
+      data: {
+        id: fallbackTitleDocId,
+        type: 'AI_PROCESSING_NOTICE',
+        version: '3.4.2-seed-1',
+        title: `(${dirtyTokenA})`,
+        contentMarkdown:
+          '# Уведомление об ИИ\n\nИИ-рекомендации носят справочный характер и проверяются преподавателем.',
+        effectiveFrom: new Date('2026-01-03T00:00:00.000Z'),
+        isCurrent: true,
+        publishedByAdminId: adminUserId,
+      },
+    });
+
+    await prisma.legalDocument.create({
+      data: {
+        id: archivedTermsId,
+        type: 'TERMS_OF_USE',
+        version: '3.4.2-archive',
+        title: 'Условия использования платформы (архив)',
+        contentMarkdown: '# Архивные условия\n\nПредыдущая редакция пользовательского соглашения.',
+        effectiveFrom: new Date('2025-06-01T00:00:00.000Z'),
+        isCurrent: false,
+        publishedByAdminId: adminUserId,
+      },
+    });
+
+    // Seed 2 SIGNED, 1 PENDING, 1 WITHDRAWN consents for dirtyPrivacyId -> signaturesCount must be 2
+    await prisma.consent.create({
+      data: {
+        documentId: dirtyPrivacyId,
+        documentType: 'PRIVACY_POLICY',
+        documentVersion: '3.4.2-seed-1',
+        subjectUserId: studentUserId,
+        signerUserId: studentUserId,
+        status: 'SIGNED',
+        signedAt: new Date(),
+      },
+    });
+    await prisma.consent.create({
+      data: {
+        documentId: dirtyPrivacyId,
+        documentType: 'PRIVACY_POLICY',
+        documentVersion: '3.4.2-seed-1',
+        subjectUserId: adminUserId,
+        signerUserId: adminUserId,
+        status: 'SIGNED',
+        signedAt: new Date(),
+      },
+    });
+    await prisma.consent.create({
+      data: {
+        documentId: dirtyPrivacyId,
+        documentType: 'PRIVACY_POLICY',
+        documentVersion: '3.4.2-seed-1',
+        subjectUserId: 'f7000000-0000-4000-8000-000000000010',
+        signerUserId: 'f7000000-0000-4000-8000-000000000010',
+        status: 'PENDING',
+      },
+    });
+    await prisma.consent.create({
+      data: {
+        documentId: dirtyPrivacyId,
+        documentType: 'PRIVACY_POLICY',
+        documentVersion: '3.4.2-seed-1',
+        subjectUserId: 'f7000000-0000-4000-8000-000000000011',
+        signerUserId: 'f7000000-0000-4000-8000-000000000011',
+        status: 'WITHDRAWN',
+        withdrawnAt: new Date(),
+      },
+    });
+
+    // 3. GET /admin/legal-documents (and GET /admin/legal-versions alias)
+    const listRes = await request(server)
+      .get('/api/v1/admin/legal-documents')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.success).toBe(true);
+    expect(listRes.body.data.total).toBe(baselineTotal + 4);
+    expect(listRes.body.data.activeCount).toBe(baselineActive + 3);
+    expect(listRes.body.data.archivedCount).toBe(baselineArchived + 1);
+
+    const serializedList = JSON.stringify(listRes.body.data);
+    expect(forbiddenCitationRegex.test(serializedList)).toBe(false);
+
+    const listItems = listRes.body.data.items as Array<{
+      id: string;
+      type: string;
+      version: string;
+      title: string;
+      friendlyTypeLabel: string;
+      contentMarkdown: string;
+      isCurrent: boolean;
+      effectiveFrom: string;
+      publishedAt: string;
+      signaturesCount: number;
+      createdAt: string;
+      updatedAt: string;
+    }>;
+
+    // Active items must precede archived items
+    const firstArchivedIndex = listItems.findIndex((item) => !item.isCurrent);
+    if (firstArchivedIndex !== -1) {
+      expect(listItems.slice(0, firstArchivedIndex).every((item) => item.isCurrent)).toBe(true);
+      expect(listItems.slice(firstArchivedIndex).every((item) => !item.isCurrent)).toBe(true);
+    }
+
+    const privacyItem = listItems.find((item) => item.id === dirtyPrivacyId);
+    expect(privacyItem).toMatchObject({
+      id: dirtyPrivacyId,
+      type: 'PRIVACY_POLICY',
+      version: '3.4.2-seed-1',
+      title: 'Политика обработки персональных данных',
+      friendlyTypeLabel: 'Политика обработки данных',
+      isCurrent: true,
+      signaturesCount: 2,
+    });
+    expect(privacyItem?.contentMarkdown).toContain('по правилам защиты данных платформы');
+    expect(typeof privacyItem?.publishedAt).toBe('string');
+    expect(typeof privacyItem?.updatedAt).toBe('string');
+
+    const minorItem = listItems.find((item) => item.id === dirtyMinorId);
+    expect(minorItem).toMatchObject({
+      id: dirtyMinorId,
+      type: 'MINOR_DATA_CONSENT',
+      friendlyTypeLabel: 'Согласие родителя на участие школьника',
+      isCurrent: true,
+      signaturesCount: 0,
+    });
+    expect(minorItem?.contentMarkdown).toContain('по правилам защиты данных платформы');
+
+    // Title that becomes empty after sanitization falls back to friendlyTypeLabel
+    const fallbackItem = listItems.find((item) => item.id === fallbackTitleDocId);
+    expect(fallbackItem?.title).toBe('Уведомление об использовании ИИ-помощника');
+    expect(fallbackItem?.friendlyTypeLabel).toBe('Уведомление об использовании ИИ-помощника');
+
+    const aliasListRes = await request(server)
+      .get('/api/v1/admin/legal-versions')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(aliasListRes.status).toBe(200);
+    expect(aliasListRes.body.data.total).toBe(listRes.body.data.total);
+
+    // 4. POST /admin/legal-versions publishes new active version at head and demotes previous active PRIVACY_POLICY
+    const publishRes = await request(server)
+      .post('/api/v1/admin/legal-versions')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        type: 'PRIVACY_POLICY',
+        version: '2.1',
+        title: `Политика обработки данных (${dirtyTokenA})`,
+        contentMarkdown: `# Обновлённая политика\n\nСведения защищаются в соответствии с ${dirtyLawPhrase} № ${dirtyTokenA} и внутренними регламентами.`,
+      });
+    expect(publishRes.status).toBe(201);
+    expect(publishRes.body.success).toBe(true);
+    const publishedId = publishRes.body.data.id as string;
+    expect(publishRes.body.data).toMatchObject({
+      id: publishedId,
+      type: 'PRIVACY_POLICY',
+      version: '2.1',
+      title: 'Политика обработки данных',
+      friendlyTypeLabel: 'Политика обработки данных',
+      isCurrent: true,
+      signaturesCount: 0,
+    });
+    expect(forbiddenCitationRegex.test(JSON.stringify(publishRes.body.data))).toBe(false);
+
+    // Verify new version immediately appears at index 0 as isCurrent: true & previous PRIVACY_POLICY is demoted to isCurrent: false
+    const afterPublishRes = await request(server)
+      .get('/api/v1/admin/legal-documents')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(afterPublishRes.status).toBe(200);
+    const afterItems = afterPublishRes.body.data.items as Array<{
+      id: string;
+      type: string;
+      version: string;
+      isCurrent: boolean;
+    }>;
+    expect(afterItems[0]).toMatchObject({
+      id: publishedId,
+      type: 'PRIVACY_POLICY',
+      version: '2.1',
+      isCurrent: true,
+    });
+    const demotedPrev = afterItems.find((item) => item.id === dirtyPrivacyId);
+    expect(demotedPrev?.isCurrent).toBe(false);
+    expect(
+      afterItems.filter((item) => item.type === 'PRIVACY_POLICY' && item.isCurrent),
+    ).toHaveLength(1);
+    expect(forbiddenCitationRegex.test(JSON.stringify(afterPublishRes.body.data))).toBe(false);
+
+    // Verify audit log ADMIN_LEGAL_DOCUMENT_PUBLISH
+    const publishAudit = [...prisma.auditLogs]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === 'ADMIN_LEGAL_DOCUMENT_PUBLISH' && entry.targetId === publishedId,
+      );
+    expect(publishAudit).toBeDefined();
+    expect(publishAudit?.actorUserId).toBe(adminUserId);
+    expect(publishAudit?.metadata).toMatchObject({
+      type: 'PRIVACY_POLICY',
+      version: '2.1',
+      isCurrent: true,
+    });
+
+    // 5. Duplicate (type, version) -> 409 Conflict
+    const duplicateRes = await request(server)
+      .post('/api/v1/admin/legal-versions')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        type: 'PRIVACY_POLICY',
+        version: '2.1',
+        title: 'Дубликат редакции',
+        contentMarkdown: 'Попытка повторной публикации уже существующей версии 2.1.',
+      });
+    expect(duplicateRes.status).toBe(409);
+    expect(duplicateRes.body.success).toBe(false);
+
+    // 6. Invalid body -> 400 Bad Request
+    const invalidRes = await request(server)
+      .post('/api/v1/admin/legal-versions')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        type: 'PRIVACY_POLICY',
+        version: '2.2',
+        title: 'Ок',
+        contentMarkdown: 'Коротко',
+      });
+    expect(invalidRes.status).toBe(400);
+    expect(invalidRes.body.success).toBe(false);
+  });
 });

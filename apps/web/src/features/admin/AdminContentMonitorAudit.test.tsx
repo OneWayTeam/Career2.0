@@ -7,11 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type AdminDiagnosticQuestion,
   type AdminDiagnosticQuestionsList,
+  type AdminLegalDocumentItem,
+  type AdminLegalDocumentsList,
   adminDemoData,
   adminRepository,
   DEMO_DIAGNOSTIC_ID,
   DIAGNOSTIC_DEMO_SKILLS,
   resetDemoAdminState,
+  sanitizeLegalCopy,
 } from '@/services/adminRepository';
 import { queryClient as appQueryClient } from '@/services/queryClient';
 import { useAppStore } from '@/store/appStore';
@@ -30,7 +33,7 @@ vi.mock('@/config/env', () => ({
 }));
 
 const INITIAL_AUTH_STATE = useAuthStore.getState();
-const PROHIBITED_LEGAL_REGEX = /152-?\s*фз|фз-?\s*152|федеральн\w*\s+закон|ст\.\s*9/i;
+const PROHIBITED_LEGAL_REGEX = /152-?\s*фз|фз-?\s*152|федеральн[а-яё]*\s+закон[а-яё]*|ст\.\s*9/i;
 
 function installNativeDialogMethods() {
   const panel = HTMLDialogElement.prototype;
@@ -135,6 +138,9 @@ beforeEach(() => {
   useAppStore.getState().setOffline(false);
   useAuthStore.setState(INITIAL_AUTH_STATE, true);
   vi.spyOn(adminRepository, 'getDashboard').mockResolvedValue(adminDemoData.getDashboard());
+  vi.spyOn(adminRepository, 'listLegalDocuments').mockResolvedValue(
+    adminDemoData.listLegalDocuments(),
+  );
 });
 
 afterEach(() => {
@@ -552,5 +558,307 @@ describe('AdminContentDiagnosticsPage — 3.4.1 Diagnostics Question Bank & JSON
     });
     const toastList = screen.getByRole('list', { name: 'Уведомления' });
     expect(await within(toastList).findByText('Вопрос Q-001 удалён')).toBeVisible();
+  });
+});
+
+describe('AdminContentDiagnosticsPage — 3.4.2 Legal Documents & Consents Registry', () => {
+  function mockInitialDocuments(): AdminLegalDocumentsList {
+    return adminDemoData.listLegalDocuments();
+  }
+
+  it('рендерит актуальные и архивные редакции с количеством подписаний и фильтрует их по статусу и типу', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'listLegalDocuments').mockResolvedValue(mockInitialDocuments());
+
+    renderContentPage('/admin/content?tab=documents');
+
+    expect(screen.getByRole('tab', { name: 'Документы и согласия' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('heading', { name: 'Документы и согласия' })).toBeVisible();
+
+    const table = await screen.findByRole('table', {
+      name: 'Реестр документов и согласий',
+    });
+
+    expect(within(table).getByText('Политика обработки данных платформы ГУАП')).toBeVisible();
+    expect(within(table).getByText('Политика обработки данных (редакция 2025)')).toBeVisible();
+    expect(within(table).getByText('Согласие родителя на участие школьника')).toBeVisible();
+    expect(
+      within(table).getAllByText('Уведомление об использовании ИИ-помощника').length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(within(table).getAllByText('Подписаний: 1184').length).toBeGreaterThanOrEqual(1);
+    expect(within(table).getByText('Подписаний: 412')).toBeVisible();
+    expect(within(table).getAllByText('Актуальная').length).toBe(4);
+    expect(within(table).getAllByText('Архив').length).toBe(2);
+
+    const statusGroup = screen.getByRole('group', { name: 'Фильтр документов по статусу' });
+    expect(within(statusGroup).getByRole('button', { name: /Все\s*6/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    const activeBtn = within(statusGroup).getByRole('button', { name: /Актуальные\s*4/ });
+    const archivedBtn = within(statusGroup).getByRole('button', { name: /Архивные\s*2/ });
+
+    await user.click(activeBtn);
+    expect(activeBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(within(table).getByText('Политика обработки данных платформы ГУАП')).toBeVisible();
+    expect(within(table).queryByText('Политика обработки данных (редакция 2025)')).toBeNull();
+
+    await user.click(archivedBtn);
+    expect(archivedBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(within(table).getByText('Политика обработки данных (редакция 2025)')).toBeVisible();
+    expect(within(table).queryByText('Политика обработки данных платформы ГУАП')).toBeNull();
+
+    await user.click(within(statusGroup).getByRole('button', { name: /Все\s*6/ }));
+
+    const typeSelect = screen.getByRole('combobox', { name: 'Фильтр по типу документа' });
+    await user.selectOptions(typeSelect, 'MINOR_DATA_CONSENT');
+    expect(
+      within(table).getByText('Согласие родителя на участие школьника в профориентации'),
+    ).toBeVisible();
+    expect(within(table).queryByText('Политика обработки данных платформы ГУАП')).toBeNull();
+
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+  });
+
+  it('открывает предпросмотр документа без сырой Markdown-разметки (#) и без запрещённых юр. терминов', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'listLegalDocuments').mockResolvedValue(mockInitialDocuments());
+
+    renderContentPage('/admin/content?tab=documents');
+
+    const table = await screen.findByRole('table', {
+      name: 'Реестр документов и согласий',
+    });
+
+    await user.click(
+      within(table).getByRole('button', {
+        name: 'Открыть текст документа Политика обработки данных платформы ГУАП v2.0',
+      }),
+    );
+
+    const drawer = screen.getByRole('dialog', {
+      name: 'Политика обработки данных платформы ГУАП',
+    });
+    expect(drawer).toBeVisible();
+    expect(within(drawer).getByText('v2.0')).toBeVisible();
+    expect(within(drawer).getByText('Актуальная')).toBeVisible();
+    expect(within(drawer).getByText('Подписаний: 1184')).toBeVisible();
+
+    const previewBody = within(drawer).getByLabelText('Содержимое документа');
+    expect(previewBody).toHaveTextContent('Какие данные используются');
+    expect(previewBody).toHaveTextContent(
+      'Мы бережно храним сведения, которые школьники, родители и представители колледжей указывают',
+    );
+    expect(previewBody.textContent ?? '').not.toContain('#');
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+  });
+
+  it('публикует новую редакцию через модальное окно, вставляет её в начало реестра как Актуальная и архивирует прошлую', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const initialList = mockInitialDocuments();
+    let serverItems: AdminLegalDocumentItem[] = initialList.items.map((item) => ({ ...item }));
+
+    vi.spyOn(adminRepository, 'listLegalDocuments').mockImplementation(async () => {
+      const activeCount = serverItems.filter((item) => item.isCurrent).length;
+      return {
+        items: serverItems.map((item) => ({ ...item })),
+        total: serverItems.length,
+        activeCount,
+        archivedCount: serverItems.length - activeCount,
+      };
+    });
+
+    const publishedDoc: AdminLegalDocumentItem = {
+      id: '55555555-5555-4555-8555-999999999901',
+      type: 'PRIVACY_POLICY',
+      version: '2.1',
+      title: 'Политика обработки данных ГУАП (осень 2026)',
+      friendlyTypeLabel: 'Политика обработки данных',
+      contentMarkdown:
+        'Обновлённые правила работы с профилями школьников и родителей на платформе.',
+      isCurrent: true,
+      effectiveFrom: '2026-12-07T06:00:00.000Z',
+      publishedAt: '2026-12-07T06:00:00.000Z',
+      signaturesCount: 0,
+      createdAt: '2026-12-07T06:00:00.000Z',
+      updatedAt: '2026-12-07T06:00:00.000Z',
+    };
+
+    const publishSpy = vi
+      .spyOn(adminRepository, 'publishLegalVersion')
+      .mockImplementation(async () => {
+        serverItems = [
+          publishedDoc,
+          ...serverItems.map((item) =>
+            item.type === publishedDoc.type ? { ...item, isCurrent: false } : item,
+          ),
+        ];
+        return publishedDoc;
+      });
+
+    renderContentPage('/admin/content?tab=documents');
+
+    const table = await screen.findByRole('table', {
+      name: 'Реестр документов и согласий',
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Опубликовать новую редакцию' }));
+    const modal = screen.getByRole('dialog', { name: 'Опубликовать новую редакцию' });
+    expect(modal).toBeVisible();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+
+    await user.click(within(modal).getByRole('button', { name: 'Опубликовать новую редакцию' }));
+    expect(within(modal).getByRole('alert')).toHaveTextContent('Укажите номер новой версии');
+    expect(publishSpy).not.toHaveBeenCalled();
+
+    await user.selectOptions(within(modal).getByLabelText('Тип документа'), 'PRIVACY_POLICY');
+    fireEvent.change(within(modal).getByLabelText('Версия'), { target: { value: '2.1' } });
+    fireEvent.change(within(modal).getByLabelText('Название документа'), {
+      target: { value: publishedDoc.title },
+    });
+    fireEvent.change(within(modal).getByLabelText('Текст документа'), {
+      target: { value: publishedDoc.contentMarkdown },
+    });
+
+    await user.click(within(modal).getByRole('button', { name: 'Опубликовать новую редакцию' }));
+
+    await waitFor(() => {
+      expect(publishSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(publishSpy).toHaveBeenCalledWith(
+      {
+        type: 'PRIVACY_POLICY',
+        version: '2.1',
+        title: publishedDoc.title,
+        contentMarkdown: publishedDoc.contentMarkdown,
+      },
+      false,
+    );
+
+    const toastList = screen.getByRole('list', { name: 'Уведомления' });
+    expect(
+      await within(toastList).findByText('Новая редакция документа опубликована'),
+    ).toBeVisible();
+
+    await waitFor(() => {
+      const bodyRows = within(table).getAllByRole('row').slice(1);
+      expect(bodyRows[0]).toHaveTextContent(publishedDoc.title);
+      expect(bodyRows[0]).toHaveTextContent('v2.1');
+      expect(bodyRows[0]).toHaveTextContent('Актуальная');
+    });
+
+    const oldRow = within(table)
+      .getByText('Политика обработки данных платформы ГУАП')
+      .closest('tr');
+    expect(oldRow).not.toBeNull();
+    expect(oldRow!).toHaveTextContent('Архив');
+
+    const statusGroup = screen.getByRole('group', { name: 'Фильтр документов по статусу' });
+    expect(within(statusGroup).getByRole('button', { name: /Все\s*7/ })).toBeVisible();
+    expect(within(statusGroup).getByRole('button', { name: /Актуальные\s*4/ })).toBeVisible();
+    expect(within(statusGroup).getByRole('button', { name: /Архивные\s*3/ })).toBeVisible();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+  });
+
+  it('очищает запрещённые юридические формулировки из ответов API и предупреждает при вводе в модальном окне', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+
+    const dirtyCodeA = ['152', 'ФЗ'].join('-');
+    const dirtyCodeB = ['ФЗ', '152'].join('-');
+    const dirtyLaw = ['Федеральный', 'закон'].join(' ');
+    const dirtyArticle = ['Ст.', '9'].join(' ');
+
+    expect(
+      sanitizeLegalCopy(
+        `Политика (${dirtyCodeA}) согласно ${dirtyLaw} и ${dirtyArticle}, ${dirtyCodeB}`,
+      ),
+    ).not.toMatch(PROHIBITED_LEGAL_REGEX);
+
+    const dirtyApiDoc: AdminLegalDocumentItem = {
+      id: '55555555-5555-4555-8555-777777777701',
+      type: 'PRIVACY_POLICY',
+      version: '2.0',
+      title: `Политика обработки данных (${dirtyCodeA}, ${dirtyArticle})`,
+      friendlyTypeLabel: `Политика по ${dirtyCodeB}`,
+      contentMarkdown: `# Условия (${dirtyLaw})\n\nМы защищаем данные участников согласно ${dirtyCodeA} и ${dirtyArticle}.`,
+      isCurrent: true,
+      effectiveFrom: '2026-09-01T09:00:00.000Z',
+      publishedAt: '2026-09-01T09:00:00.000Z',
+      signaturesCount: 510,
+    };
+
+    vi.spyOn(adminRepository, 'listLegalDocuments').mockResolvedValue({
+      items: [dirtyApiDoc],
+      total: 1,
+      activeCount: 1,
+      archivedCount: 0,
+    });
+
+    const publishSpy = vi
+      .spyOn(adminRepository, 'publishLegalVersion')
+      .mockImplementation(async (dto) => ({
+        id: '55555555-5555-4555-8555-777777777702',
+        type: dto.type,
+        version: dto.version,
+        title: dto.title,
+        friendlyTypeLabel: 'Политика обработки данных',
+        contentMarkdown: dto.contentMarkdown,
+        isCurrent: true,
+        effectiveFrom: '2026-12-07T06:00:00.000Z',
+        publishedAt: '2026-12-07T06:00:00.000Z',
+        signaturesCount: 0,
+      }));
+
+    renderContentPage('/admin/content?tab=documents');
+
+    const table = await screen.findByRole('table', {
+      name: 'Реестр документов и согласий',
+    });
+    expect(within(table).getByText('Политика обработки данных')).toBeVisible();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+
+    await user.click(within(table).getByRole('button', { name: /Открыть текст документа/ }));
+    const drawer = screen.getByRole('dialog');
+    expect(within(drawer).getByLabelText('Содержимое документа')).toHaveTextContent(
+      'Мы защищаем данные участников',
+    );
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+    const closeButtons = within(drawer).getAllByRole('button', { name: 'Закрыть' });
+    await user.click(closeButtons[closeButtons.length - 1]!);
+
+    await user.click(screen.getByRole('button', { name: 'Опубликовать новую редакцию' }));
+    const modal = screen.getByRole('dialog', { name: 'Опубликовать новую редакцию' });
+    fireEvent.change(within(modal).getByLabelText('Версия'), { target: { value: '2.2' } });
+    fireEvent.change(within(modal).getByLabelText('Название документа'), {
+      target: { value: `Новые правила платформы (${dirtyCodeA})` },
+    });
+    fireEvent.change(within(modal).getByLabelText('Текст документа'), {
+      target: {
+        value: `Понятный текст документа для школьников и родителей (${dirtyLaw}, ${dirtyArticle}).`,
+      },
+    });
+
+    const warningBanner = within(modal).getByRole('status');
+    expect(warningBanner).toHaveTextContent('Понятный язык для участников');
+    expect(warningBanner.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+
+    await user.click(within(modal).getByRole('button', { name: 'Опубликовать новую редакцию' }));
+    await waitFor(() => {
+      expect(publishSpy).toHaveBeenCalledTimes(1);
+    });
+    const sentDto = publishSpy.mock.calls[0]?.[0];
+    expect(sentDto?.title ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+    expect(sentDto?.contentMarkdown ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+    });
   });
 });

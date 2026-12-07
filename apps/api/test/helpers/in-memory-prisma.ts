@@ -12,6 +12,7 @@ import {
   type AssignmentEvaluationMode,
   type AuditSeverity,
   type ChildLinkStatus,
+  type ConsentStatus,
   type CourseStatus,
   type DiagnosticAttemptStatus,
   type DiagnosticQuestionCategory,
@@ -314,6 +315,23 @@ export interface LegalDocumentRecord {
   isCurrent: boolean;
   publishedByAdminId: string;
   createdAt: Date;
+}
+
+export interface ConsentRecord {
+  id: string;
+  documentId: string;
+  documentType: LegalDocType;
+  documentVersion: string;
+  subjectUserId: string;
+  signerUserId: string;
+  status: ConsentStatus;
+  ipHash: string | null;
+  userAgent: string | null;
+  signedAt: Date | null;
+  withdrawnAt: Date | null;
+  withdrawalReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface DiagnosticAttemptRecord {
@@ -758,6 +776,7 @@ export class InMemoryPrismaService {
   readonly diagnosticWeights = new Map<string, DiagnosticWeightMatrixRecord>();
   readonly diagnosticAnswers = new Map<string, DiagnosticAnswerRecord>();
   readonly legalDocuments = new Map<string, LegalDocumentRecord>();
+  readonly consents = new Map<string, ConsentRecord>();
   readonly diagnosticAttempts = new Map<string, DiagnosticAttemptRecord>();
   readonly diagnosticResults = new Map<string, DiagnosticResultRecord>();
   readonly studentSkillProfiles = new Map<string, StudentSkillProfileRecord>();
@@ -2421,35 +2440,251 @@ export class InMemoryPrismaService {
     },
   };
 
+  private hydrateLegalDocument(
+    doc: LegalDocumentRecord,
+    include?: Record<string, unknown>,
+  ): LegalDocumentRecord & { _count?: { consents: number } } {
+    if (!include || !('_count' in include)) {
+      return doc;
+    }
+    const countConfig = isObjectRecord(include._count) ? include._count : {};
+    const selectConfig = isObjectRecord(countConfig.select) ? countConfig.select : {};
+    const consentsConfig = selectConfig.consents;
+    let statusFilter: ConsentStatus | undefined;
+    if (isObjectRecord(consentsConfig) && isObjectRecord(consentsConfig.where)) {
+      const rawStatus = consentsConfig.where.status;
+      if (typeof rawStatus === 'string') {
+        statusFilter = rawStatus as ConsentStatus;
+      }
+    }
+    let consentsCount = 0;
+    for (const consent of this.consents.values()) {
+      if (consent.documentId !== doc.id) continue;
+      if (statusFilter && consent.status !== statusFilter) continue;
+      consentsCount += 1;
+    }
+    return {
+      ...doc,
+      _count: { consents: consentsCount },
+    };
+  }
+
+  private matchesLegalDocumentWhere(
+    doc: LegalDocumentRecord,
+    where: Record<string, unknown>,
+  ): boolean {
+    if (where.id !== undefined && !matchesStringFilter(doc.id, where.id)) return false;
+    if (where.type !== undefined && !matchesStringFilter(doc.type, where.type)) return false;
+    if (where.version !== undefined && !matchesStringFilter(doc.version, where.version))
+      return false;
+    if (where.isCurrent !== undefined && doc.isCurrent !== where.isCurrent) return false;
+    return true;
+  }
+
   readonly legalDocument = {
-    create: async (args: { data: Record<string, unknown> }) => {
+    create: async (args: { data: Record<string, unknown>; include?: Record<string, unknown> }) => {
       const now = new Date();
       const id = (args.data.id as string | undefined) ?? randomUUID();
+      const type = args.data.type as LegalDocType;
+      const version = String(args.data.version);
+      for (const existing of this.legalDocuments.values()) {
+        if (existing.type === type && existing.version === version) {
+          const err = new Error(`Unique constraint failed on (type, version)`) as Error & {
+            code: string;
+          };
+          err.code = 'P2002';
+          throw err;
+        }
+      }
       const record: LegalDocumentRecord = {
         id,
-        type: args.data.type as LegalDocType,
-        version: String(args.data.version),
+        type,
+        version,
         title: String(args.data.title),
         contentMarkdown: String(args.data.contentMarkdown),
         effectiveFrom: (args.data.effectiveFrom as Date | undefined) ?? now,
         isCurrent: Boolean(args.data.isCurrent ?? false),
         publishedByAdminId: String(args.data.publishedByAdminId),
-        createdAt: now,
+        createdAt: (args.data.createdAt as Date | undefined) ?? now,
       };
       this.legalDocuments.set(id, record);
-      return record;
+      return this.hydrateLegalDocument(record, args.include);
     },
-    findMany: async (args?: { where?: Record<string, unknown> }) => {
+    findUnique: async (args: {
+      where: { id?: string; type_version?: { type: LegalDocType; version: string } };
+      include?: Record<string, unknown>;
+    }) => {
+      let found: LegalDocumentRecord | undefined;
+      if (args.where.id) {
+        found = this.legalDocuments.get(args.where.id);
+      } else if (args.where.type_version) {
+        const { type, version } = args.where.type_version;
+        for (const doc of this.legalDocuments.values()) {
+          if (doc.type === type && doc.version === version) {
+            found = doc;
+            break;
+          }
+        }
+      }
+      if (!found) return null;
+      return this.hydrateLegalDocument(found, args.include);
+    },
+    findFirst: async (args?: {
+      where?: Record<string, unknown>;
+      include?: Record<string, unknown>;
+    }) => {
       const where = args?.where ?? {};
-      return [...this.legalDocuments.values()].filter((doc) => {
-        if (where.type !== undefined && doc.type !== where.type) return false;
-        if (where.isCurrent !== undefined && doc.isCurrent !== where.isCurrent) return false;
-        return true;
-      });
+      for (const doc of this.legalDocuments.values()) {
+        if (!this.matchesLegalDocumentWhere(doc, where)) continue;
+        return this.hydrateLegalDocument(doc, args?.include);
+      }
+      return null;
+    },
+    findMany: async (args?: {
+      where?: Record<string, unknown>;
+      orderBy?: Record<string, 'asc' | 'desc'> | Array<Record<string, 'asc' | 'desc'>>;
+      include?: Record<string, unknown>;
+    }) => {
+      const where = args?.where ?? {};
+      const matched = [...this.legalDocuments.values()].filter((doc) =>
+        this.matchesLegalDocumentWhere(doc, where),
+      );
+      const orderRules = Array.isArray(args?.orderBy)
+        ? args.orderBy
+        : args?.orderBy
+          ? [args.orderBy]
+          : [];
+      if (orderRules.length > 0) {
+        matched.sort((a, b) => {
+          for (const rule of orderRules) {
+            if (rule.isCurrent) {
+              const cmp = Number(a.isCurrent) - Number(b.isCurrent);
+              if (cmp !== 0) return rule.isCurrent === 'desc' ? -cmp : cmp;
+            }
+            if (rule.effectiveFrom) {
+              const cmp = a.effectiveFrom.getTime() - b.effectiveFrom.getTime();
+              if (cmp !== 0) return rule.effectiveFrom === 'desc' ? -cmp : cmp;
+            }
+            if (rule.createdAt) {
+              const cmp = a.createdAt.getTime() - b.createdAt.getTime();
+              if (cmp !== 0) return rule.createdAt === 'desc' ? -cmp : cmp;
+            }
+            if (rule.type) {
+              const cmp = a.type.localeCompare(b.type);
+              if (cmp !== 0) return rule.type === 'desc' ? -cmp : cmp;
+            }
+          }
+          return 0;
+        });
+      }
+      return matched.map((doc) => this.hydrateLegalDocument(doc, args?.include));
+    },
+    update: async (args: {
+      where: { id: string };
+      data: Record<string, unknown>;
+      include?: Record<string, unknown>;
+    }) => {
+      const existing = this.legalDocuments.get(args.where.id);
+      if (!existing) {
+        throw new Error(`LegalDocument '${args.where.id}' not found`);
+      }
+      const updated: LegalDocumentRecord = {
+        ...existing,
+        ...(args.data.title !== undefined ? { title: String(args.data.title) } : {}),
+        ...(args.data.contentMarkdown !== undefined
+          ? { contentMarkdown: String(args.data.contentMarkdown) }
+          : {}),
+        ...(args.data.effectiveFrom !== undefined
+          ? { effectiveFrom: args.data.effectiveFrom as Date }
+          : {}),
+        ...(args.data.isCurrent !== undefined ? { isCurrent: Boolean(args.data.isCurrent) } : {}),
+      };
+      this.legalDocuments.set(updated.id, updated);
+      return this.hydrateLegalDocument(updated, args.include);
+    },
+    updateMany: async (args: {
+      where?: Record<string, unknown>;
+      data: Record<string, unknown>;
+    }) => {
+      const where = args.where ?? {};
+      let count = 0;
+      for (const doc of this.legalDocuments.values()) {
+        if (!this.matchesLegalDocumentWhere(doc, where)) continue;
+        const updated: LegalDocumentRecord = {
+          ...doc,
+          ...(args.data.isCurrent !== undefined ? { isCurrent: Boolean(args.data.isCurrent) } : {}),
+        };
+        this.legalDocuments.set(updated.id, updated);
+        count += 1;
+      }
+      return { count };
+    },
+    delete: async (args: { where: { id: string } }) => {
+      const existing = this.legalDocuments.get(args.where.id);
+      if (!existing) {
+        throw new Error(`LegalDocument '${args.where.id}' not found`);
+      }
+      this.legalDocuments.delete(existing.id);
+      return existing;
     },
     count: async (args?: { where?: Record<string, unknown> }) => {
       const list = await this.legalDocument.findMany(args);
       return list.length;
+    },
+  };
+
+  readonly consent = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const now = new Date();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: ConsentRecord = {
+        id,
+        documentId: String(args.data.documentId),
+        documentType: args.data.documentType as LegalDocType,
+        documentVersion: String(args.data.documentVersion),
+        subjectUserId: String(args.data.subjectUserId),
+        signerUserId: String(args.data.signerUserId),
+        status: (args.data.status as ConsentStatus | undefined) ?? 'PENDING',
+        ipHash: (args.data.ipHash as string | null | undefined) ?? null,
+        userAgent: (args.data.userAgent as string | null | undefined) ?? null,
+        signedAt: (args.data.signedAt as Date | null | undefined) ?? null,
+        withdrawnAt: (args.data.withdrawnAt as Date | null | undefined) ?? null,
+        withdrawalReason: (args.data.withdrawalReason as string | null | undefined) ?? null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.consents.set(id, record);
+      return record;
+    },
+    findMany: async (args?: { where?: Record<string, unknown>; skip?: number; take?: number }) => {
+      const where = args?.where ?? {};
+      const matched = [...this.consents.values()].filter((c) => {
+        if (where.status !== undefined && c.status !== where.status) return false;
+        if (where.documentType !== undefined && c.documentType !== where.documentType) return false;
+        if (where.documentId !== undefined && c.documentId !== where.documentId) return false;
+        return true;
+      });
+      matched.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+      const skip = args?.skip ?? 0;
+      const sliced =
+        args?.take !== undefined ? matched.slice(skip, skip + args.take) : matched.slice(skip);
+      return sliced.map((c) => ({
+        ...c,
+        document: this.legalDocuments.get(c.documentId) ?? null,
+        subjectUser: this.users.get(c.subjectUserId) ?? null,
+        signerUser: this.users.get(c.signerUserId) ?? null,
+      }));
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      let count = 0;
+      for (const c of this.consents.values()) {
+        if (where.status !== undefined && c.status !== where.status) continue;
+        if (where.documentType !== undefined && c.documentType !== where.documentType) continue;
+        if (where.documentId !== undefined && c.documentId !== where.documentId) continue;
+        count += 1;
+      }
+      return count;
     },
   };
 

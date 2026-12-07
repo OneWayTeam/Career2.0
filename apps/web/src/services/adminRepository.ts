@@ -12,6 +12,7 @@ export const adminQueryKeys = {
   diagnosticQuestions: ['admin-diagnostic-questions'] as const,
   diagnosticQuestionsList: (params: AdminDiagnosticQuestionsListParams) =>
     ['admin-diagnostic-questions', params] as const,
+  legalDocuments: ['admin-legal-documents'] as const,
 };
 
 export type AdminOrgVerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
@@ -879,6 +880,223 @@ const refreshTokensSchema = z.object({
   }),
 });
 
+export const adminLegalDocumentTypeSchema = z.enum([
+  'PRIVACY_POLICY',
+  'TERMS_OF_USE',
+  'MINOR_DATA_CONSENT',
+  'AI_PROCESSING_NOTICE',
+]);
+
+export type AdminLegalDocumentType = z.infer<typeof adminLegalDocumentTypeSchema>;
+
+export const ADMIN_LEGAL_DOCUMENT_TYPE_LABELS: Record<AdminLegalDocumentType, string> = {
+  PRIVACY_POLICY: 'Политика обработки данных',
+  TERMS_OF_USE: 'Условия использования платформы',
+  MINOR_DATA_CONSENT: 'Согласие родителя на участие школьника',
+  AI_PROCESSING_NOTICE: 'Уведомление об использовании ИИ-помощника',
+};
+
+export const PROHIBITED_LEGAL_JARGON_REGEX =
+  /152-?\s*фз|фз-?\s*152|федеральн[а-яё]*\s+закон[а-яё]*|ст\.\s*9/i;
+
+export function hasProhibitedLegalJargon(value: string): boolean {
+  return PROHIBITED_LEGAL_JARGON_REGEX.test(value);
+}
+
+export function sanitizeLegalCopy(value: string): string {
+  let cleaned = value
+    .replace(
+      /\(\s*(?:№\s*)?(?:152-?\s*фз|фз-?\s*152|федеральн[а-яё]*\s+закон[а-яё]*|ст\.\s*9)[^)]*\)/gi,
+      '',
+    )
+    .replace(
+      /(?:в\s+соответствии\s+с\s+|согласно\s+|по\s+)?(?:№\s*)?федеральн[а-яё]*\s+закон[а-яё]*(?:\s+рф)?(?:\s+от\s+\d{1,2}\.\d{1,2}\.\d{4})?(?:\s*№\s*[\d-]+)?/gi,
+      '',
+    )
+    .replace(
+      /(?:в\s+соответствии\s+с\s+|согласно\s+|по\s+)?(?:№\s*)?(?:152-?\s*фз|фз-?\s*152)/gi,
+      '',
+    )
+    .replace(/(?:и\s+)?ст\.\s*9(?:\s*ч\.\s*\d+)?/gi, '');
+
+  for (let attempt = 0; attempt < 3 && PROHIBITED_LEGAL_JARGON_REGEX.test(cleaned); attempt += 1) {
+    cleaned = cleaned.replace(
+      /152-?\s*фз|фз-?\s*152|федеральн[а-яё]*\s+закон[а-яё]*|ст\.\s*9/gi,
+      '',
+    );
+  }
+
+  return cleaned
+    .replace(/\(\s*[,.;:—–-]*\s*\)/g, '')
+    .replace(/«\s*»/g, '')
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/[ \t]+([,.;:!?])/g, '$1')
+        .replace(/([,.;:])\s*([,.;:])+/g, '$1')
+        .replace(/[ \t]+$/g, '')
+        .replace(/,\s*$/g, ''),
+    )
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+const rawLegalDocumentSchema = z.object({
+  id: z.string().min(1),
+  type: adminLegalDocumentTypeSchema,
+  version: z.string().min(1),
+  title: z.string().min(1),
+  friendlyTypeLabel: z.string().nullable().optional(),
+  contentMarkdown: z.string().nullable().optional(),
+  isCurrent: z.boolean(),
+  effectiveFrom: z.string(),
+  publishedAt: z.string().nullable().optional(),
+  signaturesCount: z.number().int().nonnegative().optional(),
+  consentsCount: z.number().int().nonnegative().optional(),
+  _count: z
+    .object({
+      consents: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+});
+
+export interface AdminLegalDocumentItem {
+  id: string;
+  type: AdminLegalDocumentType;
+  version: string;
+  title: string;
+  friendlyTypeLabel: string;
+  contentMarkdown: string;
+  isCurrent: boolean;
+  effectiveFrom: string;
+  publishedAt?: string | null;
+  signaturesCount: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AdminLegalDocumentsList {
+  items: AdminLegalDocumentItem[];
+  total: number;
+  activeCount: number;
+  archivedCount: number;
+}
+
+export interface PublishLegalVersionInput {
+  type: AdminLegalDocumentType;
+  version: string;
+  title: string;
+  contentMarkdown: string;
+  effectiveFrom?: string;
+}
+
+const legalDocumentsListResponseSchema = z.union([
+  z.object({
+    items: z.array(rawLegalDocumentSchema),
+    total: z.number().int().nonnegative().optional(),
+    activeCount: z.number().int().nonnegative().optional(),
+    archivedCount: z.number().int().nonnegative().optional(),
+  }),
+  z.array(rawLegalDocumentSchema),
+  z.object({
+    data: z.array(rawLegalDocumentSchema),
+  }),
+]);
+
+const publishLegalVersionResponseSchema = z.union([
+  rawLegalDocumentSchema,
+  z.object({
+    document: rawLegalDocumentSchema,
+  }),
+  z.object({
+    item: rawLegalDocumentSchema,
+  }),
+]);
+
+export function normalizeLegalDocumentItem(
+  raw: z.infer<typeof rawLegalDocumentSchema>,
+): AdminLegalDocumentItem {
+  const defaultLabel = ADMIN_LEGAL_DOCUMENT_TYPE_LABELS[raw.type];
+  const cleanedTitle = sanitizeLegalCopy(raw.title);
+  const cleanedFriendly = raw.friendlyTypeLabel ? sanitizeLegalCopy(raw.friendlyTypeLabel) : '';
+  const cleanedContent = sanitizeLegalCopy(raw.contentMarkdown ?? '');
+
+  return {
+    id: raw.id,
+    type: raw.type,
+    version: raw.version.trim(),
+    title: cleanedTitle || defaultLabel,
+    friendlyTypeLabel: cleanedFriendly || defaultLabel,
+    contentMarkdown:
+      cleanedContent || 'Актуальная редакция документа платформы «Карьерный навигатор ГУАП».',
+    isCurrent: raw.isCurrent,
+    effectiveFrom: raw.effectiveFrom,
+    publishedAt: raw.publishedAt ?? raw.createdAt ?? raw.effectiveFrom,
+    signaturesCount: raw.signaturesCount ?? raw.consentsCount ?? raw._count?.consents ?? 0,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+  };
+}
+
+function computeLegalDocumentsSummary(items: readonly AdminLegalDocumentItem[]): {
+  total: number;
+  activeCount: number;
+  archivedCount: number;
+} {
+  let activeCount = 0;
+  for (const item of items) {
+    if (item.isCurrent) activeCount += 1;
+  }
+  return {
+    total: items.length,
+    activeCount,
+    archivedCount: items.length - activeCount,
+  };
+}
+
+function normalizeLegalDocumentsListResponse(
+  payload: z.infer<typeof legalDocumentsListResponseSchema>,
+): AdminLegalDocumentsList {
+  if (Array.isArray(payload)) {
+    const items = payload.map(normalizeLegalDocumentItem);
+    return {
+      items,
+      ...computeLegalDocumentsSummary(items),
+    };
+  }
+  if ('items' in payload) {
+    const items = payload.items.map(normalizeLegalDocumentItem);
+    const computed = computeLegalDocumentsSummary(items);
+    return {
+      items,
+      total: payload.total ?? computed.total,
+      activeCount: payload.activeCount ?? computed.activeCount,
+      archivedCount: payload.archivedCount ?? computed.archivedCount,
+    };
+  }
+  const items = payload.data.map(normalizeLegalDocumentItem);
+  return {
+    items,
+    ...computeLegalDocumentsSummary(items),
+  };
+}
+
+function normalizePublishLegalVersionResponse(
+  payload: z.infer<typeof publishLegalVersionResponseSchema>,
+): AdminLegalDocumentItem {
+  if ('document' in payload) {
+    return normalizeLegalDocumentItem(payload.document);
+  }
+  if ('item' in payload) {
+    return normalizeLegalDocumentItem(payload.item);
+  }
+  return normalizeLegalDocumentItem(payload);
+}
+
 export interface AdminSessionExtension {
   extended: true;
   sessionTtlMinutes: number;
@@ -1415,6 +1633,136 @@ const INITIAL_DEMO_DIAGNOSTIC_QUESTIONS: readonly AdminDiagnosticQuestion[] = [
   },
 ];
 
+const INITIAL_DEMO_LEGAL_DOCUMENTS: readonly AdminLegalDocumentItem[] = [
+  {
+    id: '55555555-5555-4555-8555-555555555501',
+    type: 'PRIVACY_POLICY',
+    version: '2.0',
+    title: 'Политика обработки данных платформы ГУАП',
+    friendlyTypeLabel: 'Политика обработки данных',
+    contentMarkdown: [
+      '# Политика обработки данных',
+      '',
+      'Мы бережно храним сведения, которые школьники, родители и представители колледжей указывают в личном кабинете сервиса «Карьерный навигатор ГУАП».',
+      '',
+      '## Какие данные используются',
+      '- Имя, электронная почта и выбранная роль участника.',
+      '- Результаты профориентационной диагностики и сохранённые интересы.',
+      '- Заявки на профориентационные мероприятия и образовательные программы.',
+      '',
+      'Доступ к данным имеют только уполномоченные сотрудники платформы, а участник может в любой момент запросить обновление или удаление профиля.',
+    ].join('\n'),
+    isCurrent: true,
+    effectiveFrom: '2026-09-01T09:00:00.000Z',
+    publishedAt: '2026-09-01T09:00:00.000Z',
+    signaturesCount: 1184,
+    createdAt: '2026-09-01T09:00:00.000Z',
+    updatedAt: '2026-09-01T09:00:00.000Z',
+  },
+  {
+    id: '55555555-5555-4555-8555-555555555502',
+    type: 'TERMS_OF_USE',
+    version: '2.0',
+    title: 'Условия использования платформы «Карьерный навигатор ГУАП»',
+    friendlyTypeLabel: 'Условия использования платформы',
+    contentMarkdown: [
+      '# Условия использования платформы',
+      '',
+      'Платформа помогает школьникам 8–11 классов исследовать инженерные и цифровые специальности, проходить адаптивную диагностику и планировать поступление.',
+      '',
+      '## Правила работы с сервисом',
+      '- Участники указывают достоверные контактные данные при записи на очные мероприятия.',
+      '- Материалы диагностики и рекомендации носят информационный и профориентационный характер.',
+      '- Образовательные организации своевременно актуализируют сведения о приёмных кампаниях.',
+    ].join('\n'),
+    isCurrent: true,
+    effectiveFrom: '2026-09-01T09:00:00.000Z',
+    publishedAt: '2026-09-01T09:00:00.000Z',
+    signaturesCount: 1184,
+    createdAt: '2026-09-01T09:00:00.000Z',
+    updatedAt: '2026-09-01T09:00:00.000Z',
+  },
+  {
+    id: '55555555-5555-4555-8555-555555555503',
+    type: 'MINOR_DATA_CONSENT',
+    version: '1.4',
+    title: 'Согласие родителя на участие школьника в профориентации',
+    friendlyTypeLabel: 'Согласие родителя на участие школьника',
+    contentMarkdown: [
+      '# Согласие родителя на участие школьника',
+      '',
+      'Родитель или законный представитель подтверждает участие школьника в профориентационной диагностике, просмотр рекомендаций по траекториям обучения и запись на дни открытых дверей ГУАП.',
+      '',
+      'Родитель получает доступ к сводке результатов диагностики и может в любой момент отозвать согласие в настройках семейного кабинета.',
+    ].join('\n'),
+    isCurrent: true,
+    effectiveFrom: '2026-09-15T10:00:00.000Z',
+    publishedAt: '2026-09-15T10:00:00.000Z',
+    signaturesCount: 794,
+    createdAt: '2026-09-15T10:00:00.000Z',
+    updatedAt: '2026-09-15T10:00:00.000Z',
+  },
+  {
+    id: '55555555-5555-4555-8555-555555555504',
+    type: 'AI_PROCESSING_NOTICE',
+    version: '1.2',
+    title: 'Уведомление об использовании ИИ-помощника',
+    friendlyTypeLabel: 'Уведомление об использовании ИИ-помощника',
+    contentMarkdown: [
+      '# Уведомление об использовании ИИ-помощника',
+      '',
+      'Встроенный ИИ-консультант помогает разбираться в направлениях подготовки, сравнивать программы колледжей и вузов и подбирать учебные проекты.',
+      '',
+      '## Важные ограничения',
+      '- Ответы формируются автоматически на основе каталога программ и профиля интересов.',
+      '- Персональные контакты участника не передаются во внешние модели.',
+      '- Итоговые правила приёма всегда уточняются в приёмной комиссии ГУАП.',
+    ].join('\n'),
+    isCurrent: true,
+    effectiveFrom: '2026-10-01T08:00:00.000Z',
+    publishedAt: '2026-10-01T08:00:00.000Z',
+    signaturesCount: 912,
+    createdAt: '2026-10-01T08:00:00.000Z',
+    updatedAt: '2026-10-01T08:00:00.000Z',
+  },
+  {
+    id: '55555555-5555-4555-8555-555555555505',
+    type: 'PRIVACY_POLICY',
+    version: '1.0',
+    title: 'Политика обработки данных (редакция 2025)',
+    friendlyTypeLabel: 'Политика обработки данных',
+    contentMarkdown: [
+      '# Политика обработки данных (архивная редакция 2025)',
+      '',
+      'Предыдущая редакция правил хранения и защиты сведений участников профориентационной платформы ГУАП.',
+    ].join('\n'),
+    isCurrent: false,
+    effectiveFrom: '2025-09-01T09:00:00.000Z',
+    publishedAt: '2025-09-01T09:00:00.000Z',
+    signaturesCount: 412,
+    createdAt: '2025-09-01T09:00:00.000Z',
+    updatedAt: '2026-09-01T09:00:00.000Z',
+  },
+  {
+    id: '55555555-5555-4555-8555-555555555506',
+    type: 'TERMS_OF_USE',
+    version: '1.0',
+    title: 'Условия использования платформы (редакция 2025)',
+    friendlyTypeLabel: 'Условия использования платформы',
+    contentMarkdown: [
+      '# Условия использования платформы (архивная редакция 2025)',
+      '',
+      'Базовая редакция пользовательских правил сервиса для пилотного запуска в школах Санкт-Петербурга.',
+    ].join('\n'),
+    isCurrent: false,
+    effectiveFrom: '2025-09-01T09:00:00.000Z',
+    publishedAt: '2025-09-01T09:00:00.000Z',
+    signaturesCount: 389,
+    createdAt: '2025-09-01T09:00:00.000Z',
+    updatedAt: '2026-09-01T09:00:00.000Z',
+  },
+];
+
 function cloneDemoOrganizations(): AdminOrganizationItem[] {
   return INITIAL_DEMO_ORGANIZATIONS.map((org) => ({ ...org }));
 }
@@ -1437,10 +1785,16 @@ function cloneDemoDiagnosticQuestions(): AdminDiagnosticQuestion[] {
   return INITIAL_DEMO_DIAGNOSTIC_QUESTIONS.map(cloneDemoDiagnosticQuestion);
 }
 
+function cloneDemoLegalDocuments(): AdminLegalDocumentItem[] {
+  return INITIAL_DEMO_LEGAL_DOCUMENTS.map((doc) => ({ ...doc }));
+}
+
 let demoOrganizations: AdminOrganizationItem[] = cloneDemoOrganizations();
 let demoUsers: AdminUserItem[] = cloneDemoUsers();
 let demoDiagnosticQuestions: AdminDiagnosticQuestion[] = cloneDemoDiagnosticQuestions();
+let demoLegalDocuments: AdminLegalDocumentItem[] = cloneDemoLegalDocuments();
 let demoQuestionSeq = 100;
+let demoLegalDocSeq = 100;
 
 const INITIAL_DEMO_BLOCKED_USERS_COUNT = INITIAL_DEMO_USERS.filter((u) => u.isBlocked).length;
 
@@ -1476,7 +1830,9 @@ export function resetDemoAdminState(): void {
   demoOrganizations = cloneDemoOrganizations();
   demoUsers = cloneDemoUsers();
   demoDiagnosticQuestions = cloneDemoDiagnosticQuestions();
+  demoLegalDocuments = cloneDemoLegalDocuments();
   demoQuestionSeq = 100;
+  demoLegalDocSeq = 100;
 }
 
 export const adminDemoData = {
@@ -1513,7 +1869,7 @@ export const adminDemoData = {
       },
       content: {
         diagnosticQuestionsCount: demoDiagnosticQuestions.length,
-        activeLegalDocumentsCount: 4,
+        activeLegalDocumentsCount: demoLegalDocuments.filter((doc) => doc.isCurrent).length,
       },
       audit: {
         totalLast24h: 184,
@@ -1873,6 +2229,58 @@ export const adminDemoData = {
       counts: computeDiagnosticCounts(demoDiagnosticQuestions),
     };
   },
+
+  listLegalDocuments(): AdminLegalDocumentsList {
+    const items = demoLegalDocuments.map((doc) => ({ ...doc }));
+    return {
+      items,
+      ...computeLegalDocumentsSummary(items),
+    };
+  },
+
+  publishLegalVersion(dto: PublishLegalVersionInput): AdminLegalDocumentItem {
+    const trimmedVersion = dto.version.trim();
+    const cleanedTitle = sanitizeLegalCopy(dto.title);
+    const cleanedContent = sanitizeLegalCopy(dto.contentMarkdown);
+
+    if (!trimmedVersion) {
+      throw new Error('Укажите номер версии документа');
+    }
+    if (cleanedTitle.length < 2) {
+      throw new Error('Укажите понятное название документа (минимум 2 символа)');
+    }
+    if (cleanedContent.length < 10) {
+      throw new Error('Текст документа должен содержать минимум 10 символов');
+    }
+
+    demoLegalDocSeq += 1;
+    const now = new Date().toISOString();
+    const effectiveFrom = dto.effectiveFrom?.trim() || now;
+
+    demoLegalDocuments = demoLegalDocuments.map((item) =>
+      item.type === dto.type && item.isCurrent
+        ? { ...item, isCurrent: false, updatedAt: now }
+        : item,
+    );
+
+    const created: AdminLegalDocumentItem = {
+      id: `55555555-5555-4555-8555-${String(demoLegalDocSeq).padStart(12, '0')}`,
+      type: dto.type,
+      version: trimmedVersion,
+      title: cleanedTitle,
+      friendlyTypeLabel: ADMIN_LEGAL_DOCUMENT_TYPE_LABELS[dto.type],
+      contentMarkdown: cleanedContent,
+      isCurrent: true,
+      effectiveFrom,
+      publishedAt: now,
+      signaturesCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    demoLegalDocuments = [created, ...demoLegalDocuments];
+    return { ...created };
+  },
 };
 
 export const adminRepository = {
@@ -2222,6 +2630,49 @@ export const adminRepository = {
       items: response.items?.map(normalizeDiagnosticQuestion),
       counts: response.counts,
     };
+  },
+
+  async listLegalDocuments(signal?: AbortSignal): Promise<AdminLegalDocumentsList> {
+    const payload = await apiClient.request(
+      '/admin/legal-documents',
+      legalDocumentsListResponseSchema,
+      { signal },
+    );
+    return normalizeLegalDocumentsListResponse(payload);
+  },
+
+  async publishLegalVersion(
+    dto: PublishLegalVersionInput,
+    demo?: boolean,
+  ): Promise<AdminLegalDocumentItem> {
+    const cleanedTitle = sanitizeLegalCopy(dto.title) || ADMIN_LEGAL_DOCUMENT_TYPE_LABELS[dto.type];
+    const cleanedContent = sanitizeLegalCopy(dto.contentMarkdown);
+
+    if (demo) {
+      return adminDemoData.publishLegalVersion({
+        ...dto,
+        title: cleanedTitle,
+        contentMarkdown: cleanedContent,
+      });
+    }
+
+    const body = {
+      type: dto.type,
+      version: dto.version.trim(),
+      title: cleanedTitle,
+      contentMarkdown: cleanedContent,
+      ...(dto.effectiveFrom?.trim() ? { effectiveFrom: dto.effectiveFrom.trim() } : {}),
+    };
+
+    const payload = await apiClient.request(
+      '/admin/legal-versions',
+      publishLegalVersionResponseSchema,
+      {
+        method: 'POST',
+        body,
+      },
+    );
+    return normalizePublishLegalVersionResponse(payload);
   },
 
   async extendOperatorSession(): Promise<AdminSessionExtension> {

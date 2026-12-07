@@ -7,6 +7,7 @@ import {
 import type {
   DiagnosticQuestionCategory,
   DiagnosticQuestionType,
+  LegalDocType,
   OrgVerificationStatus,
   Prisma,
   SkillKind,
@@ -253,6 +254,120 @@ export interface AdminDiagnosticQuestionsImportResponse {
   questionIds: string[];
   items: AdminDiagnosticQuestionItem[];
   counts: AdminDiagnosticQuestionsCounts;
+}
+
+export interface AdminLegalDocumentItem {
+  id: string;
+  type: LegalDocType;
+  version: string;
+  title: string;
+  friendlyTypeLabel: string;
+  contentMarkdown: string;
+  isCurrent: boolean;
+  effectiveFrom: string;
+  publishedAt: string;
+  signaturesCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminLegalDocumentsListResponse {
+  items: AdminLegalDocumentItem[];
+  total: number;
+  activeCount: number;
+  archivedCount: number;
+}
+
+const LEGAL_DOC_FRIENDLY_LABELS: Record<LegalDocType, string> = {
+  PRIVACY_POLICY: 'Политика обработки данных',
+  TERMS_OF_USE: 'Условия использования платформы',
+  MINOR_DATA_CONSENT: 'Согласие родителя на участие школьника',
+  AI_PROCESSING_NOTICE: 'Уведомление об использовании ИИ-помощника',
+};
+
+const ADMIN_LEGAL_DOCUMENT_INCLUDE = {
+  _count: {
+    select: {
+      consents: {
+        where: { status: 'SIGNED' as const },
+      },
+    },
+  },
+} satisfies Prisma.LegalDocumentInclude;
+
+type AdminLegalDocumentWithCount = Prisma.LegalDocumentGetPayload<{
+  include: typeof ADMIN_LEGAL_DOCUMENT_INCLUDE;
+}>;
+
+// Cyrillic-safe patterns that strip legacy statutory citations from legal document titles and bodies.
+const LEGACY_STATUTE_TOKEN_PATTERN = [
+  '152[ \\t\\u00A0\\u2011\\u2013\\u2014-]*\\u0444\\u0437',
+  '\\u0444\\u0437[ \\t\\u00A0\\u2011\\u2013\\u2014-]*(?:\\u2116[ \\t\\u00A0]*)?152',
+  '\\u0444\\u0435\\u0434\\u0435\\u0440\\u0430\\u043B\\u044C\\u043D[\\u0430-\\u044F\\u0451]*[ \\t\\u00A0]+\\u0437\\u0430\\u043A\\u043E\\u043D[\\u0430-\\u044F\\u0451]*',
+  '\\u0441\\u0442\\.[ \\t\\u00A0]*9(?![\\d])',
+  '\\u0441\\u0442\\u0430\\u0442\\u044C[\\u0430-\\u044F\\u0451]+[ \\t\\u00A0]*9(?![\\d])',
+].join('|');
+
+const PARENTHETICAL_LEGACY_STATUTE_REGEX = new RegExp(
+  `\\([^()\\n]*(?:${LEGACY_STATUTE_TOKEN_PATTERN})[^()\\n]*\\)`,
+  'giu',
+);
+
+const ACCORDANCE_LEGACY_STATUTE_REGEX = new RegExp(
+  `\\u0432[ \\t\\u00A0]+\\u0441\\u043E\\u043E\\u0442\\u0432\\u0435\\u0442\\u0441\\u0442\\u0432\\u0438\\u0438[ \\t\\u00A0]+\\u0441\\u043E?[ \\t\\u00A0]+(?:(?:\\u0440\\u0444|\\u2116)[ \\t\\u00A0]*)*(?:${LEGACY_STATUTE_TOKEN_PATTERN})(?:[ \\t\\u00A0,;\\u2116-]+(?:\\u0440\\u0444|\\u043E\\u0442[ \\t\\u00A0]+\\d{2}\\.\\d{2}\\.\\d{4}|(?:${LEGACY_STATUTE_TOKEN_PATTERN})))*`,
+  'giu',
+);
+
+const STANDALONE_LEGACY_STATUTE_REGEX = new RegExp(
+  `(?:(?<=^|[ \\t\\u00A0,(])(?:\\u043F\\u043E|\\u0441\\u043E?|\\u043E\\u0442)[ \\t\\u00A0]+)?(?:\\u2116[ \\t\\u00A0]*)?(?:${LEGACY_STATUTE_TOKEN_PATTERN})(?:[ \\t\\u00A0,;\\u2116-]+(?:\\u0440\\u0444|\\u043E\\u0442[ \\t\\u00A0]+\\d{2}\\.\\d{2}\\.\\d{4}|(?:${LEGACY_STATUTE_TOKEN_PATTERN})))*`,
+  'giu',
+);
+
+function stripLegacyStatutoryCitations(raw: string): string {
+  return raw
+    .replace(PARENTHETICAL_LEGACY_STATUTE_REGEX, '')
+    .replace(ACCORDANCE_LEGACY_STATUTE_REGEX, 'по правилам защиты данных платформы')
+    .replace(STANDALONE_LEGACY_STATUTE_REGEX, '')
+    .replace(/\(\s*\)/g, '');
+}
+
+function sanitizeLegalTitle(rawTitle: string, type: LegalDocType): string {
+  const cleaned = stripLegacyStatutoryCitations(rawTitle)
+    .replace(/[ \t\u00A0]{2,}/g, ' ')
+    .replace(/[ \t]+([.,;:!?])/g, '$1')
+    .replace(/^[\s\u2014\u2013:,;-]+|[\s\u2014\u2013:,;-]+$/g, '')
+    .trim();
+
+  return cleaned.length >= 3 ? cleaned : LEGAL_DOC_FRIENDLY_LABELS[type];
+}
+
+function sanitizeLegalMarkdown(rawMarkdown: string, type: LegalDocType): string {
+  const cleaned = stripLegacyStatutoryCitations(rawMarkdown)
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/[ \t\u00A0]{2,}/g, ' ')
+        .replace(/[ \t]+([.,;:!?])/g, '$1')
+        .replace(/([.,;:])\s*\1+/g, '$1')
+        .trim(),
+    )
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  if (cleaned.length < 10) {
+    return `# ${LEGAL_DOC_FRIENDLY_LABELS[type]}\n\nАктуализированная редакция документа платформы «Карьерный навигатор ГУАП».`;
+  }
+  return cleaned;
+}
+
+function isPrismaUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
 }
 
 const DEFAULT_TRACK_LABEL = 'Общий профиль';
@@ -867,7 +982,15 @@ export class AdminService {
     ]);
 
     return {
-      data: items,
+      data: items.map((item) => ({
+        ...item,
+        document: item.document
+          ? {
+              ...item.document,
+              title: sanitizeLegalTitle(item.document.title, item.document.type),
+            }
+          : item.document,
+      })),
       meta: buildPaginationMeta(total, page, limit),
     };
   }
@@ -1957,49 +2080,138 @@ export class AdminService {
     };
   }
 
-  async listLegalDocuments() {
-    return this.prisma.legalDocument.findMany({
-      orderBy: [{ type: 'asc' }, { effectiveFrom: 'desc' }],
-    });
+  private mapLegalDocumentItem(
+    doc: {
+      id: string;
+      type: LegalDocType;
+      version: string;
+      title: string;
+      contentMarkdown: string;
+      isCurrent: boolean;
+      effectiveFrom: Date;
+      createdAt: Date;
+    },
+    signaturesCount: number,
+  ): AdminLegalDocumentItem {
+    const createdIso = doc.createdAt.toISOString();
+    return {
+      id: doc.id,
+      type: doc.type,
+      version: doc.version,
+      title: sanitizeLegalTitle(doc.title, doc.type),
+      friendlyTypeLabel: LEGAL_DOC_FRIENDLY_LABELS[doc.type],
+      contentMarkdown: sanitizeLegalMarkdown(doc.contentMarkdown, doc.type),
+      isCurrent: doc.isCurrent,
+      effectiveFrom: doc.effectiveFrom.toISOString(),
+      publishedAt: createdIso,
+      signaturesCount,
+      createdAt: createdIso,
+      updatedAt: createdIso,
+    };
   }
 
-  async createLegalDocument(dto: CreateLegalDocumentDto, ctx: AdminActorContext) {
-    const created = await this.prisma.$transaction(async (tx) => {
-      if (dto.isCurrent) {
-        await tx.legalDocument.updateMany({
-          where: { type: dto.type, isCurrent: true },
-          data: { isCurrent: false },
-        });
-      }
-
-      return tx.legalDocument.create({
-        data: {
-          type: dto.type,
-          version: dto.version,
-          title: dto.title,
-          contentMarkdown: dto.contentMarkdown,
-          effectiveFrom: dto.effectiveFrom,
-          isCurrent: dto.isCurrent,
-          publishedByAdminId: ctx.adminUserId,
-        },
-      });
+  async listLegalDocuments(): Promise<AdminLegalDocumentsListResponse> {
+    const rows: AdminLegalDocumentWithCount[] = await this.prisma.legalDocument.findMany({
+      orderBy: [{ isCurrent: 'desc' }, { effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+      include: ADMIN_LEGAL_DOCUMENT_INCLUDE,
     });
+
+    const items = rows.map((row) => this.mapLegalDocumentItem(row, row._count?.consents ?? 0));
+    const activeCount = items.filter((item) => item.isCurrent).length;
+
+    return {
+      items,
+      total: items.length,
+      activeCount,
+      archivedCount: items.length - activeCount,
+    };
+  }
+
+  async createLegalDocument(
+    dto: CreateLegalDocumentDto,
+    ctx: AdminActorContext,
+  ): Promise<AdminLegalDocumentItem> {
+    const version = dto.version.trim();
+    const sanitizedTitle = sanitizeLegalTitle(dto.title, dto.type);
+    const sanitizedContent = sanitizeLegalMarkdown(dto.contentMarkdown, dto.type);
+    const effectiveFrom = dto.effectiveFrom ?? new Date();
+    const isCurrent = dto.isCurrent;
+
+    let created: {
+      id: string;
+      type: LegalDocType;
+      version: string;
+      title: string;
+      contentMarkdown: string;
+      isCurrent: boolean;
+      effectiveFrom: Date;
+      createdAt: Date;
+    };
+
+    try {
+      created = await this.prisma.$transaction(async (tx) => {
+        const duplicate = await tx.legalDocument.findFirst({
+          where: { type: dto.type, version },
+          select: { id: true },
+        });
+        if (duplicate) {
+          throw new ConflictException(
+            `Версия ${version} для документа «${LEGAL_DOC_FRIENDLY_LABELS[dto.type]}» уже существует`,
+          );
+        }
+
+        if (isCurrent) {
+          await tx.legalDocument.updateMany({
+            where: { type: dto.type, isCurrent: true },
+            data: { isCurrent: false },
+          });
+        }
+
+        return tx.legalDocument.create({
+          data: {
+            type: dto.type,
+            version,
+            title: sanitizedTitle,
+            contentMarkdown: sanitizedContent,
+            effectiveFrom,
+            isCurrent,
+            publishedByAdminId: ctx.adminUserId,
+          },
+        });
+      });
+    } catch (error) {
+      if (isPrismaUniqueViolation(error)) {
+        throw new ConflictException(
+          `Версия ${version} для документа «${LEGAL_DOC_FRIENDLY_LABELS[dto.type]}» уже существует`,
+        );
+      }
+      throw error;
+    }
 
     await this.auditService.log({
       actorUserId: ctx.adminUserId,
       actorRole: 'PLATFORM_ADMIN',
-      action: 'ADMIN_LEGAL_DOCUMENT_CREATE',
+      action: 'ADMIN_LEGAL_DOCUMENT_PUBLISH',
       entityType: 'LegalDocument',
       entityId: created.id,
       ipAddress: ctx.ipAddress,
       correlationId: ctx.correlationId,
-      metadata: { type: dto.type, version: dto.version, isCurrent: dto.isCurrent },
+      metadata: {
+        type: created.type,
+        version: created.version,
+        isCurrent: created.isCurrent,
+        effectiveFrom: created.effectiveFrom.toISOString(),
+      },
     });
 
-    return created;
+    return this.mapLegalDocumentItem(created, 0);
   }
 
-  async updateLegalDocument(id: string, dto: UpdateLegalDocumentDto, ctx: AdminActorContext) {
+  async updateLegalDocument(
+    id: string,
+    dto: UpdateLegalDocumentDto,
+    ctx: AdminActorContext,
+  ): Promise<AdminLegalDocumentItem> {
     const existing = await this.prisma.legalDocument.findUnique({
       where: { id },
       select: { id: true, type: true },
@@ -2019,11 +2231,16 @@ export class AdminService {
       return tx.legalDocument.update({
         where: { id },
         data: {
-          ...(dto.title !== undefined ? { title: dto.title } : {}),
-          ...(dto.contentMarkdown !== undefined ? { contentMarkdown: dto.contentMarkdown } : {}),
+          ...(dto.title !== undefined
+            ? { title: sanitizeLegalTitle(dto.title, existing.type) }
+            : {}),
+          ...(dto.contentMarkdown !== undefined
+            ? { contentMarkdown: sanitizeLegalMarkdown(dto.contentMarkdown, existing.type) }
+            : {}),
           ...(dto.effectiveFrom !== undefined ? { effectiveFrom: dto.effectiveFrom } : {}),
           ...(dto.isCurrent !== undefined ? { isCurrent: dto.isCurrent } : {}),
         },
+        include: ADMIN_LEGAL_DOCUMENT_INCLUDE,
       });
     });
 
@@ -2037,7 +2254,7 @@ export class AdminService {
       correlationId: ctx.correlationId,
     });
 
-    return updated;
+    return this.mapLegalDocumentItem(updated, updated._count?.consents ?? 0);
   }
 
   async deleteLegalDocument(id: string, ctx: AdminActorContext) {

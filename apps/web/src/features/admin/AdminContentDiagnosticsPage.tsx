@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Download,
   FileJson,
-  FileText,
   Pencil,
   Plus,
   RefreshCw,
@@ -50,6 +49,7 @@ import {
   Switch,
   useToast,
 } from '@/ui';
+import { AdminDocumentsTab } from './AdminDocumentsTab';
 
 type ContentTab = 'questions' | 'documents';
 type PhaseFilter = 'ALL' | DiagnosticQuestionPhase;
@@ -890,7 +890,11 @@ export function AdminContentDiagnosticsPage() {
       {isOffline && (
         <div className="admin-offline-banner" role="status">
           <WifiOff size={16} strokeWidth={1.65} aria-hidden="true" />
-          <span>Нет подключения к сети. Показаны последние загруженные вопросы диагностики</span>
+          <span>
+            {activeTab === 'documents'
+              ? 'Нет подключения к сети. Показаны последние загруженные документы платформы'
+              : 'Нет подключения к сети. Показаны последние загруженные вопросы диагностики'}
+          </span>
         </div>
       )}
 
@@ -904,20 +908,7 @@ export function AdminContentDiagnosticsPage() {
       </div>
 
       {activeTab === 'documents' ? (
-        <section className="admin-orgs-section" aria-label="Документы и согласия">
-          <Card>
-            <EmptyState
-              title="Документы и согласия"
-              description="Редактор документов платформы и реестр согласий пользователей подключаются на следующем этапе подгруппы 3.4."
-              action={
-                <Button variant="secondary" onClick={() => handleTabChange('questions')}>
-                  <FileText size={15} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Перейти к вопросам диагностики</span>
-                </Button>
-              }
-            />
-          </Card>
-        </section>
+        <AdminDocumentsTab />
       ) : (
         <section className="admin-orgs-section" aria-label="Банк вопросов диагностики">
           <div className="admin-content-controls">

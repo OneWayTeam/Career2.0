@@ -211,13 +211,23 @@ export const listDiagnosticQuestionsQuerySchema = z.object({
 
 export type ListDiagnosticQuestionsQueryDto = z.infer<typeof listDiagnosticQuestionsQuerySchema>;
 
+export const legalDocTypeSchema = z.enum([
+  'PRIVACY_POLICY',
+  'TERMS_OF_USE',
+  'MINOR_DATA_CONSENT',
+  'AI_PROCESSING_NOTICE',
+]);
+
 export const createLegalDocumentSchema = z.object({
-  type: z.enum(['PRIVACY_POLICY', 'TERMS_OF_USE', 'MINOR_DATA_CONSENT', 'AI_PROCESSING_NOTICE']),
+  type: legalDocTypeSchema,
   version: z.string().trim().min(1).max(32),
   title: z.string().trim().min(2).max(255),
   contentMarkdown: z.string().trim().min(10),
-  effectiveFrom: z.coerce.date(),
-  isCurrent: z.boolean().default(false),
+  effectiveFrom: z.preprocess(
+    (v) => (v === null || (typeof v === 'string' && v.trim() === '') ? undefined : v),
+    z.coerce.date().optional(),
+  ),
+  isCurrent: z.boolean().default(true),
 });
 
 export type CreateLegalDocumentDto = z.infer<typeof createLegalDocumentSchema>;
@@ -225,7 +235,10 @@ export type CreateLegalDocumentDto = z.infer<typeof createLegalDocumentSchema>;
 export const updateLegalDocumentSchema = z.object({
   title: z.string().trim().min(2).max(255).optional(),
   contentMarkdown: z.string().trim().min(10).optional(),
-  effectiveFrom: z.coerce.date().optional(),
+  effectiveFrom: z.preprocess(
+    (v) => (v === null || (typeof v === 'string' && v.trim() === '') ? undefined : v),
+    z.coerce.date().optional(),
+  ),
   isCurrent: z.boolean().optional(),
 });
 

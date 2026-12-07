@@ -189,8 +189,22 @@ export class AdminController {
     return this.adminService.listLegalDocuments();
   }
 
+  @Get('legal-versions')
+  async listLegalVersions() {
+    return this.adminService.listLegalDocuments();
+  }
+
   @Post('legal-documents')
   async createLegalDocument(
+    @Body(new ZodValidationPipe(createLegalDocumentSchema)) dto: CreateLegalDocumentDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.createLegalDocument(dto, buildAdminContext(user, req));
+  }
+
+  @Post('legal-versions')
+  async createLegalVersion(
     @Body(new ZodValidationPipe(createLegalDocumentSchema)) dto: CreateLegalDocumentDto,
     @CurrentUser() user: AuthenticatedUser,
     @Req() req: RequestWithUser,
