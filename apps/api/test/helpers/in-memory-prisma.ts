@@ -1973,16 +1973,26 @@ export class InMemoryPrismaService {
     },
   };
 
+  private matchesStatusFilter(status: EnrollmentRequestStatus, filter: unknown): boolean {
+    if (filter === undefined) return true;
+    if (typeof filter === 'string') return status === filter;
+    if (isObjectRecord(filter) && Array.isArray(filter.in)) {
+      return filter.in.includes(status);
+    }
+    return false;
+  }
+
   readonly enrollmentRequest = {
     findFirst: async (args?: { where?: Record<string, unknown> }) => {
       const where = args?.where ?? {};
       for (const er of this.enrollmentRequests.values()) {
-        if (where.id !== undefined && er.id !== where.id) continue;
+        if (typeof where.id === 'string' && er.id !== where.id) continue;
+        if (isObjectRecord(where.id) && er.id === where.id.not) continue;
         if (where.studentId !== undefined && er.studentId !== where.studentId) continue;
         if (where.organizationId !== undefined && er.organizationId !== where.organizationId)
           continue;
         if (where.specialtyId !== undefined && er.specialtyId !== where.specialtyId) continue;
-        if (where.status !== undefined && er.status !== where.status) continue;
+        if (!this.matchesStatusFilter(er.status, where.status)) continue;
         return {
           ...er,
           specialty: this.specialties.get(er.specialtyId) ?? null,
@@ -1997,6 +2007,7 @@ export class InMemoryPrismaService {
           if (where.studentId !== undefined && er.studentId !== where.studentId) return false;
           if (where.organizationId !== undefined && er.organizationId !== where.organizationId)
             return false;
+          if (!this.matchesStatusFilter(er.status, where.status)) return false;
           return true;
         })
         .map((er) => ({
@@ -2055,7 +2066,7 @@ export class InMemoryPrismaService {
       for (const er of this.enrollmentRequests.values()) {
         if (where.organizationId !== undefined && er.organizationId !== where.organizationId)
           continue;
-        if (where.status !== undefined && er.status !== where.status) continue;
+        if (!this.matchesStatusFilter(er.status, where.status)) continue;
         count += 1;
       }
       return count;

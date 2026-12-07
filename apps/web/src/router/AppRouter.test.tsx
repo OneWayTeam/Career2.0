@@ -138,16 +138,16 @@ const orgSections = [
   'reviews',
   'groups',
   'admissions',
-  'reports',
+  'analytics',
 ] as const;
 type OrgSection = (typeof orgSections)[number];
 
 const authorizedSections: Record<OrgSubRole, readonly OrgSection[]> = {
-  ORG_ADMIN: ['team', 'settings', 'courses', 'reviews', 'groups', 'admissions', 'reports'],
+  ORG_ADMIN: ['team', 'settings', 'courses', 'reviews', 'groups', 'admissions', 'analytics'],
   METHODIST: ['courses'],
   TEACHER_REVIEWER: ['reviews'],
   CURATOR: ['groups'],
-  ADMISSIONS_CAREER: ['admissions', 'reports'],
+  ADMISSIONS_CAREER: ['admissions', 'analytics'],
 };
 
 const subRoles = [
