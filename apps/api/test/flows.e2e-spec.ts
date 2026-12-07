@@ -2080,7 +2080,8 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     });
 
     // Consents summary + zero forbidden regulatory mentions
-    expect(fullReport.consentsSummary.pendingCount).toBe(2);
+    // 3 current docs awaiting signature (2 unsigned + 1 revoked current AI_PROCESSING_NOTICE), 1 signed, 1 revoked
+    expect(fullReport.consentsSummary.pendingCount).toBe(3);
     expect(fullReport.consentsSummary.signedCount).toBe(1);
     expect(fullReport.consentsSummary.revokedCount).toBe(1);
     const serializedConsentsAndRecs = JSON.stringify({
@@ -6154,5 +6155,244 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
       .set('Authorization', `Bearer ${tokenA}`)
       .send({});
     expect(resignAfterUnlink.status).toBe(403);
+  });
+
+  it('keeps revoked current consents in report reminders (self and co-parent) and forbids signing outdated editions', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma } = ctx;
+    const passwordHash = await hashPassword('ParentR2Pass123!');
+
+    const parentAId = 'c3200000-0000-4000-8000-000000000001';
+    const parentBId = 'c3200000-0000-4000-8000-000000000002';
+    const childId = 'c3200000-0000-4000-8000-000000000003';
+    const oldMinorDocId = 'c3200000-0000-4000-8000-000000000010';
+    const currentMinorDocId = 'c3200000-0000-4000-8000-000000000011';
+    const currentPrivacyDocId = 'c3200000-0000-4000-8000-000000000012';
+    const oldPendingConsentId = 'c3200000-0000-4000-8000-000000000020';
+
+    for (const [id, doc] of prisma.legalDocuments.entries()) {
+      prisma.legalDocuments.set(id, { ...doc, isCurrent: false });
+    }
+
+    await prisma.user.create({
+      data: {
+        id: parentAId,
+        email: 'parent.r2a@guap.test',
+        passwordHash,
+        fullName: 'Родитель R2-A',
+        role: 'PARENT',
+      },
+    });
+    await prisma.parentProfile.create({ data: { userId: parentAId, activeChildId: childId } });
+
+    await prisma.user.create({
+      data: {
+        id: parentBId,
+        email: 'parent.r2b@guap.test',
+        passwordHash,
+        fullName: 'Родитель R2-B',
+        role: 'PARENT',
+      },
+    });
+    await prisma.parentProfile.create({ data: { userId: parentBId, activeChildId: childId } });
+
+    await prisma.user.create({
+      data: {
+        id: childId,
+        email: 'child.r2@guap.test',
+        passwordHash,
+        fullName: 'Ученик R2',
+        role: 'STUDENT',
+      },
+    });
+    await prisma.studentProfile.create({
+      data: {
+        userId: childId,
+        isMinor: true,
+        educationStage: 'SCHOOL_9',
+        gradeOrCourse: '9 класс',
+        gpaOrExamScore: new Prisma.Decimal('4.70'),
+        onboardingCompleted: true,
+        enrollmentStatus: 'NOT_APPLIED',
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId: parentAId,
+        studentId: childId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+    await prisma.parentChildLink.create({
+      data: {
+        parentId: parentBId,
+        studentId: childId,
+        status: 'ACTIVE',
+        canViewDiagnostics: true,
+        canViewTrials: true,
+        canViewRoadmap: true,
+      },
+    });
+
+    // Outdated edition v1.0.0 + current editions v2.0.0
+    await prisma.legalDocument.create({
+      data: {
+        id: oldMinorDocId,
+        type: 'MINOR_DATA_CONSENT',
+        version: '1.0.0',
+        title: 'Согласие представителя (устаревшая редакция 1.0)',
+        contentMarkdown: 'Архивный текст редакции 1.0.',
+        effectiveFrom: new Date('2025-01-01T00:00:00.000Z'),
+        isCurrent: false,
+        publishedByAdminId: parentAId,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        id: currentMinorDocId,
+        type: 'MINOR_DATA_CONSENT',
+        version: '2.0.0',
+        title: 'Согласие представителя (действующая редакция 2.0)',
+        contentMarkdown: 'Актуальный текст редакции 2.0.',
+        effectiveFrom: new Date('2026-06-01T00:00:00.000Z'),
+        isCurrent: true,
+        publishedByAdminId: parentAId,
+      },
+    });
+    await prisma.legalDocument.create({
+      data: {
+        id: currentPrivacyDocId,
+        type: 'PRIVACY_POLICY',
+        version: '2.0.0',
+        title: 'Политика обработки данных (действующая редакция 2.0)',
+        contentMarkdown: 'Актуальный текст политики 2.0.',
+        effectiveFrom: new Date('2026-06-01T00:00:00.000Z'),
+        isCurrent: true,
+        publishedByAdminId: parentAId,
+      },
+    });
+
+    // Existing historical PENDING consent on the outdated edition
+    await prisma.consent.create({
+      data: {
+        id: oldPendingConsentId,
+        documentId: oldMinorDocId,
+        documentType: 'MINOR_DATA_CONSENT',
+        documentVersion: '1.0.0',
+        subjectUserId: childId,
+        signerUserId: parentAId,
+        status: 'PENDING',
+      },
+    });
+
+    const loginA = await request(server)
+      .post('/api/v1/auth/login')
+      .send({ email: 'parent.r2a@guap.test', password: 'ParentR2Pass123!' });
+    expect(loginA.status).toBe(200);
+    const tokenA = String(loginA.body.data.accessToken);
+
+    const loginB = await request(server)
+      .post('/api/v1/auth/login')
+      .send({ email: 'parent.r2b@guap.test', password: 'ParentR2Pass123!' });
+    expect(loginB.status).toBe(200);
+    const tokenB = String(loginB.body.data.accessToken);
+
+    // 1. Outdated edition stays visible in history, has isCurrentEdition=false & canSign=false, and API rejects signing it
+    const listA = await request(server)
+      .get('/api/v1/parent/consents')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(listA.status).toBe(200);
+    const oldItem = (
+      listA.body.data.consents as Array<{
+        id: string;
+        isCurrentEdition: boolean;
+        canSign: boolean;
+      }>
+    ).find((c) => c.id === oldPendingConsentId);
+    expect(oldItem).toMatchObject({
+      id: oldPendingConsentId,
+      isCurrentEdition: false,
+      canSign: false,
+    });
+
+    const signOldConsent = await request(server)
+      .post(`/api/v1/parent/consents/${oldPendingConsentId}/sign`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({});
+    expect(signOldConsent.status).toBe(409);
+
+    const signOldSynthetic = await request(server)
+      .post(`/api/v1/parent/consents/pending:${oldMinorDocId}:${childId}/sign`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ studentId: childId });
+    expect(signOldSynthetic.status).toBe(409);
+
+    // 2. Parent A signs current docs, then revokes current MINOR_DATA_CONSENT -> report reminds Parent A
+    const signMinorA = await request(server)
+      .post(`/api/v1/parent/consents/pending:${currentMinorDocId}:${childId}/sign`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ studentId: childId });
+    expect([200, 201]).toContain(signMinorA.status);
+    const currentMinorConsentId = String(signMinorA.body.data.id);
+
+    const signPrivacyA = await request(server)
+      .post(`/api/v1/parent/consents/pending:${currentPrivacyDocId}:${parentAId}/sign`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({});
+    expect([200, 201]).toContain(signPrivacyA.status);
+
+    const withdrawMinorA = await request(server)
+      .post(`/api/v1/parent/consents/${currentMinorConsentId}/withdraw`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ reason: 'Временный отзыв' });
+    expect([200, 201]).toContain(withdrawMinorA.status);
+
+    const reportAAfterWithdraw = await request(server)
+      .get(`/api/v1/parent/children/${childId}/report`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(reportAAfterWithdraw.status).toBe(200);
+    expect(reportAAfterWithdraw.body.data.consentsSummary.revokedCount).toBeGreaterThanOrEqual(1);
+    expect(reportAAfterWithdraw.body.data.consentsSummary.pendingCount).toBe(1);
+    expect(reportAAfterWithdraw.body.data.consentsSummary.pendingTitles).toHaveLength(1);
+    expect(
+      (reportAAfterWithdraw.body.data.recommendations as Array<{ category: string }>).some(
+        (r) => r.category === 'CONSENTS',
+      ),
+    ).toBe(true);
+
+    // 3. Co-parent B (who already signed their own PRIVACY_POLICY) sees MINOR_DATA_CONSENT pending in BOTH registry and report
+    const signPrivacyB = await request(server)
+      .post(`/api/v1/parent/consents/pending:${currentPrivacyDocId}:${parentBId}/sign`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({});
+    expect([200, 201]).toContain(signPrivacyB.status);
+
+    const listB = await request(server)
+      .get('/api/v1/parent/consents')
+      .set('Authorization', `Bearer ${tokenB}`);
+    expect(listB.status).toBe(200);
+    expect(
+      (listB.body.data.consents as Array<{ id: string; status: string; canSign: boolean }>).some(
+        (c) =>
+          c.id === `pending:${currentMinorDocId}:${childId}` &&
+          c.status === 'PENDING' &&
+          c.canSign === true,
+      ),
+    ).toBe(true);
+
+    const reportB = await request(server)
+      .get(`/api/v1/parent/children/${childId}/report`)
+      .set('Authorization', `Bearer ${tokenB}`);
+    expect(reportB.status).toBe(200);
+    expect(reportB.body.data.consentsSummary.pendingCount).toBe(1);
+    expect(reportB.body.data.consentsSummary.pendingTitles).toHaveLength(1);
+    expect(
+      (reportB.body.data.recommendations as Array<{ category: string }>).some(
+        (r) => r.category === 'CONSENTS',
+      ),
+    ).toBe(true);
   });
 });

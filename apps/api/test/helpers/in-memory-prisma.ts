@@ -2671,6 +2671,7 @@ export class InMemoryPrismaService {
                   title: doc.title,
                   contentMarkdown: doc.contentMarkdown,
                   effectiveFrom: doc.effectiveFrom,
+                  isCurrent: doc.isCurrent,
                 }
               : null,
           }

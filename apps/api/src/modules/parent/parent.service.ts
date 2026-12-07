@@ -1597,25 +1597,19 @@ export class ParentService {
         handledConsentIds.add(matched.id);
       }
 
-      const authoritativeConsent =
-        matchingConsents.find((c) => c.status === 'SIGNED') ??
-        matchingConsents.find((c) => c.signerUserId === parentUserId) ??
-        matchingConsents[0];
+      const hasSigned = matchingConsents.some((c) => c.status === 'SIGNED');
+      const withdrawnCountForDoc = matchingConsents.filter((c) => c.status === 'WITHDRAWN').length;
 
-      if (authoritativeConsent) {
-        if (authoritativeConsent.status === 'SIGNED') {
-          signedCount += 1;
-        } else if (authoritativeConsent.status === 'WITHDRAWN') {
-          revokedCount += 1;
-        } else {
-          pendingCount += 1;
-          pendingTitles.push(
-            sanitizeLegalTitle(authoritativeConsent.document?.title ?? doc.title, doc.type),
-          );
-        }
+      if (withdrawnCountForDoc > 0) {
+        revokedCount += withdrawnCountForDoc;
+      }
+
+      if (hasSigned) {
+        signedCount += 1;
       } else {
+        const ownConsent = matchingConsents.find((c) => c.signerUserId === parentUserId);
         pendingCount += 1;
-        pendingTitles.push(sanitizeLegalTitle(doc.title, doc.type));
+        pendingTitles.push(sanitizeLegalTitle(ownConsent?.document?.title ?? doc.title, doc.type));
       }
     }
 
@@ -1844,6 +1838,7 @@ export class ParentService {
               title: true,
               contentMarkdown: true,
               effectiveFrom: true,
+              isCurrent: true,
             },
           },
           subjectUser: {
@@ -1902,11 +1897,13 @@ export class ParentService {
       const normalizedStatus = normalizeConsentApiStatus(consent.status);
       const subjectName = consent.subjectUser?.fullName ?? parentUser?.fullName ?? 'Ребёнок';
       const isOwnConsent = consent.signerUserId === parentUserId;
+      const isCurrentEdition = Boolean(docRecord?.isCurrent ?? fallbackActiveDoc);
       const hasActiveSubjectAccess =
         consent.subjectUserId === parentUserId || linkedStudentIdSet.has(consent.subjectUserId);
       const canSign =
         isOwnConsent &&
         hasActiveSubjectAccess &&
+        isCurrentEdition &&
         (normalizedStatus === 'PENDING' || normalizedStatus === 'REVOKED');
       const canWithdraw = isOwnConsent && normalizedStatus === 'SIGNED';
 
@@ -1919,6 +1916,7 @@ export class ParentService {
         signerUserId: consent.signerUserId,
         status: normalizedStatus,
         isOwnConsent,
+        isCurrentEdition,
         canSign,
         canWithdraw,
         signedAt: consent.signedAt,
@@ -1972,6 +1970,7 @@ export class ParentService {
               signerUserId: parentUserId,
               status: 'PENDING',
               isOwnConsent: true,
+              isCurrentEdition: true,
               canSign: true,
               canWithdraw: false,
               signedAt: null,
@@ -2016,6 +2015,7 @@ export class ParentService {
             signerUserId: parentUserId,
             status: 'PENDING',
             isOwnConsent: true,
+            isCurrentEdition: true,
             canSign: true,
             canWithdraw: false,
             signedAt: null,
@@ -2094,6 +2094,15 @@ export class ParentService {
       if (existingConsent.signerUserId !== parentUserId) {
         throw new ForbiddenException('Only the original signer can update this consent record');
       }
+      const existingLegalDoc = await this.prisma.legalDocument.findUnique({
+        where: { id: existingConsent.documentId },
+        select: { id: true, isCurrent: true },
+      });
+      if (!existingLegalDoc || !existingLegalDoc.isCurrent) {
+        throw new ConflictException(
+          'Outdated legal document edition cannot be signed; sign the current edition instead',
+        );
+      }
       await this.assertCanManageSubjectConsent(parentUserId, existingConsent.subjectUserId);
 
       signedConsent = await this.prisma.consent.update({
@@ -2114,6 +2123,12 @@ export class ParentService {
 
       if (!legalDoc) {
         throw new NotFoundException('Consent or legal document not found');
+      }
+
+      if (!legalDoc.isCurrent) {
+        throw new ConflictException(
+          'Outdated legal document edition cannot be signed; sign the current edition instead',
+        );
       }
 
       const requestedSubjectId = dto.studentId ?? dto.subjectUserId;
@@ -2280,6 +2295,7 @@ export class ParentService {
           title: true,
           contentMarkdown: true,
           effectiveFrom: true,
+          isCurrent: true,
         },
       }),
       this.prisma.user.findUnique({
@@ -2297,9 +2313,11 @@ export class ParentService {
     const normalizedStatus = normalizeConsentApiStatus(consent.status);
     const subjectName = subjectUser?.fullName ?? 'Ребёнок';
     const isOwnConsent = consent.signerUserId === actorUserId;
+    const isCurrentEdition = Boolean(docRecord?.isCurrent);
     const canSign =
       isOwnConsent &&
       hasActiveSubjectAccess &&
+      isCurrentEdition &&
       (normalizedStatus === 'PENDING' || normalizedStatus === 'REVOKED');
     const canWithdraw = isOwnConsent && normalizedStatus === 'SIGNED';
 
@@ -2312,6 +2330,7 @@ export class ParentService {
       signerUserId: consent.signerUserId,
       status: normalizedStatus,
       isOwnConsent,
+      isCurrentEdition,
       canSign,
       canWithdraw,
       signedAt: consent.signedAt,

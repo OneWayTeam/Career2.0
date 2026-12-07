@@ -276,6 +276,7 @@ export interface ParentConsentItem {
   subjectName: string;
   status: ParentConsentStatus;
   isOwnConsent: boolean;
+  isCurrentEdition: boolean;
   canSign: boolean;
   canWithdraw: boolean;
   friendlyTitle: string;
@@ -487,6 +488,7 @@ const rawEnrichedConsentSchema = z.object({
   subjectName: z.string().nullable().optional(),
   status: z.string(),
   isOwnConsent: z.boolean().optional(),
+  isCurrentEdition: z.boolean().optional(),
   canSign: z.boolean().optional(),
   canWithdraw: z.boolean().optional(),
   friendlyTitle: z.string().nullable().optional(),
@@ -1503,7 +1505,10 @@ function mapConsentItem(item: z.infer<typeof rawEnrichedConsentSchema>): ParentC
 
   const status = mapConsentStatus(item.status);
   const isOwnConsent = item.isOwnConsent ?? true;
-  const canSign = item.canSign ?? (isOwnConsent && (status === 'PENDING' || status === 'REVOKED'));
+  const isCurrentEdition = item.isCurrentEdition ?? true;
+  const canSign =
+    isCurrentEdition &&
+    (item.canSign ?? (isOwnConsent && (status === 'PENDING' || status === 'REVOKED')));
   const canWithdraw = item.canWithdraw ?? (isOwnConsent && status === 'SIGNED');
 
   return {
@@ -1516,6 +1521,7 @@ function mapConsentItem(item: z.infer<typeof rawEnrichedConsentSchema>): ParentC
       item.subjectName?.trim() || item.subjectUser?.fullName?.trim() || 'Профиль ребёнка',
     status,
     isOwnConsent,
+    isCurrentEdition,
     canSign,
     canWithdraw,
     friendlyTitle: titleCandidate || fallback.title,
@@ -1536,6 +1542,9 @@ export function formatParentApiError(cause: unknown, fallback: string): string {
   }
 
   const normalized = cause.message.toLowerCase();
+  if (normalized.includes('outdated legal document edition')) {
+    return 'Устаревшую редакцию документа подписать нельзя. Подпишите действующую редакцию.';
+  }
   if (normalized.includes('only the original signer')) {
     return 'Изменить или отозвать документ может только представитель, который его подписал.';
   }
@@ -2082,6 +2091,7 @@ const INITIAL_DEMO_CONSENTS: ParentConsentItem[] = [
     subjectName: 'Алексей Соколов',
     status: 'PENDING',
     isOwnConsent: true,
+    isCurrentEdition: true,
     canSign: true,
     canWithdraw: false,
     friendlyTitle: 'Участие в профпробах и передача анкеты в приёмную комиссию',
@@ -2105,6 +2115,7 @@ const INITIAL_DEMO_CONSENTS: ParentConsentItem[] = [
     subjectName: 'Алексей Соколов',
     status: 'SIGNED',
     isOwnConsent: true,
+    isCurrentEdition: true,
     canSign: false,
     canWithdraw: true,
     friendlyTitle: 'Правила обработки данных профиля абитуриента',
@@ -2128,6 +2139,7 @@ const INITIAL_DEMO_CONSENTS: ParentConsentItem[] = [
     subjectName: 'Мария Соколова',
     status: 'REVOKED',
     isOwnConsent: true,
+    isCurrentEdition: true,
     canSign: true,
     canWithdraw: false,
     friendlyTitle: 'Персональные рекомендации по специальностям',
@@ -2168,6 +2180,14 @@ export const parentDemoData = {
         message: 'Согласие не найдено',
       });
     }
+    if (!existing.isCurrentEdition) {
+      throw new ApiError({
+        code: 'CONFLICT',
+        statusCode: 409,
+        message:
+          'Outdated legal document edition cannot be signed; sign the current edition instead',
+      });
+    }
     const nowIso = new Date().toISOString();
     const updated: ParentConsentItem = {
       ...existing,
@@ -2196,7 +2216,7 @@ export const parentDemoData = {
     const updated: ParentConsentItem = {
       ...existing,
       status: 'REVOKED',
-      canSign: existing.isOwnConsent,
+      canSign: existing.isOwnConsent && existing.isCurrentEdition,
       canWithdraw: false,
       revokedAt: nowIso,
       withdrawalReason: cleanedReason || 'Отозвано родителем в веб-кабинете',

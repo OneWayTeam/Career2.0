@@ -711,6 +711,7 @@ describe('ParentConsentsPage', () => {
           subjectName: 'Алексей Соколов',
           status: 'SIGNED',
           isOwnConsent: false,
+          isCurrentEdition: true,
           canSign: false,
           canWithdraw: false,
           friendlyTitle: 'Согласие законного представителя',
@@ -732,6 +733,7 @@ describe('ParentConsentsPage', () => {
           subjectName: 'Бывший профиль',
           status: 'REVOKED',
           isOwnConsent: true,
+          isCurrentEdition: true,
           canSign: false,
           canWithdraw: false,
           friendlyTitle: 'Согласие законного представителя (архив)',
@@ -753,6 +755,7 @@ describe('ParentConsentsPage', () => {
           subjectName: 'Елена Соколова',
           status: 'SIGNED',
           isOwnConsent: true,
+          isCurrentEdition: true,
           canSign: false,
           canWithdraw: true,
           friendlyTitle: 'Уведомление об ИИ-ассистенте «Нави»',
@@ -812,6 +815,86 @@ describe('ParentConsentsPage', () => {
     const withdrawDialog = screen.getByRole('dialog');
     expect(await within(withdrawDialog).findByRole('alert')).toHaveTextContent(
       'Изменить или отозвать документ может только представитель, который его подписал.',
+    );
+  });
+
+  it('keeps outdated editions in history without sign action and maps outdated-edition API conflict to Russian', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(parentRepository, 'listConsents').mockResolvedValue({
+      consents: [
+        {
+          id: 'consent-old-v1',
+          documentId: 'doc-minor-v1',
+          documentType: 'MINOR_DATA_CONSENT',
+          subjectUserId: 'child-1',
+          signerUserId: 'parent-1',
+          subjectName: 'Алексей Соколов',
+          status: 'REVOKED',
+          isOwnConsent: true,
+          isCurrentEdition: false,
+          canSign: false,
+          canWithdraw: false,
+          friendlyTitle: 'Согласие представителя (версия 1.0)',
+          purpose: 'Архивная редакция согласия.',
+          isRequired: true,
+          documentVersion: '1.0',
+          documentBody: 'Архивный текст.',
+          signedAt: '2025-09-01T10:00:00.000Z',
+          revokedAt: '2026-01-10T10:00:00.000Z',
+          withdrawalReason: 'Переход на новую редакцию',
+          updatedAt: '2026-01-10T10:00:00.000Z',
+        },
+        {
+          id: 'pending:doc-minor-v2:child-1',
+          documentId: 'doc-minor-v2',
+          documentType: 'MINOR_DATA_CONSENT',
+          subjectUserId: 'child-1',
+          signerUserId: 'parent-1',
+          subjectName: 'Алексей Соколов',
+          status: 'PENDING',
+          isOwnConsent: true,
+          isCurrentEdition: true,
+          canSign: true,
+          canWithdraw: false,
+          friendlyTitle: 'Согласие представителя (версия 2.0)',
+          purpose: 'Действующая редакция согласия.',
+          isRequired: true,
+          documentVersion: '2.0',
+          documentBody: 'Актуальный текст.',
+          signedAt: null,
+          revokedAt: null,
+          withdrawalReason: null,
+          updatedAt: '2026-06-01T10:00:00.000Z',
+        },
+      ],
+      counts: { all: 2, pending: 1, signed: 0, revoked: 1 },
+    });
+
+    vi.spyOn(parentRepository, 'signConsent').mockRejectedValue(
+      new ApiError({
+        code: 'CONFLICT',
+        statusCode: 409,
+        message:
+          'Outdated legal document edition cannot be signed; sign the current edition instead',
+      }),
+    );
+
+    renderReportsPage(<ParentConsentsPage />);
+    expect(await screen.findByText('Согласие представителя (версия 1.0)')).toBeInTheDocument();
+    expect(
+      screen.getByText('Устаревшая редакция (архив) — подписание недоступно'),
+    ).toBeInTheDocument();
+    // Only the current edition gets a «Подписать» button; archived edition has no «Подписать снова»
+    expect(screen.getAllByRole('button', { name: 'Подписать' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Подписать снова' })).not.toBeInTheDocument();
+
+    // If API still returns outdated-edition conflict (race condition), show Russian explanation
+    await user.click(screen.getByRole('button', { name: 'Подписать' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Подписать согласие' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Устаревшую редакцию документа подписать нельзя. Подпишите действующую редакцию.',
     );
   });
 });

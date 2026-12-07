@@ -28,10 +28,20 @@ import './parent.css';
 
 type ConsentFilter = 'ALL' | ParentConsentStatus;
 
-function getWithdrawalConsequences(documentType: string): {
+function getWithdrawalConsequences(
+  documentType: string,
+  isCurrentEdition = true,
+): {
   title: string;
   description: string;
 } {
+  if (!isCurrentEdition) {
+    return {
+      title: 'Что изменится после отзыва устаревшей редакции',
+      description:
+        'Архивная редакция документа перейдёт в статус «Отозвано», дата и причина сохранятся в истории и журнале аудита. Повторное подписание устаревшей редакции недоступно — при необходимости подтвердите действующую редакцию документа.',
+    };
+  }
   switch (documentType) {
     case 'MINOR_DATA_CONSENT':
       return {
@@ -43,13 +53,13 @@ function getWithdrawalConsequences(documentType: string): {
       return {
         title: 'Что изменится после отзыва уведомления об ИИ-ассистенте',
         description:
-          'Уведомление об использовании ИИ-ассистента «Нави» перейдёт в статус «Отозвано» с записью в журнале аудита. Сохранённые результаты диагностики, профпроб и маршрута останутся доступными, а документ можно подтвердить повторно в любой момент.',
+          'Уведомление об использовании ИИ-ассистента «Нави» перейдёт в статус «Отозвано» с записью в журнале аудита, а в сводном отчёте появится напоминание. Сохранённые результаты диагностики, профпроб и маршрута останутся доступными, а документ можно подтвердить повторно в любой момент.',
       };
     case 'PRIVACY_POLICY':
       return {
         title: 'Что изменится после отзыва подтверждения политики данных',
         description:
-          'Статус документа сменится на «Отозвано», отзыв зафиксируется в журнале аудита, а в отчёте появится напоминание о неподписанной редакции. Автоматического удаления уже созданных записей и отчётов не происходит.',
+          'Статус документа сменится на «Отозвано», отзыв зафиксируется в журнале аудита, а в сводном отчёте появится напоминание о неподписанной редакции. Автоматического удаления уже созданных записей и отчётов не происходит.',
       };
     case 'TERMS_OF_USE':
       return {
@@ -291,7 +301,7 @@ export function ParentConsentsPage() {
 
   const emptyCopy = getEmptyFilterCopy(activeFilter);
   const withdrawConsequences = withdrawTarget
-    ? getWithdrawalConsequences(withdrawTarget.documentType)
+    ? getWithdrawalConsequences(withdrawTarget.documentType, withdrawTarget.isCurrentEdition)
     : null;
 
   return (
@@ -459,7 +469,14 @@ export function ParentConsentsPage() {
                           </Button>
                         )}
 
-                        {consent.isOwnConsent &&
+                        {!consent.isCurrentEdition && (
+                          <span className="parent-step-meta">
+                            Устаревшая редакция (архив) — подписание недоступно
+                          </span>
+                        )}
+
+                        {consent.isCurrentEdition &&
+                          consent.isOwnConsent &&
                           consent.status === 'REVOKED' &&
                           !consent.canSign && (
                             <span className="parent-step-meta">
