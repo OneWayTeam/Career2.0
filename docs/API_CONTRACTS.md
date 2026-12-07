@@ -167,9 +167,10 @@ flowchart LR
 - **`TEACHER_REVIEWER`:** `GET /api/v1/org/:orgId/reviews` (веб-очередь профпроб с приоритетом апелляций и статистикой за день), `GET /api/v1/org/:orgId/submissions`, `GET /api/v1/org/:orgId/submissions/:id`, `POST /api/v1/org/:orgId/submissions/:id/evaluate`, `POST /api/v1/org/:orgId/submissions/:id/comments`.
 - **`CURATOR`:** `GET / POST / PATCH / DELETE /api/v1/org/:orgId/groups/*`, `POST /api/v1/org/:orgId/groups/:id/invite-code`, `GET /api/v1/org/:orgId/groups/:id/students`, `GET /api/v1/org/:orgId/students/:studentId/progress`, `POST / PATCH /api/v1/org/:orgId/students/:studentId/notes`, вступление студента `POST /api/v1/student/groups/join`.
 - **`ADMISSIONS_CAREER` & Аналитика:**
-  - `GET /api/v1/org/:orgId/applications` (алиас `GET /api/v1/org/:orgId/admissions`) — пагинированная очередь заявок с фильтрами `status`, `specialtyId`, `search`;
-  - `PATCH /api/v1/org/:orgId/applications/:id` — оптимистичный переход статуса заявки (`PENDING` / `IN_REVIEW` / `RECOMMENDED` / `CONFIRMED` / `REJECTED` с `expectedStatus` и защитой от гонок);
-  - `POST /api/v1/org/:orgId/admissions/confirm` — подтверждение/отклонение зачисления;
+  - `GET /api/v1/org/:orgId/admissions` — реестр заявок организации (`listOrgAdmissionsQuerySchema`: фильтры `status` из `PENDING | CONFIRMED | REJECTED`, `page`, `limit` `1..100`);
+  - `GET /api/v1/org/:orgId/applications` — отдельный обработчик веб-очереди заявок (`listApplicationsSchema`: фильтры `status` из `PENDING | IN_REVIEW | RECOMMENDED | REJECTED | CONFIRMED`, `specialtyId`, `search`, `page`);
+  - `PATCH /api/v1/org/:orgId/applications/:id` — оптимистичный переход статуса заявки (`updateApplicationSchema`: `status` и `expectedStatus` из `PENDING | IN_REVIEW | RECOMMENDED | REJECTED`, статус `CONFIRMED` исключён из обоих полей, обязательный `comment`);
+  - `POST /api/v1/org/:orgId/admissions/confirm` — финальное подтверждение или отклонение зачисления (`CONFIRMED` / `REJECTED`);
   - `GET /api/v1/org/:orgId/specialties`, `PATCH /api/v1/org/:orgId/specialties/:id/passing-scores`, `PATCH /api/v1/org/:orgId/specialties/:specialtyId/admission` (алиас `/quota`) — обновление квот и проходных баллов СПО;
   - `GET /api/v1/org/:orgId/analytics` (срез по периоду `MONTH | QUARTER | YEAR` по МСК) и `GET /api/v1/org/:orgId/analytics/overview`.
 
