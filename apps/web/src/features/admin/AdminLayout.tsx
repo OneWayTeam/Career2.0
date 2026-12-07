@@ -16,10 +16,14 @@ import { ThemeSelect } from '@/router/ThemeSelect';
 import { adminDemoData, adminQueryKeys, adminRepository } from '@/services/adminRepository';
 import { useAuthStore } from '@/store/authStore';
 import { AppLayout, Button, Modal, useToast } from '@/ui';
+import { useOperatorSessionCountdown } from './operatorSessionTimer';
 import './admin.css';
 
 interface AdminShellContextValue {
   openLogoutModal: () => void;
+  sessionRemainingSeconds: number;
+  sessionTtlMinutes: number;
+  resetSessionCountdown: (ttlMinutes: number) => void;
 }
 
 const AdminShellContext = createContext<AdminShellContextValue | null>(null);
@@ -70,6 +74,15 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
   const pendingOrgsCount = dashboardQuery.data?.organizations.pending ?? 0;
 
+  const {
+    remainingSeconds: sessionRemainingSeconds,
+    sessionTtlMinutes,
+    resetCountdown: resetSessionCountdown,
+  } = useOperatorSessionCountdown({
+    userId: session?.user.id,
+    ttlMinutes: dashboardQuery.data?.sessionTtlMinutes,
+  });
+
   const normalizedPath = pathname.replace(/\/$/, '') || '/';
   const navItems = useMemo(
     () =>
@@ -88,8 +101,13 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   }, []);
 
   const contextValue = useMemo<AdminShellContextValue>(
-    () => ({ openLogoutModal }),
-    [openLogoutModal],
+    () => ({
+      openLogoutModal,
+      sessionRemainingSeconds,
+      sessionTtlMinutes,
+      resetSessionCountdown,
+    }),
+    [openLogoutModal, sessionRemainingSeconds, sessionTtlMinutes, resetSessionCountdown],
   );
 
   async function handleConfirmLogout() {

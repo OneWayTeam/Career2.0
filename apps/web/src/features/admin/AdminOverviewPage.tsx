@@ -14,7 +14,7 @@ import {
   Users,
   WifiOff,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   type AdminDashboard,
@@ -27,8 +27,10 @@ import { useAuthStore } from '@/store/authStore';
 import { Button, Card, ErrorState, Modal, Skeleton, useToast } from '@/ui';
 import collegeHero from '../../../../mobile/assets/images/hero-college.jpg';
 import { useAdminShell } from './AdminLayout';
-
-const DEFAULT_SESSION_MINUTES = 30;
+import {
+  DEFAULT_OPERATOR_SESSION_MINUTES,
+  useOperatorSessionCountdown,
+} from './operatorSessionTimer';
 
 function formatCountdown(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -96,32 +98,32 @@ export function AdminOverviewPage() {
   });
 
   const dashboard: AdminDashboard | null = dashboardQuery.data ?? null;
-  const sessionTtlMinutes = dashboard?.sessionTtlMinutes ?? DEFAULT_SESSION_MINUTES;
+  const standaloneCountdown = useOperatorSessionCountdown({
+    userId: user?.id,
+    ttlMinutes: dashboard?.sessionTtlMinutes,
+    enabled: !adminShell,
+  });
 
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(DEFAULT_SESSION_MINUTES * 60);
+  const sessionTtlMinutes =
+    adminShell?.sessionTtlMinutes ??
+    dashboard?.sessionTtlMinutes ??
+    DEFAULT_OPERATOR_SESSION_MINUTES;
+  const remainingSeconds = adminShell
+    ? adminShell.sessionRemainingSeconds
+    : standaloneCountdown.remainingSeconds;
   const [extendingSession, setExtendingSession] = useState(false);
   const [localLogoutOpen, setLocalLogoutOpen] = useState(false);
-  const syncedInitialTtlRef = useRef(false);
-
-  useEffect(() => {
-    if (!dashboard || syncedInitialTtlRef.current) return;
-    syncedInitialTtlRef.current = true;
-    setRemainingSeconds(dashboard.sessionTtlMinutes * 60);
-  }, [dashboard]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setRemainingSeconds((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   async function handleExtendSession() {
     if (extendingSession) return;
     setExtendingSession(true);
     try {
       const result = await adminRepository.extendOperatorSession();
-      setRemainingSeconds(result.sessionTtlMinutes * 60);
+      if (adminShell) {
+        adminShell.resetSessionCountdown(result.sessionTtlMinutes);
+      } else {
+        standaloneCountdown.resetCountdown(result.sessionTtlMinutes);
+      }
       showToast({ tone: 'success', message: 'Сессия продлена на 30 минут' });
     } catch (error) {
       const message =

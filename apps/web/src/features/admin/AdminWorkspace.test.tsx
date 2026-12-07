@@ -21,6 +21,7 @@ import { ToastProvider } from '@/ui';
 import { AdminLayout } from './AdminLayout';
 import { AdminOrgsUsersPage } from './AdminOrgsUsersPage';
 import { AdminOverviewPage } from './AdminOverviewPage';
+import { clearOperatorSessionDeadline } from './operatorSessionTimer';
 
 vi.mock('@/config/env', () => ({
   env: {
@@ -134,6 +135,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
   restoreDialogMethods = installNativeDialogMethods();
   resetDemoAdminState();
+  clearOperatorSessionDeadline();
   appQueryClient.clear();
   useAppStore.getState().resetSessionState();
   useAppStore.getState().setOffline(false);
@@ -147,6 +149,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   resetDemoAdminState();
+  clearOperatorSessionDeadline();
   appQueryClient.clear();
   useAppStore.getState().resetSessionState();
   useAppStore.getState().setOffline(false);
@@ -233,6 +236,41 @@ describe('AdminLayout shell, pending badge & header actions (3.3.1)', () => {
     const sidebar = getSidebarNav();
     const orgsLink = sidebar.getByRole('link', { name: 'Организации' });
     expect(orgsLink.querySelector('.ui-nav-badge')).toBeNull();
+  });
+
+  it('preserves operator session countdown across screen switches and page remounts', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'getDashboard').mockResolvedValue(createDashboardFixture());
+
+    const firstMount = renderAdminShell('/admin/overview');
+
+    const countdown = await screen.findByTestId('admin-session-countdown');
+    expect(countdown).toHaveTextContent('30:00');
+
+    act(() => {
+      vi.advanceTimersByTime(65_000);
+    });
+    expect(countdown).toHaveTextContent('28:55');
+
+    const sidebar = getSidebarNav();
+    await user.click(sidebar.getByRole('link', { name: /Организации/ }));
+    expect(screen.getByText('Раздел организаций')).toBeVisible();
+
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+
+    await user.click(sidebar.getByRole('link', { name: 'Обзор' }));
+    const countdownAfterReturn = await screen.findByTestId('admin-session-countdown');
+    expect(countdownAfterReturn).toHaveTextContent('28:25');
+
+    firstMount.unmount();
+
+    renderAdminShell('/admin/overview');
+    const countdownAfterReload = await screen.findByTestId('admin-session-countdown');
+    expect(countdownAfterReload).toHaveTextContent('28:25');
   });
 
   it('opens logout confirmation modal from header, cancels cleanly, and logs out on confirm', async () => {
