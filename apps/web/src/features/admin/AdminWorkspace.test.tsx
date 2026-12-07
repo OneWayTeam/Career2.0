@@ -272,6 +272,49 @@ describe('AdminLayout shell, pending badge & header actions (3.3.1)', () => {
     const toastList = screen.getByRole('list', { name: 'Уведомления' });
     expect(within(toastList).getByText('Вы вышли из аккаунта')).toBeVisible();
   });
+
+  it('navigates to /admin/settings and opens AdminLayout logout confirmation from AdminOverviewPage account card', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const logoutSpy = vi.fn().mockResolvedValue(undefined);
+    useAuthStore.setState({ logout: logoutSpy });
+    vi.spyOn(adminRepository, 'getDashboard').mockResolvedValue(createDashboardFixture());
+
+    renderAdminShell('/admin/overview');
+
+    const accountCard = (
+      await screen.findByRole('heading', { name: 'Настройки аккаунта и выход' })
+    ).closest('section');
+    if (!accountCard) throw new Error('Ожидалась карточка настроек аккаунта');
+    const cardScope = within(accountCard);
+
+    await user.click(cardScope.getByRole('button', { name: 'Выйти из аккаунта' }));
+    const logoutDialog = screen.getByRole('dialog');
+    expect(
+      within(logoutDialog).getByRole('heading', { name: 'Выход из пульта оператора' }),
+    ).toBeVisible();
+    await user.click(within(logoutDialog).getByRole('button', { name: 'Отмена' }));
+    expect(logoutSpy).not.toHaveBeenCalled();
+
+    await user.click(cardScope.getByRole('link', { name: 'Настройки аккаунта' }));
+    expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/admin/settings');
+    expect(screen.getByText('Настройки оператора')).toBeVisible();
+
+    await user.click(getSidebarNav().getByRole('link', { name: 'Обзор' }));
+    const overviewCard = (
+      await screen.findByRole('heading', { name: 'Настройки аккаунта и выход' })
+    ).closest('section');
+    if (!overviewCard) throw new Error('Ожидалась карточка настроек аккаунта');
+    await user.click(within(overviewCard).getByRole('button', { name: 'Выйти из аккаунта' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Выйти из аккаунта' }),
+    );
+
+    await waitFor(() => {
+      expect(logoutSpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/login');
+    });
+  });
 });
 
 describe('AdminOverviewPage KPIs, session timer, quick nav & settings/logout (3.3.1)', () => {
@@ -364,15 +407,21 @@ describe('AdminOverviewPage KPIs, session timer, quick nav & settings/logout (3.
     expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
   });
 
-  it('counts down operator session timer and resets to 30:00 with Toast on «Продлить на 30 минут»', async () => {
+  it('counts down operator session timer, calls POST /auth/refresh and resets to 30:00 with Toast on «Продлить на 30 минут»', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     authenticateAdmin('api');
     vi.spyOn(adminRepository, 'getDashboard').mockResolvedValue(createDashboardFixture());
-    const extendSpy = vi.spyOn(adminRepository, 'extendOperatorSession').mockResolvedValue({
-      extended: true,
-      sessionTtlMinutes: 30,
-      expiresAt: '2026-12-07T04:00:00.000Z',
+    const requestSpy = vi.spyOn(apiClient, 'request').mockResolvedValue({
+      accessToken: 'refreshed-operator-token',
+      expiresIn: 900,
+      user: {
+        id: 'admin-user-1',
+        email: 'admin@guap-demo.ru',
+        fullName: 'Сергей Волков',
+        role: 'PLATFORM_ADMIN',
+      },
     });
+    const acceptSpy = vi.spyOn(apiClient, 'acceptToken').mockImplementation(() => undefined);
 
     renderWithProviders(<AdminOverviewPage />);
 
@@ -388,7 +437,17 @@ describe('AdminOverviewPage KPIs, session timer, quick nav & settings/logout (3.
     fireEvent.click(extendBtn);
 
     await waitFor(() => {
-      expect(extendSpy).toHaveBeenCalledTimes(1);
+      expect(requestSpy).toHaveBeenCalledWith('/auth/refresh', expect.anything(), {
+        method: 'POST',
+        body: {},
+        cookieOnly: true,
+      });
+      expect(acceptSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accessToken: 'refreshed-operator-token',
+          expiresIn: 900,
+        }),
+      );
       expect(countdown).toHaveTextContent('30:00');
     });
 
@@ -1075,6 +1134,17 @@ describe('AdminOrgsUsersPage users registry, pagination & block/unblock with sel
       expect(screen.queryByText('Алина Соколова')).not.toBeInTheDocument();
     });
 
+    await user.click(statusGroup.getByRole('button', { name: /Активные/ }));
+    await waitFor(() => {
+      expect(listUsersSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'ACTIVE', page: 1 }),
+        expect.any(AbortSignal),
+      );
+      expect(screen.getByText('Алина Соколова')).toBeVisible();
+      expect(screen.queryByText('Дарья Смирнова')).not.toBeInTheDocument();
+      expect(screen.queryByText('Ольга Павлова')).not.toBeInTheDocument();
+    });
+
     await user.click(statusGroup.getByRole('button', { name: /Все статусы/ }));
     await waitFor(() => {
       expect(screen.getByText('Алина Соколова')).toBeVisible();
@@ -1144,12 +1214,80 @@ describe('AdminOrgsUsersPage users registry, pagination & block/unblock with sel
     expect(
       drawerScope.getByRole('button', { name: 'Нельзя заблокировать текущий аккаунт' }),
     ).toBeDisabled();
+    expect(
+      screen.queryByRole('dialog', { name: 'Заблокировать пользователя' }),
+    ).not.toBeInTheDocument();
     expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
     expect(updateStatusSpy).not.toHaveBeenCalled();
 
     expect(() => adminDemoData.updateUserStatus('admin-user-1', 'SUSPENDED')).toThrow(
       /собственной учётной записи/i,
     );
+  });
+
+  it('enforces self-block protection by user id match even when email differs', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api', {
+      id: 'admin-user-1',
+      email: 'alias-operator@guap-demo.ru',
+      fullName: 'Сергей Волков',
+    });
+    vi.spyOn(adminRepository, 'listUsers').mockImplementation(async (params) =>
+      adminDemoData.listUsers(params),
+    );
+
+    renderWithProviders(<AdminOrgsUsersPage />, {
+      initialEntries: ['/admin/organizations?tab=users'],
+    });
+
+    const selfRow = (await screen.findByText('Сергей Волков')).closest('tr');
+    if (!selfRow) throw new Error('Ожидалась строка текущего администратора');
+    expect(
+      within(selfRow).getByRole('button', {
+        name: 'Нельзя заблокировать текущий аккаунт Сергей Волков',
+      }),
+    ).toBeDisabled();
+
+    await user.click(
+      within(selfRow).getByRole('button', { name: 'Карточка пользователя Сергей Волков' }),
+    );
+    const drawerScope = within(screen.getByRole('dialog', { name: 'Сергей Волков' }));
+    expect(
+      drawerScope.getByRole('button', { name: 'Нельзя заблокировать текущий аккаунт' }),
+    ).toBeDisabled();
+  });
+
+  it('shows empty state and ErrorState recovery on Users tab', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const listUsersSpy = vi
+      .spyOn(adminRepository, 'listUsers')
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'INTERNAL_ERROR', statusCode: 500, message: 'Users unavailable' }),
+      )
+      .mockImplementation(async (params) => adminDemoData.listUsers(params));
+
+    renderWithProviders(<AdminOrgsUsersPage />, {
+      initialEntries: ['/admin/organizations?tab=users'],
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Не удалось загрузить реестр пользователей' }),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(await screen.findByText('Алина Соколова')).toBeVisible();
+    expect(listUsersSpy).toHaveBeenCalledTimes(2);
+
+    const searchBox = screen.getByRole('searchbox', {
+      name: 'Поиск пользователей по ФИО или email',
+    });
+    await user.type(searchBox, 'no-such-user-xyz@example.invalid');
+    expect(await screen.findByRole('heading', { name: 'Пользователи не найдены' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Сбросить поиск и фильтры' }));
+    expect(await screen.findByText('Алина Соколова')).toBeVisible();
+    expect(searchBox).toHaveValue('');
   });
 
   it('blocks and unblocks another user via confirmation modal, updates drawer/table/counts and shows Toasts', async () => {
@@ -1295,5 +1433,125 @@ describe('AdminOrgsUsersPage users registry, pagination & block/unblock with sel
     expect(adminDemoData.listUsers().countsByStatus.BLOCKED).toBe(3);
     resetDemoAdminState();
     expect(adminDemoData.listUsers().countsByStatus.BLOCKED).toBe(2);
+  });
+});
+
+describe('Admin prohibited legal wording regression guard (3.3.5)', () => {
+  it('verifies prohibited legal regex is false across all admin pages, drawers and modals', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('mock');
+
+    const assertNoProhibitedCopy = () => {
+      expect(PROHIBITED_LEGAL_REGEX.test(document.body.textContent ?? '')).toBe(false);
+    };
+
+    renderWithProviders(
+      <Routes>
+        <Route
+          path="/admin/*"
+          element={
+            <AdminLayout>
+              <Routes>
+                <Route path="overview" element={<AdminOverviewPage />} />
+                <Route path="organizations" element={<AdminOrgsUsersPage />} />
+              </Routes>
+            </AdminLayout>
+          }
+        />
+      </Routes>,
+      { initialEntries: ['/admin/overview'] },
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Пульт оператора' })).toBeVisible();
+    assertNoProhibitedCopy();
+
+    const header = document.querySelector('.ui-topbar');
+    if (!header) throw new Error('Ожидалась верхняя шапка .ui-topbar');
+    await user.click(within(header as HTMLElement).getByRole('button', { name: 'Выйти' }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    assertNoProhibitedCopy();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Отмена' }));
+
+    const sidebar = document.querySelector('.ui-sidebar');
+    if (!sidebar) throw new Error('Ожидалась боковая навигация .ui-sidebar');
+    await user.click(within(sidebar as HTMLElement).getByRole('link', { name: /Организации/ }));
+    expect(await screen.findByText('Колледж ГУАП')).toBeVisible();
+    assertNoProhibitedCopy();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Реквизиты организации Учебный центр «Орбита»' }),
+    );
+    expect(screen.getByRole('dialog', { name: 'Учебный центр «Орбита»' })).toBeVisible();
+    assertNoProhibitedCopy();
+    const orgDrawerButtons = within(
+      screen.getByRole('dialog', { name: 'Учебный центр «Орбита»' }),
+    ).getAllByRole('button', { name: 'Закрыть' });
+    const closeOrgDrawerBtn = orgDrawerButtons[orgDrawerButtons.length - 1];
+    if (!closeOrgDrawerBtn) throw new Error('Ожидалась кнопка закрытия drawer организации');
+    await user.click(closeOrgDrawerBtn);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Одобрить организацию ИТ-Колледж Невского района' }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Подтвердить верификацию организации' }),
+    ).toBeVisible();
+    assertNoProhibitedCopy();
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Подтвердить верификацию организации' })).getByRole(
+        'button',
+        { name: 'Отмена' },
+      ),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Отклонить заявку ИТ-Колледж Невского района' }),
+    );
+    expect(screen.getByRole('dialog', { name: 'Отклонить заявку организации' })).toBeVisible();
+    assertNoProhibitedCopy();
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Отклонить заявку организации' })).getByRole(
+        'button',
+        { name: 'Отмена' },
+      ),
+    );
+
+    await user.click(screen.getByRole('tab', { name: 'Пользователи' }));
+    expect(await screen.findByText('Алина Соколова')).toBeVisible();
+    assertNoProhibitedCopy();
+
+    await user.click(screen.getByRole('button', { name: 'Карточка пользователя Сергей Волков' }));
+    expect(screen.getByRole('dialog', { name: 'Сергей Волков' })).toBeVisible();
+    assertNoProhibitedCopy();
+    const selfDrawerButtons = within(
+      screen.getByRole('dialog', { name: 'Сергей Волков' }),
+    ).getAllByRole('button', { name: 'Закрыть' });
+    const closeSelfDrawerBtn = selfDrawerButtons[selfDrawerButtons.length - 1];
+    if (!closeSelfDrawerBtn) throw new Error('Ожидалась кнопка закрытия drawer пользователя');
+    await user.click(closeSelfDrawerBtn);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Заблокировать пользователя Алина Соколова' }),
+    );
+    expect(screen.getByRole('dialog', { name: 'Заблокировать пользователя' })).toBeVisible();
+    assertNoProhibitedCopy();
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Заблокировать пользователя' })).getByRole(
+        'button',
+        { name: 'Отмена' },
+      ),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Разблокировать пользователя Дарья Смирнова' }),
+    );
+    expect(screen.getByRole('dialog', { name: 'Разблокировать пользователя' })).toBeVisible();
+    assertNoProhibitedCopy();
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Разблокировать пользователя' })).getByRole(
+        'button',
+        { name: 'Отмена' },
+      ),
+    );
   });
 });
