@@ -154,8 +154,8 @@ flowchart LR
 | `listChildren()` / `linkChildByCode(code)` | `GET /api/v1/parent/children`, `POST /api/v1/parent/link-child` (алиас `POST /api/v1/parent/children/link`) | Список детей и привязка по одноразовому коду (`GUAP26`) |
 | `setActiveChild(childId)` | `PATCH /api/v1/parent/active-child` | Переключение активного ребёнка в кабинете родителя |
 | `getChildOverview(childId)` | `GET /api/v1/parent/children/:studentId/overview` | Сводка прогресса, маршрута, проб и уровня ребёнка |
-| `getChildReport(childId)` | `GET /api/v1/parent/children/:studentId/diagnostic-report` *(в 3.2 также `GET /api/v1/parent/children/:id/report`)* | Отчёт диагностики, компетенций, профпроб и заявок ребёнка (`P02`) |
-| `listConsents()` / `signConsent(id)` / `withdrawConsent(id, reason)` | `GET /api/v1/parent/consents`, `POST /api/v1/parent/consents/:id/sign`, `POST /api/v1/parent/consents/:id/revoke` *(в 3.2 также `POST /api/v1/parent/consents/:id/withdraw`)* | Юридические согласия законного представителя (`P04–P06`) |
+| `getChildReport(childId)` | `GET /api/v1/parent/children/:studentId/report` (алиас `GET /api/v1/parent/children/:studentId/diagnostic-report`) | Отчёт диагностики, компетенций, профпроб, согласий и заявок ребёнка (`P02`) |
+| `listConsents()` / `signConsent(id)` / `withdrawConsent(id, reason)` | `GET /api/v1/parent/consents`, `POST /api/v1/parent/consents/:id/sign`, `POST /api/v1/parent/consents/:id/withdraw` (алиас `/revoke`) | Правовые согласия законного представителя (`P04–P06`) |
 
 ### 3.7 `OrganizationRepository` (5 подролей)
 - **Общие и `ORG_ADMIN`:**
@@ -175,6 +175,6 @@ flowchart LR
 
 ### 3.8 `AdminRepository` & `NotificationRepository`
 - **Admin (`/api/v1/admin/*`, строго `PLATFORM_ADMIN` с 2FA):**
-  - В `main`: `GET /admin/metrics/system`, `GET /admin/organizations`, `GET /admin/organizations/pending`, `PATCH /admin/organizations/:id/verify`, `GET / POST / PATCH / DELETE /admin/diagnostic-questions*`, `POST /admin/diagnostic-questions/import`, `GET / POST / PATCH / DELETE /admin/legal-documents*`, `GET /admin/consents`, `GET /admin/ai/requests`, `GET /admin/audit-logs`, `GET / PATCH /admin/feature-flags*`.
-  - Расширения админ-консоли в Группе 3 (PR 3.3): `GET /admin/dashboard`, `GET / PATCH /admin/users`, `GET / POST /admin/legal-versions`, `GET /admin/ai/monitor`.
+  - В `main` (включая Подгруппу 3.3): `GET /admin/dashboard`, `GET /admin/metrics/system`, `GET /admin/organizations`, `GET /admin/organizations/pending`, `PATCH /admin/organizations/:id/verify`, `POST /admin/organizations/:id/approve`, `POST /admin/organizations/:id/reject`, `GET /admin/users`, `PATCH /admin/users/:id/status`, `GET / POST / PATCH / DELETE /admin/diagnostic-questions*`, `POST /admin/diagnostic-questions/import`, `GET / POST / PATCH / DELETE /admin/legal-documents*`, `GET /admin/consents`, `GET /admin/ai/requests`, `GET /admin/audit-logs`, `GET / PATCH /admin/feature-flags*`.
+  - В PR #18 (Подгруппа 3.4): `GET / POST /admin/legal-versions`, `GET /admin/ai/monitor`.
 - **Notifications:** `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:id/read`, `POST /api/v1/notifications/read-all`, `GET / PATCH /api/v1/notifications/preferences`, `POST /api/v1/notifications/push-subscriptions`, `POST /api/v1/notifications/telegram/connect`.

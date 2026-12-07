@@ -65,14 +65,39 @@ career2/
 ```bash
 # 1. Установка всех воркспейсов монорепозитория
 npm install
-
-# 2. Создайте apps/api/.env (пример переменных — в .env.example)
-# Минимально необходимая переменная:
-# DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/career_nav_dev?schema=public"
-# CORS_ORIGINS="http://localhost:3001,http://127.0.0.1:3001"
 ```
 
-> При использовании Docker Desktop инфраструктуру (`postgres`, `redis`, `minio`) можно поднять одной командой: `docker compose up -d postgres redis minio minio-init`.
+Далее настройте `apps/api/.env` под выбранный способ запуска PostgreSQL (полный список переменных — в `.env.example`):
+
+**Вариант A — через Docker Compose (рекомендуется для быстрого старта):**
+
+`docker-compose.yml` поднимает PostgreSQL 16 с пользователем `career_nav`, паролем `change_me_local_postgres_password` и базой `career_nav_dev` (если не переопределены переменные `POSTGRES_*`).
+
+```bash
+# Поднять PostgreSQL, Redis и MinIO из docker-compose.yml
+docker compose up -d postgres redis minio minio-init
+```
+
+В `apps/api/.env` укажите:
+
+```env
+DATABASE_URL="postgresql://career_nav:change_me_local_postgres_password@127.0.0.1:5432/career_nav_dev?schema=public"
+CORS_ORIGINS="http://localhost:3001,http://127.0.0.1:3001"
+```
+
+**Вариант B — локально установленный PostgreSQL 16 (без Docker):**
+
+```bash
+# Создайте базу данных (если ещё не создана)
+createdb -U postgres career_nav_dev
+```
+
+В `apps/api/.env` укажите учётные данные вашего локального сервера PostgreSQL (например, `postgres:postgres`):
+
+```env
+DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/career_nav_dev?schema=public"
+CORS_ORIGINS="http://localhost:3001,http://127.0.0.1:3001"
+```
 
 ### Шаг 2. Генерация Prisma-клиента, миграции и наполнение БД
 

@@ -4125,10 +4125,16 @@ data: {"conversationId":"a1b2c3d4-0000-4000-8000-000000000001","usage":{"promptT
   - `GET /api/v1/org/{orgId}/applications` — пагинированный реестр заявок с фильтрами `status`, `specialtyId`, `search`;
   - `PATCH /api/v1/org/{orgId}/applications/{id}` — оптимистичная смена статуса (`PENDING`, `IN_REVIEW`, `RECOMMENDED`, `CONFIRMED`, `REJECTED` с `expectedStatus`, сериализуемыми транзакциями, уведомлением студенту и записью в `audit_logs`);
   - `PATCH /api/v1/org/{orgId}/specialties/{specialtyId}/admission` — алиас обновления квот и проходных баллов СПО.
-- **164–165. Кабинет родителя (`ParentController`):**
-  - `POST /api/v1/parent/children/link` и `PATCH /api/v1/parent/active-child` — привязка ребёнка по коду (`GUAP26`) и сохранение активного ребёнка.
-- **Контракты Группы 3 (PR 3.2 и 3.3, в ревью):**
-  - Родитель: `GET /api/v1/parent/children/:id/report`, `POST /api/v1/parent/consents/:id/withdraw`;
-  - Админ-консоль: `GET /api/v1/admin/dashboard`, `GET / PATCH /api/v1/admin/users`, `GET / POST /api/v1/admin/legal-versions`, `GET /api/v1/admin/ai/monitor`.
+- **164–167. Кабинет родителя (`ParentController`, в `main` — 3.1 и 3.2):**
+  - `POST /api/v1/parent/children/link` и `PATCH /api/v1/parent/active-child` — привязка ребёнка по коду (`GUAP26`) и сохранение активного ребёнка;
+  - `GET /api/v1/parent/children/:id/report` — сводный отчёт ребёнка (диагностика, профпробы, квоты СПО, напоминания по согласиям);
+  - `POST /api/v1/parent/consents/:id/withdraw` — отзыв согласия (алиас `/revoke`, контроль актуальной редакции документа и со-подписанта).
+- **168–171. Консоль оператора (`AdminController`, в `main` — 3.3):**
+  - `GET /api/v1/admin/dashboard` — сводные KPI платформы;
+  - `POST /api/v1/admin/organizations/:id/approve` и `POST /api/v1/admin/organizations/:id/reject` — одобрение и отклонение заявки организации с обязательной причиной и аудит-логом;
+  - `GET /api/v1/admin/users` и `PATCH /api/v1/admin/users/:id/status` — пагинированный реестр пользователей, блокировка/разблокировка с мгновенным отзывом JWT-сессий и защитой от самоблокировки.
+- **Контракты Подгруппы 3.4 (PR #18):**
+  - `GET / POST /api/v1/admin/legal-versions` — реестр редакций правовых документов и публикация новой актуальной версии;
+  - `GET /api/v1/admin/ai/monitor` — телеметрия ИИ-провайдеров без утечки секретов и API-ключей.
 
 ---

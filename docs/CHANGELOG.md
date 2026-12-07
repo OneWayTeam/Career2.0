@@ -12,8 +12,12 @@
   - Расширен идемпотентный сид (`apps/api/prisma/seed.ts`, `seed-showcase.ts`): добавлены 8 дополнительных школьников СПО с диагностикой и сертификатами, задание с рубрикой для очной профпробы киберполигона, 12 практических работ во всех статусах (`/org/reviews`: `APPEALED`, `MANUAL_PENDING`, `SUBMITTED`, `AI_SCORED`, `REVISION_REQUIRED`, `ACCEPTED`), 8 заявок абитуриентов во всех статусах (`PENDING`, `IN_REVIEW`, `RECOMMENDED`, `REJECTED`, `CONFIRMED`, с сохранением чистоты `student@guap-demo.ru` для CI-интеграции) и 4 учебные группы с заметками куратора.
   - Актуализированы корневой `README.md`, `apps/web/README.md`, `docs/WEB_ARCHITECTURE.md`, `docs/NAVIGATION_MAP.md`, `docs/SCREEN_IMPLEMENTATION_MATRIX.md`, `docs/API_CONTRACTS.md`, `docs/backend/API_REFERENCE.md`, `docs/TESTING_REPORT.md` и `docs/CHANGELOG.md` под реальный стек Vite + React 19, актуальные маршруты, демо-аккаунты и CI-конвейер.
 
-### 7.3 Веб-кабинет родителя (Подгруппа 3.1) и подготовка Группы 3 (3.2–3.5)
-- **Резюме:** В `main` интегрирована базовая оболочка веб-кабинета родителя (`ParentLayout`, `ChildSwitcherBar`, `LinkChildModal`, `ParentDashboardPage`, `ParentProgressPage`, `ParentMorePage`, API-алиасы `POST /parent/children/link` и `PATCH /parent/active-child`, модульные тесты `ParentWorkspace.test.tsx`). Расширенные экраны отчётов/согласий родителя (3.2) и консоль оператора `/admin/*` с контролем активных сессий и 2FA-таймером (3.3) вынесены в отдельные PR Группы 3.
+### 7.3 Кабинет родителя (3.1–3.2), Консоль оператора (3.3) и выделенный редактор профпроб (4.1.1)
+- **Резюме:**
+  - **3.1–3.2 (Кабинет родителя, PR #9 и PR #12):** `ParentLayout`, `ChildSwitcherBar`, `LinkChildModal`, `ParentDashboardPage`, `ParentProgressPage`, `ParentReportsPage` (сводный отчёт + печать A4), `ParentConsentsPage` (подписание/отзыв, контроль актуальной редакции), эндпоинты `POST /parent/children/link`, `PATCH /parent/active-child`, `GET /parent/children/:id/report`, `POST /parent/consents/:id/withdraw`.
+  - **3.3 (Консоль оператора платформы, PR #13):** `AdminLayout` с 30-минутным таймером сессии, `AdminOverviewPage`, `AdminOrgsUsersPage` + `AdminUsersTab`, эндпоинты `GET /admin/dashboard`, `POST /admin/organizations/:id/approve|reject`, `GET/PATCH /admin/users`, мгновенный отзыв JWT-сессий в `JwtAuthGuard` с поддержкой безопасной ротации (`ROTATED`).
+  - **4.1.1 (Выделенные страницы редактора профпроб и уроков, PR #14):** маршруты `/org/courses/new`, `/org/courses/:courseId/edit`, `/org/courses/:courseId/lessons/:lessonId`, защита от потери несохранённых правок (`useEditorNavigationGuard`), обновлённый `e2e/session.spec.ts`.
+  - **3.4 (PR #18):** редактор банка диагностики, версии документов (`/admin/legal-versions`), AI-монитор (`/admin/ai/monitor`) и журнал аудита.
 
 ### 7.2 Веб-кабинет образовательной организации для всех 5 подролей RBAC (Группа 2: 2.1–2.4)
 - **Резюме:**

@@ -160,7 +160,9 @@ flowchart TD
 | --- | --- | --- |
 | `/org` | `OrgDashboardPage` | Все 5 подролей (`PendingVerification`, если организация не в статусе `APPROVED`) |
 | `/org/team` | `OrgStaffPage` + `OrgStaffDialog` | `ORG_ADMIN` |
-| `/org/courses` | `OrgCoursesPage` + `OrgTrialEditor` | `METHODIST`, `ORG_ADMIN` |
+| `/org/courses` | `OrgCoursesPage` | `METHODIST`, `ORG_ADMIN` |
+| `/org/courses/new`, `/org/courses/:courseId/edit` | `OrgTrialEditor` (полноэкранный редактор паспорта и программы профпробы, 4.1.1) | `METHODIST` |
+| `/org/courses/:courseId/lessons/:lessonId` | `OrgTrialLessons` + `LessonContentEditor` / `LessonMediaEditor` / `LessonAssignmentEditor` (4.1.1) | `METHODIST` |
 | `/org/reviews` | `OrgReviewsPage` | `TEACHER_REVIEWER`, `ORG_ADMIN` |
 | `/org/reviews/:id` | `OrgReviewDetailPage` | `TEACHER_REVIEWER`, `ORG_ADMIN` |
 | `/org/groups` | `OrgGroupsStudentsPage` | `CURATOR`, `ORG_ADMIN` |
@@ -175,13 +177,14 @@ flowchart TD
 | --- | --- | --- |
 | `/parent`, `/parent/overview` | `ParentDashboardPage` (+ `ChildSwitcherBar`, `LinkChildModal`) | Реализовано |
 | `/parent/progress` | `ParentProgressPage` | Реализовано |
+| `/parent/reports` | `ParentReportsPage` (сводный отчёт ребёнка с печатью A4) | Реализовано (PR #12) |
+| `/parent/consents` | `ParentConsentsPage` (реестр, подписание и отзыв согласий) | Реализовано (PR #12) |
 | `/parent/more` | `ParentMorePage` | Реализовано |
 | `/parent/notifications`, `/parent/settings` | `NotificationsPage`, `SettingsPage` | Реализовано |
-| `/parent/consents`, `/parent/reports` | Подписание/отзыв согласий и сводный отчёт ребёнка | Подключается в Группе 3 (3.2) |
 
 ### 9.4 Кабинет школьника (`/student/*`) и Оператор платформы (`/admin/*`)
 
-| Пространство | Реализованные маршруты в `main` | Расширение (Группы 3–4) |
+| Пространство | Реализованные маршруты в `main` | Расширение (в работе / PR) |
 | --- | --- | --- |
-| **Student (`/student/*`)** | `/student`, `/student/onboarding`, `/student/profile-setup`, `/student/notifications`, `/student/settings` | Траектория, диагностика, профпробы, специальности, калькулятор СПО, «Нави» |
-| **Platform Admin (`/admin/*`)** | `/admin`, `/admin/notifications`, `/admin/settings` | Консоль оператора с 30-мин. таймером: `/admin/overview`, `/admin/organizations`, `/admin/content`, `/admin/ai`, `/admin/audit` (Группа 3.3) |
+| **Student (`/student/*`)** | `/student`, `/student/onboarding`, `/student/profile-setup`, `/student/notifications`, `/student/settings` | Траектория, диагностика, профпробы, специальности, калькулятор СПО, «Нави» (Группа 1) |
+| **Platform Admin (`/admin/*`)** | `/admin` (редирект), `/admin/overview` (`AdminOverviewPage`), `/admin/organizations` (`AdminOrgsUsersPage` + `AdminUsersTab`), `/admin/notifications`, `/admin/settings` (`AdminLayout` с 30-мин. таймером, PR #13) | `/admin/content`, `/admin/ai`, `/admin/audit` (PR #18, Подгруппа 3.4) |
