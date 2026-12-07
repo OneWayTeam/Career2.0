@@ -7,6 +7,7 @@ import {
   SEED_GUAP_SPECIALTIES,
   SEED_SKILLS,
 } from './seed-data';
+import { seedRichDemoShowcase } from './seed-showcase';
 
 const prisma = new PrismaClient();
 
@@ -375,10 +376,15 @@ async function seedOrganizationsAndUsers() {
     guapOrgId,
     partnerOrgId,
     userIds,
+    primaryGroupId: groupId,
     studentUserId,
     student2UserId,
     adminUserId: userIds['user:platform-admin']!,
+    orgAdminUserId: userIds['user:org-admin']!,
     methodistUserId: userIds['user:org-methodist']!,
+    reviewerUserId: userIds['user:org-reviewer']!,
+    curatorUserId: userIds['user:org-curator']!,
+    admissionsUserId: userIds['user:org-admissions']!,
   };
 }
 
@@ -624,11 +630,17 @@ async function seedSpecialties(guapOrgId: string) {
 
   for (const specialty of additionalTrialSpecialties) {
     const where = { organizationId: guapOrgId, code: specialty.code, level: 'SPO' as const };
-    if (await prisma.specialty.findFirst({ where, select: { id: true } })) continue;
+    const existing = await prisma.specialty.findFirst({ where, select: { id: true } });
+    if (existing) {
+      specialtyIdByCode[specialty.code] = existing.id;
+      continue;
+    }
+    const id = deterministicUuid(`specialty:guap:${specialty.code}`);
     await prisma.specialty.createMany({
-      data: { ...specialty, ...where, id: deterministicUuid(`specialty:guap:${specialty.code}`) },
+      data: { ...specialty, ...where, id },
       skipDuplicates: true,
     });
+    specialtyIdByCode[specialty.code] = id;
   }
 
   return specialtyIdByCode;
@@ -733,6 +745,74 @@ async function seedCoursesAndAssignments(
         type: lesson.type,
         durationMinutes: lesson.durationMinutes,
         theoryMarkdown: lesson.theoryMarkdown,
+      },
+    });
+  }
+
+  const offlineManualAssignmentId = deterministicUuid('assignment:offline-trial:manual');
+  await prisma.assignment.upsert({
+    where: { id: offlineManualAssignmentId },
+    update: { evaluationMode: 'MANUAL' },
+    create: {
+      id: offlineManualAssignmentId,
+      courseId: offlineTrialCourseId,
+      lessonId: offlineTrialLessons[1]!.id,
+      title: 'Аудит сетевого инцидента и настройка межсетевого экрана',
+      instructions:
+        'Проведите анализ журналов лабораторного стенда киберполигона, определите источник атаки и опишите правила фильтрации и сегментации VLAN.',
+      evaluationMode: 'MANUAL',
+      maxScore: new Prisma.Decimal('100.00'),
+      passingScore: new Prisma.Decimal('70.00'),
+      allowFileUpload: true,
+    },
+  });
+
+  const offlineRubricId = deterministicUuid('rubric:offline-trial:manual:v1');
+  await prisma.rubric.upsert({
+    where: { assignmentId_version: { assignmentId: offlineManualAssignmentId, version: 1 } },
+    update: { isActive: true },
+    create: {
+      id: offlineRubricId,
+      assignmentId: offlineManualAssignmentId,
+      version: 1,
+      isActive: true,
+    },
+  });
+
+  const offlineCriteria = [
+    {
+      orderIndex: 1,
+      title: 'Анализ логов и выявление источника атаки',
+      description: 'Точно определены индикаторы компрометации, хост-источник и хронология.',
+      maxScore: 35,
+    },
+    {
+      orderIndex: 2,
+      title: 'Конфигурация правил фильтрации и сегментации',
+      description: 'Корректно настроены VLAN ACL, правила межсетевого экрана и rate-limit.',
+      maxScore: 40,
+    },
+    {
+      orderIndex: 3,
+      title: 'Отчёт и рекомендации по защите стенда',
+      description: 'Структурированный отчёт с практическими мерами предотвращения повторения.',
+      maxScore: 25,
+    },
+  ];
+  const offlineCriteriaIds: string[] = [];
+  for (const c of offlineCriteria) {
+    const criterionId = deterministicUuid(`criterion:${offlineRubricId}:${c.orderIndex}`);
+    offlineCriteriaIds.push(criterionId);
+    await prisma.rubricCriterion.upsert({
+      where: { rubricId_orderIndex: { rubricId: offlineRubricId, orderIndex: c.orderIndex } },
+      update: { title: c.title, maxScore: new Prisma.Decimal(c.maxScore.toFixed(2)) },
+      create: {
+        id: criterionId,
+        rubricId: offlineRubricId,
+        orderIndex: c.orderIndex,
+        title: c.title,
+        description: c.description,
+        maxScore: new Prisma.Decimal(c.maxScore.toFixed(2)),
       },
     });
   }
@@ -916,12 +996,15 @@ async function seedCoursesAndAssignments(
       maxScore: 30,
     },
   ];
+  const aiCriteriaIds: string[] = [];
   for (const c of aiCriteria) {
+    const criterionId = deterministicUuid(`criterion:${aiRubricId}:${c.orderIndex}`);
+    aiCriteriaIds.push(criterionId);
     await prisma.rubricCriterion.upsert({
       where: { rubricId_orderIndex: { rubricId: aiRubricId, orderIndex: c.orderIndex } },
       update: { title: c.title, maxScore: new Prisma.Decimal(c.maxScore.toFixed(2)) },
       create: {
-        id: deterministicUuid(`criterion:${aiRubricId}:${c.orderIndex}`),
+        id: criterionId,
         rubricId: aiRubricId,
         orderIndex: c.orderIndex,
         title: c.title,
@@ -1069,7 +1152,16 @@ async function seedCoursesAndAssignments(
     });
   }
 
-  return { trialCourseId, offlineTrialCourseId, algoCourseId };
+  return {
+    trialCourseId,
+    offlineTrialCourseId,
+    algoCourseId,
+    aiAssignmentId,
+    aiRubricId,
+    aiCriteriaIds: aiCriteriaIds as [string, string, string],
+    offlineManualAssignmentId,
+    offlineCriteriaIds: offlineCriteriaIds as [string, string, string],
+  };
 }
 
 async function seedRoadmapGamificationLegalAiAndMarket(
@@ -1746,9 +1838,19 @@ async function seedRoadmapGamificationLegalAiAndMarket(
 
 async function main() {
   console.log('[seed] Starting idempotent Career Navigator 2.0 database seed...');
-  const { guapOrgId, studentUserId, student2UserId, adminUserId, methodistUserId } =
-    await seedOrganizationsAndUsers();
-  const { questionCount } = await seedSkillsAndDiagnostics();
+  const {
+    guapOrgId,
+    primaryGroupId,
+    studentUserId,
+    student2UserId,
+    adminUserId,
+    orgAdminUserId,
+    methodistUserId,
+    reviewerUserId,
+    curatorUserId,
+    admissionsUserId,
+  } = await seedOrganizationsAndUsers();
+  const { diagnosticId, questionCount } = await seedSkillsAndDiagnostics();
   const specialtyIdByCode = await seedSpecialties(guapOrgId);
   const courseIds = await seedCoursesAndAssignments(guapOrgId, methodistUserId, specialtyIdByCode);
   await seedRoadmapGamificationLegalAiAndMarket(
@@ -1758,8 +1860,29 @@ async function main() {
     specialtyIdByCode,
     courseIds,
   );
+  const showcaseStats = await seedRichDemoShowcase({
+    prisma,
+    defaultPassword: DEFAULT_DEMO_PASSWORD,
+    guapOrgId,
+    diagnosticId,
+    primaryGroupId,
+    studentUserId,
+    student2UserId,
+    curatorUserId,
+    reviewerUserId,
+    admissionsUserId,
+    orgAdminUserId,
+    specialtyIdByCode,
+    trialCourseId: courseIds.trialCourseId,
+    offlineTrialCourseId: courseIds.offlineTrialCourseId,
+    aiAssignmentId: courseIds.aiAssignmentId,
+    aiRubricId: courseIds.aiRubricId,
+    aiCriteriaIds: courseIds.aiCriteriaIds,
+    offlineManualAssignmentId: courseIds.offlineManualAssignmentId,
+    offlineCriteriaIds: courseIds.offlineCriteriaIds,
+  });
   console.log(
-    `[seed] Completed successfully! Seeded 2 organizations, 10 demo accounts (all 4 roles + 5 org sub-roles + 2nd demo student with GUAP26 invite code), ${SEED_GUAP_SPECIALTIES.length + additionalTrialSpecialties.length} GUAP specialties, and ${questionCount} diagnostic questions.`,
+    `[seed] Completed successfully! Seeded 2 organizations, ${10 + showcaseStats.extraStudentsCount} demo accounts, ${1 + showcaseStats.extraGroupsCount} student groups, ${showcaseStats.submissionsCount} pro-trial submissions, ${showcaseStats.enrollmentRequestsCount} admission applications, ${SEED_GUAP_SPECIALTIES.length + additionalTrialSpecialties.length} GUAP specialties, and ${questionCount} diagnostic questions.`,
   );
 }
 
