@@ -4,7 +4,14 @@ import { type ReactNode, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { App } from '@/App';
 import { env } from '@/config/env';
-import { AdminLayout, AdminOrgsUsersPage, AdminOverviewPage } from '@/features/admin';
+import {
+  AdminAiMonitorPage,
+  AdminAuditLogPage,
+  AdminContentDiagnosticsPage,
+  AdminLayout,
+  AdminOrgsUsersPage,
+  AdminOverviewPage,
+} from '@/features/admin';
 import { AuthShell } from '@/features/auth/AuthShell';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -398,34 +405,14 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     if (normalizedPath === '/admin/organizations') {
       return <AdminOrgsUsersPage />;
     }
-    const adminPlaceholders: Record<string, { title: string; description: string }> = {
-      '/admin/content': {
-        title: 'Контент и документы',
-        description:
-          'Управление банком вопросов диагностики и публикацией документов подключается на следующем этапе подгруппы 3.3.',
-      },
-      '/admin/ai': {
-        title: 'AI Монитор',
-        description:
-          'Мониторинг ИИ-навигатора «Нави» и журнал ответов подключаются на следующем этапе подгруппы 3.3.',
-      },
-      '/admin/audit': {
-        title: 'Журнал аудита',
-        description:
-          'Фильтрация и экспорт системного аудита подключаются на следующем этапе подгруппы 3.3.',
-      },
-    };
-    const placeholder = adminPlaceholders[normalizedPath];
-    if (placeholder) {
-      return (
-        <Card>
-          <EmptyState
-            title={placeholder.title}
-            description={placeholder.description}
-            action={<Link to="/admin/overview">Вернуться на обзор</Link>}
-          />
-        </Card>
-      );
+    if (normalizedPath === '/admin/content') {
+      return <AdminContentDiagnosticsPage />;
+    }
+    if (normalizedPath === '/admin/ai') {
+      return <AdminAiMonitorPage />;
+    }
+    if (normalizedPath === '/admin/audit') {
+      return <AdminAuditLogPage />;
     }
   }
 

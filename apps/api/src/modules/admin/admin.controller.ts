@@ -26,6 +26,8 @@ import {
   createDiagnosticQuestionSchema,
   CreateLegalDocumentDto,
   createLegalDocumentSchema,
+  GetAdminAiMonitorQueryDto,
+  getAdminAiMonitorQuerySchema,
   ImportDiagnosticQuestionsDto,
   importDiagnosticQuestionsSchema,
   ListAdminAiRequestsQueryDto,
@@ -189,8 +191,22 @@ export class AdminController {
     return this.adminService.listLegalDocuments();
   }
 
+  @Get('legal-versions')
+  async listLegalVersions() {
+    return this.adminService.listLegalVersions();
+  }
+
   @Post('legal-documents')
   async createLegalDocument(
+    @Body(new ZodValidationPipe(createLegalDocumentSchema)) dto: CreateLegalDocumentDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithUser,
+  ) {
+    return this.adminService.createLegalDocument(dto, buildAdminContext(user, req));
+  }
+
+  @Post('legal-versions')
+  async createLegalVersion(
     @Body(new ZodValidationPipe(createLegalDocumentSchema)) dto: CreateLegalDocumentDto,
     @CurrentUser() user: AuthenticatedUser,
     @Req() req: RequestWithUser,
@@ -242,6 +258,14 @@ export class AdminController {
     query: ListAdminAiRequestsQueryDto,
   ) {
     return this.adminService.listAiRequests(query);
+  }
+
+  @Get('ai/monitor')
+  async getAiMonitor(
+    @Query(new ZodValidationPipe(getAdminAiMonitorQuerySchema))
+    query: GetAdminAiMonitorQueryDto,
+  ) {
+    return this.adminService.getAiMonitor(query);
   }
 
   @Get('feature-flags')

@@ -28,6 +28,7 @@ import {
   type OrgVerificationStatus,
   type RoadmapStepCategory,
   type RoadmapStepStatus,
+  type SkillKind,
   type SpecialtyLevel,
   type StudentEnrollmentStatus,
   type StudyForm,
@@ -242,11 +243,21 @@ export interface EnrollmentRequestRecord {
   decidedAt: Date | null;
 }
 
+export interface SkillRecord {
+  id: string;
+  code: string;
+  name: string;
+  kind: SkillKind;
+  category: string;
+  description: string | null;
+  createdAt: Date;
+}
+
 export interface DiagnosticRecord {
   id: string;
   slug: string;
   title: string;
-  version: number;
+  version: number | string;
   estimatedMinutes: number;
   isActive: boolean;
   updatedAt: Date;
@@ -270,6 +281,30 @@ export interface DiagnosticQuestionRecord {
   updatedAt: Date;
 }
 
+export interface DiagnosticOptionRecord {
+  id: string;
+  questionId: string;
+  orderIndex: number;
+  label: string;
+  description: string | null;
+}
+
+export interface DiagnosticWeightMatrixRecord {
+  id: string;
+  optionId: string;
+  skillId: string;
+  weight: Prisma.Decimal;
+}
+
+export interface DiagnosticAnswerRecord {
+  id: string;
+  attemptId: string;
+  questionId: string;
+  selectedOptionIds: Prisma.JsonValue | null;
+  scaleValue: number | null;
+  answeredAt: Date;
+}
+
 export interface LegalDocumentRecord {
   id: string;
   type: LegalDocType;
@@ -280,6 +315,23 @@ export interface LegalDocumentRecord {
   isCurrent: boolean;
   publishedByAdminId: string;
   createdAt: Date;
+}
+
+export interface ConsentRecord {
+  id: string;
+  documentId: string;
+  documentType: LegalDocType;
+  documentVersion: string;
+  subjectUserId: string;
+  signerUserId: string;
+  status: ConsentStatus;
+  ipHash: string | null;
+  userAgent: string | null;
+  signedAt: Date | null;
+  withdrawnAt: Date | null;
+  withdrawalReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface DiagnosticAttemptRecord {
@@ -521,7 +573,7 @@ export interface AiToolCallRecord {
 
 export interface AiUsageLogRecord {
   id: string;
-  userId: string;
+  userId: string | null;
   purpose: AiPromptPurpose;
   provider: string;
   model: string;
@@ -532,6 +584,8 @@ export interface AiUsageLogRecord {
   latencyMs: number;
   status: string;
   correlationId: string | null;
+  errorMessage?: string | null;
+  metadata?: Prisma.JsonValue | null;
   createdAt: Date;
 }
 
@@ -569,23 +623,6 @@ export interface AuditLogRecord {
   correlationId: string | null;
   metadata: Prisma.JsonValue;
   createdAt: Date;
-}
-
-export interface ConsentRecord {
-  id: string;
-  documentId: string;
-  documentType: LegalDocType;
-  documentVersion: string;
-  subjectUserId: string;
-  signerUserId: string;
-  status: ConsentStatus;
-  ipHash: string | null;
-  userAgent: string | null;
-  signedAt: Date | null;
-  withdrawnAt: Date | null;
-  withdrawalReason: string | null;
-  createdAt: Date;
-  updatedAt: Date;
 }
 
 function isObjectRecord(val: unknown): val is Record<string, unknown> {
@@ -734,9 +771,14 @@ export class InMemoryPrismaService {
   readonly specialties = new Map<string, SpecialtyRecord>();
   readonly specialtyPassingScores = new Map<string, SpecialtyPassingScoreRecord>();
   readonly enrollmentRequests = new Map<string, EnrollmentRequestRecord>();
+  readonly skills = new Map<string, SkillRecord>();
   readonly diagnostics = new Map<string, DiagnosticRecord>();
   readonly diagnosticQuestions = new Map<string, DiagnosticQuestionRecord>();
+  readonly diagnosticOptions = new Map<string, DiagnosticOptionRecord>();
+  readonly diagnosticWeights = new Map<string, DiagnosticWeightMatrixRecord>();
+  readonly diagnosticAnswers = new Map<string, DiagnosticAnswerRecord>();
   readonly legalDocuments = new Map<string, LegalDocumentRecord>();
+  readonly consents = new Map<string, ConsentRecord>();
   readonly diagnosticAttempts = new Map<string, DiagnosticAttemptRecord>();
   readonly diagnosticResults = new Map<string, DiagnosticResultRecord>();
   readonly studentSkillProfiles = new Map<string, StudentSkillProfileRecord>();
@@ -759,7 +801,6 @@ export class InMemoryPrismaService {
   readonly aiUsageLogs = new Map<string, AiUsageLogRecord>();
   readonly aiSafetyEvents = new Map<string, AiSafetyEventRecord>();
   readonly aiMemories = new Map<string, AiUserMemoryRecord>();
-  readonly consents = new Map<string, ConsentRecord>();
   readonly auditLogs: AuditLogRecord[] = [];
 
   async $connect(): Promise<void> {
@@ -2150,7 +2191,171 @@ export class InMemoryPrismaService {
     },
   };
 
+  private matchesSkillWhere(skill: SkillRecord, where: Record<string, unknown>): boolean {
+    if (where.id !== undefined && !matchesStringFilter(skill.id, where.id)) return false;
+    if (where.code !== undefined && !matchesStringFilter(skill.code, where.code)) return false;
+    if (where.name !== undefined && !matchesStringFilter(skill.name, where.name)) return false;
+    if (where.category !== undefined && !matchesStringFilter(skill.category, where.category)) {
+      return false;
+    }
+    if (where.kind !== undefined && !matchesStringFilter(skill.kind, where.kind)) return false;
+    if (Array.isArray(where.OR)) {
+      const matched = where.OR.some(
+        (clause) => isObjectRecord(clause) && this.matchesSkillWhere(skill, clause),
+      );
+      if (!matched) return false;
+    }
+    return true;
+  }
+
+  private matchesDiagnosticQuestionWhere(
+    q: DiagnosticQuestionRecord,
+    where: Record<string, unknown>,
+  ): boolean {
+    if (where.id !== undefined && !matchesStringFilter(q.id, where.id)) return false;
+    if (
+      where.diagnosticId !== undefined &&
+      !matchesStringFilter(q.diagnosticId, where.diagnosticId)
+    ) {
+      return false;
+    }
+    if (where.category !== undefined && !matchesStringFilter(q.category, where.category)) {
+      return false;
+    }
+    if (where.type !== undefined && !matchesStringFilter(q.type, where.type)) {
+      return false;
+    }
+    if (where.isPublished !== undefined && q.isPublished !== where.isPublished) return false;
+    if (where.orderIndex !== undefined && q.orderIndex !== where.orderIndex) return false;
+    if (where.primarySkillId !== undefined) {
+      if (where.primarySkillId === null && q.primarySkillId !== null) return false;
+      if (typeof where.primarySkillId === 'string' && q.primarySkillId !== where.primarySkillId) {
+        return false;
+      }
+    }
+    if (where.prompt !== undefined && !matchesStringFilter(q.prompt, where.prompt)) return false;
+    if (where.caseContext !== undefined) {
+      if (q.caseContext === null || !matchesStringFilter(q.caseContext, where.caseContext)) {
+        return false;
+      }
+    }
+    if (isObjectRecord(where.primarySkill)) {
+      const skill = q.primarySkillId ? (this.skills.get(q.primarySkillId) ?? null) : null;
+      if (!skill || !this.matchesSkillWhere(skill, where.primarySkill)) return false;
+    }
+    if (Array.isArray(where.OR)) {
+      const matched = where.OR.some(
+        (clause) => isObjectRecord(clause) && this.matchesDiagnosticQuestionWhere(q, clause),
+      );
+      if (!matched) return false;
+    }
+    if (Array.isArray(where.AND)) {
+      const matched = where.AND.every(
+        (clause) => isObjectRecord(clause) && this.matchesDiagnosticQuestionWhere(q, clause),
+      );
+      if (!matched) return false;
+    }
+    return true;
+  }
+
+  private hydrateDiagnosticQuestion(q: DiagnosticQuestionRecord) {
+    const primarySkill = q.primarySkillId ? (this.skills.get(q.primarySkillId) ?? null) : null;
+    const options = [...this.diagnosticOptions.values()]
+      .filter((opt) => opt.questionId === q.id)
+      .sort((a, b) => a.orderIndex - b.orderIndex)
+      .map((opt) => ({
+        ...opt,
+        weights: [...this.diagnosticWeights.values()]
+          .filter((w) => w.optionId === opt.id)
+          .map((w) => ({
+            ...w,
+            skill: this.skills.get(w.skillId) ?? null,
+          })),
+      }));
+
+    return {
+      ...q,
+      primarySkill,
+      options,
+    };
+  }
+
+  private createNestedDiagnosticOptions(questionId: string, optionsArg: unknown): void {
+    if (!isObjectRecord(optionsArg) || !Array.isArray(optionsArg.create)) {
+      return;
+    }
+    for (const rawOpt of optionsArg.create) {
+      if (!isObjectRecord(rawOpt)) continue;
+      const optionId = (rawOpt.id as string | undefined) ?? randomUUID();
+      const optionRecord: DiagnosticOptionRecord = {
+        id: optionId,
+        questionId,
+        orderIndex: Number(rawOpt.orderIndex ?? 0),
+        label: String(rawOpt.label ?? ''),
+        description: (rawOpt.description as string | null | undefined) ?? null,
+      };
+      this.diagnosticOptions.set(optionId, optionRecord);
+
+      if (isObjectRecord(rawOpt.weights) && Array.isArray(rawOpt.weights.create)) {
+        for (const rawWeight of rawOpt.weights.create) {
+          if (!isObjectRecord(rawWeight)) continue;
+          const weightId = (rawWeight.id as string | undefined) ?? randomUUID();
+          this.diagnosticWeights.set(weightId, {
+            id: weightId,
+            optionId,
+            skillId: String(rawWeight.skillId),
+            weight: new Prisma.Decimal(Number(rawWeight.weight ?? 0)),
+          });
+        }
+      }
+    }
+  }
+
+  readonly skill = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: SkillRecord = {
+        id,
+        code: String(args.data.code),
+        name: String(args.data.name),
+        kind: (args.data.kind as SkillKind | undefined) ?? 'HARD',
+        category: String(args.data.category),
+        description: (args.data.description as string | null | undefined) ?? null,
+        createdAt: new Date(),
+      };
+      this.skills.set(id, record);
+      return record;
+    },
+    findUnique: async (args: { where: { id?: string; code?: string } }) => {
+      if (args.where.id) return this.skills.get(args.where.id) ?? null;
+      if (args.where.code) {
+        return [...this.skills.values()].find((s) => s.code === args.where.code) ?? null;
+      }
+      return null;
+    },
+    findMany: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where ?? {};
+      return [...this.skills.values()]
+        .filter((s) => this.matchesSkillWhere(s, where))
+        .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+    },
+  };
+
   readonly diagnostic = {
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: DiagnosticRecord = {
+        id,
+        slug: String(args.data.slug ?? `diag-${id.slice(0, 8)}`),
+        title: String(args.data.title ?? 'Диагностика ГУАП'),
+        version: (args.data.version as number | string | undefined) ?? '2.2.0',
+        estimatedMinutes: Number(args.data.estimatedMinutes ?? 30),
+        isActive: Boolean(args.data.isActive ?? true),
+        updatedAt: new Date(),
+      };
+      this.diagnostics.set(id, record);
+      return record;
+    },
     findUnique: async (args: { where: { id: string } }) => {
       return this.diagnostics.get(args.where.id) ?? null;
     },
@@ -2163,6 +2368,112 @@ export class InMemoryPrismaService {
       return null;
     },
     findMany: async () => [...this.diagnostics.values()],
+  };
+
+  readonly diagnosticOption = {
+    deleteMany: async (args?: {
+      where?: { questionId?: string; id?: string | { in?: string[]; notIn?: string[] } };
+    }) => {
+      const questionId = args?.where?.questionId;
+      const idFilter = args?.where?.id;
+      let count = 0;
+      for (const [optId, opt] of this.diagnosticOptions.entries()) {
+        if (questionId !== undefined && opt.questionId !== questionId) continue;
+        if (idFilter !== undefined && !matchesStringFilter(optId, idFilter)) continue;
+        this.diagnosticOptions.delete(optId);
+        for (const [wId, w] of this.diagnosticWeights.entries()) {
+          if (w.optionId === optId) {
+            this.diagnosticWeights.delete(wId);
+          }
+        }
+        count += 1;
+      }
+      return { count };
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: DiagnosticOptionRecord = {
+        id,
+        questionId: String(args.data.questionId),
+        orderIndex: Number(args.data.orderIndex ?? 0),
+        label: String(args.data.label),
+        description: (args.data.description as string | null | undefined) ?? null,
+      };
+      this.diagnosticOptions.set(id, record);
+      const nestedWeights = args.data.weights;
+      if (isObjectRecord(nestedWeights) && Array.isArray(nestedWeights.create)) {
+        for (const w of nestedWeights.create) {
+          if (!isObjectRecord(w)) continue;
+          const wId = (w.id as string | undefined) ?? randomUUID();
+          this.diagnosticWeights.set(wId, {
+            id: wId,
+            optionId: id,
+            skillId: String(w.skillId),
+            weight: new Prisma.Decimal(Number(w.weight ?? 0).toFixed(2)),
+          });
+        }
+      }
+      return record;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.diagnosticOptions.get(args.where.id);
+      if (!existing) {
+        throw new Error(`DiagnosticOption '${args.where.id}' not found`);
+      }
+      const updated: DiagnosticOptionRecord = {
+        ...existing,
+        ...(args.data.orderIndex !== undefined ? { orderIndex: Number(args.data.orderIndex) } : {}),
+        ...(args.data.label !== undefined ? { label: String(args.data.label) } : {}),
+        ...(args.data.description !== undefined
+          ? { description: args.data.description as string | null }
+          : {}),
+      };
+      this.diagnosticOptions.set(updated.id, updated);
+      return updated;
+    },
+    findMany: async (args?: { where?: { questionId?: string } }) => {
+      const questionId = args?.where?.questionId;
+      return [...this.diagnosticOptions.values()]
+        .filter((opt) => (questionId !== undefined ? opt.questionId === questionId : true))
+        .sort((a, b) => a.orderIndex - b.orderIndex);
+    },
+  };
+
+  readonly diagnosticWeightMatrix = {
+    deleteMany: async (args?: { where?: { optionId?: string } }) => {
+      const optionId = args?.where?.optionId;
+      let count = 0;
+      for (const [wId, w] of this.diagnosticWeights.entries()) {
+        if (optionId !== undefined && w.optionId !== optionId) continue;
+        this.diagnosticWeights.delete(wId);
+        count += 1;
+      }
+      return { count };
+    },
+    create: async (args: { data: Record<string, unknown> }) => {
+      const id = (args.data.id as string | undefined) ?? randomUUID();
+      const record: DiagnosticWeightMatrixRecord = {
+        id,
+        optionId: String(args.data.optionId),
+        skillId: String(args.data.skillId),
+        weight: new Prisma.Decimal(Number(args.data.weight ?? 0).toFixed(2)),
+      };
+      this.diagnosticWeights.set(id, record);
+      return record;
+    },
+  };
+
+  readonly diagnosticAnswer = {
+    count: async (args?: { where?: { questionId?: string; attemptId?: string } }) => {
+      const where = args?.where ?? {};
+      let count = 0;
+      for (const ans of this.diagnosticAnswers.values()) {
+        if (where.questionId !== undefined && ans.questionId !== where.questionId) continue;
+        if (where.attemptId !== undefined && ans.attemptId !== where.attemptId) continue;
+        count += 1;
+      }
+      return count;
+    },
   };
 
   readonly diagnosticQuestion = {
@@ -2187,52 +2498,276 @@ export class InMemoryPrismaService {
         updatedAt: now,
       };
       this.diagnosticQuestions.set(id, record);
-      return record;
+      this.createNestedDiagnosticOptions(id, args.data.options);
+      return this.hydrateDiagnosticQuestion(record);
     },
-    findMany: async (args?: { where?: Record<string, unknown> }) => {
+    findUnique: async (args: { where: { id: string } }) => {
+      const record = this.diagnosticQuestions.get(args.where.id);
+      return record ? this.hydrateDiagnosticQuestion(record) : null;
+    },
+    findFirst: async (args?: { where?: Record<string, unknown> }) => {
       const where = args?.where ?? {};
-      return [...this.diagnosticQuestions.values()].filter((q) => {
-        if (where.diagnosticId !== undefined && q.diagnosticId !== where.diagnosticId) return false;
-        if (where.category !== undefined && q.category !== where.category) return false;
-        if (where.isPublished !== undefined && q.isPublished !== where.isPublished) return false;
-        return true;
-      });
+      const found = [...this.diagnosticQuestions.values()].find((q) =>
+        this.matchesDiagnosticQuestionWhere(q, where),
+      );
+      return found ? this.hydrateDiagnosticQuestion(found) : null;
+    },
+    findMany: async (args?: { where?: Record<string, unknown>; skip?: number; take?: number }) => {
+      const where = args?.where ?? {};
+      let list = [...this.diagnosticQuestions.values()]
+        .filter((q) => this.matchesDiagnosticQuestionWhere(q, where))
+        .sort(
+          (a, b) => a.orderIndex - b.orderIndex || a.createdAt.getTime() - b.createdAt.getTime(),
+        );
+      if (typeof args?.skip === 'number') {
+        list = list.slice(args.skip);
+      }
+      if (typeof args?.take === 'number') {
+        list = list.slice(0, args.take);
+      }
+      return list.map((q) => this.hydrateDiagnosticQuestion(q));
     },
     count: async (args?: { where?: Record<string, unknown> }) => {
-      const list = await this.diagnosticQuestion.findMany(args);
-      return list.length;
+      const where = args?.where ?? {};
+      return [...this.diagnosticQuestions.values()].filter((q) =>
+        this.matchesDiagnosticQuestionWhere(q, where),
+      ).length;
+    },
+    update: async (args: { where: { id: string }; data: Record<string, unknown> }) => {
+      const existing = this.diagnosticQuestions.get(args.where.id);
+      if (!existing) {
+        throw new Error(`DiagnosticQuestion '${args.where.id}' not found`);
+      }
+      const d = args.data;
+      const updated: DiagnosticQuestionRecord = {
+        ...existing,
+        orderIndex: d.orderIndex !== undefined ? Number(d.orderIndex) : existing.orderIndex,
+        category:
+          d.category !== undefined ? (d.category as DiagnosticQuestionCategory) : existing.category,
+        type: d.type !== undefined ? (d.type as DiagnosticQuestionType) : existing.type,
+        prompt: d.prompt !== undefined ? String(d.prompt) : existing.prompt,
+        caseContext:
+          d.caseContext !== undefined ? (d.caseContext as string | null) : existing.caseContext,
+        scaleMin: d.scaleMin !== undefined ? (d.scaleMin as number | null) : existing.scaleMin,
+        scaleMax: d.scaleMax !== undefined ? (d.scaleMax as number | null) : existing.scaleMax,
+        scaleMinLabel:
+          d.scaleMinLabel !== undefined
+            ? (d.scaleMinLabel as string | null)
+            : existing.scaleMinLabel,
+        scaleMaxLabel:
+          d.scaleMaxLabel !== undefined
+            ? (d.scaleMaxLabel as string | null)
+            : existing.scaleMaxLabel,
+        primarySkillId:
+          d.primarySkillId !== undefined
+            ? (d.primarySkillId as string | null)
+            : existing.primarySkillId,
+        isPublished: d.isPublished !== undefined ? Boolean(d.isPublished) : existing.isPublished,
+        updatedAt: new Date(),
+      };
+      this.diagnosticQuestions.set(existing.id, updated);
+      this.createNestedDiagnosticOptions(existing.id, d.options);
+      return this.hydrateDiagnosticQuestion(updated);
+    },
+    delete: async (args: { where: { id: string } }) => {
+      const existing = this.diagnosticQuestions.get(args.where.id);
+      if (!existing) {
+        throw new Error(`DiagnosticQuestion '${args.where.id}' not found`);
+      }
+      await this.diagnosticOption.deleteMany({ where: { questionId: existing.id } });
+      this.diagnosticQuestions.delete(existing.id);
+      return existing;
     },
   };
 
+  private hydrateLegalDocument(
+    doc: LegalDocumentRecord,
+    include?: Record<string, unknown>,
+  ): LegalDocumentRecord & { _count?: { consents: number } } {
+    if (!include || !('_count' in include)) {
+      return doc;
+    }
+    const countConfig = isObjectRecord(include._count) ? include._count : {};
+    const selectConfig = isObjectRecord(countConfig.select) ? countConfig.select : {};
+    const consentsConfig = selectConfig.consents;
+    let statusFilter: ConsentStatus | undefined;
+    if (isObjectRecord(consentsConfig) && isObjectRecord(consentsConfig.where)) {
+      const rawStatus = consentsConfig.where.status;
+      if (typeof rawStatus === 'string') {
+        statusFilter = rawStatus as ConsentStatus;
+      }
+    }
+    let consentsCount = 0;
+    for (const consent of this.consents.values()) {
+      if (consent.documentId !== doc.id) continue;
+      if (statusFilter && consent.status !== statusFilter) continue;
+      consentsCount += 1;
+    }
+    return {
+      ...doc,
+      _count: { consents: consentsCount },
+    };
+  }
+
+  private matchesLegalDocumentWhere(
+    doc: LegalDocumentRecord,
+    where: Record<string, unknown>,
+  ): boolean {
+    if (where.id !== undefined && !matchesStringFilter(doc.id, where.id)) return false;
+    if (where.type !== undefined && !matchesStringFilter(doc.type, where.type)) return false;
+    if (where.version !== undefined && !matchesStringFilter(doc.version, where.version))
+      return false;
+    if (where.isCurrent !== undefined && doc.isCurrent !== where.isCurrent) return false;
+    return true;
+  }
+
   readonly legalDocument = {
-    create: async (args: { data: Record<string, unknown> }) => {
+    create: async (args: { data: Record<string, unknown>; include?: Record<string, unknown> }) => {
       const now = new Date();
       const id = (args.data.id as string | undefined) ?? randomUUID();
+      const type = args.data.type as LegalDocType;
+      const version = String(args.data.version);
+      for (const existing of this.legalDocuments.values()) {
+        if (existing.type === type && existing.version === version) {
+          const err = new Error(`Unique constraint failed on (type, version)`) as Error & {
+            code: string;
+          };
+          err.code = 'P2002';
+          throw err;
+        }
+      }
       const record: LegalDocumentRecord = {
         id,
-        type: args.data.type as LegalDocType,
-        version: String(args.data.version ?? '1.0.0'),
+        type,
+        version,
         title: String(args.data.title),
         contentMarkdown: String(args.data.contentMarkdown ?? ''),
         effectiveFrom: (args.data.effectiveFrom as Date | undefined) ?? now,
         isCurrent: Boolean(args.data.isCurrent ?? false),
         publishedByAdminId: String(args.data.publishedByAdminId ?? randomUUID()),
-        createdAt: now,
+        createdAt: (args.data.createdAt as Date | undefined) ?? now,
       };
       this.legalDocuments.set(id, record);
-      return record;
+      return this.hydrateLegalDocument(record, args.include);
     },
-    findUnique: async (args: { where: { id?: string } }) =>
-      args.where.id ? (this.legalDocuments.get(args.where.id) ?? null) : null,
-    findMany: async (args?: { where?: Record<string, unknown>; orderBy?: unknown }) => {
+    findUnique: async (args: {
+      where: { id?: string; type_version?: { type: LegalDocType; version: string } };
+      include?: Record<string, unknown>;
+    }) => {
+      let found: LegalDocumentRecord | undefined;
+      if (args.where.id) {
+        found = this.legalDocuments.get(args.where.id);
+      } else if (args.where.type_version) {
+        const { type, version } = args.where.type_version;
+        for (const doc of this.legalDocuments.values()) {
+          if (doc.type === type && doc.version === version) {
+            found = doc;
+            break;
+          }
+        }
+      }
+      if (!found) return null;
+      return this.hydrateLegalDocument(found, args.include);
+    },
+    findFirst: async (args?: {
+      where?: Record<string, unknown>;
+      include?: Record<string, unknown>;
+    }) => {
       const where = args?.where ?? {};
-      const rows = [...this.legalDocuments.values()].filter((doc) => {
-        if (where.type !== undefined && doc.type !== where.type) return false;
-        if (where.isCurrent !== undefined && doc.isCurrent !== where.isCurrent) return false;
-        return true;
-      });
-      rows.sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime());
-      return rows;
+      for (const doc of this.legalDocuments.values()) {
+        if (!this.matchesLegalDocumentWhere(doc, where)) continue;
+        return this.hydrateLegalDocument(doc, args?.include);
+      }
+      return null;
+    },
+    findMany: async (args?: {
+      where?: Record<string, unknown>;
+      orderBy?: Record<string, 'asc' | 'desc'> | Array<Record<string, 'asc' | 'desc'>>;
+      include?: Record<string, unknown>;
+    }) => {
+      const where = args?.where ?? {};
+      const matched = [...this.legalDocuments.values()].filter((doc) =>
+        this.matchesLegalDocumentWhere(doc, where),
+      );
+      const orderRules = Array.isArray(args?.orderBy)
+        ? args.orderBy
+        : args?.orderBy
+          ? [args.orderBy]
+          : [];
+      if (orderRules.length > 0) {
+        matched.sort((a, b) => {
+          for (const rule of orderRules) {
+            if (rule.isCurrent) {
+              const cmp = Number(a.isCurrent) - Number(b.isCurrent);
+              if (cmp !== 0) return rule.isCurrent === 'desc' ? -cmp : cmp;
+            }
+            if (rule.effectiveFrom) {
+              const cmp = a.effectiveFrom.getTime() - b.effectiveFrom.getTime();
+              if (cmp !== 0) return rule.effectiveFrom === 'desc' ? -cmp : cmp;
+            }
+            if (rule.createdAt) {
+              const cmp = a.createdAt.getTime() - b.createdAt.getTime();
+              if (cmp !== 0) return rule.createdAt === 'desc' ? -cmp : cmp;
+            }
+            if (rule.type) {
+              const cmp = a.type.localeCompare(b.type);
+              if (cmp !== 0) return rule.type === 'desc' ? -cmp : cmp;
+            }
+          }
+          return 0;
+        });
+      } else {
+        matched.sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime());
+      }
+      return matched.map((doc) => this.hydrateLegalDocument(doc, args?.include));
+    },
+    update: async (args: {
+      where: { id: string };
+      data: Record<string, unknown>;
+      include?: Record<string, unknown>;
+    }) => {
+      const existing = this.legalDocuments.get(args.where.id);
+      if (!existing) {
+        throw new Error(`LegalDocument '${args.where.id}' not found`);
+      }
+      const updated: LegalDocumentRecord = {
+        ...existing,
+        ...(args.data.title !== undefined ? { title: String(args.data.title) } : {}),
+        ...(args.data.contentMarkdown !== undefined
+          ? { contentMarkdown: String(args.data.contentMarkdown) }
+          : {}),
+        ...(args.data.effectiveFrom !== undefined
+          ? { effectiveFrom: args.data.effectiveFrom as Date }
+          : {}),
+        ...(args.data.isCurrent !== undefined ? { isCurrent: Boolean(args.data.isCurrent) } : {}),
+      };
+      this.legalDocuments.set(updated.id, updated);
+      return this.hydrateLegalDocument(updated, args.include);
+    },
+    updateMany: async (args: {
+      where?: Record<string, unknown>;
+      data: Record<string, unknown>;
+    }) => {
+      const where = args.where ?? {};
+      let count = 0;
+      for (const doc of this.legalDocuments.values()) {
+        if (!this.matchesLegalDocumentWhere(doc, where)) continue;
+        const updated: LegalDocumentRecord = {
+          ...doc,
+          ...(args.data.isCurrent !== undefined ? { isCurrent: Boolean(args.data.isCurrent) } : {}),
+        };
+        this.legalDocuments.set(updated.id, updated);
+        count += 1;
+      }
+      return { count };
+    },
+    delete: async (args: { where: { id: string } }) => {
+      const existing = this.legalDocuments.get(args.where.id);
+      if (!existing) {
+        throw new Error(`LegalDocument '${args.where.id}' not found`);
+      }
+      this.legalDocuments.delete(existing.id);
+      return existing;
     },
     count: async (args?: { where?: Record<string, unknown> }) => {
       const list = await this.legalDocument.findMany(args);
@@ -3165,10 +3700,10 @@ export class InMemoryPrismaService {
 
   readonly aiUsageLog = {
     create: async (args: { data: Record<string, unknown> }) => {
-      const id = randomUUID();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
       const record: AiUsageLogRecord = {
         id,
-        userId: String(args.data.userId ?? ''),
+        userId: (args.data.userId as string | null | undefined) ?? null,
         purpose: args.data.purpose as AiPromptPurpose,
         provider: String(args.data.provider),
         model: String(args.data.model),
@@ -3179,6 +3714,12 @@ export class InMemoryPrismaService {
         latencyMs: Number(args.data.latencyMs ?? 0),
         status: String(args.data.status ?? 'SUCCESS'),
         correlationId: (args.data.correlationId as string | null | undefined) ?? null,
+        ...(args.data.errorMessage !== undefined
+          ? { errorMessage: (args.data.errorMessage as string | null) ?? null }
+          : {}),
+        ...(args.data.metadata !== undefined
+          ? { metadata: (args.data.metadata as Prisma.JsonValue | null) ?? null }
+          : {}),
         createdAt: (args.data.createdAt as Date | undefined) ?? new Date(),
       };
       this.aiUsageLogs.set(id, record);
@@ -3204,9 +3745,42 @@ export class InMemoryPrismaService {
         },
       };
     },
-    findMany: async (args?: { where?: Record<string, unknown> }) => {
+    findMany: async (args?: {
+      where?: Record<string, unknown>;
+      orderBy?: { createdAt?: 'asc' | 'desc' };
+      skip?: number;
+      take?: number;
+      include?: { user?: unknown };
+    }) => {
       const where = args?.where ?? {};
-      return [...this.aiUsageLogs.values()].filter((l) => matchesAiUsageLogWhere(l, where));
+      const matched = [...this.aiUsageLogs.values()].filter((l) =>
+        matchesAiUsageLogWhere(l, where),
+      );
+      if (args?.orderBy?.createdAt === 'desc') {
+        matched.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      } else if (args?.orderBy?.createdAt === 'asc') {
+        matched.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      }
+      const skip = args?.skip ?? 0;
+      const sliced =
+        args?.take !== undefined ? matched.slice(skip, skip + args.take) : matched.slice(skip);
+      if (args?.include?.user) {
+        return sliced.map((entry) => {
+          const user = entry.userId ? (this.users.get(entry.userId) ?? null) : null;
+          return {
+            ...entry,
+            user: user
+              ? {
+                  id: user.id,
+                  email: user.email,
+                  fullName: user.fullName,
+                  role: user.role,
+                }
+              : null,
+          };
+        });
+      }
+      return sliced;
     },
   };
 
@@ -3225,6 +3799,20 @@ export class InMemoryPrismaService {
       };
       this.aiSafetyEvents.set(id, record);
       return record;
+    },
+    findMany: async (args?: {
+      orderBy?: { createdAt?: 'asc' | 'desc' };
+      take?: number;
+      skip?: number;
+    }) => {
+      const items = [...this.aiSafetyEvents.values()];
+      if (args?.orderBy?.createdAt === 'desc') {
+        items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      } else if (args?.orderBy?.createdAt === 'asc') {
+        items.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      }
+      const skip = args?.skip ?? 0;
+      return args?.take !== undefined ? items.slice(skip, skip + args.take) : items.slice(skip);
     },
   };
 
@@ -3307,10 +3895,83 @@ export class InMemoryPrismaService {
     },
   };
 
+  private matchesAuditLogWhere(entry: AuditLogRecord, where: Record<string, unknown>): boolean {
+    if (Array.isArray(where.AND)) {
+      for (const clause of where.AND) {
+        if (isObjectRecord(clause) && !this.matchesAuditLogWhere(entry, clause)) return false;
+      }
+    } else if (isObjectRecord(where.AND)) {
+      if (!this.matchesAuditLogWhere(entry, where.AND)) return false;
+    }
+    if (Array.isArray(where.OR)) {
+      const matched = where.OR.some(
+        (clause) => isObjectRecord(clause) && this.matchesAuditLogWhere(entry, clause),
+      );
+      if (!matched) return false;
+    }
+    if (Array.isArray(where.NOT)) {
+      for (const clause of where.NOT) {
+        if (isObjectRecord(clause) && this.matchesAuditLogWhere(entry, clause)) return false;
+      }
+    } else if (isObjectRecord(where.NOT)) {
+      if (this.matchesAuditLogWhere(entry, where.NOT)) return false;
+    }
+
+    if (where.action !== undefined && !matchesStringFilter(entry.action, where.action)) {
+      return false;
+    }
+    if (where.severity !== undefined && !matchesStringFilter(entry.severity, where.severity)) {
+      return false;
+    }
+    if (where.actorUserId !== undefined && entry.actorUserId !== where.actorUserId) {
+      return false;
+    }
+    if (
+      where.targetType !== undefined &&
+      !matchesStringFilter(entry.targetType, where.targetType)
+    ) {
+      return false;
+    }
+    if (where.targetId !== undefined && !matchesStringFilter(entry.targetId, where.targetId)) {
+      return false;
+    }
+    if (where.organizationId !== undefined && entry.organizationId !== where.organizationId) {
+      return false;
+    }
+    if (where.ipHash !== undefined) {
+      if (entry.ipHash === null) return false;
+      if (!matchesStringFilter(entry.ipHash, where.ipHash)) return false;
+    }
+    if (where.correlationId !== undefined) {
+      if (entry.correlationId === null) return false;
+      if (!matchesStringFilter(entry.correlationId, where.correlationId)) {
+        return false;
+      }
+    }
+    if (where.createdAt !== undefined && !matchesDateFilter(entry.createdAt, where.createdAt)) {
+      return false;
+    }
+    if (isObjectRecord(where.actor)) {
+      const actorFilter = isObjectRecord(where.actor.is) ? where.actor.is : where.actor;
+      const actor = entry.actorUserId ? (this.users.get(entry.actorUserId) ?? null) : null;
+      if (!actor) return false;
+      if (actorFilter.email !== undefined && !matchesStringFilter(actor.email, actorFilter.email)) {
+        return false;
+      }
+      if (
+        actorFilter.fullName !== undefined &&
+        !matchesStringFilter(actor.fullName, actorFilter.fullName)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   readonly auditLog = {
     create: async (args: { data: Record<string, unknown> }) => {
       const record: AuditLogRecord = {
-        id: randomUUID(),
+        id: (args.data.id as string | undefined) ?? randomUUID(),
         actorUserId: (args.data.actorUserId as string | null | undefined) ?? null,
         actorRole: (args.data.actorRole as UserRole | null | undefined) ?? null,
         organizationId: (args.data.organizationId as string | null | undefined) ?? null,
@@ -3328,33 +3989,34 @@ export class InMemoryPrismaService {
     },
     findMany: async (args?: {
       where?: Record<string, unknown>;
-      orderBy?: { createdAt?: 'asc' | 'desc' };
+      orderBy?:
+        | { createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }
+        | Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
       skip?: number;
       take?: number;
       include?: unknown;
     }) => {
       const where = args?.where ?? {};
-      const matched = this.auditLogs.filter((entry) => {
-        if (where.action !== undefined && entry.action !== where.action) return false;
-        if (where.severity !== undefined && !matchesStringFilter(entry.severity, where.severity)) {
-          return false;
-        }
-        if (where.actorUserId !== undefined && entry.actorUserId !== where.actorUserId) {
-          return false;
-        }
-        if (where.targetType !== undefined && entry.targetType !== where.targetType) return false;
-        if (where.organizationId !== undefined && entry.organizationId !== where.organizationId) {
-          return false;
-        }
-        if (where.createdAt !== undefined && !matchesDateFilter(entry.createdAt, where.createdAt)) {
-          return false;
-        }
-        return true;
-      });
-      if (args?.orderBy?.createdAt === 'desc') {
-        matched.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      } else if (args?.orderBy?.createdAt === 'asc') {
-        matched.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      const matched = this.auditLogs.filter((entry) => this.matchesAuditLogWhere(entry, where));
+      const orderRules = Array.isArray(args?.orderBy)
+        ? args.orderBy
+        : args?.orderBy
+          ? [args.orderBy]
+          : [];
+      if (orderRules.length > 0) {
+        matched.sort((a, b) => {
+          for (const rule of orderRules) {
+            if (rule.createdAt) {
+              const cmp = a.createdAt.getTime() - b.createdAt.getTime();
+              if (cmp !== 0) return rule.createdAt === 'desc' ? -cmp : cmp;
+            }
+            if (rule.id) {
+              const cmp = a.id.localeCompare(b.id);
+              if (cmp !== 0) return rule.id === 'desc' ? -cmp : cmp;
+            }
+          }
+          return 0;
+        });
       }
       const skip = args?.skip ?? 0;
       const sliced =
@@ -3376,32 +4038,17 @@ export class InMemoryPrismaService {
     },
     count: async (args?: { where?: Record<string, unknown> }) => {
       const where = args?.where ?? {};
-      return this.auditLogs.filter((entry) => {
-        if (where.action !== undefined && entry.action !== where.action) return false;
-        if (where.severity !== undefined && !matchesStringFilter(entry.severity, where.severity)) {
-          return false;
-        }
-        if (where.actorUserId !== undefined && entry.actorUserId !== where.actorUserId) {
-          return false;
-        }
-        if (where.targetType !== undefined && entry.targetType !== where.targetType) return false;
-        if (where.organizationId !== undefined && entry.organizationId !== where.organizationId) {
-          return false;
-        }
-        if (where.createdAt !== undefined && !matchesDateFilter(entry.createdAt, where.createdAt)) {
-          return false;
-        }
-        return true;
-      }).length;
+      return this.auditLogs.filter((entry) => this.matchesAuditLogWhere(entry, where)).length;
     },
   };
 
   private hydrateConsent(
     row: ConsentRecord,
-    include?: { document?: unknown; subjectUser?: unknown },
+    include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown },
   ) {
     const doc = this.legalDocuments.get(row.documentId) ?? null;
     const subjectUser = this.users.get(row.subjectUserId) ?? null;
+    const signerUser = this.users.get(row.signerUserId) ?? null;
     return {
       ...row,
       ...(include?.document
@@ -3424,8 +4071,21 @@ export class InMemoryPrismaService {
             subjectUser: subjectUser
               ? {
                   id: subjectUser.id,
+                  email: subjectUser.email,
                   fullName: subjectUser.fullName,
                   role: subjectUser.role,
+                }
+              : null,
+          }
+        : {}),
+      ...(include?.signerUser
+        ? {
+            signerUser: signerUser
+              ? {
+                  id: signerUser.id,
+                  email: signerUser.email,
+                  fullName: signerUser.fullName,
+                  role: signerUser.role,
                 }
               : null,
           }
@@ -3433,59 +4093,64 @@ export class InMemoryPrismaService {
     };
   }
 
+  private matchesConsentWhere(row: ConsentRecord, where: Record<string, unknown>): boolean {
+    if (where.OR && Array.isArray(where.OR)) {
+      const orMatched = where.OR.some(
+        (clause) => isObjectRecord(clause) && this.matchesConsentWhere(row, clause),
+      );
+      if (!orMatched) return false;
+    }
+    if (where.status !== undefined && row.status !== where.status) return false;
+    if (where.documentType !== undefined && row.documentType !== where.documentType) return false;
+    if (where.documentId !== undefined && row.documentId !== where.documentId) return false;
+    if (where.signerUserId !== undefined && row.signerUserId !== where.signerUserId) return false;
+    if (where.subjectUserId !== undefined) {
+      if (typeof where.subjectUserId === 'string') {
+        if (row.subjectUserId !== where.subjectUserId) return false;
+      } else if (isObjectRecord(where.subjectUserId) && Array.isArray(where.subjectUserId.in)) {
+        if (!where.subjectUserId.in.includes(row.subjectUserId)) return false;
+      }
+    }
+    return true;
+  }
+
   readonly consent = {
     findMany: async (args?: {
-      where?: {
-        subjectUserId?: string | { in?: string[] };
-        signerUserId?: string;
-        OR?: Array<{
-          signerUserId?: string;
-          subjectUserId?: string | { in?: string[] };
-        }>;
-      };
-      include?: { document?: unknown; subjectUser?: unknown };
+      where?: Record<string, unknown>;
+      include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown };
       orderBy?: unknown;
+      skip?: number;
+      take?: number;
     }) => {
-      const matchClause = (
-        row: ConsentRecord,
-        clause: { signerUserId?: string; subjectUserId?: string | { in?: string[] } },
-      ): boolean => {
-        if (clause.signerUserId !== undefined && row.signerUserId !== clause.signerUserId) {
-          return false;
-        }
-        if (clause.subjectUserId !== undefined) {
-          if (typeof clause.subjectUserId === 'string') {
-            if (row.subjectUserId !== clause.subjectUserId) return false;
-          } else if (Array.isArray(clause.subjectUserId.in)) {
-            if (!clause.subjectUserId.in.includes(row.subjectUserId)) return false;
-          }
-        }
-        return true;
-      };
-
-      let rows = [...this.consents.values()];
-      if (args?.where) {
-        const w = args.where;
-        rows = rows.filter((row) => {
-          if (w.OR && Array.isArray(w.OR)) {
-            return w.OR.some((clause) => matchClause(row, clause));
-          }
-          return matchClause(row, w);
-        });
-      }
+      const where = args?.where;
+      const rows = where
+        ? [...this.consents.values()].filter((row) => this.matchesConsentWhere(row, where))
+        : [...this.consents.values()];
       rows.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-      return rows.map((row) => this.hydrateConsent(row, args?.include));
+      const skip = args?.skip ?? 0;
+      const sliced =
+        args?.take !== undefined ? rows.slice(skip, skip + args.take) : rows.slice(skip);
+      return sliced.map((row) => this.hydrateConsent(row, args?.include));
+    },
+    count: async (args?: { where?: Record<string, unknown> }) => {
+      const where = args?.where;
+      if (!where) return this.consents.size;
+      let count = 0;
+      for (const row of this.consents.values()) {
+        if (this.matchesConsentWhere(row, where)) count += 1;
+      }
+      return count;
     },
     findUnique: async (args: {
       where: { id?: string };
-      include?: { document?: unknown; subjectUser?: unknown };
+      include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown };
     }) => {
       const found = args.where.id ? (this.consents.get(args.where.id) ?? null) : null;
       return found ? this.hydrateConsent(found, args.include) : null;
     },
     create: async (args: {
       data: Record<string, unknown>;
-      include?: { document?: unknown; subjectUser?: unknown };
+      include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown };
     }) => {
       const now = new Date();
       const record: ConsentRecord = {
@@ -3510,7 +4175,7 @@ export class InMemoryPrismaService {
     update: async (args: {
       where: { id: string };
       data: Record<string, unknown>;
-      include?: { document?: unknown; subjectUser?: unknown };
+      include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown };
     }) => {
       const existing = this.consents.get(args.where.id);
       if (!existing) throw new Error('Consent not found');
@@ -3533,7 +4198,7 @@ export class InMemoryPrismaService {
       };
       update: Record<string, unknown>;
       create: Record<string, unknown>;
-      include?: { document?: unknown; subjectUser?: unknown };
+      include?: { document?: unknown; subjectUser?: unknown; signerUser?: unknown };
     }) => {
       let existing: ConsentRecord | undefined;
       if (args.where.id) {
