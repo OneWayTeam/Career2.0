@@ -2,13 +2,8 @@ import { hasPermission } from '@career-nav/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import {
-  demoSpecialties,
-  demoTrials,
-  orgTrialsRepository,
-  type OrgTrial,
-  type TrialForm,
-} from '@/services/orgTrialsRepository';
+import { useNavigate } from 'react-router-dom';
+import { demoTrials, orgTrialsRepository, type OrgTrial } from '@/services/orgTrialsRepository';
 import { useAuthStore } from '@/store/authStore';
 import {
   Badge,
@@ -21,7 +16,6 @@ import {
   Skeleton,
   useToast,
 } from '@/ui';
-import { OrgTrialEditor } from './OrgTrialEditor';
 
 const statuses = {
   DRAFT: { label: 'Черновик', tone: 'neutral' },
@@ -46,9 +40,9 @@ export function OrgCoursesPage() {
   const canPublish = hasPermission('ORGANIZATION', activeOrgSubRole, 'org:publish_courses');
   const client = useQueryClient();
   const { showToast } = useToast();
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
-  const [editor, setEditor] = useState<OrgTrial | 'new' | null>(null);
   const [pending, setPending] = useState(false);
   const queryKey = ['org-trials', session?.user.id, orgId, demo];
   const query = useQuery({
@@ -59,40 +53,6 @@ export function OrgCoursesPage() {
     staleTime: demo ? Infinity : 0,
     retry: false,
   });
-
-  const save = async (values: TrialForm, id?: string): Promise<{ id: string }> => {
-    if (demo) {
-      const { specialtyIds, ...metadata } = values;
-      const savedId = id ?? crypto.randomUUID();
-      const now = new Date().toISOString();
-      const specialties = demoSpecialties.filter((s) => specialtyIds.includes(s.id));
-
-      client.setQueryData<OrgTrial[]>(queryKey, (prev = []) => {
-        const existing = id ? prev.find((row) => row.id === id) : undefined;
-        const nextRow: OrgTrial = {
-          ...metadata,
-          id: savedId,
-          status: existing?.status ?? 'DRAFT',
-          updatedAt: now,
-          isProTrial: true,
-          specialties,
-          _count: existing?._count ?? { lessons: 0 },
-        };
-
-        return [nextRow, ...prev.filter((row) => row.id !== savedId)];
-      });
-
-      return { id: savedId };
-    }
-
-    if (!orgId) {
-      throw new Error('Организация не выбрана');
-    }
-
-    const saved = await orgTrialsRepository.save(orgId, values, id);
-    await client.invalidateQueries({ queryKey });
-    return { id: saved.id };
-  };
 
   const setPublication = async (id: string, publish: boolean) => {
     let updated: { id: string; status: OrgTrial['status']; updatedAt: string };
@@ -233,7 +193,11 @@ export function OrgCoursesPage() {
               </dl>
               <div className="org-staff-actions">
                 {canEdit && (
-                  <Button variant="secondary" disabled={pending} onClick={() => setEditor(trial)}>
+                  <Button
+                    variant="secondary"
+                    disabled={pending}
+                    onClick={() => navigate(`/org/courses/${encodeURIComponent(trial.id)}/edit`)}
+                  >
                     Редактировать
                   </Button>
                 )}
@@ -268,7 +232,7 @@ export function OrgCoursesPage() {
       <div className="org-trial-toolbar">
         <h1>Профпробы</h1>
         {canEdit && (orgId || demo) && (
-          <Button disabled={pending} onClick={() => setEditor('new')}>
+          <Button disabled={pending} onClick={() => navigate('/org/courses/new')}>
             <Plus aria-hidden="true" size={16} />
             Создать профпробу
           </Button>
@@ -291,17 +255,6 @@ export function OrgCoursesPage() {
           }))}
         />
       </div>
-      {editor ? (
-        <OrgTrialEditor
-          orgId={orgId ?? ''}
-          demo={demo}
-          trial={editor === 'new' ? undefined : editor}
-          close={() => setEditor(null)}
-          save={save}
-          changePublication={setPublication}
-          canPublish={canPublish}
-        />
-      ) : null}
     </Card>
   );
 }

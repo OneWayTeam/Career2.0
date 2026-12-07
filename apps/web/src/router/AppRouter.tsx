@@ -30,6 +30,7 @@ import { OrgAnalyticsPage } from './OrgAnalyticsPage';
 import { OrgAdmissionsPage } from './OrgAdmissionsPage';
 import { OrgDashboardPage, PendingVerification } from './OrgDashboardPage';
 import { OrgCoursesPage } from './OrgCoursesPage';
+import { OrgTrialEditor } from './OrgTrialEditor';
 import { OrgReviewDetailPage } from './OrgReviewDetailPage';
 import { OrgGroupsStudentsPage } from './OrgGroupsStudentsPage';
 import { OrgReviewsPage } from './OrgReviewsPage';
@@ -40,6 +41,15 @@ import { ThemeSelect } from './ThemeSelect';
 import './session.css';
 
 type WorkspaceRole = keyof typeof roleHomes;
+
+function decodeRouteParam(value?: string) {
+  if (!value) return undefined;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return undefined;
+  }
+}
 
 function SessionLoading() {
   return (
@@ -354,6 +364,21 @@ function Workspace({ role }: { role: WorkspaceRole }) {
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
       : undefined;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/courses') return <OrgCoursesPage />;
+  if (role === 'ORGANIZATION') {
+    const isNewCourse = normalizedPath === '/org/courses/new';
+    const courseEditMatch = /^\/org\/courses\/([^/]+)\/edit$/.exec(normalizedPath);
+    const lessonEditMatch = /^\/org\/courses\/([^/]+)\/lessons\/([^/]+)$/.exec(normalizedPath);
+    const matchedCourseId = decodeRouteParam(courseEditMatch?.[1] ?? lessonEditMatch?.[1]);
+    const matchedLessonId = decodeRouteParam(lessonEditMatch?.[2]);
+    if (
+      isNewCourse ||
+      (matchedCourseId &&
+        matchedCourseId !== 'new' &&
+        (!lessonEditMatch || Boolean(matchedLessonId)))
+    ) {
+      return <OrgTrialEditor courseId={matchedCourseId} lessonId={matchedLessonId} />;
+    }
+  }
   if (
     role === 'ORGANIZATION' &&
     (normalizedPath === '/org/analytics' || normalizedPath === '/org/reports')
