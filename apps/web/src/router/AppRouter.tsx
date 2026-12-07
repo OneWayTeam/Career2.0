@@ -25,6 +25,8 @@ import { SessionEffects } from '@/store/SessionEffects';
 import { AppLayout, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
 import { DemoRolePicker } from './AuthPages';
 import { homeFor, roleHomes, subRoleNames } from './roles';
+import { OrgAnalyticsPage } from './OrgAnalyticsPage';
+import { OrgAdmissionsPage } from './OrgAdmissionsPage';
 import { OrgDashboardPage, PendingVerification } from './OrgDashboardPage';
 import { OrgCoursesPage } from './OrgCoursesPage';
 import { OrgReviewDetailPage } from './OrgReviewDetailPage';
@@ -309,6 +311,12 @@ function Workspace({ role }: { role: WorkspaceRole }) {
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
       : undefined;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/courses') return <OrgCoursesPage />;
+  if (
+    role === 'ORGANIZATION' &&
+    (normalizedPath === '/org/analytics' || normalizedPath === '/org/reports')
+  )
+    return <OrgAnalyticsPage />;
+  if (role === 'ORGANIZATION' && normalizedPath === '/org/admissions') return <OrgAdmissionsPage />;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/reviews') return <OrgReviewsPage />;
   const reviewId = /^\/org\/reviews\/([0-9a-f-]{36})$/i.exec(normalizedPath)?.[1];
   if (role === 'ORGANIZATION' && reviewId) return <OrgReviewDetailPage id={reviewId} />;
