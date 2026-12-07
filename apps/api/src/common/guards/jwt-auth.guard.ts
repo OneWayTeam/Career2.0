@@ -62,6 +62,71 @@ export class JwtAuthGuard implements CanActivate {
 
     assertSessionAccount(request.headers['x-expected-user-id'], payload.sub);
 
+    const now = new Date();
+    const [account, session] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { id: true, status: true, deletedAt: true },
+      }),
+      this.prisma.session.findUnique({
+        where: { id: payload.sid },
+        select: {
+          id: true,
+          userId: true,
+          tokenFamilyId: true,
+          replacedBySessionId: true,
+          revokedAt: true,
+          revokeReason: true,
+          expiresAt: true,
+        },
+      }),
+    ]);
+
+    if (!account || account.deletedAt !== null || account.status !== 'ACTIVE') {
+      throw new UnauthorizedException({
+        code: 'SESSION_EXPIRED',
+        message: 'User account is suspended or inactive',
+      });
+    }
+
+    if (!session || session.userId !== payload.sub) {
+      throw new UnauthorizedException({
+        code: 'SESSION_EXPIRED',
+        message: 'Session has been revoked or expired',
+      });
+    }
+
+    if (session.revokedAt !== null) {
+      if (session.revokeReason === 'ROTATED' && session.replacedBySessionId !== null) {
+        const activeFamilySession = await this.prisma.session.findFirst({
+          where: {
+            userId: payload.sub,
+            tokenFamilyId: session.tokenFamilyId,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+          select: { id: true },
+        });
+        if (activeFamilySession) {
+          throw new UnauthorizedException({
+            code: 'UNAUTHORIZED',
+            message: 'Access token superseded by session rotation',
+          });
+        }
+      }
+      throw new UnauthorizedException({
+        code: 'SESSION_EXPIRED',
+        message: 'Session has been revoked or expired',
+      });
+    }
+
+    if (session.expiresAt <= now) {
+      throw new UnauthorizedException({
+        code: 'SESSION_EXPIRED',
+        message: 'Session has been revoked or expired',
+      });
+    }
+
     let memberships: AuthenticatedUserMembership[] = [];
     if (payload.role === 'ORG_MEMBER') {
       const orgMembers = await this.prisma.orgMember.findMany({

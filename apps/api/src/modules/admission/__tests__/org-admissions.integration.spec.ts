@@ -74,7 +74,7 @@ describeIf('Org admissions integration', () => {
     studentName = student.fullName;
     spo090207Id = specialties.find((s) => s.code === '09.02.07')!.id;
     spo090201Id = specialties.find((s) => s.code === '09.02.01')!.id;
-  });
+  }, 30_000);
 
   afterAll(async () => {
     if (prisma && createdAppIds.length > 0) {

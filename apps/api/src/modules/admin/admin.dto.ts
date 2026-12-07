@@ -1,11 +1,46 @@
 import { z } from 'zod';
 
-export const verifyOrganizationSchema = z.object({
-  decision: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']),
-  comment: z.string().trim().max(1000).optional(),
-});
+export const verifyOrganizationSchema = z
+  .object({
+    decision: z.enum(['APPROVED', 'REJECTED', 'SUSPENDED']),
+    comment: z.string().trim().max(1000).optional(),
+    reason: z.string().trim().max(1000).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.decision === 'REJECTED') {
+      const effectiveReason = (data.comment ?? data.reason ?? '').trim();
+      if (effectiveReason.length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['comment'],
+          message: 'Rejection reason must be at least 3 characters',
+        });
+      }
+    }
+  });
 
 export type VerifyOrganizationDto = z.infer<typeof verifyOrganizationSchema>;
+
+export const approveOrganizationSchema = z
+  .object({
+    comment: z.preprocess(
+      (v) => (v === null || (typeof v === 'string' && v.trim() === '') ? undefined : v),
+      z.string().trim().max(1000).optional(),
+    ),
+  })
+  .strict()
+  .optional()
+  .default({});
+
+export type ApproveOrganizationDto = z.infer<typeof approveOrganizationSchema>;
+
+export const rejectOrganizationSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(1000),
+  })
+  .strict();
+
+export type RejectOrganizationDto = z.infer<typeof rejectOrganizationSchema>;
 
 export const diagnosticOptionWeightSchema = z.object({
   skillId: z.string().uuid(),
@@ -108,13 +143,52 @@ export const listAuditLogsQuerySchema = z.object({
 export type ListAuditLogsQueryDto = z.infer<typeof listAuditLogsQuerySchema>;
 
 export const listAdminOrganizationsQuerySchema = z.object({
-  status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED']).optional(),
-  search: z.string().trim().min(1).max(120).optional(),
+  status: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.enum(['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED']).optional(),
+  ),
+  search: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().trim().min(1).max(120).optional(),
+  ),
   page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export type ListAdminOrganizationsQueryDto = z.infer<typeof listAdminOrganizationsQuerySchema>;
+
+export const listAdminUsersQuerySchema = z.object({
+  search: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().trim().min(1).max(120).optional(),
+  ),
+  role: z.preprocess(
+    (v) => (typeof v === 'string' && (v.trim() === '' || v.trim() === 'ALL') ? undefined : v),
+    z.enum(['STUDENT', 'PARENT', 'ORG_MEMBER', 'ORGANIZATION', 'PLATFORM_ADMIN']).optional(),
+  ),
+  status: z.preprocess(
+    (v) => (typeof v === 'string' && (v.trim() === '' || v.trim() === 'ALL') ? undefined : v),
+    z.enum(['ACTIVE', 'SUSPENDED', 'BLOCKED', 'LOCKED']).optional(),
+  ),
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export type ListAdminUsersQueryDto = z.infer<typeof listAdminUsersQuerySchema>;
+
+export const updateAdminUserStatusSchema = z
+  .object({
+    status: z.enum(['ACTIVE', 'SUSPENDED', 'BLOCKED']),
+    reason: z.preprocess(
+      (v) => (v === null || (typeof v === 'string' && v.trim() === '') ? undefined : v),
+      z.string().trim().max(500).optional(),
+    ),
+  })
+  .strict();
+
+export type UpdateAdminUserStatusDto = z.infer<typeof updateAdminUserStatusSchema>;
 
 export const listAdminConsentsQuerySchema = z.object({
   status: z.enum(['PENDING', 'SIGNED', 'WITHDRAWN']).optional(),

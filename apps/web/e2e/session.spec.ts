@@ -191,6 +191,57 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
       data = { consents: [], activeDocuments: [], linkedStudentIds: ['student-1'] };
     } else if (path === '/parent/active-child' && role === 'PARENT') {
       data = { activeChildId: 'student-1' };
+    } else if (path === '/admin/dashboard' && role === 'PLATFORM_ADMIN') {
+      data = {
+        generatedAt: '2026-12-07T08:00:00.000Z',
+        users: {
+          total: 1248,
+          active: 1236,
+          blocked: 12,
+          byRole: {
+            STUDENT: 842,
+            PARENT: 318,
+            ORG_MEMBER: 81,
+            PLATFORM_ADMIN: 7,
+          },
+          activeStudents: 794,
+        },
+        organizations: {
+          total: 5,
+          pending: 2,
+          approved: 2,
+          rejected: 1,
+        },
+        ai: {
+          totalRequests: 4820,
+          requestsLast7Days: 612,
+          avgLatencyMs: 640,
+          fallbackRatePercent: 2.4,
+          errorCount: 5,
+        },
+        content: {
+          diagnosticQuestionsCount: 48,
+          activeLegalDocumentsCount: 4,
+        },
+        audit: {
+          totalLast24h: 184,
+          criticalLast24h: 1,
+        },
+        sessionTtlMinutes: 30,
+      };
+    } else if (path === '/admin/organizations' && role === 'PLATFORM_ADMIN') {
+      data = {
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 50,
+        counts: {
+          all: 5,
+          pending: 2,
+          approved: 2,
+          rejected: 1,
+        },
+      };
     } else if (path === '/notifications' && role) {
       data = { unreadCount: 2 };
     } else {
@@ -227,7 +278,7 @@ for (const [role, foreignPath, home] of [
   ['STUDENT', '/admin/audit', '/student'],
   ['PARENT', '/student/diagnostic', '/parent'],
   ['ORG_MEMBER', '/parent/consents', '/org'],
-  ['PLATFORM_ADMIN', '/org/team', '/admin'],
+  ['PLATFORM_ADMIN', '/org/team', '/admin/overview'],
 ] as const) {
   test(`${role} перенаправляется из чужого кабинета в свой`, async ({ page }) => {
     await mockApi(page, role, role === 'ORG_MEMBER' ? 'METHODIST' : undefined);
@@ -238,12 +289,17 @@ for (const [role, foreignPath, home] of [
         ? 'Колледж (ФПТИ) СПО ГУАП'
         : role === 'PARENT'
           ? 'Кабинет родителя'
-          : 'Личный кабинет';
+          : role === 'PLATFORM_ADMIN'
+            ? 'Пульт оператора'
+            : 'Личный кабинет';
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     if (role === 'ORG_MEMBER') {
       await expect(page.getByRole('region', { name: 'Показатели организации' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Приоритетные действия' })).toBeVisible();
       await expect(page.getByRole('link', { name: /Проверить работы/ })).toHaveCount(0);
+    }
+    if (role === 'PLATFORM_ADMIN') {
+      await expect(page.getByRole('article', { name: 'Пользователи' })).toBeVisible();
     }
   });
 }
@@ -292,7 +348,8 @@ test('оператор использует отдельный маршрут в
   expect(endpoints).not.toContain('/auth/operator/login');
   await page.getByLabel('Код 2FA').fill('123456');
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/admin\/overview$/);
+  await expect(page.getByRole('heading', { name: 'Пульт оператора', exact: true })).toBeVisible();
   expect(endpoints).toContain('/auth/operator/login');
   expect(endpoints).not.toContain('/auth/login');
 });
