@@ -1328,6 +1328,27 @@ export class InMemoryPrismaService {
       }
       return null;
     },
+    findFirst: async (args: {
+      where?: Record<string, unknown>;
+      orderBy?: { createdAt?: 'asc' | 'desc' };
+    }) => {
+      const where = args.where ?? {};
+      const matches = [...this.parentAccessCodes.values()].filter((c) => {
+        if (where.studentId !== undefined && c.studentId !== where.studentId) return false;
+        if (where.usedAt === null && c.usedAt !== null) return false;
+        if (where.revokedAt === null && c.revokedAt !== null) return false;
+        if (isObjectRecord(where.expiresAt) && where.expiresAt.gt instanceof Date) {
+          if (!(c.expiresAt > where.expiresAt.gt)) return false;
+        }
+        return true;
+      });
+      if (args.orderBy?.createdAt === 'desc') {
+        matches.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      } else if (args.orderBy?.createdAt === 'asc') {
+        matches.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      }
+      return matches[0] ?? null;
+    },
     create: async (args: { data: Record<string, unknown> }) => {
       const id = (args.data.id as string | undefined) ?? randomUUID();
       const record: ParentAccessCodeRecord = {
@@ -1352,6 +1373,7 @@ export class InMemoryPrismaService {
         usedAt: (args.data.usedAt as Date | null | undefined) ?? existing.usedAt,
         usedByParentId:
           (args.data.usedByParentId as string | null | undefined) ?? existing.usedByParentId,
+        revokedAt: (args.data.revokedAt as Date | null | undefined) ?? existing.revokedAt,
       };
       this.parentAccessCodes.set(updated.id, updated);
       return updated;
@@ -1360,6 +1382,7 @@ export class InMemoryPrismaService {
       let count = 0;
       for (const c of this.parentAccessCodes.values()) {
         if (args.where.id !== undefined && c.id !== args.where.id) continue;
+        if (args.where.studentId !== undefined && c.studentId !== args.where.studentId) continue;
         if (args.where.usedAt === null && c.usedAt !== null) continue;
         if (args.where.revokedAt === null && c.revokedAt !== null) continue;
         if (isObjectRecord(args.where.expiresAt) && args.where.expiresAt.gt instanceof Date) {
@@ -1370,6 +1393,7 @@ export class InMemoryPrismaService {
           usedAt: (args.data.usedAt as Date | null | undefined) ?? c.usedAt,
           usedByParentId:
             (args.data.usedByParentId as string | null | undefined) ?? c.usedByParentId,
+          revokedAt: (args.data.revokedAt as Date | null | undefined) ?? c.revokedAt,
         };
         this.parentAccessCodes.set(updated.id, updated);
         count += 1;

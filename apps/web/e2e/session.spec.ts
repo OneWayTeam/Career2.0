@@ -273,8 +273,115 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
           rejected: 1,
         },
       };
+    } else if (path === '/student/profile' && role === 'STUDENT') {
+      data = {
+        user: {
+          id: 'test-user',
+          email: 'account@guap.example',
+          fullName: 'Тестовый пользователь',
+          phone: '+7 (921) 555-26-09',
+        },
+        profile: {
+          birthDate: '2009-05-14',
+          educationStage: 'SCHOOL_9',
+          gradeOrCourse: '9 класс',
+          city: 'Санкт-Петербург',
+          region: 'Санкт-Петербург',
+          gpaOrExamScore: 4.65,
+          interests: ['Программная инженерия'],
+          onboardingCompleted: true,
+          xp: 420,
+          level: 2,
+        },
+        activeAccessCode: {
+          code: 'GUAP26',
+          formattedCode: 'GUAP26',
+          expiresAt: '2026-12-31T23:59:00.000Z',
+        },
+      };
+    } else if (path === '/roadmap' && role === 'STUDENT') {
+      data = {
+        id: 'rm-student-1',
+        studentId: 'test-user',
+        currentGoalTitle: 'Информационные системы и программирование',
+        currentGoalSpecialtyId: 'spec-09-02-07',
+        currentGoalSpecialty: {
+          id: 'spec-09-02-07',
+          code: '09.02.07',
+          title: 'Информационные системы и программирование',
+          level: 'SPO',
+        },
+        completionPercent: 33,
+        nodes: [
+          {
+            id: 'node-1',
+            roadmapId: 'rm-student-1',
+            orderIndex: 1,
+            title: 'Заполнить профиль и аттестат',
+            description: 'Укажите средний балл аттестата.',
+            category: 'DIAGNOSTIC',
+            status: 'COMPLETED',
+            targetRoute: '/student/profile',
+            xpReward: 100,
+            completedAt: '2026-11-28T12:00:00.000Z',
+          },
+          {
+            id: 'node-2',
+            roadmapId: 'rm-student-1',
+            orderIndex: 2,
+            title: 'Пройти онлайн-профпробу',
+            description: 'Решите практический кейс Колледжа ГУАП.',
+            category: 'TRIAL',
+            status: 'ACTIVE',
+            targetRoute: '/student/trials',
+            xpReward: 200,
+            completedAt: null,
+          },
+        ],
+      };
+    } else if (path === '/gamification/me' && role === 'STUDENT') {
+      data = {
+        xp: 420,
+        level: 2,
+        streak: { currentStreakDays: 4 },
+        achievements: [
+          {
+            id: 'ach-1',
+            code: 'PROFILE_READY',
+            type: 'ROADMAP_BADGE',
+            title: 'Старт траектории ГУАП',
+            subtitle: 'Профиль школьника заполнен',
+            xpBonus: 100,
+            progressPercent: 100,
+            earnedAt: '2026-11-28T12:00:00.000Z',
+          },
+        ],
+      };
+    } else if (
+      request.method() === 'GET' &&
+      (path === '/specialties/09.02.07' || path === '/specialties/spec-09-02-07')
+    ) {
+      data = {
+        id: 'spec-09-02-07',
+        code: '09.02.07',
+        title: 'Информационные системы и программирование',
+        directionName: 'Информатика',
+        organization: {
+          shortName: 'Колледж ГУАП',
+          fullName: 'Колледж (ФПТИ) СПО ГУАП',
+        },
+        passingScores: [
+          {
+            year: 2025,
+            baseGrade: 'GRADE_9',
+            fundingType: 'BUDGET',
+            passingScore: 4.68,
+            placesCount: 75,
+          },
+        ],
+      };
     } else if (path === '/notifications' && role) {
-      data = { unreadCount: 2 };
+      data = { items: [], unreadCount: 2 };
     } else {
       status = 401;
     }
@@ -347,8 +454,10 @@ test('гость входит с защищённого URL и после вых
   await page.getByLabel('Пароль', { exact: true }).fill('local-test');
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
   await expect(page).toHaveURL(/\/student$/);
-  await expect(page.getByText('Непрочитанные уведомления')).toBeVisible();
-  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Центр уведомлений (2)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Меню аккаунта: Тестовый пользователь' }).click();
+  await page.getByRole('menuitem', { name: 'Выйти', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Выйти', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/student');
   await expect(page).toHaveURL(/\/login$/);
@@ -371,7 +480,7 @@ for (const [role, foreignPath, home] of [
           ? 'Кабинет родителя'
           : role === 'PLATFORM_ADMIN'
             ? 'Пульт оператора'
-            : 'Личный кабинет';
+            : 'Информационные системы и программирование';
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     if (role === 'ORG_MEMBER') {
       await expect(page.getByRole('region', { name: 'Показатели организации' })).toBeVisible();
@@ -515,14 +624,18 @@ test('переходы по ссылке кабинета и логотипу с
     if (request.isNavigationRequest()) documents.push(new URL(request.url()).pathname);
   });
   await page.goto('/student');
-  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Информационные системы и программирование' }),
+  ).toBeVisible();
 
-  await page.getByRole('link', { name: 'Личный кабинет' }).click();
+  await page.getByRole('link', { name: 'Главная' }).click();
   await page.getByRole('link', { name: 'Карьерный навигатор ГУАП' }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.getByRole('link', { name: 'Войти в кабинет' }).click();
   await expect(page).toHaveURL(/\/student$/);
-  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Информационные системы и программирование' }),
+  ).toBeVisible();
 
   expect(documents).toEqual(['/student']);
   expect(endpoints.filter((path) => path === '/me')).toHaveLength(1);
@@ -600,5 +713,7 @@ test('сквозное восстановление пароля проходи�
   await page.getByLabel('Пароль', { exact: true }).fill('NewGuapPass2026');
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
   await expect(page).toHaveURL(/\/student$/);
-  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Информационные системы и программирование' }),
+  ).toBeVisible();
 });
