@@ -81,6 +81,7 @@ jobs:
           npm run db:seed
           ORG_STUDENT_INTEGRATION_DATABASE_URL="$DATABASE_URL" npm test --workspace=@career-nav/api -- org-student.integration.spec.ts --runInBand
           ORG_ADMISSIONS_INTEGRATION_DATABASE_URL="$DATABASE_URL" npm test --workspace=@career-nav/api -- org-admissions.integration.spec.ts --runInBand
+          ORG_WORKFLOW_E2E_PASSWORD="$SEED_DEFAULT_PASSWORD" npm run test:e2e --workspace=@career-nav/web -- org-subroles-workflow.spec.ts --workers=1 --retries=0
 
   build:
     name: Build
