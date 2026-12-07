@@ -31,6 +31,7 @@ type ConsentFilter = 'ALL' | ParentConsentStatus;
 function getWithdrawalConsequences(
   documentType: string,
   isCurrentEdition = true,
+  hasOtherActiveSignature = false,
 ): {
   title: string;
   description: string;
@@ -46,8 +47,9 @@ function getWithdrawalConsequences(
     case 'MINOR_DATA_CONSENT':
       return {
         title: 'Что изменится после отзыва согласия представителя',
-        description:
-          'Документ перейдёт в статус «Отозвано», отзыв сохранится в журнале аудита, а в сводном отчёте появится напоминание. Уже оформленные записи на профпробы и сохранённый прогресс при этом автоматически не удаляются — при необходимости вы сможете подписать согласие снова.',
+        description: hasOtherActiveSignature
+          ? 'Ваша подпись перейдёт в статус «Отозвано» и сохранится в журнале аудита. Поскольку у ребёнка остаётся действующая подпись другого законного представителя, документ в сводном отчёте сохранит статус подписанного и напоминание не появится — при необходимости вы сможете подписать согласие снова.'
+          : 'Документ перейдёт в статус «Отозвано», а отзыв сохранится в журнале аудита. Если у ребёнка не останется действующей подписи другого законного представителя, в сводном отчёте появится напоминание. Уже оформленные записи на профпробы и сохранённый прогресс при этом автоматически не удаляются — при необходимости вы сможете подписать согласие снова.',
       };
     case 'AI_PROCESSING_NOTICE':
       return {
@@ -300,8 +302,22 @@ export function ParentConsentsPage() {
   }
 
   const emptyCopy = getEmptyFilterCopy(activeFilter);
+  const hasOtherActiveSignature =
+    withdrawTarget !== null &&
+    withdrawTarget.documentType === 'MINOR_DATA_CONSENT' &&
+    consents.some(
+      (item) =>
+        item.id !== withdrawTarget.id &&
+        item.documentId === withdrawTarget.documentId &&
+        item.subjectUserId === withdrawTarget.subjectUserId &&
+        item.status === 'SIGNED',
+    );
   const withdrawConsequences = withdrawTarget
-    ? getWithdrawalConsequences(withdrawTarget.documentType, withdrawTarget.isCurrentEdition)
+    ? getWithdrawalConsequences(
+        withdrawTarget.documentType,
+        withdrawTarget.isCurrentEdition,
+        hasOtherActiveSignature,
+      )
     : null;
 
   return (
