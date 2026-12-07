@@ -19,15 +19,25 @@ export type SetActiveChildDto = z.infer<typeof setActiveChildSchema>;
 export const signParentConsentSchema = z
   .object({
     studentId: z.string().uuid().optional(),
+    subjectUserId: z.string().uuid().optional(),
+    documentId: z.string().uuid().optional(),
   })
   .strict()
   .default({});
 
 export type SignParentConsentDto = z.infer<typeof signParentConsentSchema>;
 
+const optionalReasonField = z
+  .string()
+  .trim()
+  .max(500)
+  .optional()
+  .transform((val) => (val && val.length > 0 ? val : undefined));
+
 export const revokeParentConsentSchema = z
   .object({
-    reason: z.string().trim().min(3).max(500).optional(),
+    reason: optionalReasonField,
+    withdrawalReason: optionalReasonField,
   })
   .strict()
   .default({});
