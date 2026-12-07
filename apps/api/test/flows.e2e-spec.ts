@@ -3749,4 +3749,424 @@ describe('Backend HTTP E2E Flows Suite (Health, OpenAPI, Auth Rotation, Enrollme
     expect(invalidRes.status).toBe(400);
     expect(invalidRes.body.success).toBe(false);
   });
+
+  it('Admin 3.4.3: GET /api/v1/admin/ai/monitor returns KPIs, 4 LLM providers, 7-day chart, filters, strict secret redaction, and 403 for non-admin', async () => {
+    const server = ctx.app.getHttpServer();
+    const { prisma, signAccessToken } = ctx;
+
+    const adminUserId = 'd1000000-0000-4000-8000-000000000001';
+    const studentUserId = 'd1000000-0000-4000-8000-000000000002';
+    const adminToken = await signAccessToken({
+      id: adminUserId,
+      email: 'dashboard.admin@guap.test',
+      role: 'PLATFORM_ADMIN',
+    });
+    const studentToken = await signAccessToken({
+      id: studentUserId,
+      email: 'dashboard.student@guap.test',
+      role: 'STUDENT',
+    });
+
+    // 1. Non-admin receives 403
+    const forbiddenRes = await request(server)
+      .get('/api/v1/admin/ai/monitor')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(forbiddenRes.status).toBe(403);
+
+    // 2. Invalid query params return 400
+    const badDaysRes = await request(server)
+      .get('/api/v1/admin/ai/monitor')
+      .query({ days: 45 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(badDaysRes.status).toBe(400);
+
+    const badLimitRes = await request(server)
+      .get('/api/v1/admin/ai/monitor')
+      .query({ limit: 500 })
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(badLimitRes.status).toBe(400);
+
+    // Clear prior aiUsageLogs for deterministic KPI assertions in this test
+    prisma.aiUsageLogs.clear();
+
+    const now = new Date();
+    const hoursAgo = (h: number) => new Date(now.getTime() - h * 60 * 60 * 1000);
+    const daysAgo = (d: number) => new Date(now.getTime() - d * 24 * 60 * 60 * 1000);
+
+    const envOpenAiKey = 'sk-env-live-key-must-never-leak-343';
+    const prevEnv = {
+      OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+      OPENAI_MODEL: process.env.OPENAI_MODEL,
+      GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+      GIGACHAT_CLIENT_ID: process.env.GIGACHAT_CLIENT_ID,
+      GIGACHAT_CLIENT_SECRET: process.env.GIGACHAT_CLIENT_SECRET,
+    };
+
+    process.env.OPENAI_API_KEY = envOpenAiKey;
+    process.env.OPENAI_MODEL = 'gpt-4o-mini';
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GIGACHAT_CLIENT_ID;
+    delete process.env.GIGACHAT_CLIENT_SECRET;
+
+    try {
+      const logOpenAiOkId = 'a3430000-0000-4000-8000-000000000001';
+      const logOpenAiErrId = 'a3430000-0000-4000-8000-000000000002';
+      const logGeminiErrId = 'a3430000-0000-4000-8000-000000000003';
+      const logMockFallbackId = 'a3430000-0000-4000-8000-000000000004';
+      const logGigaFallbackId = 'a3430000-0000-4000-8000-000000000005';
+      const logOldOutsideWindowId = 'a3430000-0000-4000-8000-000000000006';
+
+      await prisma.aiUsageLog.create({
+        data: {
+          id: logOpenAiOkId,
+          userId: studentUserId,
+          purpose: 'NAVI_CHAT',
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          promptTokens: 200,
+          completionTokens: 150,
+          totalTokens: 350,
+          estimatedCostUsd: 0.00012,
+          latencyMs: 420,
+          status: 'SUCCESS',
+          createdAt: hoursAgo(1),
+        },
+      });
+
+      await prisma.aiUsageLog.create({
+        data: {
+          id: logOpenAiErrId,
+          userId: studentUserId,
+          purpose: 'NAVI_CHAT',
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          promptTokens: 120,
+          completionTokens: 0,
+          totalTokens: 120,
+          estimatedCostUsd: 0,
+          latencyMs: 980,
+          status: 'ERROR',
+          errorMessage:
+            'Upstream HTTP 401: Authorization: Bearer sk-secret12345 failed with api_key=my_super_secret_key_777',
+          createdAt: hoursAgo(2),
+        },
+      });
+
+      await prisma.aiUsageLog.create({
+        data: {
+          id: logGeminiErrId,
+          userId: null,
+          purpose: 'ASSIGNMENT_GRADING',
+          provider: 'gemini',
+          model: 'gemini-2.0-flash',
+          promptTokens: 300,
+          completionTokens: 0,
+          totalTokens: 300,
+          estimatedCostUsd: 0,
+          latencyMs: 600,
+          status: 'ERROR',
+          metadata: {
+            error:
+              'Gemini request failed for AIzaSecretKey987654321 with token=tok_live_secret_999',
+          },
+          createdAt: daysAgo(1),
+        },
+      });
+
+      await prisma.aiUsageLog.create({
+        data: {
+          id: logMockFallbackId,
+          userId: studentUserId,
+          purpose: 'ASSIGNMENT_GRADING',
+          provider: 'mock',
+          model: 'navi-mock-guap-v1',
+          promptTokens: 100,
+          completionTokens: 80,
+          totalTokens: 180,
+          estimatedCostUsd: 0,
+          latencyMs: 50,
+          status: 'SUCCESS',
+          createdAt: daysAgo(2),
+        },
+      });
+
+      const gigaCorrelationId = 'corr-ai-monitor-343-giga';
+      await prisma.auditLog.create({
+        data: {
+          actorUserId: studentUserId,
+          actorRole: 'STUDENT',
+          action: 'AI_PROVIDER_FALLBACK',
+          targetType: 'AiUsageLog',
+          targetId: logGigaFallbackId,
+          severity: 'WARNING',
+          correlationId: gigaCorrelationId,
+          metadata: {
+            errorMessage:
+              'GigaChat OAuth failed: secret=giga_top_secret_555 and Basic dXNlcjpwYXNz',
+          },
+          createdAt: daysAgo(3),
+        },
+      });
+
+      await prisma.aiUsageLog.create({
+        data: {
+          id: logGigaFallbackId,
+          userId: studentUserId,
+          purpose: 'MEMORY_SUMMARY',
+          provider: 'gigachat',
+          model: 'GigaChat',
+          promptTokens: 90,
+          completionTokens: 60,
+          totalTokens: 150,
+          estimatedCostUsd: 0,
+          latencyMs: 350,
+          status: 'FALLBACK',
+          correlationId: gigaCorrelationId,
+          createdAt: daysAgo(3),
+        },
+      });
+
+      // Older than 7 days -> must be excluded from default 7-day window
+      await prisma.aiUsageLog.create({
+        data: {
+          id: logOldOutsideWindowId,
+          userId: studentUserId,
+          purpose: 'NAVI_CHAT',
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          promptTokens: 500,
+          completionTokens: 500,
+          totalTokens: 1000,
+          estimatedCostUsd: 0.001,
+          latencyMs: 500,
+          status: 'SUCCESS',
+          createdAt: daysAgo(10),
+        },
+      });
+
+      // 3. Default 7-day GET /api/v1/admin/ai/monitor
+      const monitorRes = await request(server)
+        .get('/api/v1/admin/ai/monitor')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(monitorRes.status).toBe(200);
+      expect(monitorRes.body.success).toBe(true);
+
+      const data = monitorRes.body.data as {
+        generatedAt: string;
+        periodDays: number;
+        kpi: {
+          totalRequests: number;
+          avgLatencyMs: number;
+          fallbackRatePercent: number;
+          errorCount: number;
+          totalTokens: number;
+        };
+        providers: Array<{
+          id: string;
+          name: string;
+          status: string;
+          configured: boolean;
+          model: string;
+          requestsCount: number;
+          avgLatencyMs: number;
+          errorRatePercent: number;
+        }>;
+        dailyRequests: Array<{
+          date: string;
+          dayLabel: string;
+          total: number;
+          fallback: number;
+          errors: number;
+        }>;
+        recentRequests: Array<{
+          id: string;
+          createdAt: string;
+          scenario: string;
+          provider: string;
+          model: string;
+          status: string;
+          fallbackUsed: boolean;
+          promptTokens: number;
+          completionTokens: number;
+          totalTokens: number;
+          latencyMs: number;
+          actorLabel: string | null;
+          errorSummary: string | null;
+        }>;
+      };
+
+      expect(Number.isNaN(Date.parse(data.generatedAt))).toBe(false);
+      expect(data.periodDays).toBe(7);
+
+      // KPI over 5 logs in last 7 days
+      expect(data.kpi).toEqual({
+        totalRequests: 5,
+        avgLatencyMs: Math.round((420 + 980 + 600 + 50 + 350) / 5),
+        fallbackRatePercent: 40, // 2 of 5 (mock + gigachat FALLBACK)
+        errorCount: 2, // openai ERROR + gemini ERROR
+        totalTokens: 350 + 120 + 300 + 180 + 150,
+      });
+
+      // All 4 providers present in exact order
+      expect(data.providers.map((p) => ({ id: p.id, name: p.name }))).toEqual([
+        { id: 'openai', name: 'OpenAI' },
+        { id: 'gemini', name: 'Gemini' },
+        { id: 'gigachat', name: 'GigaChat' },
+        { id: 'mock', name: 'Local/Mock' },
+      ]);
+
+      const openAiProvider = data.providers.find((p) => p.id === 'openai');
+      expect(openAiProvider).toEqual({
+        id: 'openai',
+        name: 'OpenAI',
+        status: 'DEGRADED', // configured=true, 1/2 errors = 50% >= 25%
+        configured: true,
+        model: 'gpt-4o-mini',
+        requestsCount: 2,
+        avgLatencyMs: 700,
+        errorRatePercent: 50,
+      });
+
+      const geminiProvider = data.providers.find((p) => p.id === 'gemini');
+      expect(geminiProvider).toMatchObject({
+        id: 'gemini',
+        name: 'Gemini',
+        status: 'NOT_CONFIGURED',
+        configured: false,
+        model: 'gemini-2.0-flash',
+        requestsCount: 1,
+        avgLatencyMs: 600,
+        errorRatePercent: 100,
+      });
+
+      const gigaProvider = data.providers.find((p) => p.id === 'gigachat');
+      expect(gigaProvider).toMatchObject({
+        id: 'gigachat',
+        name: 'GigaChat',
+        status: 'NOT_CONFIGURED',
+        configured: false,
+        model: 'GigaChat',
+        requestsCount: 1,
+        avgLatencyMs: 350,
+        errorRatePercent: 0,
+      });
+
+      const mockProvider = data.providers.find((p) => p.id === 'mock');
+      expect(mockProvider).toMatchObject({
+        id: 'mock',
+        name: 'Local/Mock',
+        status: 'FALLBACK_ONLY',
+        configured: true,
+        model: 'navi-mock-guap-v1',
+        requestsCount: 1,
+        avgLatencyMs: 50,
+        errorRatePercent: 0,
+      });
+
+      // 7-day dailyRequests ordered oldest -> newest with Russian weekday labels
+      expect(data.dailyRequests).toHaveLength(7);
+      const validDayLabels = new Set(['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']);
+      for (let i = 0; i < data.dailyRequests.length; i += 1) {
+        const current = data.dailyRequests[i];
+        expect(current).toBeDefined();
+        if (!current) continue;
+        expect(current.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(validDayLabels.has(current.dayLabel)).toBe(true);
+        if (i > 0) {
+          const previous = data.dailyRequests[i - 1];
+          expect(previous).toBeDefined();
+          if (previous) {
+            expect(previous.date < current.date).toBe(true);
+          }
+        }
+      }
+      expect(data.dailyRequests.reduce((sum, pt) => sum + pt.total, 0)).toBe(5);
+      expect(data.dailyRequests.reduce((sum, pt) => sum + pt.fallback, 0)).toBe(2);
+      expect(data.dailyRequests.reduce((sum, pt) => sum + pt.errors, 0)).toBe(2);
+
+      // Recent requests (newest first) & STRICT SECRET REDACTION
+      expect(data.recentRequests).toHaveLength(5);
+      const firstRecent = data.recentRequests[0];
+      expect(firstRecent).toBeDefined();
+      expect(firstRecent?.id).toBe(logOpenAiOkId);
+      expect(firstRecent).toMatchObject({
+        id: logOpenAiOkId,
+        scenario: 'ИИ-навигатор Нави',
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        status: 'SUCCESS',
+        fallbackUsed: false,
+        promptTokens: 200,
+        completionTokens: 150,
+        totalTokens: 350,
+        latencyMs: 420,
+        errorSummary: null,
+      });
+      expect(firstRecent?.actorLabel).toContain('Школьник');
+
+      const openAiErrRow = data.recentRequests.find((r) => r.id === logOpenAiErrId);
+      expect(openAiErrRow?.status).toBe('ERROR');
+      expect(openAiErrRow?.errorSummary).toContain('[REDACTED]');
+
+      const geminiErrRow = data.recentRequests.find((r) => r.id === logGeminiErrId);
+      expect(geminiErrRow?.status).toBe('ERROR');
+      expect(geminiErrRow?.actorLabel).toBeNull();
+      expect(geminiErrRow?.errorSummary).toContain('[REDACTED]');
+
+      const gigaFallbackRow = data.recentRequests.find((r) => r.id === logGigaFallbackId);
+      expect(gigaFallbackRow?.status).toBe('FALLBACK');
+      expect(gigaFallbackRow?.fallbackUsed).toBe(true);
+      expect(gigaFallbackRow?.errorSummary).toContain('[REDACTED]');
+
+      // ZERO secrets anywhere in the entire JSON payload
+      const rawJson = JSON.stringify(monitorRes.body);
+      expect(rawJson).not.toContain(envOpenAiKey);
+      expect(rawJson).not.toContain('sk-secret12345');
+      expect(rawJson).not.toContain('Bearer sk-');
+      expect(rawJson).not.toContain('my_super_secret_key_777');
+      expect(rawJson).not.toContain('AIzaSecretKey987654321');
+      expect(rawJson).not.toContain('tok_live_secret_999');
+      expect(rawJson).not.toContain('giga_top_secret_555');
+      expect(rawJson).not.toContain('dXNlcjpwYXNz');
+
+      // 4. Filters (provider, status, limit, days=14)
+      const filteredRes = await request(server)
+        .get('/api/v1/admin/ai/monitor')
+        .query({ provider: 'openai', status: 'ERROR', limit: 10 })
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(filteredRes.status).toBe(200);
+      expect(filteredRes.body.data.providers).toHaveLength(4);
+      expect(filteredRes.body.data.recentRequests).toHaveLength(1);
+      expect(filteredRes.body.data.recentRequests[0].id).toBe(logOpenAiErrId);
+
+      const extendedPeriodRes = await request(server)
+        .get('/api/v1/admin/ai/monitor')
+        .query({ days: 14, limit: 2 })
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(extendedPeriodRes.status).toBe(200);
+      expect(extendedPeriodRes.body.data.periodDays).toBe(14);
+      expect(extendedPeriodRes.body.data.dailyRequests).toHaveLength(14);
+      expect(extendedPeriodRes.body.data.kpi.totalRequests).toBe(6);
+      expect(extendedPeriodRes.body.data.recentRequests).toHaveLength(2);
+
+      // 5. Legacy GET /api/v1/admin/ai/requests remains intact
+      const legacyRequestsRes = await request(server)
+        .get('/api/v1/admin/ai/requests')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(legacyRequestsRes.status).toBe(200);
+      expect(legacyRequestsRes.body.success).toBe(true);
+    } finally {
+      if (prevEnv.OPENAI_API_KEY === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = prevEnv.OPENAI_API_KEY;
+      if (prevEnv.OPENAI_MODEL === undefined) delete process.env.OPENAI_MODEL;
+      else process.env.OPENAI_MODEL = prevEnv.OPENAI_MODEL;
+      if (prevEnv.GEMINI_API_KEY === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevEnv.GEMINI_API_KEY;
+      if (prevEnv.GIGACHAT_CLIENT_ID === undefined) delete process.env.GIGACHAT_CLIENT_ID;
+      else process.env.GIGACHAT_CLIENT_ID = prevEnv.GIGACHAT_CLIENT_ID;
+      if (prevEnv.GIGACHAT_CLIENT_SECRET === undefined) delete process.env.GIGACHAT_CLIENT_SECRET;
+      else process.env.GIGACHAT_CLIENT_SECRET = prevEnv.GIGACHAT_CLIENT_SECRET;
+    }
+  });
 });

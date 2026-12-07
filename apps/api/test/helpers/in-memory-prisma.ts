@@ -573,7 +573,7 @@ export interface AiToolCallRecord {
 
 export interface AiUsageLogRecord {
   id: string;
-  userId: string;
+  userId: string | null;
   purpose: AiPromptPurpose;
   provider: string;
   model: string;
@@ -584,6 +584,8 @@ export interface AiUsageLogRecord {
   latencyMs: number;
   status: string;
   correlationId: string | null;
+  errorMessage?: string | null;
+  metadata?: Prisma.JsonValue | null;
   createdAt: Date;
 }
 
@@ -3613,10 +3615,10 @@ export class InMemoryPrismaService {
 
   readonly aiUsageLog = {
     create: async (args: { data: Record<string, unknown> }) => {
-      const id = randomUUID();
+      const id = (args.data.id as string | undefined) ?? randomUUID();
       const record: AiUsageLogRecord = {
         id,
-        userId: String(args.data.userId ?? ''),
+        userId: (args.data.userId as string | null | undefined) ?? null,
         purpose: args.data.purpose as AiPromptPurpose,
         provider: String(args.data.provider),
         model: String(args.data.model),
@@ -3627,6 +3629,12 @@ export class InMemoryPrismaService {
         latencyMs: Number(args.data.latencyMs ?? 0),
         status: String(args.data.status ?? 'SUCCESS'),
         correlationId: (args.data.correlationId as string | null | undefined) ?? null,
+        ...(args.data.errorMessage !== undefined
+          ? { errorMessage: (args.data.errorMessage as string | null) ?? null }
+          : {}),
+        ...(args.data.metadata !== undefined
+          ? { metadata: (args.data.metadata as Prisma.JsonValue | null) ?? null }
+          : {}),
         createdAt: (args.data.createdAt as Date | undefined) ?? new Date(),
       };
       this.aiUsageLogs.set(id, record);
@@ -3652,9 +3660,42 @@ export class InMemoryPrismaService {
         },
       };
     },
-    findMany: async (args?: { where?: Record<string, unknown> }) => {
+    findMany: async (args?: {
+      where?: Record<string, unknown>;
+      orderBy?: { createdAt?: 'asc' | 'desc' };
+      skip?: number;
+      take?: number;
+      include?: { user?: unknown };
+    }) => {
       const where = args?.where ?? {};
-      return [...this.aiUsageLogs.values()].filter((l) => matchesAiUsageLogWhere(l, where));
+      const matched = [...this.aiUsageLogs.values()].filter((l) =>
+        matchesAiUsageLogWhere(l, where),
+      );
+      if (args?.orderBy?.createdAt === 'desc') {
+        matched.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      } else if (args?.orderBy?.createdAt === 'asc') {
+        matched.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      }
+      const skip = args?.skip ?? 0;
+      const sliced =
+        args?.take !== undefined ? matched.slice(skip, skip + args.take) : matched.slice(skip);
+      if (args?.include?.user) {
+        return sliced.map((entry) => {
+          const user = entry.userId ? (this.users.get(entry.userId) ?? null) : null;
+          return {
+            ...entry,
+            user: user
+              ? {
+                  id: user.id,
+                  email: user.email,
+                  fullName: user.fullName,
+                  role: user.role,
+                }
+              : null,
+          };
+        });
+      }
+      return sliced;
     },
   };
 
@@ -3673,6 +3714,20 @@ export class InMemoryPrismaService {
       };
       this.aiSafetyEvents.set(id, record);
       return record;
+    },
+    findMany: async (args?: {
+      orderBy?: { createdAt?: 'asc' | 'desc' };
+      take?: number;
+      skip?: number;
+    }) => {
+      const items = [...this.aiSafetyEvents.values()];
+      if (args?.orderBy?.createdAt === 'desc') {
+        items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      } else if (args?.orderBy?.createdAt === 'asc') {
+        items.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      }
+      const skip = args?.skip ?? 0;
+      return args?.take !== undefined ? items.slice(skip, skip + args.take) : items.slice(skip);
     },
   };
 
@@ -3794,6 +3849,12 @@ export class InMemoryPrismaService {
         if (where.organizationId !== undefined && entry.organizationId !== where.organizationId) {
           return false;
         }
+        if (where.correlationId !== undefined) {
+          if (entry.correlationId === null) return false;
+          if (!matchesStringFilter(entry.correlationId, where.correlationId)) {
+            return false;
+          }
+        }
         if (where.createdAt !== undefined && !matchesDateFilter(entry.createdAt, where.createdAt)) {
           return false;
         }
@@ -3835,6 +3896,12 @@ export class InMemoryPrismaService {
         if (where.targetType !== undefined && entry.targetType !== where.targetType) return false;
         if (where.organizationId !== undefined && entry.organizationId !== where.organizationId) {
           return false;
+        }
+        if (where.correlationId !== undefined) {
+          if (entry.correlationId === null) return false;
+          if (!matchesStringFilter(entry.correlationId, where.correlationId)) {
+            return false;
+          }
         }
         if (where.createdAt !== undefined && !matchesDateFilter(entry.createdAt, where.createdAt)) {
           return false;

@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type {
+  AiPromptPurpose,
   DiagnosticQuestionCategory,
   DiagnosticQuestionType,
   LegalDocType,
@@ -22,6 +23,7 @@ import type {
   ApproveOrganizationDto,
   CreateDiagnosticQuestionDto,
   CreateLegalDocumentDto,
+  GetAdminAiMonitorQueryDto,
   ImportDiagnosticQuestionsDto,
   ListAdminAiRequestsQueryDto,
   ListAdminConsentsQueryDto,
@@ -276,6 +278,261 @@ export interface AdminLegalDocumentsListResponse {
   total: number;
   activeCount: number;
   archivedCount: number;
+}
+
+export type AdminAiProviderId = 'openai' | 'gemini' | 'gigachat' | 'mock';
+export type AdminAiProviderName = 'OpenAI' | 'Gemini' | 'GigaChat' | 'Local/Mock';
+export type AdminAiProviderStatus = 'ACTIVE' | 'DEGRADED' | 'NOT_CONFIGURED' | 'FALLBACK_ONLY';
+export type AdminAiRequestStatus = 'SUCCESS' | 'FALLBACK' | 'ERROR';
+
+export interface AdminAiMonitorKpi {
+  totalRequests: number;
+  avgLatencyMs: number;
+  fallbackRatePercent: number;
+  errorCount: number;
+  totalTokens: number;
+}
+
+export interface AdminAiProviderSummary {
+  id: AdminAiProviderId;
+  name: AdminAiProviderName;
+  status: AdminAiProviderStatus;
+  configured: boolean;
+  model: string;
+  requestsCount: number;
+  avgLatencyMs: number;
+  errorRatePercent: number;
+}
+
+export interface AdminAiDailyPoint {
+  date: string;
+  dayLabel: string;
+  total: number;
+  fallback: number;
+  errors: number;
+}
+
+export interface AdminAiRecentRequestItem {
+  id: string;
+  createdAt: string;
+  scenario: string;
+  provider: string;
+  model: string;
+  status: AdminAiRequestStatus;
+  fallbackUsed: boolean;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  latencyMs: number;
+  actorLabel: string | null;
+  errorSummary: string | null;
+}
+
+export interface AdminAiMonitorResponse {
+  generatedAt: string;
+  periodDays: number;
+  kpi: AdminAiMonitorKpi;
+  providers: AdminAiProviderSummary[];
+  dailyRequests: AdminAiDailyPoint[];
+  recentRequests: AdminAiRecentRequestItem[];
+}
+
+const AI_SECRET_ENV_KEYS = [
+  'OPENAI_API_KEY',
+  'GEMINI_API_KEY',
+  'GIGACHAT_CLIENT_ID',
+  'GIGACHAT_CLIENT_SECRET',
+  'JWT_ACCESS_SECRET',
+  'JWT_REFRESH_SECRET',
+] as const;
+
+const AI_BEARER_SECRET_REGEX = /Bearer\s+\S+/gi;
+const AI_BASIC_SECRET_REGEX = /Basic\s+[A-Za-z0-9+/=._-]+/gi;
+const AI_OPENAI_KEY_REGEX = /sk-[A-Za-z0-9_-]+/g;
+const AI_GOOGLE_KEY_REGEX = /AIza[A-Za-z0-9_-]+/g;
+const AI_KV_SECRET_REGEX =
+  /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|x-api-key|token|secret|authorization)\s*[:=]\s*\S+/gi;
+const AI_QUERY_KEY_SECRET_REGEX = /([?&]key=)[^&\s]+/gi;
+
+function escapeRegexLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function redactAiSecrets(raw: string): string {
+  if (!raw) {
+    return raw;
+  }
+
+  let scrubbed = raw;
+
+  for (const envKey of AI_SECRET_ENV_KEYS) {
+    const secretVal = process.env[envKey]?.trim();
+    if (secretVal && secretVal.length >= 6) {
+      scrubbed = scrubbed.replace(new RegExp(escapeRegexLiteral(secretVal), 'g'), '[REDACTED]');
+    }
+  }
+
+  return scrubbed
+    .replace(AI_BEARER_SECRET_REGEX, '[REDACTED]')
+    .replace(AI_BASIC_SECRET_REGEX, '[REDACTED]')
+    .replace(AI_OPENAI_KEY_REGEX, '[REDACTED]')
+    .replace(AI_GOOGLE_KEY_REGEX, '[REDACTED]')
+    .replace(AI_KV_SECRET_REGEX, '[REDACTED]')
+    .replace(AI_QUERY_KEY_SECRET_REGEX, '$1[REDACTED]');
+}
+
+const AI_DAY_LABELS_RU = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] as const;
+
+const AI_SCENARIO_LABELS: Record<AiPromptPurpose, string> = {
+  NAVI_CHAT: 'ИИ-навигатор Нави',
+  ASSIGNMENT_GRADING: 'Проверка задания',
+  MEMORY_SUMMARY: 'Сводка памяти профиля',
+};
+
+const AI_ACTOR_ROLE_LABELS: Record<UserRole, string> = {
+  STUDENT: 'Школьник',
+  PARENT: 'Родитель',
+  ORG_MEMBER: 'Представитель ОО',
+  PLATFORM_ADMIN: 'Администратор',
+};
+
+const AI_MONITOR_PROVIDER_ORDER: ReadonlyArray<{
+  id: AdminAiProviderId;
+  name: AdminAiProviderName;
+}> = [
+  { id: 'openai', name: 'OpenAI' },
+  { id: 'gemini', name: 'Gemini' },
+  { id: 'gigachat', name: 'GigaChat' },
+  { id: 'mock', name: 'Local/Mock' },
+];
+
+const AI_PROVIDER_DEGRADED_ERROR_RATE_THRESHOLD = 25;
+
+function normalizeAiProviderId(rawProvider: string): AdminAiProviderId | null {
+  const normalized = rawProvider.trim().toLowerCase();
+  if (normalized === 'openai') return 'openai';
+  if (normalized === 'gemini') return 'gemini';
+  if (normalized === 'gigachat') return 'gigachat';
+  if (normalized === 'mock' || normalized === 'fallback' || normalized === 'local/mock') {
+    return 'mock';
+  }
+  return null;
+}
+
+function sanitizeSafeModelName(rawModel: string | undefined, fallback: string): string {
+  const trimmed = rawModel?.trim() ?? '';
+  if (!trimmed) {
+    return fallback;
+  }
+  const scrubbed = redactAiSecrets(trimmed).trim();
+  if (!scrubbed || scrubbed === '[REDACTED]') {
+    return fallback;
+  }
+  return scrubbed.slice(0, 80);
+}
+
+function classifyAiLogStatus(
+  rawProvider: string,
+  rawStatus: string,
+): { status: AdminAiRequestStatus; fallbackUsed: boolean } {
+  const upperStatus = rawStatus.trim().toUpperCase();
+  const normalizedProvider = normalizeAiProviderId(rawProvider);
+  const isMockProvider = normalizedProvider === 'mock';
+
+  if (upperStatus === 'FALLBACK') {
+    return { status: 'FALLBACK', fallbackUsed: true };
+  }
+  if (upperStatus !== 'SUCCESS' && upperStatus !== 'OK') {
+    return { status: 'ERROR', fallbackUsed: isMockProvider };
+  }
+  if (isMockProvider) {
+    return { status: 'FALLBACK', fallbackUsed: true };
+  }
+  return { status: 'SUCCESS', fallbackUsed: false };
+}
+
+function extractErrorTextFromUnknown(value: unknown): string | null {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    const preferredKeys = [
+      'errorMessage',
+      'error',
+      'errorSummary',
+      'message',
+      'reason',
+      'detail',
+      'details',
+    ];
+    for (const key of preferredKeys) {
+      const candidate = record[key];
+      if (typeof candidate === 'string' && candidate.trim().length > 0) {
+        return candidate.trim();
+      }
+    }
+    const serialized = JSON.stringify(record);
+    if (serialized && serialized !== '{}') {
+      return serialized;
+    }
+  }
+  return null;
+}
+
+function extractOptionalErrorFromUsageLog(log: object): string | null {
+  const record = log as Record<string, unknown>;
+  const directError = extractErrorTextFromUnknown(record.errorMessage);
+  if (directError) {
+    return directError;
+  }
+  const metadataError = extractErrorTextFromUnknown(record.metadata);
+  if (metadataError) {
+    return metadataError;
+  }
+  return null;
+}
+
+function buildSafeActorLabel(
+  user: { fullName: string; role: UserRole } | null | undefined,
+): string | null {
+  if (!user) {
+    return null;
+  }
+  const roleLabel = AI_ACTOR_ROLE_LABELS[user.role] ?? user.role;
+  const safeName = redactAiSecrets(user.fullName).trim();
+  if (!safeName || safeName === '[REDACTED]') {
+    return roleLabel;
+  }
+  return `${safeName} (${roleLabel})`;
+}
+
+function getProviderRuntimeConfig(id: AdminAiProviderId): { configured: boolean; model: string } {
+  switch (id) {
+    case 'openai':
+      return {
+        configured: Boolean(process.env.OPENAI_API_KEY?.trim()),
+        model: sanitizeSafeModelName(process.env.OPENAI_MODEL, 'gpt-4o-mini'),
+      };
+    case 'gemini':
+      return {
+        configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+        model: sanitizeSafeModelName(process.env.GEMINI_MODEL, 'gemini-2.0-flash'),
+      };
+    case 'gigachat':
+      return {
+        configured: Boolean(
+          process.env.GIGACHAT_CLIENT_ID?.trim() && process.env.GIGACHAT_CLIENT_SECRET?.trim(),
+        ),
+        model: sanitizeSafeModelName(process.env.GIGACHAT_MODEL, 'GigaChat'),
+      };
+    case 'mock':
+      return {
+        configured: true,
+        model: 'navi-mock-guap-v1',
+      };
+  }
 }
 
 const LEGAL_DOC_FRIENDLY_LABELS: Record<LegalDocType, string> = {
@@ -1048,6 +1305,260 @@ export class AdminService {
         },
       },
       meta: buildPaginationMeta(total, page, limit),
+    };
+  }
+
+  async getAiMonitor(query: GetAdminAiMonitorQueryDto): Promise<AdminAiMonitorResponse> {
+    const now = new Date();
+    const periodDays = query.days ?? 7;
+    const limit = query.limit ?? 50;
+    const providerFilter = query.provider?.trim().toLowerCase();
+    const normalizedProviderFilter = providerFilter
+      ? (normalizeAiProviderId(providerFilter) ?? providerFilter)
+      : undefined;
+    const statusFilter = query.status?.trim().toUpperCase();
+
+    const dayMs = 24 * 60 * 60 * 1000;
+    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const windowStart = new Date(todayUtcMs - (periodDays - 1) * dayMs);
+
+    const dailyRequests: AdminAiDailyPoint[] = [];
+    const dailyBucketByDate = new Map<string, AdminAiDailyPoint>();
+    for (let offset = periodDays - 1; offset >= 0; offset -= 1) {
+      const bucketDate = new Date(todayUtcMs - offset * dayMs);
+      const dateKey = bucketDate.toISOString().slice(0, 10);
+      const point: AdminAiDailyPoint = {
+        date: dateKey,
+        dayLabel: AI_DAY_LABELS_RU[bucketDate.getUTCDay()] ?? 'Пн',
+        total: 0,
+        fallback: 0,
+        errors: 0,
+      };
+      dailyRequests.push(point);
+      dailyBucketByDate.set(dateKey, point);
+    }
+
+    const periodLogs = await this.prisma.aiUsageLog.findMany({
+      where: {
+        createdAt: { gte: windowStart },
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            role: true,
+          },
+        },
+      },
+    });
+
+    const providerStats = new Map<
+      AdminAiProviderId,
+      { requestsCount: number; totalLatencyMs: number; errorCount: number }
+    >([
+      ['openai', { requestsCount: 0, totalLatencyMs: 0, errorCount: 0 }],
+      ['gemini', { requestsCount: 0, totalLatencyMs: 0, errorCount: 0 }],
+      ['gigachat', { requestsCount: 0, totalLatencyMs: 0, errorCount: 0 }],
+      ['mock', { requestsCount: 0, totalLatencyMs: 0, errorCount: 0 }],
+    ]);
+
+    let totalLatencyMs = 0;
+    let fallbackCount = 0;
+    let errorCount = 0;
+    let totalTokens = 0;
+
+    const classifiedLogs = periodLogs.map((log) => {
+      const classified = classifyAiLogStatus(log.provider, log.status);
+      const normalizedProvider = normalizeAiProviderId(log.provider);
+
+      totalLatencyMs += log.latencyMs;
+      totalTokens += log.totalTokens;
+      if (classified.fallbackUsed) {
+        fallbackCount += 1;
+      }
+      if (classified.status === 'ERROR') {
+        errorCount += 1;
+      }
+
+      if (normalizedProvider) {
+        const stat = providerStats.get(normalizedProvider);
+        if (stat) {
+          stat.requestsCount += 1;
+          stat.totalLatencyMs += log.latencyMs;
+          if (classified.status === 'ERROR') {
+            stat.errorCount += 1;
+          }
+        }
+      }
+
+      const dateKey = log.createdAt.toISOString().slice(0, 10);
+      const dayBucket = dailyBucketByDate.get(dateKey);
+      if (dayBucket) {
+        dayBucket.total += 1;
+        if (classified.status === 'FALLBACK') {
+          dayBucket.fallback += 1;
+        }
+        if (classified.status === 'ERROR') {
+          dayBucket.errors += 1;
+        }
+      }
+
+      return { log, classified, normalizedProvider };
+    });
+
+    const filteredLogs = classifiedLogs
+      .filter(({ log, classified, normalizedProvider }) => {
+        if (normalizedProviderFilter) {
+          const logProviderKey = normalizedProvider ?? log.provider.trim().toLowerCase();
+          if (logProviderKey !== normalizedProviderFilter) {
+            return false;
+          }
+        }
+        if (statusFilter && classified.status !== statusFilter) {
+          return false;
+        }
+        return true;
+      })
+      .slice(0, limit);
+
+    const correlationIdsForErrors = Array.from(
+      new Set(
+        filteredLogs
+          .filter(
+            ({ log, classified }) =>
+              classified.status !== 'SUCCESS' &&
+              typeof log.correlationId === 'string' &&
+              log.correlationId.trim().length > 0,
+          )
+          .map(({ log }) => log.correlationId as string),
+      ),
+    );
+
+    const auditErrorByCorrelationId = new Map<string, string>();
+    if (correlationIdsForErrors.length > 0) {
+      const correlatedAudits = await this.prisma.auditLog.findMany({
+        where: {
+          correlationId: { in: correlationIdsForErrors },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+      for (const audit of correlatedAudits) {
+        if (!audit.correlationId || auditErrorByCorrelationId.has(audit.correlationId)) {
+          continue;
+        }
+        const extracted = extractErrorTextFromUnknown(audit.metadata);
+        if (extracted) {
+          auditErrorByCorrelationId.set(audit.correlationId, extracted);
+        }
+      }
+    }
+
+    const recentRequests: AdminAiRecentRequestItem[] = filteredLogs.map(
+      ({ log, classified, normalizedProvider }) => {
+        let errorSummary: string | null = null;
+        if (classified.status !== 'SUCCESS') {
+          const directOrMetaError = extractOptionalErrorFromUsageLog(log);
+          const correlatedError = log.correlationId
+            ? (auditErrorByCorrelationId.get(log.correlationId) ?? null)
+            : null;
+          const rawError =
+            directOrMetaError ??
+            correlatedError ??
+            (classified.status === 'ERROR'
+              ? log.status.trim().toUpperCase() !== 'ERROR'
+                ? log.status
+                : 'Ошибка обращения к LLM-провайдеру'
+              : null);
+
+          if (rawError) {
+            const scrubbed = redactAiSecrets(rawError).trim();
+            errorSummary = scrubbed.length > 0 ? scrubbed.slice(0, 300) : null;
+          }
+        }
+
+        const safeProvider = normalizedProvider ?? redactAiSecrets(log.provider).trim();
+        const safeModel = sanitizeSafeModelName(log.model, 'unknown');
+        const scenario =
+          AI_SCENARIO_LABELS[log.purpose] ?? redactAiSecrets(String(log.purpose)).trim();
+
+        return {
+          id: log.id,
+          createdAt: log.createdAt.toISOString(),
+          scenario,
+          provider: safeProvider,
+          model: safeModel,
+          status: classified.status,
+          fallbackUsed: classified.fallbackUsed,
+          promptTokens: log.promptTokens,
+          completionTokens: log.completionTokens,
+          totalTokens: log.totalTokens,
+          latencyMs: log.latencyMs,
+          actorLabel: buildSafeActorLabel(log.user),
+          errorSummary,
+        };
+      },
+    );
+
+    const providers: AdminAiProviderSummary[] = AI_MONITOR_PROVIDER_ORDER.map(({ id, name }) => {
+      const runtime = getProviderRuntimeConfig(id);
+      const stat = providerStats.get(id) ?? {
+        requestsCount: 0,
+        totalLatencyMs: 0,
+        errorCount: 0,
+      };
+      const avgLatencyMs =
+        stat.requestsCount > 0 ? Math.round(stat.totalLatencyMs / stat.requestsCount) : 0;
+      const errorRatePercent =
+        stat.requestsCount > 0 ? Math.round((stat.errorCount / stat.requestsCount) * 1000) / 10 : 0;
+
+      let status: AdminAiProviderStatus;
+      if (id === 'mock') {
+        status =
+          stat.requestsCount > 0 && errorRatePercent >= AI_PROVIDER_DEGRADED_ERROR_RATE_THRESHOLD
+            ? 'DEGRADED'
+            : 'FALLBACK_ONLY';
+      } else if (!runtime.configured) {
+        status = 'NOT_CONFIGURED';
+      } else if (
+        stat.requestsCount > 0 &&
+        errorRatePercent >= AI_PROVIDER_DEGRADED_ERROR_RATE_THRESHOLD
+      ) {
+        status = 'DEGRADED';
+      } else {
+        status = 'ACTIVE';
+      }
+
+      return {
+        id,
+        name,
+        status,
+        configured: runtime.configured,
+        model: runtime.model,
+        requestsCount: stat.requestsCount,
+        avgLatencyMs,
+        errorRatePercent,
+      };
+    });
+
+    const totalRequests = periodLogs.length;
+    const kpi: AdminAiMonitorKpi = {
+      totalRequests,
+      avgLatencyMs: totalRequests > 0 ? Math.round(totalLatencyMs / totalRequests) : 0,
+      fallbackRatePercent:
+        totalRequests > 0 ? Math.round((fallbackCount / totalRequests) * 1000) / 10 : 0,
+      errorCount,
+      totalTokens,
+    };
+
+    return {
+      generatedAt: now.toISOString(),
+      periodDays,
+      kpi,
+      providers,
+      dailyRequests,
+      recentRequests,
     };
   }
 

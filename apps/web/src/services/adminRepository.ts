@@ -13,6 +13,7 @@ export const adminQueryKeys = {
   diagnosticQuestionsList: (params: AdminDiagnosticQuestionsListParams) =>
     ['admin-diagnostic-questions', params] as const,
   legalDocuments: ['admin-legal-documents'] as const,
+  aiMonitor: (days?: number) => ['admin-ai-monitor', days ?? 7] as const,
 };
 
 export type AdminOrgVerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
@@ -1101,6 +1102,204 @@ export interface AdminSessionExtension {
   extended: true;
   sessionTtlMinutes: number;
   expiresAt: string;
+}
+
+export const adminAiProviderIdSchema = z.enum(['openai', 'gemini', 'gigachat', 'mock']);
+export type AdminAiProviderId = z.infer<typeof adminAiProviderIdSchema>;
+
+export const adminAiProviderStatusSchema = z.enum([
+  'ACTIVE',
+  'DEGRADED',
+  'NOT_CONFIGURED',
+  'FALLBACK_ONLY',
+]);
+export type AdminAiProviderStatus = z.infer<typeof adminAiProviderStatusSchema>;
+
+export const adminAiRequestStatusSchema = z.enum(['SUCCESS', 'FALLBACK', 'ERROR']);
+export type AdminAiRequestStatus = z.infer<typeof adminAiRequestStatusSchema>;
+
+export const adminAiMonitorKpiSchema = z.object({
+  totalRequests: z.number().int().nonnegative(),
+  avgLatencyMs: z.number().nonnegative(),
+  fallbackRatePercent: z.number().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+  totalTokens: z.number().int().nonnegative(),
+});
+export type AdminAiMonitorKpi = z.infer<typeof adminAiMonitorKpiSchema>;
+
+export const adminAiProviderSchema = z.object({
+  id: adminAiProviderIdSchema,
+  name: z.string().min(1),
+  status: adminAiProviderStatusSchema,
+  configured: z.boolean(),
+  model: z.string(),
+  requestsCount: z.number().int().nonnegative(),
+  avgLatencyMs: z.number().nonnegative(),
+  errorRatePercent: z.number().nonnegative(),
+});
+export type AdminAiProviderItem = z.infer<typeof adminAiProviderSchema>;
+
+export const adminAiDailyRequestSchema = z.object({
+  date: z.string().min(1),
+  dayLabel: z.string().min(1),
+  total: z.number().int().nonnegative(),
+  fallback: z.number().int().nonnegative(),
+  errors: z.number().int().nonnegative(),
+});
+export type AdminAiDailyRequestPoint = z.infer<typeof adminAiDailyRequestSchema>;
+
+export const adminAiRecentRequestSchema = z.object({
+  id: z.string().min(1),
+  createdAt: z.string().min(1),
+  scenario: z.string().min(1),
+  provider: z.string().min(1),
+  model: z.string(),
+  status: adminAiRequestStatusSchema,
+  fallbackUsed: z.boolean(),
+  promptTokens: z.number().int().nonnegative(),
+  completionTokens: z.number().int().nonnegative(),
+  totalTokens: z.number().int().nonnegative(),
+  latencyMs: z.number().nonnegative(),
+  actorLabel: z.string().nullable().optional(),
+  errorSummary: z.string().nullable().optional(),
+});
+
+export const adminAiMonitorResponseSchema = z.object({
+  generatedAt: z.string().min(1),
+  periodDays: z.number().int().positive(),
+  kpi: adminAiMonitorKpiSchema,
+  providers: z.array(adminAiProviderSchema),
+  dailyRequests: z.array(adminAiDailyRequestSchema),
+  recentRequests: z.array(adminAiRecentRequestSchema),
+});
+
+export interface AdminAiRecentRequest {
+  id: string;
+  createdAt: string;
+  scenario: string;
+  provider: string;
+  model: string;
+  status: AdminAiRequestStatus;
+  fallbackUsed: boolean;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  latencyMs: number;
+  actorLabel: string | null;
+  errorSummary: string | null;
+}
+
+export interface AdminAiMonitor {
+  generatedAt: string;
+  periodDays: number;
+  kpi: AdminAiMonitorKpi;
+  providers: AdminAiProviderItem[];
+  dailyRequests: AdminAiDailyRequestPoint[];
+  recentRequests: AdminAiRecentRequest[];
+}
+
+export function redactSecretTokens(raw: string | null | undefined): string {
+  if (!raw) return '';
+  return raw
+    .replace(/Bearer\s+[^\s"',;}\])]+/gi, '[REDACTED]')
+    .replace(/Basic\s+[A-Za-z0-9+/=._-]{6,}/gi, '[REDACTED]')
+    .replace(/sk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{4,}/g, '[REDACTED]')
+    .replace(/AIza[A-Za-z0-9_-]{4,}/g, '[REDACTED]')
+    .replace(/\b(?:gsk_|gh[pousr]_|xox[baprs]-)[A-Za-z0-9_-]{6,}/g, '[REDACTED]')
+    .replace(
+      /\b(api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|secret[_-]?key|client[_-]?secret|authorization|token|secret)\s*([:=])\s*["']?[^\s"',;}\])]+["']?/gi,
+      '$1$2[REDACTED]',
+    );
+}
+
+export function normalizeAiProviderKey(raw: string): AdminAiProviderId | 'other' {
+  const normalized = raw.trim().toLowerCase();
+  if (normalized.includes('openai') || normalized.startsWith('gpt')) return 'openai';
+  if (normalized.includes('gemini') || normalized.includes('google')) return 'gemini';
+  if (normalized.includes('gigachat') || normalized.includes('sber')) return 'gigachat';
+  if (normalized.includes('mock') || normalized.includes('local') || normalized.includes('stub')) {
+    return 'mock';
+  }
+  return 'other';
+}
+
+export function sanitizeAdminAiMonitor(
+  raw: z.infer<typeof adminAiMonitorResponseSchema>,
+): AdminAiMonitor {
+  return {
+    generatedAt: raw.generatedAt,
+    periodDays: raw.periodDays,
+    kpi: {
+      totalRequests: raw.kpi.totalRequests,
+      avgLatencyMs: Math.round(raw.kpi.avgLatencyMs),
+      fallbackRatePercent: Math.round(raw.kpi.fallbackRatePercent * 10) / 10,
+      errorCount: raw.kpi.errorCount,
+      totalTokens: raw.kpi.totalTokens,
+    },
+    providers: raw.providers.map((provider) => ({
+      id: provider.id,
+      name: redactSecretTokens(provider.name) || provider.name,
+      status: provider.status,
+      configured: provider.configured,
+      model: redactSecretTokens(provider.model).trim() || '—',
+      requestsCount: provider.requestsCount,
+      avgLatencyMs: Math.round(provider.avgLatencyMs),
+      errorRatePercent: Math.round(provider.errorRatePercent * 10) / 10,
+    })),
+    dailyRequests: raw.dailyRequests.map((point) => ({
+      date: point.date,
+      dayLabel: point.dayLabel,
+      total: point.total,
+      fallback: point.fallback,
+      errors: point.errors,
+    })),
+    recentRequests: raw.recentRequests.map((req) => {
+      const cleanedActor = req.actorLabel ? redactSecretTokens(req.actorLabel).trim() : '';
+      const cleanedError = req.errorSummary ? redactSecretTokens(req.errorSummary).trim() : '';
+      return {
+        id: req.id,
+        createdAt: req.createdAt,
+        scenario: redactSecretTokens(req.scenario).trim() || 'NAVI_CHAT',
+        provider: redactSecretTokens(req.provider).trim() || 'mock',
+        model: redactSecretTokens(req.model).trim() || '—',
+        status: req.status,
+        fallbackUsed: req.fallbackUsed,
+        promptTokens: req.promptTokens,
+        completionTokens: req.completionTokens,
+        totalTokens: req.totalTokens,
+        latencyMs: Math.round(req.latencyMs),
+        actorLabel: cleanedActor || null,
+        errorSummary: cleanedError || null,
+      };
+    }),
+  };
+}
+
+const RUSSIAN_WEEKDAY_SHORT = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] as const;
+
+function buildDemoAiDailyRequests(): AdminAiDailyRequestPoint[] {
+  const volumes = [
+    { total: 74, fallback: 2, errors: 0 },
+    { total: 88, fallback: 2, errors: 1 },
+    { total: 81, fallback: 1, errors: 0 },
+    { total: 96, fallback: 3, errors: 1 },
+    { total: 109, fallback: 4, errors: 2 },
+    { total: 78, fallback: 1, errors: 0 },
+    { total: 86, fallback: 2, errors: 1 },
+  ];
+  const today = new Date();
+  return volumes.map((entry, idx) => {
+    const d = new Date(today.getTime() - (volumes.length - 1 - idx) * 86_400_000);
+    const isoDate = d.toISOString().slice(0, 10);
+    const dayLabel = RUSSIAN_WEEKDAY_SHORT[d.getDay()] ?? 'Пн';
+    return {
+      date: isoDate,
+      dayLabel,
+      total: entry.total,
+      fallback: entry.fallback,
+      errors: entry.errors,
+    };
+  });
 }
 
 const DEFAULT_OPERATOR_TTL_MINUTES = 30;
@@ -2281,6 +2480,165 @@ export const adminDemoData = {
     demoLegalDocuments = [created, ...demoLegalDocuments];
     return { ...created };
   },
+
+  getAiMonitor(days = 7): AdminAiMonitor {
+    const safeDays = Math.min(30, Math.max(1, Math.round(days)));
+    const now = Date.now();
+    const dailyRequests = buildDemoAiDailyRequests();
+
+    const providers: AdminAiProviderItem[] = [
+      {
+        id: 'openai',
+        name: 'OpenAI',
+        status: 'ACTIVE',
+        configured: true,
+        model: 'gpt-4o-mini',
+        requestsCount: 398,
+        avgLatencyMs: 615,
+        errorRatePercent: 0.8,
+      },
+      {
+        id: 'gemini',
+        name: 'Gemini',
+        status: 'ACTIVE',
+        configured: true,
+        model: 'gemini-2.0-flash',
+        requestsCount: 164,
+        avgLatencyMs: 540,
+        errorRatePercent: 1.2,
+      },
+      {
+        id: 'gigachat',
+        name: 'GigaChat',
+        status: 'NOT_CONFIGURED',
+        configured: false,
+        model: 'GigaChat-2-Pro',
+        requestsCount: 0,
+        avgLatencyMs: 0,
+        errorRatePercent: 0,
+      },
+      {
+        id: 'mock',
+        name: 'Local/Mock',
+        status: 'FALLBACK_ONLY',
+        configured: true,
+        model: 'navi-local-rules-v2',
+        requestsCount: 50,
+        avgLatencyMs: 42,
+        errorRatePercent: 0,
+      },
+    ];
+
+    const recentRequests: AdminAiRecentRequest[] = [
+      {
+        id: 'ai-req-001',
+        createdAt: new Date(now - 8 * 60_000).toISOString(),
+        scenario: 'NAVI_CHAT',
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        status: 'SUCCESS',
+        fallbackUsed: false,
+        promptTokens: 540,
+        completionTokens: 312,
+        totalTokens: 852,
+        latencyMs: 584,
+        actorLabel: 'Школьник · А. Смирнова',
+        errorSummary: null,
+      },
+      {
+        id: 'ai-req-002',
+        createdAt: new Date(now - 23 * 60_000).toISOString(),
+        scenario: 'ASSIGNMENT_GRADING',
+        provider: 'gemini',
+        model: 'gemini-2.0-flash',
+        status: 'SUCCESS',
+        fallbackUsed: false,
+        promptTokens: 1120,
+        completionTokens: 465,
+        totalTokens: 1585,
+        latencyMs: 690,
+        actorLabel: 'Школьник · Д. Орлов',
+        errorSummary: null,
+      },
+      {
+        id: 'ai-req-003',
+        createdAt: new Date(now - 47 * 60_000).toISOString(),
+        scenario: 'NAVI_CHAT',
+        provider: 'mock',
+        model: 'navi-local-rules-v2',
+        status: 'FALLBACK',
+        fallbackUsed: true,
+        promptTokens: 310,
+        completionTokens: 185,
+        totalTokens: 495,
+        latencyMs: 48,
+        actorLabel: 'Школьник · М. Козлов',
+        errorSummary:
+          'Превышено время ожидания основного шлюза; ответ сформирован резервным контуром',
+      },
+      {
+        id: 'ai-req-004',
+        createdAt: new Date(now - 95 * 60_000).toISOString(),
+        scenario: 'MEMORY_SUMMARY',
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        status: 'SUCCESS',
+        fallbackUsed: false,
+        promptTokens: 890,
+        completionTokens: 210,
+        totalTokens: 1100,
+        latencyMs: 610,
+        actorLabel: 'Системная задача «Нави»',
+        errorSummary: null,
+      },
+      {
+        id: 'ai-req-005',
+        createdAt: new Date(now - 160 * 60_000).toISOString(),
+        scenario: 'ASSIGNMENT_GRADING',
+        provider: 'gemini',
+        model: 'gemini-2.0-flash',
+        status: 'ERROR',
+        fallbackUsed: false,
+        promptTokens: 980,
+        completionTokens: 0,
+        totalTokens: 980,
+        latencyMs: 4120,
+        actorLabel: 'Школьник · Е. Лебедева',
+        errorSummary:
+          'Код ответа 429 от внешнего провайдера: временное ограничение частоты запросов',
+      },
+      {
+        id: 'ai-req-006',
+        createdAt: new Date(now - 245 * 60_000).toISOString(),
+        scenario: 'NAVI_CHAT',
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        status: 'SUCCESS',
+        fallbackUsed: false,
+        promptTokens: 430,
+        completionTokens: 274,
+        totalTokens: 704,
+        latencyMs: 530,
+        actorLabel: 'Школьник · И. Морозов',
+        errorSummary: null,
+      },
+    ];
+
+    return {
+      generatedAt: new Date(now).toISOString(),
+      periodDays: safeDays,
+      kpi: {
+        totalRequests: 612,
+        avgLatencyMs: 640,
+        fallbackRatePercent: 2.4,
+        errorCount: 5,
+        totalTokens: 486240,
+      },
+      providers,
+      dailyRequests,
+      recentRequests,
+    };
+  },
 };
 
 export const adminRepository = {
@@ -2673,6 +3031,15 @@ export const adminRepository = {
       },
     );
     return normalizePublishLegalVersionResponse(payload);
+  },
+
+  async getAiMonitor(days = 7, signal?: AbortSignal): Promise<AdminAiMonitor> {
+    const safeDays = Math.min(30, Math.max(1, Math.round(days)));
+    const payload = await apiClient.request('/admin/ai/monitor', adminAiMonitorResponseSchema, {
+      query: { days: safeDays },
+      signal,
+    });
+    return sanitizeAdminAiMonitor(payload);
   },
 
   async extendOperatorSession(): Promise<AdminSessionExtension> {

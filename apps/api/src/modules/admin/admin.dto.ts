@@ -325,6 +325,15 @@ export const listAdminAiRequestsQuerySchema = z.object({
 
 export type ListAdminAiRequestsQueryDto = z.infer<typeof listAdminAiRequestsQuerySchema>;
 
+export const getAdminAiMonitorQuerySchema = z.object({
+  days: z.preprocess(emptyStringToUndefined, z.coerce.number().int().min(1).max(30).default(7)),
+  provider: z.preprocess(allOrEmptyStringToUndefined, z.string().trim().min(1).max(40).optional()),
+  status: z.preprocess(allOrEmptyStringToUndefined, z.string().trim().min(1).max(40).optional()),
+  limit: z.preprocess(emptyStringToUndefined, z.coerce.number().int().min(1).max(200).default(50)),
+});
+
+export type GetAdminAiMonitorQueryDto = z.infer<typeof getAdminAiMonitorQuerySchema>;
+
 export const updateFeatureFlagSchema = z
   .object({
     isEnabled: z.boolean().optional(),

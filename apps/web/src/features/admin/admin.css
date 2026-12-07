@@ -2151,6 +2151,338 @@
 }
 
 /* ============================================================================
+ * AI Monitor — KPIs, LLM Providers, 7-Day Load Chart & Telemetry Table (3.4.3)
+ * ============================================================================ */
+
+.admin-ai-period-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-ai-kpi-grid,
+.admin-ai-providers-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--cn-space-16);
+  min-inline-size: 0;
+}
+
+.admin-ai-provider-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+  padding: var(--cn-space-16);
+  border-radius: 0.625rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface);
+  box-shadow: var(--admin-surface-shadow);
+  min-inline-size: 0;
+}
+
+.admin-ai-provider-head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-block-size: 1.875rem;
+  min-inline-size: 0;
+}
+
+.admin-ai-provider-head .ui-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 2px 7px;
+  font-size: 0.72rem;
+}
+
+.admin-ai-provider-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.admin-ai-provider-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-secondary);
+  flex-shrink: 0;
+}
+
+.admin-ai-provider-title h3 {
+  margin: 0;
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.925rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--cn-text-primary);
+}
+
+.admin-ai-provider-model-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-8);
+  padding: var(--cn-space-8) var(--cn-space-10, 0.625rem);
+  border-radius: 0.5rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+  min-inline-size: 0;
+}
+
+.admin-ai-provider-model-label {
+  font: var(--cn-type-caption-font);
+  color: var(--cn-text-secondary);
+}
+
+.admin-ai-model-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--cn-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Weekly Load Chart */
+.admin-ai-chart-card {
+  display: grid;
+  gap: var(--cn-space-16);
+  padding: var(--cn-space-20);
+  border-radius: 0.625rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface);
+  box-shadow: var(--admin-surface-shadow);
+  min-inline-size: 0;
+}
+
+.admin-ai-chart-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+  padding-block-end: var(--cn-space-12);
+  border-block-end: 1px solid var(--admin-hairline);
+}
+
+.admin-ai-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cn-space-16);
+}
+
+.admin-ai-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--cn-type-caption-font);
+  font-weight: 600;
+  color: var(--cn-text-secondary);
+}
+
+.admin-ai-legend-swatch {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.admin-ai-legend-swatch[data-series='success'],
+.admin-ai-bar-seg[data-series='success'] {
+  background: var(--cn-primary);
+}
+
+.admin-ai-legend-swatch[data-series='fallback'],
+.admin-ai-bar-seg[data-series='fallback'] {
+  background: var(--cn-warning);
+}
+
+.admin-ai-legend-swatch[data-series='error'],
+.admin-ai-bar-seg[data-series='error'] {
+  background: var(--cn-error);
+}
+
+.admin-ai-chart-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cn-space-12);
+  padding: 6px var(--cn-space-12);
+  border-radius: 0.5rem;
+  border: 1px solid var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+  font: var(--cn-type-caption-font);
+  color: var(--cn-text-primary);
+}
+
+.admin-ai-chart-readout-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--cn-text-primary);
+}
+
+.admin-ai-chart-readout-day svg {
+  color: var(--cn-primary);
+  flex-shrink: 0;
+}
+
+.admin-ai-bars-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--cn-space-8);
+  align-items: end;
+  min-inline-size: 0;
+}
+
+.admin-ai-bar-col {
+  min-inline-size: 0;
+}
+
+.admin-ai-bar-trigger {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  inline-size: 100%;
+  padding: var(--cn-space-8) 4px;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--cn-text-primary);
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--admin-ease),
+    border-color 150ms var(--admin-ease);
+}
+
+.admin-ai-bar-trigger:hover,
+.admin-ai-bar-trigger[data-selected='true'] {
+  border-color: var(--admin-hairline);
+  background: var(--cn-surface-subtle);
+}
+
+.admin-ai-bar-trigger:focus-visible {
+  outline: 2px solid var(--cn-focus-ring);
+  outline-offset: 2px;
+}
+
+.admin-ai-bar-value {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--cn-text-primary);
+}
+
+.admin-ai-bar-track {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  inline-size: min(2.4rem, 100%);
+  block-size: 9.5rem;
+  padding: 3px;
+  border-radius: 0.45rem;
+  border: 1px solid var(--admin-hairline);
+  background: color-mix(in srgb, var(--cn-surface-subtle) 85%, var(--cn-background));
+  overflow: hidden;
+}
+
+.admin-ai-bar-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  inline-size: 100%;
+  min-block-size: 0.5rem;
+  border-radius: 0.3rem;
+  overflow: hidden;
+  transition: block-size 220ms var(--admin-ease);
+}
+
+.admin-ai-bar-seg {
+  inline-size: 100%;
+  min-block-size: 4px;
+}
+
+.admin-ai-bar-zero {
+  display: block;
+  inline-size: 100%;
+  block-size: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cn-text-secondary) 28%, transparent);
+}
+
+.admin-ai-bar-day {
+  font: var(--cn-type-caption-font);
+  font-weight: 700;
+  color: var(--cn-text-primary);
+}
+
+.admin-ai-bar-date {
+  font-size: 0.7rem;
+  color: var(--cn-text-secondary);
+}
+
+.admin-ai-chart-empty-note {
+  margin: 0;
+  font: var(--cn-type-caption-font);
+  color: var(--cn-text-secondary);
+  text-align: center;
+}
+
+@media (min-width: 40rem) {
+  .admin-ai-kpi-grid,
+  .admin-ai-providers-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 68rem) {
+  .admin-ai-kpi-grid,
+  .admin-ai-providers-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 36rem) {
+  .admin-ai-chart-card {
+    padding: var(--cn-space-14, 0.875rem);
+  }
+
+  .admin-ai-bars-grid {
+    gap: 4px;
+  }
+
+  .admin-ai-bar-trigger {
+    padding: 6px 2px;
+  }
+
+  .admin-ai-bar-track {
+    block-size: 7.25rem;
+  }
+
+  .admin-ai-bar-date {
+    display: none;
+  }
+
+  .admin-ai-chart-readout {
+    inline-size: 100%;
+    gap: var(--cn-space-8);
+  }
+}
+
+/* ============================================================================
  * Focus & Responsive Breakpoints
  * ============================================================================ */
 
@@ -2294,7 +2626,9 @@
   .admin-account-settings-btn,
   .admin-tabs-wrap .ui-tabs button,
   .admin-status-filter-btn,
-  .admin-orgs-row {
+  .admin-orgs-row,
+  .admin-ai-bar-trigger,
+  .admin-ai-bar-stack {
     transition: none;
     transform: none;
   }

@@ -26,6 +26,8 @@ import {
   createDiagnosticQuestionSchema,
   CreateLegalDocumentDto,
   createLegalDocumentSchema,
+  GetAdminAiMonitorQueryDto,
+  getAdminAiMonitorQuerySchema,
   ImportDiagnosticQuestionsDto,
   importDiagnosticQuestionsSchema,
   ListAdminAiRequestsQueryDto,
@@ -256,6 +258,14 @@ export class AdminController {
     query: ListAdminAiRequestsQueryDto,
   ) {
     return this.adminService.listAiRequests(query);
+  }
+
+  @Get('ai/monitor')
+  async getAiMonitor(
+    @Query(new ZodValidationPipe(getAdminAiMonitorQuerySchema))
+    query: GetAdminAiMonitorQueryDto,
+  ) {
+    return this.adminService.getAiMonitor(query);
   }
 
   @Get('feature-flags')

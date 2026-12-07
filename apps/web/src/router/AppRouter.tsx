@@ -5,6 +5,7 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { App } from '@/App';
 import { env } from '@/config/env';
 import {
+  AdminAiMonitorPage,
   AdminContentDiagnosticsPage,
   AdminLayout,
   AdminOrgsUsersPage,
@@ -324,12 +325,10 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     if (normalizedPath === '/admin/content') {
       return <AdminContentDiagnosticsPage />;
     }
+    if (normalizedPath === '/admin/ai') {
+      return <AdminAiMonitorPage />;
+    }
     const adminPlaceholders: Record<string, { title: string; description: string }> = {
-      '/admin/ai': {
-        title: 'AI Монитор',
-        description:
-          'Мониторинг ИИ-навигатора «Нави» и журнал ответов подключаются на следующем этапе подгруппы 3.4.',
-      },
       '/admin/audit': {
         title: 'Журнал аудита',
         description:

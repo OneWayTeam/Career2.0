@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  type AdminAiMonitor,
   type AdminDiagnosticQuestion,
   type AdminDiagnosticQuestionsList,
   type AdminLegalDocumentItem,
@@ -13,6 +14,7 @@ import {
   adminRepository,
   DEMO_DIAGNOSTIC_ID,
   DIAGNOSTIC_DEMO_SKILLS,
+  redactSecretTokens,
   resetDemoAdminState,
   sanitizeLegalCopy,
 } from '@/services/adminRepository';
@@ -21,6 +23,7 @@ import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { ToastProvider } from '@/ui';
+import { AdminAiMonitorPage } from './AdminAiMonitorPage';
 import { AdminContentDiagnosticsPage } from './AdminContentDiagnosticsPage';
 import { AdminLayout } from './AdminLayout';
 
@@ -860,5 +863,226 @@ describe('AdminContentDiagnosticsPage — 3.4.2 Legal Documents & Consents Regis
     await waitFor(() => {
       expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
     });
+  });
+});
+
+function renderAiMonitorPage(initialPath = '/admin/ai') {
+  const testQueryClient = createTestQueryClient();
+  return {
+    testQueryClient,
+    ...render(
+      <QueryClientProvider client={testQueryClient}>
+        <MemoryRouter initialEntries={[initialPath]}>
+          <ThemeProvider>
+            <ToastProvider>
+              <Routes>
+                <Route
+                  path="/admin/ai"
+                  element={
+                    <AdminLayout>
+                      <AdminAiMonitorPage />
+                    </AdminLayout>
+                  }
+                />
+              </Routes>
+              <CurrentPath />
+            </ToastProvider>
+          </ThemeProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  };
+}
+
+describe('AdminAiMonitorPage — 3.4.3 AI Monitor KPIs, Providers, 7-Day Chart & Details Drawer', () => {
+  it('рендерит 4 KPI, всех 4 провайдеров LLM, 7 столбцов графика нагрузки и обновляет данные без запрещённых юр. терминов', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    const demoMonitor = adminDemoData.getAiMonitor(7);
+    const monitorSpy = vi.spyOn(adminRepository, 'getAiMonitor').mockResolvedValue(demoMonitor);
+
+    renderAiMonitorPage('/admin/ai');
+
+    expect(screen.getByRole('heading', { name: 'AI Монитор' })).toBeVisible();
+
+    const totalKpi = await screen.findByRole('article', { name: 'Всего запросов' });
+    expect(within(totalKpi).getByText('612')).toBeVisible();
+
+    const latencyKpi = screen.getByRole('article', { name: 'Средняя задержка (мс)' });
+    expect(within(latencyKpi).getByText('640 мс')).toBeVisible();
+
+    const fallbackKpi = screen.getByRole('article', { name: 'Доля fallback (%)' });
+    expect(within(fallbackKpi).getByText('2.4%')).toBeVisible();
+
+    const errorKpi = screen.getByRole('article', { name: 'Ошибки за период' });
+    expect(within(errorKpi).getByText('5')).toBeVisible();
+
+    const openaiCard = screen.getByRole('article', { name: 'Провайдер OpenAI' });
+    expect(within(openaiCard).getByText('Активен')).toBeVisible();
+    expect(within(openaiCard).getByText('gpt-4o-mini')).toBeVisible();
+
+    const geminiCard = screen.getByRole('article', { name: 'Провайдер Gemini' });
+    expect(within(geminiCard).getByText('Активен')).toBeVisible();
+    expect(within(geminiCard).getByText('gemini-2.0-flash')).toBeVisible();
+
+    const gigachatCard = screen.getByRole('article', { name: 'Провайдер GigaChat' });
+    expect(within(gigachatCard).getAllByText('Не настроен').length).toBeGreaterThanOrEqual(1);
+    expect(within(gigachatCard).getByText('GigaChat-2-Pro')).toBeVisible();
+
+    const mockCard = screen.getByRole('article', { name: 'Провайдер Local/Mock' });
+    expect(within(mockCard).getByText('Резерв')).toBeVisible();
+    expect(within(mockCard).getByText('navi-local-rules-v2')).toBeVisible();
+
+    const chartList = screen.getByRole('list', {
+      name: 'График запросов к ИИ за последние 7 дней',
+    });
+    const dayItems = within(chartList).getAllByRole('listitem');
+    expect(dayItems).toHaveLength(7);
+
+    const firstDayButton = within(dayItems[0]!).getByRole('button');
+    expect(firstDayButton).toHaveAttribute('title', expect.stringContaining('всего 74'));
+    expect(firstDayButton).toHaveAttribute('title', expect.stringContaining('fallback 2'));
+
+    monitorSpy.mockResolvedValueOnce({
+      ...demoMonitor,
+      periodDays: 14,
+      dailyRequests: [
+        ...demoMonitor.dailyRequests.map((item, idx) => ({
+          ...item,
+          date: `2026-11-${String(10 + idx).padStart(2, '0')}`,
+        })),
+        ...demoMonitor.dailyRequests,
+      ],
+    });
+    await user.click(screen.getByRole('button', { name: '14 дней' }));
+    await waitFor(() => {
+      expect(monitorSpy).toHaveBeenCalledWith(14, expect.any(AbortSignal));
+    });
+    expect(
+      within(
+        screen.getByRole('list', { name: 'График запросов к ИИ за последние 7 дней' }),
+      ).getAllByRole('listitem'),
+    ).toHaveLength(7);
+
+    await user.click(screen.getByRole('button', { name: 'Обновить' }));
+    await waitFor(() => {
+      expect(monitorSpy).toHaveBeenCalledTimes(3);
+    });
+
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+  });
+
+  it('фильтрует последние запросы к ИИ по провайдеру и статусу и открывает Drawer с деталями запроса', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+    vi.spyOn(adminRepository, 'getAiMonitor').mockResolvedValue(adminDemoData.getAiMonitor(7));
+
+    renderAiMonitorPage('/admin/ai');
+
+    const table = await screen.findByRole('table', { name: 'Последние запросы к ИИ' });
+    expect(within(table).getAllByRole('row').slice(1)).toHaveLength(6);
+
+    const providerGroup = screen.getByRole('group', { name: 'Фильтр запросов по провайдеру' });
+    await user.click(within(providerGroup).getByRole('button', { name: /Gemini/ }));
+    expect(within(table).getAllByRole('row').slice(1)).toHaveLength(2);
+
+    const statusGroup = screen.getByRole('group', { name: 'Фильтр запросов по статусу' });
+    await user.click(within(statusGroup).getByRole('button', { name: /Ошибка/ }));
+    expect(within(table).getAllByRole('row').slice(1)).toHaveLength(1);
+    expect(within(table).getByText('Проверка практических заданий')).toBeVisible();
+
+    await user.click(within(providerGroup).getByRole('button', { name: /GigaChat/ }));
+    expect(screen.getByText('Нет запросов по выбранным фильтрам')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
+
+    const restoredTable = await screen.findByRole('table', { name: 'Последние запросы к ИИ' });
+    expect(within(restoredTable).getAllByRole('row').slice(1)).toHaveLength(6);
+
+    await user.click(
+      within(restoredTable).getByRole('button', {
+        name: 'Детали запроса Чат с ИИ-навигатором «Нави» (Local/Mock)',
+      }),
+    );
+
+    const drawer = screen.getByRole('dialog', { name: 'Детали AI-запроса' });
+    expect(drawer).toBeVisible();
+    expect(within(drawer).getByText('ai-req-003')).toBeVisible();
+    expect(within(drawer).getByText('Fallback активирован')).toBeVisible();
+    expect(within(drawer).getByText('navi-local-rules-v2')).toBeVisible();
+    expect(within(drawer).getByText('Школьник · М. Козлов')).toBeVisible();
+    expect(within(drawer).getByText('Да')).toBeVisible();
+    expect(
+      within(drawer).getByText(
+        'Превышено время ожидания основного шлюза; ответ сформирован резервным контуром',
+      ),
+    ).toBeVisible();
+    expect(document.body.textContent ?? '').not.toMatch(PROHIBITED_LEGAL_REGEX);
+  });
+
+  it('гарантирует скрытие API-ключей и Bearer-токенов (sk-..., Bearer ..., AIza...) в таблице и Drawer', async () => {
+    const user = userEvent.setup();
+    authenticateAdmin('api');
+
+    const rawSecretOpenAi = ['sk', 'live', 'SecretKey987654321'].join('-');
+    const rawBearerToken = ['Bearer', 'eyJhbGciOi.SuperSecretToken999'].join(' ');
+    const rawGoogleKey = ['AIza', 'SyHiddenGeminiKey12345'].join('');
+    const rawApiKeyParam = ['api_key', 'top_secret_val_42'].join('=');
+
+    const scrubbedSample = redactSecretTokens(
+      `Auth failed: ${rawBearerToken}, key=${rawSecretOpenAi}, ${rawGoogleKey}, ${rawApiKeyParam}`,
+    );
+    expect(scrubbedSample).not.toContain(rawSecretOpenAi);
+    expect(scrubbedSample).not.toContain('SuperSecretToken999');
+    expect(scrubbedSample).not.toContain(rawGoogleKey);
+    expect(scrubbedSample).not.toContain('top_secret_val_42');
+    expect(scrubbedSample).toContain('[REDACTED]');
+
+    const baseMonitor = adminDemoData.getAiMonitor(7);
+    const leakedMonitor: AdminAiMonitor = {
+      ...baseMonitor,
+      providers: baseMonitor.providers.map((provider) =>
+        provider.id === 'openai'
+          ? { ...provider, model: `gpt-4o-mini (${rawSecretOpenAi})` }
+          : provider,
+      ),
+      recentRequests: [
+        {
+          id: 'ai-req-leak-test',
+          createdAt: '2026-12-07T08:15:00.000Z',
+          scenario: 'NAVI_CHAT',
+          provider: 'openai',
+          model: `gpt-4o-mini ${rawGoogleKey}`,
+          status: 'ERROR',
+          fallbackUsed: false,
+          promptTokens: 420,
+          completionTokens: 0,
+          totalTokens: 420,
+          latencyMs: 1850,
+          actorLabel: `Школьник · тест (${rawApiKeyParam})`,
+          errorSummary: `Gateway 401: ${rawBearerToken}; rejected ${rawSecretOpenAi}`,
+        },
+      ],
+    };
+
+    vi.spyOn(adminRepository, 'getAiMonitor').mockResolvedValue(leakedMonitor);
+
+    renderAiMonitorPage('/admin/ai');
+
+    const table = await screen.findByRole('table', { name: 'Последние запросы к ИИ' });
+    await user.click(within(table).getByRole('button', { name: /Детали запроса/ }));
+
+    const drawer = screen.getByRole('dialog', { name: 'Детали AI-запроса' });
+    expect(drawer).toBeVisible();
+    expect(within(drawer).getAllByText(/\[REDACTED\]/).length).toBeGreaterThanOrEqual(3);
+    expect(within(drawer).getByText('Gateway 401: [REDACTED]; rejected [REDACTED]')).toBeVisible();
+
+    const renderedText = document.body.textContent ?? '';
+    expect(renderedText).not.toContain(rawSecretOpenAi);
+    expect(renderedText).not.toContain('SuperSecretToken999');
+    expect(renderedText).not.toContain(rawGoogleKey);
+    expect(renderedText).not.toContain('top_secret_val_42');
+    expect(renderedText).not.toMatch(/sk-[A-Za-z0-9_-]{6,}/);
+    expect(renderedText).not.toMatch(/Bearer\s+[A-Za-z0-9._-]+/i);
+    expect(renderedText).not.toMatch(PROHIBITED_LEGAL_REGEX);
   });
 });
