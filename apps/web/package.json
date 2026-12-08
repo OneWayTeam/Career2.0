@@ -10,9 +10,11 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint:emoji": "node scripts/check-no-emoji.mjs",
+    "lint:parent-admin": "node scripts/check-parent-admin-hygiene.mjs",
     "test": "node scripts/run-vitest.mjs",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:fullstack": "playwright test --config=playwright.fullstack.config.ts"
   },
   "dependencies": {
     "@career-nav/api-contracts": "*",

@@ -14,5 +14,13 @@
       "@career-nav/shared-validation": ["../../packages/shared-validation/src/index.ts"]
     }
   },
-  "include": ["src", "e2e", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "e2e",
+    "e2e-fullstack",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "playwright.fullstack.config.ts"
+  ]
 }

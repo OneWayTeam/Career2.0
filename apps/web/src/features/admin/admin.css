@@ -626,7 +626,7 @@
 .admin-role-cell-label {
   font: var(--cn-type-caption-font);
   color: var(--cn-text-secondary);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .admin-role-cell-value {
@@ -2577,7 +2577,7 @@
   }
 
   .admin-role-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .admin-command-matrix {
@@ -2621,6 +2621,12 @@
 
   .admin-command-cell:last-child {
     border-inline-end: 0;
+  }
+}
+
+@media (min-width: 72rem) {
+  .admin-role-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 

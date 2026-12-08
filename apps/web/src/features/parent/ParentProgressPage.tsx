@@ -51,8 +51,16 @@ function formatLessonsCount(count: number): string {
 }
 
 function formatErrorMessage(cause: unknown, fallback: string): string {
-  if (cause instanceof ApiError && cause.message.trim().length > 0) {
-    return cause.message;
+  if (cause instanceof ApiError) {
+    if (cause.statusCode === 403 || cause.code === 'FORBIDDEN') {
+      return 'Доступ к профилю ученика ограничен. Проверьте привязку ребёнка в кабинете.';
+    }
+    if (cause.statusCode === 404 || cause.code === 'NOT_FOUND') {
+      return 'Профиль ученика не найден или связь с ним была отозвана.';
+    }
+    if (cause.message.trim().length > 0) {
+      return cause.message;
+    }
   }
   return fallback;
 }
@@ -522,6 +530,7 @@ export function ParentProgressPage() {
       isDemo
         ? Promise.resolve(parentDemoData.getChildren())
         : parentRepository.listChildren(signal),
+    retry: false,
   });
 
   const childrenList = childrenQuery.data ?? [];
@@ -549,6 +558,7 @@ export function ParentProgressPage() {
   const overviewQuery = useQuery({
     queryKey: parentQueryKeys.overview(activeStudentId),
     enabled: Boolean(activeStudentId),
+    retry: false,
     queryFn: ({ signal }) => {
       if (!activeStudentId) {
         throw new Error('Ребёнок не выбран');

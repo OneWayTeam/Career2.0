@@ -30,12 +30,13 @@ jobs:
       - run: npm run db:generate
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run lint:parent-admin --workspace=@career-nav/web
       - run: npm run format:check
 
   tests:
     name: Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -76,9 +77,21 @@ jobs:
           npm run db:migrate
           export ORG_ADMISSIONS_INTEGRATION_PASSWORD="$(openssl rand -hex 16)"
           export SEED_DEFAULT_PASSWORD="$ORG_ADMISSIONS_INTEGRATION_PASSWORD"
+          echo "::add-mask::$SEED_DEFAULT_PASSWORD"
+          echo "E2E_DEMO_PASSWORD=$SEED_DEFAULT_PASSWORD" >> "$GITHUB_ENV"
           npm run db:seed
           npm run db:seed
           ORG_ADMISSIONS_INTEGRATION_DATABASE_URL="$DATABASE_URL" npm test --workspace=@career-nav/api -- org-admissions.integration.spec.ts --runInBand
+      - name: Run full-stack web E2E tests (apps/web + apps/api + dedicated PostgreSQL)
+        env:
+          E2E_FULLSTACK_DATABASE_URL: postgresql://career_ci:career_ci@127.0.0.1:${{ job.services.postgres.ports[5432] }}/career_e2e
+          PLAYWRIGHT_API_NODE_ENV: test
+        run: |
+          DATABASE_URL="$E2E_FULLSTACK_DATABASE_URL" npm run db:migrate
+          DATABASE_URL="$E2E_FULLSTACK_DATABASE_URL" SEED_DEFAULT_PASSWORD="$E2E_DEMO_PASSWORD" npm run db:seed
+          npm run db:prepare-e2e --workspace=@career-nav/api
+          npm run build --workspace=@career-nav/api
+          npm run web:e2e:fullstack
 
   build:
     name: Build
