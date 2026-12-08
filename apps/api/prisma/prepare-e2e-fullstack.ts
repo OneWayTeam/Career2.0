@@ -1,10 +1,68 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { deterministicUuid } from './seed-data';
 
-const prisma = new PrismaClient();
+const ALLOWED_LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'postgres']);
+const DEDICATED_E2E_DB_NAME_RE = /(^|[_-])(e2e|test|ci)([_-]|$)/i;
+
+export const E2E_LEGAL_VERSION = '9.1.0-e2e';
+export const E2E_DIAGNOSTIC_QUESTION_PROMPT =
+  '[E2E] Какая лабораторная практика ГУАП ближе всего к твоим интересам?';
+
+function resolveDedicatedE2eDatabaseUrl(): string {
+  const urlRaw = process.env.E2E_FULLSTACK_DATABASE_URL?.trim();
+  if (!urlRaw) {
+    throw new Error(
+      'E2E_FULLSTACK_DATABASE_URL must be explicitly set to a dedicated disposable PostgreSQL database. ' +
+        'Refusing to fall back to DATABASE_URL.',
+    );
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(urlRaw);
+  } catch {
+    throw new Error('E2E_FULLSTACK_DATABASE_URL is not a valid PostgreSQL connection URL.');
+  }
+
+  if (parsed.protocol !== 'postgresql:' && parsed.protocol !== 'postgres:') {
+    throw new Error(
+      `E2E_FULLSTACK_DATABASE_URL must use postgres/postgresql protocol (got "${parsed.protocol}").`,
+    );
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (!ALLOWED_LOCAL_HOSTS.has(host)) {
+    throw new Error(
+      `Refusing to run db:prepare-e2e against non-local host "${parsed.hostname}". ` +
+        'Point E2E_FULLSTACK_DATABASE_URL to a dedicated local/CI test database.',
+    );
+  }
+
+  const dbName = parsed.pathname.replace(/^\/+/, '');
+  if (!dbName || !DEDICATED_E2E_DB_NAME_RE.test(dbName)) {
+    throw new Error(
+      `Refusing to run db:prepare-e2e against database "${dbName}". ` +
+        'Database name must explicitly indicate an isolated test/E2E database (e.g. career_e2e, career_nav_e2e, career_ci).',
+    );
+  }
+
+  return urlRaw;
+}
+
+const e2eDatabaseUrl = resolveDedicatedE2eDatabaseUrl();
+const prisma = new PrismaClient({
+  datasources: {
+    db: {
+      url: e2eDatabaseUrl,
+    },
+  },
+});
 
 async function main() {
-  console.log('[prepare-e2e] Preparing deterministic PostgreSQL state for full-stack web E2E...');
+  const dbName = new URL(e2eDatabaseUrl).pathname.replace(/^\/+/, '');
+  console.log(
+    `[prepare-e2e] Preparing deterministic state in dedicated E2E database "${dbName}"...`,
+  );
 
   const [parentUser, studentUser, student2User, adminUser] = await Promise.all([
     prisma.user.findFirst({ where: { email: 'parent@guap-demo.ru', deletedAt: null } }),
@@ -14,15 +72,21 @@ async function main() {
   ]);
 
   if (!parentUser || !studentUser || !student2User || !adminUser) {
-    throw new Error('Demo users not found. Run `npm run db:seed` before `npm run db:prepare-e2e`.');
+    throw new Error(
+      'Demo users not found in E2E database. Run migrations and `npm run db:seed` against E2E_FULLSTACK_DATABASE_URL first.',
+    );
   }
 
   const now = new Date();
   const oneYearLater = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+
   const e2ePendingOrgId = deterministicUuid('org:e2e-pending-nevsky-it');
+  const seededPrivacyDocId = deterministicUuid('legal:PRIVACY_POLICY:1.0.0');
+  const seededMinorConsentDocId = deterministicUuid('legal:MINOR_DATA_CONSENT:1.0.0');
+  const e2ePrivacyConsentId = deterministicUuid('e2e:consent:parent-privacy');
 
   await prisma.$transaction(async (tx) => {
-    // 0. Restore baseline demo student profiles (earlier integration tests may mutate student@guap-demo.ru GPA/status).
+    // 0. Restore baseline demo student profiles by explicit userId.
     await tx.studentProfile.update({
       where: { userId: studentUser.id },
       data: {
@@ -45,7 +109,7 @@ async function main() {
       },
     });
 
-    // 1. Reset parent-child links: only Алексей Соколов linked; GUAP26 ready to link Мария Соколова.
+    // 1. Reset parent-child link for student2User + GUAP26 invite code by explicit composite/unique keys.
     await tx.parentChildLink.deleteMany({
       where: {
         parentId: parentUser.id,
@@ -114,43 +178,63 @@ async function main() {
       },
     });
 
-    // 2. Clean up E2E legal versions (9.x) & E2E diagnostic questions, restore 1.0.0 as current.
-    const e2eLegalDocs = await tx.legalDocument.findMany({
-      where: { version: { startsWith: '9.' } },
+    // 2. Clean up ONLY the exact E2E legal version (`PRIVACY_POLICY` + `9.1.0-e2e`) and restore ONLY the seeded PRIVACY_POLICY doc ID.
+    const e2eLegalDoc = await tx.legalDocument.findUnique({
+      where: {
+        type_version: {
+          type: 'PRIVACY_POLICY',
+          version: E2E_LEGAL_VERSION,
+        },
+      },
       select: { id: true },
     });
-    if (e2eLegalDocs.length > 0) {
-      const e2eDocIds = e2eLegalDocs.map((doc) => doc.id);
-      await tx.consent.deleteMany({ where: { documentId: { in: e2eDocIds } } });
-      await tx.legalDocument.deleteMany({ where: { id: { in: e2eDocIds } } });
+
+    if (e2eLegalDoc) {
+      await tx.consent.deleteMany({ where: { documentId: e2eLegalDoc.id } });
+      await tx.legalDocument.delete({ where: { id: e2eLegalDoc.id } });
+      await tx.legalDocument.updateMany({
+        where: { id: seededPrivacyDocId },
+        data: { isCurrent: true },
+      });
     }
 
-    await tx.legalDocument.updateMany({
-      where: { version: '1.0.0' },
-      data: { isCurrent: true },
+    // Clean up ONLY the exact diagnostic question created by admin-fullstack.spec.ts.
+    const e2eQuestions = await tx.diagnosticQuestion.findMany({
+      where: { prompt: E2E_DIAGNOSTIC_QUESTION_PROMPT },
+      select: { id: true },
+    });
+    if (e2eQuestions.length > 0) {
+      await tx.diagnosticQuestion.deleteMany({
+        where: { id: { in: e2eQuestions.map((question) => question.id) } },
+      });
+    }
+
+    // 3. Reset ONLY the two exact E2E parent consent tuples (PRIVACY_POLICY -> SIGNED, MINOR_DATA_CONSENT -> PENDING).
+    const seededPrivacyDoc = await tx.legalDocument.findUnique({
+      where: { id: seededPrivacyDocId },
+      select: { id: true, version: true },
     });
 
-    await tx.diagnosticQuestion.deleteMany({
-      where: { prompt: { startsWith: '[E2E] ' } },
-    });
-
-    // 3. Reset parent consents: PRIVACY_POLICY is SIGNED (to test withdraw), MINOR_DATA_CONSENT is PENDING (to test sign).
-    await tx.consent.deleteMany({
-      where: { signerUserId: parentUser.id },
-    });
-
-    const privacyDoc = await tx.legalDocument.findFirst({
-      where: { type: 'PRIVACY_POLICY', isCurrent: true },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (privacyDoc) {
-      await tx.consent.create({
-        data: {
-          id: deterministicUuid('e2e:consent:parent-privacy'),
-          documentId: privacyDoc.id,
+    if (seededPrivacyDoc) {
+      await tx.consent.upsert({
+        where: {
+          documentId_subjectUserId_signerUserId: {
+            documentId: seededPrivacyDoc.id,
+            subjectUserId: studentUser.id,
+            signerUserId: parentUser.id,
+          },
+        },
+        update: {
+          status: 'SIGNED',
+          signedAt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
+          withdrawnAt: null,
+          withdrawalReason: null,
+        },
+        create: {
+          id: e2ePrivacyConsentId,
+          documentId: seededPrivacyDoc.id,
           documentType: 'PRIVACY_POLICY',
-          documentVersion: privacyDoc.version,
+          documentVersion: seededPrivacyDoc.version,
           subjectUserId: studentUser.id,
           signerUserId: parentUser.id,
           status: 'SIGNED',
@@ -159,7 +243,15 @@ async function main() {
       });
     }
 
-    // 4. Seed 2 unread notifications for parent@guap-demo.ru so badge > 0 -> read-all -> 0 works against real DB.
+    await tx.consent.deleteMany({
+      where: {
+        documentId: seededMinorConsentDocId,
+        subjectUserId: studentUser.id,
+        signerUserId: parentUser.id,
+      },
+    });
+
+    // 4. Upsert ONLY 2 deterministic E2E unread notifications for parent@guap-demo.ru.
     const parentNotifications = [
       {
         id: deterministicUuid('e2e:notif:parent-1'),
@@ -196,7 +288,7 @@ async function main() {
       });
     }
 
-    // 5. Ensure a deterministic PENDING organization exists for admin approval flow.
+    // 5. Upsert ONLY the dedicated E2E PENDING organization by deterministic ID.
     await tx.organization.upsert({
       where: { id: e2ePendingOrgId },
       update: {
@@ -221,7 +313,7 @@ async function main() {
       },
     });
 
-    // 6. Reset lockout state on demo parent & admin accounts.
+    // 6. Reset lockout state ONLY on demo parent & admin accounts by explicit IDs.
     await tx.user.updateMany({
       where: { id: { in: [parentUser.id, adminUser.id] } },
       data: {
@@ -231,7 +323,7 @@ async function main() {
       },
     });
 
-    // 7. Ensure deterministic AI usage logs exist for /admin/ai monitor checks.
+    // 7. Upsert ONLY 3 deterministic E2E AI usage logs by explicit IDs.
     const aiLogs = [
       {
         id: deterministicUuid('e2e:ai-log:openai-ok'),
@@ -290,7 +382,7 @@ async function main() {
     }
   });
 
-  console.log('[prepare-e2e] Full-stack E2E database state is ready.');
+  console.log('[prepare-e2e] Dedicated E2E database state is ready.');
 }
 
 main()

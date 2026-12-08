@@ -1,4 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { resetE2eDatabase } from './resetE2eState';
+
+test.describe.configure({ retries: 0 });
+test.beforeEach(() => {
+  resetE2eDatabase();
+});
 
 const PARENT_EMAIL = 'parent@guap-demo.ru';
 const PARENT_NAME = 'Елена Соколова';

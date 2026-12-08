@@ -1,4 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { resetE2eDatabase } from './resetE2eState';
+
+test.describe.configure({ retries: 0 });
+test.beforeEach(() => {
+  resetE2eDatabase();
+});
 
 const ADMIN_EMAIL = 'admin@guap-demo.ru';
 const ADMIN_NAME = 'Администратор Платформы ГУАП';
@@ -222,7 +228,7 @@ test('full-stack E2E: реальный apps/web + apps/api + PostgreSQL для �
     await expect(publishModal).toBeVisible();
 
     const newDocTitle = 'Политика обработки данных платформы ГУАП (E2E редакция)';
-    await publishModal.getByLabel('Версия').fill('9.1.0');
+    await publishModal.getByLabel('Версия').fill('9.1.0-e2e');
     await publishModal.getByLabel('Название документа').fill(newDocTitle);
     await publishModal
       .getByLabel('Текст документа')
@@ -235,7 +241,7 @@ test('full-stack E2E: реальный apps/web + apps/api + PostgreSQL для �
     await expect(toasts.getByText('Новая редакция документа опубликована')).toBeVisible();
     const publishedRow = docsTable.getByRole('row').filter({ hasText: newDocTitle });
     await expect(publishedRow).toBeVisible();
-    await expect(publishedRow).toContainText('v9.1.0');
+    await expect(publishedRow).toContainText('v9.1.0-e2e');
     await expect(publishedRow.getByText('Актуальная', { exact: true })).toBeVisible();
 
     expect(

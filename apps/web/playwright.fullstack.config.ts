@@ -9,23 +9,29 @@ const apiCommand =
   process.env.PLAYWRIGHT_API_COMMAND ??
   (existsSync(apiDistEntry) ? 'node ../api/dist/main.js' : 'npm --prefix ../api run start');
 
+const e2eDatabaseUrl = process.env.E2E_FULLSTACK_DATABASE_URL?.trim();
+if (!e2eDatabaseUrl) {
+  throw new Error(
+    'E2E_FULLSTACK_DATABASE_URL must be explicitly set to a dedicated E2E PostgreSQL database before running web:e2e:fullstack.',
+  );
+}
+
 const apiEnv: Record<string, string> = {
   NODE_ENV: process.env.PLAYWRIGHT_API_NODE_ENV ?? 'test',
   API_PORT: '3000',
   API_HOST: '0.0.0.0',
   CORS_ORIGINS: 'http://localhost:3001,http://127.0.0.1:3001',
+  DATABASE_URL: e2eDatabaseUrl,
+  E2E_FULLSTACK_DATABASE_URL: e2eDatabaseUrl,
 };
-
-if (process.env.DATABASE_URL) {
-  apiEnv.DATABASE_URL = process.env.DATABASE_URL;
-}
 
 export default defineConfig({
   testDir: './e2e-fullstack',
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
+  // Mutating full-stack tests must never silently retry on dirty database state.
+  retries: 0,
   timeout: 60_000,
   expect: {
     timeout: 10_000,
