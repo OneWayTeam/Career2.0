@@ -22,6 +22,29 @@ async function main() {
   const e2ePendingOrgId = deterministicUuid('org:e2e-pending-nevsky-it');
 
   await prisma.$transaction(async (tx) => {
+    // 0. Restore baseline demo student profiles (earlier integration tests may mutate student@guap-demo.ru GPA/status).
+    await tx.studentProfile.update({
+      where: { userId: studentUser.id },
+      data: {
+        gradeOrCourse: '9 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('4.68'),
+        enrollmentStatus: 'NOT_APPLIED',
+        onboardingCompleted: true,
+      },
+    });
+
+    await tx.studentProfile.update({
+      where: { userId: student2User.id },
+      data: {
+        gradeOrCourse: '9 класс',
+        city: 'Санкт-Петербург',
+        gpaOrExamScore: new Prisma.Decimal('4.82'),
+        enrollmentStatus: 'NOT_APPLIED',
+        onboardingCompleted: true,
+      },
+    });
+
     // 1. Reset parent-child links: only Алексей Соколов linked; GUAP26 ready to link Мария Соколова.
     await tx.parentChildLink.deleteMany({
       where: {
