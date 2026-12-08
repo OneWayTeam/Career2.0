@@ -31,6 +31,7 @@ import {
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import {
   AchievementsPage,
+  CareerRoadmapPage,
   MorePage,
   ProfilePage,
   StudentDashboardPage,
@@ -314,6 +315,9 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     if (normalizedPath === '/student/achievements') {
       return <AchievementsPage />;
     }
+    if (normalizedPath === '/student/roadmap') {
+      return <CareerRoadmapPage />;
+    }
     const studentSections: Record<string, { title: string; description: string }> = {
       '/student/learning': {
         title: 'Обучение и профпробы',
@@ -330,12 +334,7 @@ function Workspace({ role }: { role: WorkspaceRole }) {
       },
       '/student/skills': {
         title: 'Профиль навыков',
-        description: 'Раздел оценки Hard и Soft компетенций подключается в подгруппе 1.2.',
-      },
-      '/student/roadmap': {
-        title: 'Карта маршрута ГУАП',
-        description:
-          'Интерактивная карта этапов поступления в Колледж СПО ГУАП подключается в подгруппе 1.2.',
+        description: 'Раздел оценки Hard и Soft компетенций подключается на следующем этапе.',
       },
       '/student/admission': {
         title: 'Поступление в Колледж ГУАП',
