@@ -6,7 +6,7 @@ const NODE_DIAMETER = 58;
 const CALLOUT_TOTAL_HEIGHT = 28;
 const MAP_TOP_PADDING = 24;
 const MAP_BOTTOM_PADDING = 24;
-const NODE_ROW_BASE_HEIGHT = 156;
+const NODE_ROW_BASE_HEIGHT = 172;
 const TROPHY_TOP_PADDING = 18;
 const TROPHY_SECTION_HEIGHT = 188;
 
@@ -28,7 +28,7 @@ export function calculateRoadmapLayout(
   expandedId: string | null,
   popoverHeight: number,
 ): RoadmapLayoutGeometry {
-  const maxSafeOffset = Math.max(0, Math.min(112, mapWidth / 2 - 104));
+  const maxSafeOffset = Math.max(0, Math.min(112, mapWidth / 2 - 120));
   const offsetScale = maxSafeOffset / 72;
 
   const nodeOffsets = visibleSteps.map((_, index) => {

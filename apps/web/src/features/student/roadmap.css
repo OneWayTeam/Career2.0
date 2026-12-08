@@ -132,6 +132,8 @@
 /* Rounded Winding SVG Map Canvas */
 .roadmap-map-canvas {
   position: relative;
+  isolation: isolate;
+  z-index: 0;
   inline-size: 100%;
   border-radius: 1.5rem;
   overflow: hidden;
@@ -163,7 +165,7 @@
 
 .roadmap-node-row {
   inline-size: 100%;
-  block-size: 156px;
+  block-size: 172px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -174,7 +176,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  inline-size: 184px;
+  inline-size: 228px;
 }
 
 /* Floating НАЧАТЬ / ПРОДОЛЖИТЬ Callout */
@@ -352,8 +354,8 @@
   position: relative;
   z-index: 5;
   margin-block-start: 10px;
-  padding: 5px var(--cn-space-12);
-  max-inline-size: 176px;
+  padding: 6px var(--cn-space-12);
+  max-inline-size: 220px;
   border-radius: 0.625rem;
   border: 1px solid var(--cn-border-strong);
   background: var(--roadmap-caption-bg);
@@ -362,10 +364,8 @@
   font-weight: 500;
   line-height: 1.3;
   text-align: center;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  text-wrap: balance;
+  overflow-wrap: break-word;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 
@@ -558,10 +558,10 @@
   }
 
   .roadmap-node-cluster {
-    inline-size: 164px;
+    inline-size: 196px;
   }
 
   .roadmap-caption-pill {
-    max-inline-size: 156px;
+    max-inline-size: 188px;
   }
 }
