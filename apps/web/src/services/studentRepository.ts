@@ -1,4 +1,4 @@
-import { generateAccessCode } from '@career-nav/domain';
+import { calculateRoadmapProgress, generateAccessCode } from '@career-nav/domain';
 import type { AchievementType, RoadmapStep, RoadmapStepStatus } from '@career-nav/shared-types';
 import { z } from 'zod';
 import { useAuthStore } from '@/store/authStore';
@@ -159,6 +159,10 @@ const roadmapNodeApiSchema = z.object({
   targetRoute: z.string().optional(),
   xpReward: z.number().optional(),
   completedAt: z.string().nullable().optional(),
+});
+
+const roadmapMutationResponseSchema = z.object({
+  completionPercent: z.number().optional(),
 });
 
 const roadmapResponseSchema = z.object({
@@ -327,11 +331,12 @@ function createDefaultMockRoadmap(): StudentRoadmapData {
       id: 'step-admission',
       roadmapId: 'roadmap-guap-1',
       order: 6,
-      title: 'Подать оригинал аттестата в приёмную комиссию',
-      description: 'Подготовьте документы к срокам приёмной кампании Колледжа СПО ГУАП 2026.',
+      title: 'Подать документы в Колледж ГУАП',
+      description:
+        'Подготовьте оригинал аттестата и проверьте шансы поступления в калькуляторе СПО.',
       category: 'ADMISSION',
       status: 'LOCKED',
-      targetRoute: '/student/specialties',
+      targetRoute: '/student/calculator',
       xpReward: 250,
     },
   ];
@@ -364,7 +369,7 @@ function createDefaultMockAchievements(): StudentAchievementsData {
   return {
     xp: 420,
     level: 2,
-    currentStreakDays: 4,
+    currentStreakDays: 5,
     achievements: [
       {
         id: 'ach-onboarding',
@@ -703,9 +708,91 @@ export const studentRepository = {
       currentGoalTitle: raw.currentGoalTitle,
       currentGoalSpecialtyId: raw.currentGoalSpecialtyId ?? raw.currentGoalSpecialty?.id ?? null,
       currentGoalSpecialtyCode: raw.currentGoalSpecialty?.code ?? null,
-      completionPercent: raw.completionPercent ?? 0,
+      completionPercent: raw.completionPercent ?? calculateRoadmapProgress(steps),
       steps,
     };
+  },
+
+  async completeRoadmapStep(stepId: string): Promise<StudentRoadmapData> {
+    if (isMockSession()) {
+      const target = mockRoadmap.steps.find((step) => step.id === stepId);
+      if (!target) {
+        throw new Error('Этап маршрута не найден');
+      }
+      if (target.status === 'LOCKED') {
+        throw new Error('Нельзя завершить заблокированный этап');
+      }
+      const nowIso = new Date().toISOString();
+      const updatedSteps = mockRoadmap.steps.map((step) =>
+        step.id === stepId
+          ? { ...step, status: 'COMPLETED' as const, completedAt: step.completedAt ?? nowIso }
+          : { ...step },
+      );
+      const hasActive = updatedSteps.some((step) => step.status === 'ACTIVE');
+      if (!hasActive) {
+        const nextLockedIndex = updatedSteps.findIndex((step) => step.status === 'LOCKED');
+        const nextLocked = nextLockedIndex >= 0 ? updatedSteps[nextLockedIndex] : undefined;
+        if (nextLocked) {
+          updatedSteps[nextLockedIndex] = { ...nextLocked, status: 'ACTIVE' };
+        }
+      }
+      mockRoadmap = {
+        ...mockRoadmap,
+        completionPercent: calculateRoadmapProgress(updatedSteps),
+        steps: updatedSteps,
+      };
+      return {
+        ...mockRoadmap,
+        steps: mockRoadmap.steps.map((step) => ({ ...step })),
+      };
+    }
+
+    await apiClient.request(
+      `/student/roadmap/steps/${encodeURIComponent(stepId)}/complete`,
+      roadmapMutationResponseSchema,
+      { method: 'POST', body: {} },
+    );
+    return this.getRoadmap();
+  },
+
+  async reopenRoadmapStep(stepId: string): Promise<StudentRoadmapData> {
+    if (isMockSession()) {
+      const target = mockRoadmap.steps.find((step) => step.id === stepId);
+      if (!target) {
+        throw new Error('Этап маршрута не найден');
+      }
+      if (target.status === 'LOCKED') {
+        throw new Error('Нельзя вернуть в работу заблокированный этап');
+      }
+      const updatedSteps = mockRoadmap.steps.map((step) =>
+        step.id === stepId
+          ? { ...step, status: 'ACTIVE' as const, completedAt: undefined }
+          : { ...step },
+      );
+      mockRoadmap = {
+        ...mockRoadmap,
+        completionPercent: calculateRoadmapProgress(updatedSteps),
+        steps: updatedSteps,
+      };
+      return {
+        ...mockRoadmap,
+        steps: mockRoadmap.steps.map((step) => ({ ...step })),
+      };
+    }
+
+    await apiClient.request(
+      `/student/roadmap/steps/${encodeURIComponent(stepId)}/reopen`,
+      roadmapMutationResponseSchema,
+      { method: 'POST', body: {} },
+    );
+    return this.getRoadmap();
+  },
+
+  async toggleRoadmapStep(step: RoadmapStep): Promise<StudentRoadmapData> {
+    if (step.status === 'COMPLETED') {
+      return this.reopenRoadmapStep(step.id);
+    }
+    return this.completeRoadmapStep(step.id);
   },
 
   async getGoalSpecialty(
