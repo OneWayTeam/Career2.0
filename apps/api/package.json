@@ -18,6 +18,7 @@
     "db:migrate:dev": "prisma migrate dev --schema=prisma/schema.prisma",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset-parent-demo": "tsx prisma/reset-parent-demo.ts",
+    "db:prepare-e2e": "tsx prisma/prepare-e2e-fullstack.ts",
     "db:studio": "prisma studio --schema=prisma/schema.prisma",
     "db:reset": "echo \"WARNING: db:reset is DESTRUCTIVE and will wipe all database tables and data!\" && prisma migrate reset --schema=prisma/schema.prisma"
   },

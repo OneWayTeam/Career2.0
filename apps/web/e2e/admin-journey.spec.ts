@@ -668,17 +668,19 @@ async function setupAdminMockApi(page: Page) {
     };
 
     if (method === 'POST' && path === '/auth/login') {
-      authenticated = true;
-      await fulfillOk({
-        accessToken: 'admin-e2e-access-token',
-        expiresIn: 1800,
-        mfaVerified: true,
-        user: { id: ADMIN_ID, role: 'PLATFORM_ADMIN' },
-      });
+      await fulfillError(
+        403,
+        'MFA_REQUIRED',
+        'Two-factor authentication code is required for operator login',
+      );
       return;
     }
 
     if (method === 'POST' && path === '/auth/operator/login') {
+      if (body.totpCode !== '123456') {
+        await fulfillError(401, 'INVALID_TOTP_CODE', 'Invalid TOTP verification code');
+        return;
+      }
       authenticated = true;
       await fulfillOk({
         accessToken: 'admin-e2e-access-token',
@@ -1237,10 +1239,11 @@ test('полный сценарий пульта администратора о
     expect(bodyText).not.toMatch(FORBIDDEN_LEGAL_RE);
   };
 
-  await test.step('1. Вход под ролью PLATFORM_ADMIN через /login -> пульт оператора /admin/overview', async () => {
-    await page.goto('/login');
+  await test.step('1. Вход под ролью PLATFORM_ADMIN через /operator/login с 2FA -> пульт оператора /admin/overview', async () => {
+    await page.goto('/operator/login');
     await page.getByLabel('Электронная почта').fill(ADMIN_EMAIL);
     await page.getByLabel('Пароль', { exact: true }).fill('DemoPass123!');
+    await page.getByLabel('Код 2FA').fill('123456');
     await page.getByRole('button', { name: 'Войти', exact: true }).click();
 
     await expect(page).toHaveURL(/\/admin\/overview$/);
@@ -1248,7 +1251,7 @@ test('полный сценарий пульта администратора о
     await expect(page.getByText('2FA подтверждена')).toBeVisible();
     await expect(page.getByRole('article', { name: 'Пользователи' })).toBeVisible();
     await expect(page.getByRole('article', { name: 'Организации на верификации' })).toBeVisible();
-    expect(apiCalls).toContainEqual({ method: 'POST', path: '/auth/login' });
+    expect(apiCalls).toContainEqual({ method: 'POST', path: '/auth/operator/login' });
   });
 
   await test.step('2. Продление операторской сессии сбрасывает таймер и показывает уведомление', async () => {
