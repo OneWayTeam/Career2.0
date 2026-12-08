@@ -6,7 +6,11 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/services/apiClient';
-import { resetMockStudentState, studentRepository } from '@/services/studentRepository';
+import {
+  mapRoadmapTargetToWebRoute,
+  resetMockStudentState,
+  studentRepository,
+} from '@/services/studentRepository';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -209,7 +213,7 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
       ),
     ).toBeVisible();
 
-    // Reopen completed step 3 -> back to 250 XP, level 2, 33%
+    // Reopen completed step 3 -> back to 250 XP, level 2, 33%; only one ПРОДОЛЖИТЬ callout even when step 3 & step 4 are both ACTIVE
     await user.click(screen.getByTestId('roadmap-toggle-step-trial'));
 
     await waitFor(() => {
@@ -217,13 +221,22 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
       expect(screen.getByTestId('roadmap-level-value')).toHaveTextContent('Уровень 2');
       expect(screen.getByTestId('roadmap-percent-value')).toHaveTextContent('33%');
     });
+    expect(screen.getByTestId('roadmap-stage-step-trial')).toHaveAttribute('data-status', 'ACTIVE');
+    expect(screen.getByTestId('roadmap-stage-step-specialties')).toHaveAttribute(
+      'data-status',
+      'ACTIVE',
+    );
+    expect(
+      within(screen.getByTestId('roadmap-winding-map')).getAllByText('ПРОДОЛЖИТЬ'),
+    ).toHaveLength(1);
     expect(
       await within(screen.getByRole('list', { name: 'Уведомления' })).findByText(
         'Этап возвращён в работу',
       ),
     ).toBeVisible();
 
-    // Open module navigates to target route (/student/trials)
+    // Open module navigates to target route (/student/trials) and legacy /career/market maps to analytics
+    expect(mapRoadmapTargetToWebRoute('/career/market')).toBe('/student/admission-analytics');
     await user.click(screen.getByTestId('roadmap-open-step-trial'));
     expect(screen.getByLabelText('Текущий URL').textContent).toBe('/student/trials');
   });
@@ -260,6 +273,7 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
     authenticateStudent('api');
 
     let step2Status: 'ACTIVE' | 'COMPLETED' = 'ACTIVE';
+    let step2Completions = 0;
     const requestSpy = vi
       .spyOn(apiClient, 'request')
       .mockImplementationOnce(async () => {
@@ -276,7 +290,9 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
         }
         if (path === '/student/roadmap/steps/node-2/complete' && init?.method === 'POST') {
           step2Status = 'COMPLETED';
-          return { completionPercent: 100 } as never;
+          step2Completions += 1;
+          const xpAdded = step2Completions === 1 ? 250 : 0;
+          return { completionPercent: 100, xpAdded, xpAwarded: xpAdded > 0 } as never;
         }
         if (path === '/student/roadmap/steps/node-2/reopen' && init?.method === 'POST') {
           step2Status = 'ACTIVE';
@@ -339,6 +355,11 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
       expect.anything(),
       expect.objectContaining({ method: 'POST' }),
     );
+    expect(
+      await within(screen.getByRole('list', { name: 'Уведомления' })).findByText(
+        'Этап выполнен: +250 XP',
+      ),
+    ).toBeVisible();
 
     await user.click(screen.getByTestId('roadmap-toggle-node-2'));
     await waitFor(() => {
@@ -349,5 +370,16 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
       expect.anything(),
       expect.objectContaining({ method: 'POST' }),
     );
+
+    // Re-completing an already rewarded step shows neutral Toast when API returns xpAdded: 0
+    await user.click(screen.getByTestId('roadmap-toggle-node-2'));
+    await waitFor(() => {
+      expect(screen.getByTestId('roadmap-percent-value')).toHaveTextContent('100%');
+    });
+    expect(
+      await within(screen.getByRole('list', { name: 'Уведомления' })).findByText(
+        'Этап снова отмечен выполненным',
+      ),
+    ).toBeVisible();
   });
 });

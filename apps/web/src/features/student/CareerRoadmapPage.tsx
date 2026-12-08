@@ -101,14 +101,18 @@ export function CareerRoadmapPage() {
 
   const toggleMutation = useMutation({
     mutationFn: (step: RoadmapStep) => studentRepository.toggleRoadmapStep(step),
-    onSuccess: (updated, step) => {
+    onSuccess: ({ roadmap: updated, xpAdded }, step) => {
       const wasCompleted = step.status === 'COMPLETED';
       queryClient.setQueryData<StudentRoadmapData>(studentQueryKeys.roadmap, updated);
       void queryClient.invalidateQueries({ queryKey: studentQueryKeys.dashboard });
       void queryClient.invalidateQueries({ queryKey: studentQueryKeys.achievements });
       showToast({
         tone: 'success',
-        message: wasCompleted ? 'Этап возвращён в работу' : `Этап выполнен: +${step.xpReward} XP`,
+        message: wasCompleted
+          ? 'Этап возвращён в работу'
+          : xpAdded > 0
+            ? `Этап выполнен: +${xpAdded} XP`
+            : 'Этап снова отмечен выполненным',
       });
     },
     onError: () => {
@@ -204,6 +208,10 @@ export function CareerRoadmapPage() {
   const allCompleted = Boolean(
     roadmap && roadmap.steps.length > 0 && completedCount === roadmap.steps.length,
   );
+  const primaryActiveStepId = useMemo(
+    () => visibleSteps.find((step) => step.status === 'ACTIVE')?.id ?? null,
+    [visibleSteps],
+  );
 
   const { nodeOffsets, nodePositions, trophyPosition, totalSvgHeight } = useMemo(
     () => calculateRoadmapLayout(visibleSteps, mapWidth, expandedId, popoverHeight),
@@ -284,6 +292,7 @@ export function CareerRoadmapPage() {
             {visibleSteps.map((step, index) => {
               const isDone = step.status === 'COMPLETED';
               const isActive = step.status === 'ACTIVE';
+              const isPrimaryActive = isActive && step.id === primaryActiveStepId;
               const isLocked = step.status === 'LOCKED';
               const isExpanded = expandedId === step.id;
               const isBusy = busyStepId === step.id;
@@ -306,7 +315,7 @@ export function CareerRoadmapPage() {
                       className="roadmap-node-cluster"
                       style={{ transform: `translateX(${offsetX}px)` }}
                     >
-                      {isActive ? (
+                      {isPrimaryActive ? (
                         <div className="roadmap-callout-wrap" aria-hidden="true">
                           <span className="roadmap-callout-bubble">{calloutLabel}</span>
                           <span className="roadmap-callout-arrow" />
@@ -316,7 +325,9 @@ export function CareerRoadmapPage() {
                       )}
 
                       <div className="roadmap-disc-frame">
-                        {isActive && <span className="roadmap-pulse-halo" aria-hidden="true" />}
+                        {isPrimaryActive && (
+                          <span className="roadmap-pulse-halo" aria-hidden="true" />
+                        )}
 
                         <button
                           ref={(el) => {

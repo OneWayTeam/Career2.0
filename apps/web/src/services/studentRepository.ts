@@ -163,7 +163,14 @@ const roadmapNodeApiSchema = z.object({
 
 const roadmapMutationResponseSchema = z.object({
   completionPercent: z.number().optional(),
+  xpAdded: z.number().optional(),
+  xpAwarded: z.boolean().optional(),
 });
+
+export interface RoadmapToggleResult {
+  roadmap: StudentRoadmapData;
+  xpAdded: number;
+}
 
 const roadmapResponseSchema = z.object({
   id: z.string(),
@@ -433,6 +440,7 @@ function createDefaultMockAchievements(): StudentAchievementsData {
 let mockStudentProfile: StudentProfileData = createDefaultMockProfile();
 let mockAccessCode: StudentAccessCode = createDefaultMockAccessCode();
 let mockRoadmap: StudentRoadmapData = createDefaultMockRoadmap();
+let mockAwardedStepIds = new Set<string>(['step-profile', 'step-diagnostic']);
 let mockAchievements: StudentAchievementsData = createDefaultMockAchievements();
 
 export function resetMockStudentProfile() {
@@ -443,6 +451,7 @@ export function resetMockStudentState() {
   mockStudentProfile = createDefaultMockProfile();
   mockAccessCode = createDefaultMockAccessCode();
   mockRoadmap = createDefaultMockRoadmap();
+  mockAwardedStepIds = new Set<string>(['step-profile', 'step-diagnostic']);
   mockAchievements = createDefaultMockAchievements();
 }
 
@@ -517,6 +526,9 @@ export function mapRoadmapTargetToWebRoute(targetRoute: string): string {
   if (normalized.includes('trial')) return '/student/trials';
   if (normalized.includes('calculator') || normalized.includes('admission')) {
     return '/student/calculator';
+  }
+  if (normalized.includes('market') || normalized.includes('analytics')) {
+    return '/student/admission-analytics';
   }
   if (normalized.includes('specialt') || normalized.includes('catalog')) {
     return '/student/specialties';
@@ -713,7 +725,7 @@ export const studentRepository = {
     };
   },
 
-  async completeRoadmapStep(stepId: string): Promise<StudentRoadmapData> {
+  async completeRoadmapStep(stepId: string): Promise<RoadmapToggleResult> {
     if (isMockSession()) {
       const target = mockRoadmap.steps.find((step) => step.id === stepId);
       if (!target) {
@@ -722,6 +734,9 @@ export const studentRepository = {
       if (target.status === 'LOCKED') {
         throw new Error('Нельзя завершить заблокированный этап');
       }
+      const alreadyAwarded = mockAwardedStepIds.has(stepId);
+      mockAwardedStepIds.add(stepId);
+      const xpAdded = alreadyAwarded ? 0 : target.xpReward;
       const nowIso = new Date().toISOString();
       const updatedSteps = mockRoadmap.steps.map((step) =>
         step.id === stepId
@@ -742,20 +757,24 @@ export const studentRepository = {
         steps: updatedSteps,
       };
       return {
-        ...mockRoadmap,
-        steps: mockRoadmap.steps.map((step) => ({ ...step })),
+        roadmap: {
+          ...mockRoadmap,
+          steps: mockRoadmap.steps.map((step) => ({ ...step })),
+        },
+        xpAdded,
       };
     }
 
-    await apiClient.request(
+    const result = await apiClient.request(
       `/student/roadmap/steps/${encodeURIComponent(stepId)}/complete`,
       roadmapMutationResponseSchema,
       { method: 'POST', body: {} },
     );
-    return this.getRoadmap();
+    const roadmap = await this.getRoadmap();
+    return { roadmap, xpAdded: result.xpAdded ?? 0 };
   },
 
-  async reopenRoadmapStep(stepId: string): Promise<StudentRoadmapData> {
+  async reopenRoadmapStep(stepId: string): Promise<RoadmapToggleResult> {
     if (isMockSession()) {
       const target = mockRoadmap.steps.find((step) => step.id === stepId);
       if (!target) {
@@ -775,8 +794,11 @@ export const studentRepository = {
         steps: updatedSteps,
       };
       return {
-        ...mockRoadmap,
-        steps: mockRoadmap.steps.map((step) => ({ ...step })),
+        roadmap: {
+          ...mockRoadmap,
+          steps: mockRoadmap.steps.map((step) => ({ ...step })),
+        },
+        xpAdded: 0,
       };
     }
 
@@ -785,10 +807,11 @@ export const studentRepository = {
       roadmapMutationResponseSchema,
       { method: 'POST', body: {} },
     );
-    return this.getRoadmap();
+    const roadmap = await this.getRoadmap();
+    return { roadmap, xpAdded: 0 };
   },
 
-  async toggleRoadmapStep(step: RoadmapStep): Promise<StudentRoadmapData> {
+  async toggleRoadmapStep(step: RoadmapStep): Promise<RoadmapToggleResult> {
     if (step.status === 'COMPLETED') {
       return this.reopenRoadmapStep(step.id);
     }
