@@ -1,32 +1,12 @@
 import 'reflect-metadata';
 import { type INestApplication, Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
+import { type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { createSwaggerDocument, SWAGGER_UI_OPTIONS } from './swagger/swagger.setup';
 
-export function createSwaggerDocument(app: INestApplication): OpenAPIObject {
-  const config = new DocumentBuilder()
-    .setTitle('Career Navigator 2.0 API')
-    .setDescription(
-      'Backend REST API for Career Navigator 2.0 (Карьерный навигатор ГУАП) — Modular Monolith',
-    )
-    .setVersion('1.0.0')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        name: 'Authorization',
-        description: 'Enter JWT access token',
-        in: 'header',
-      },
-      'bearer',
-    )
-    .build();
-
-  return SwaggerModule.createDocument(app, config);
-}
+export { createSwaggerDocument };
 
 export function configureApp(app: INestApplication): {
   apiPrefix: string;
@@ -64,9 +44,7 @@ export function configureApp(app: INestApplication): {
   );
 
   const swaggerDocument = createSwaggerDocument(app);
-  SwaggerModule.setup('api/docs', app, swaggerDocument, {
-    jsonDocumentUrl: 'api/docs-json',
-  });
+  SwaggerModule.setup('api/docs', app, swaggerDocument, SWAGGER_UI_OPTIONS);
 
   app.enableShutdownHooks();
 
