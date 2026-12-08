@@ -16,11 +16,16 @@ if (!e2eDatabaseUrl) {
   );
 }
 
+const apiPort = process.env.PLAYWRIGHT_FULLSTACK_API_PORT?.trim() || '3100';
+const webPort = process.env.PLAYWRIGHT_FULLSTACK_WEB_PORT?.trim() || '3101';
+const webBaseUrl = `http://localhost:${webPort}`;
+const apiBaseUrl = `http://localhost:${apiPort}/api/v1`;
+
 const apiEnv: Record<string, string> = {
   NODE_ENV: process.env.PLAYWRIGHT_API_NODE_ENV ?? 'test',
-  API_PORT: '3000',
+  API_PORT: apiPort,
   API_HOST: '0.0.0.0',
-  CORS_ORIGINS: 'http://localhost:3001,http://127.0.0.1:3001',
+  CORS_ORIGINS: `http://localhost:${webPort},http://127.0.0.1:${webPort}`,
   DATABASE_URL: e2eDatabaseUrl,
   E2E_FULLSTACK_DATABASE_URL: e2eDatabaseUrl,
 };
@@ -38,7 +43,7 @@ export default defineConfig({
   },
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:3001',
+    baseURL: webBaseUrl,
     trace: 'on-first-retry',
   },
   projects: [
@@ -55,18 +60,20 @@ export default defineConfig({
   webServer: [
     {
       command: apiCommand,
-      url: 'http://127.0.0.1:3000/api/v1/health/ready',
-      reuseExistingServer: !process.env.CI,
+      url: `http://127.0.0.1:${apiPort}/api/v1/health/ready`,
+      // Never reuse a developer's running API server (which may point at a non-E2E DB).
+      reuseExistingServer: false,
       timeout: 120_000,
       env: apiEnv,
     },
     {
-      command: 'npm run dev',
-      url: 'http://localhost:3001',
-      reuseExistingServer: !process.env.CI,
+      command: `npm run dev -- --port ${webPort} --strictPort`,
+      url: webBaseUrl,
+      // Never reuse a developer's running Vite server (which may point at another API port).
+      reuseExistingServer: false,
       timeout: 120_000,
       env: {
-        VITE_API_URL: 'http://localhost:3000/api/v1',
+        VITE_API_URL: apiBaseUrl,
       },
     },
   ],
