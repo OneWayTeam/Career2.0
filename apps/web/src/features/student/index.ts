@@ -1,5 +1,6 @@
 export { AchievementsPage, filterAchievements, type AchievementFilter } from './AchievementsPage';
 export { CareerRoadmapPage, filterRoadmapSteps, type RoadmapFilter } from './CareerRoadmapPage';
+export { DiagnosticResultsPage } from './DiagnosticResultsPage';
 export { DiagnosticRunnerPage } from './DiagnosticRunnerPage';
 export { DiagnosticsHubPage } from './DiagnosticsHubPage';
 export { EDUCATION_HUB_TABS, EducationHubTabs, type EducationHubTabKey } from './EducationHubTabs';
