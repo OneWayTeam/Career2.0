@@ -38,11 +38,29 @@ export class DiagnosticsController {
   }
 
   @Public()
+  @Get('active')
+  async getActiveDiagnostic() {
+    return this.diagnosticsService.getActiveDiagnostic();
+  }
+
+  @Public()
   @Get('questions')
   async listQuestions(
     @Query(new ZodValidationPipe(listQuestionsQuerySchema)) query: ListQuestionsQueryDto,
   ) {
     return this.diagnosticsService.listQuestions(query);
+  }
+
+  @Get('attempt')
+  @Roles('STUDENT')
+  async getCurrentAttempt(@CurrentUser() user: AuthenticatedUser) {
+    return this.diagnosticsService.getCurrentAttempt(user.id);
+  }
+
+  @Get('skills')
+  @Roles('STUDENT')
+  async getSkillProfile(@CurrentUser() user: AuthenticatedUser) {
+    return this.diagnosticsService.getStudentSkillProfile(user.id);
   }
 
   @Post('attempts')

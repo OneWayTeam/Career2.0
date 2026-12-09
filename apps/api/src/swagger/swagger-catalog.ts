@@ -198,7 +198,10 @@ export const SWAGGER_SUMMARIES: Record<string, string> = {
 
   // Diagnostics & Roadmap
   DiagnosticsController_listDiagnostics: 'Список диагностик',
+  DiagnosticsController_getActiveDiagnostic: 'Активная диагностика и банк вопросов с весами',
   DiagnosticsController_listQuestions: 'Вопросы банка диагностики',
+  DiagnosticsController_getCurrentAttempt: 'Текущая незавершённая попытка диагностики',
+  DiagnosticsController_getSkillProfile: 'Профиль Hard и Soft навыков школьника',
   DiagnosticsController_createAttempt: 'Начать попытку диагностики',
   DiagnosticsController_getAttempt: 'Состояние попытки диагностики',
   DiagnosticsController_submitAnswer: 'Отправить ответ на вопрос',

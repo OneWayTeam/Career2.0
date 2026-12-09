@@ -32,10 +32,12 @@ import { SettingsPage } from '@/features/settings/SettingsPage';
 import {
   AchievementsPage,
   CareerRoadmapPage,
+  DiagnosticsHubPage,
   MorePage,
   ProfilePage,
   StudentDashboardPage,
   StudentLayout,
+  TrialsListPage,
 } from '@/features/student';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
@@ -318,20 +320,16 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     if (normalizedPath === '/student/roadmap') {
       return <CareerRoadmapPage />;
     }
+    if (normalizedPath === '/student/learning') {
+      return <Navigate to="/student/trials" replace />;
+    }
+    if (normalizedPath === '/student/trials') {
+      return <TrialsListPage />;
+    }
+    if (normalizedPath === '/student/diagnostics') {
+      return <DiagnosticsHubPage />;
+    }
     const studentSections: Record<string, { title: string; description: string }> = {
-      '/student/learning': {
-        title: 'Обучение и профпробы',
-        description:
-          'Раздел диагностики, онлайн-профпроб и карты маршрута подключается на следующем этапе.',
-      },
-      '/student/trials': {
-        title: 'Онлайн-профпробы ГУАП',
-        description: 'Каталог практических профпроб Колледжа ГУАП подключается в подгруппе 1.3.',
-      },
-      '/student/diagnostics': {
-        title: 'Адаптивная диагностика',
-        description: 'Тест склонностей и карта компетенций подключаются в подгруппе 1.2.',
-      },
       '/student/skills': {
         title: 'Профиль навыков',
         description: 'Раздел оценки Hard и Soft компетенций подключается на следующем этапе.',

@@ -359,6 +359,227 @@ export class DiagnosticsService {
     private readonly gamificationService: GamificationService,
   ) {}
 
+  async getActiveDiagnostic() {
+    const diagnostic = await this.prisma.diagnostic.findFirst({
+      where: { isActive: true },
+      orderBy: { updatedAt: 'desc' },
+      include: {
+        questions: {
+          where: { isPublished: true },
+          orderBy: { orderIndex: 'asc' },
+          include: {
+            primarySkill: {
+              select: { id: true, code: true, name: true, kind: true, category: true },
+            },
+            options: {
+              orderBy: { orderIndex: 'asc' },
+              include: {
+                weights: {
+                  include: {
+                    skill: {
+                      select: { id: true, code: true, name: true, kind: true, category: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!diagnostic) {
+      throw new NotFoundException('Active diagnostic not found');
+    }
+
+    return {
+      diagnostic: {
+        id: diagnostic.id,
+        slug: diagnostic.slug,
+        title: diagnostic.title,
+        description: diagnostic.description,
+        methodologySummary: diagnostic.methodologySummary,
+        estimatedMinutes: diagnostic.estimatedMinutes,
+        version: diagnostic.version,
+        questionCount: diagnostic.questions.length,
+      },
+      questions: diagnostic.questions.map((q) => ({
+        id: q.id,
+        diagnosticId: q.diagnosticId,
+        orderIndex: q.orderIndex,
+        category: q.category,
+        type: q.type,
+        prompt: q.prompt,
+        caseContext: q.caseContext,
+        scaleMin: q.scaleMin,
+        scaleMax: q.scaleMax,
+        scaleMinLabel: q.scaleMinLabel,
+        scaleMaxLabel: q.scaleMaxLabel,
+        primarySkill: q.primarySkill,
+        options: q.options.map((opt) => ({
+          id: opt.id,
+          orderIndex: opt.orderIndex,
+          label: opt.label,
+          description: opt.description,
+          weights: opt.weights.map((entry) => ({
+            skillCode: entry.skill.code,
+            skillName: entry.skill.name,
+            weight: Number(entry.weight),
+          })),
+        })),
+      })),
+    };
+  }
+
+  async getCurrentAttempt(studentUserId: string) {
+    const activeDiagnostic = await this.prisma.diagnostic.findFirst({
+      where: { isActive: true },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true },
+    });
+
+    if (!activeDiagnostic) {
+      return null;
+    }
+
+    const attempt = await this.prisma.diagnosticAttempt.findFirst({
+      where: {
+        studentId: studentUserId,
+        diagnosticId: activeDiagnostic.id,
+        status: { in: ['IN_PROGRESS', 'PAUSED'] },
+      },
+      orderBy: { startedAt: 'desc' },
+      include: {
+        answers: {
+          orderBy: { answeredAt: 'asc' },
+        },
+      },
+    });
+
+    return attempt ?? null;
+  }
+
+  async getStudentSkillProfile(studentUserId: string) {
+    const [profile, latestResult, specialties] = await Promise.all([
+      this.prisma.studentSkillProfile.findUnique({
+        where: { studentId: studentUserId },
+      }),
+      this.prisma.diagnosticResult.findFirst({
+        where: { studentId: studentUserId },
+        orderBy: { calculatedAt: 'desc' },
+      }),
+      this.prisma.specialty.findMany({
+        where: { isActive: true, deletedAt: null },
+        select: { id: true, code: true, title: true, keySkills: true },
+      }),
+    ]);
+
+    const snapshot =
+      latestResult?.scoresSnapshot && typeof latestResult.scoresSnapshot === 'object'
+        ? (latestResult.scoresSnapshot as Record<string, unknown>)
+        : null;
+
+    const rawHard = Array.isArray(profile?.hardSkills)
+      ? profile.hardSkills
+      : Array.isArray(snapshot?.hardSkillScores)
+        ? snapshot.hardSkillScores
+        : [];
+
+    const rawSoft = Array.isArray(profile?.softSkills)
+      ? profile.softSkills
+      : Array.isArray(snapshot?.softSkillScores)
+        ? snapshot.softSkillScores
+        : [];
+
+    const rawDominant = Array.isArray(profile?.dominantTracks)
+      ? profile.dominantTracks
+      : Array.isArray(latestResult?.dominantTracks)
+        ? latestResult.dominantTracks
+        : [];
+
+    const resolveSpecialtyTags = (skillCode: string | undefined, skillName: string) => {
+      const codeNorm = (skillCode ?? '').trim().toUpperCase();
+      const nameNorm = skillName.trim().toLowerCase();
+      return specialties
+        .filter((spec) => {
+          const keys = extractStringArray(spec.keySkills);
+          return keys.some((key) => {
+            const kUpper = key.trim().toUpperCase();
+            const kLower = key.trim().toLowerCase();
+            return (codeNorm.length > 0 && kUpper === codeNorm) || kLower === nameNorm;
+          });
+        })
+        .slice(0, 3)
+        .map((spec) => ({ code: spec.code, title: spec.title }));
+    };
+
+    const normalizeHard = rawHard
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .map((item, idx) => {
+        const name = typeof item.name === 'string' ? item.name : `Навык ${idx + 1}`;
+        const code = typeof item.code === 'string' ? item.code : undefined;
+        const score = typeof item.score === 'number' ? clampPercent(item.score) : 0;
+        return {
+          id:
+            typeof item.skillId === 'string'
+              ? item.skillId
+              : typeof item.id === 'string'
+                ? item.id
+                : `hard-${idx + 1}`,
+          code,
+          name,
+          category: typeof item.category === 'string' ? item.category : 'Инженерная компетенция',
+          score,
+          levelLabel: softSkillLabel(score),
+          specialtyTags: resolveSpecialtyTags(code, name),
+        };
+      });
+
+    const normalizeSoft = rawSoft
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .map((item, idx) => {
+        const name = typeof item.name === 'string' ? item.name : `Гибкий навык ${idx + 1}`;
+        const code = typeof item.code === 'string' ? item.code : undefined;
+        const score = typeof item.score === 'number' ? clampPercent(item.score) : 0;
+        const levelLabel =
+          item.levelLabel === 'Высокий' ||
+          item.levelLabel === 'Уверенный' ||
+          item.levelLabel === 'Базовый'
+            ? item.levelLabel
+            : softSkillLabel(score);
+        return {
+          id:
+            typeof item.skillId === 'string'
+              ? item.skillId
+              : typeof item.id === 'string'
+                ? item.id
+                : `soft-${idx + 1}`,
+          code,
+          name,
+          category: typeof item.category === 'string' ? item.category : 'Гибкие навыки',
+          score,
+          levelLabel,
+          description:
+            typeof item.description === 'string'
+              ? item.description
+              : `Уровень проявленности компетенции «${name}» по итогам диагностики.`,
+          specialtyTags: resolveSpecialtyTags(code, name),
+        };
+      });
+
+    const dominantTracks = rawDominant.filter((item): item is string => typeof item === 'string');
+
+    return {
+      hasProfile: normalizeHard.length > 0 || normalizeSoft.length > 0,
+      studentId: studentUserId,
+      lastResultId: profile?.lastResultId ?? latestResult?.id ?? null,
+      updatedAt: profile?.updatedAt ?? latestResult?.calculatedAt ?? null,
+      dominantTracks,
+      hardSkills: normalizeHard,
+      softSkills: normalizeSoft,
+    };
+  }
+
   async listDiagnostics() {
     const diagnostics = await this.prisma.diagnostic.findMany({
       where: { isActive: true },
