@@ -32,6 +32,7 @@ import { SettingsPage } from '@/features/settings/SettingsPage';
 import {
   AchievementsPage,
   CareerRoadmapPage,
+  DiagnosticRunnerPage,
   DiagnosticsHubPage,
   MorePage,
   ProfilePage,
@@ -328,6 +329,12 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     }
     if (normalizedPath === '/student/diagnostics') {
       return <DiagnosticsHubPage />;
+    }
+    if (
+      normalizedPath === '/student/diagnostics/run' ||
+      normalizedPath.startsWith('/student/diagnostics/run/')
+    ) {
+      return <DiagnosticRunnerPage />;
     }
     const studentSections: Record<string, { title: string; description: string }> = {
       '/student/skills': {
