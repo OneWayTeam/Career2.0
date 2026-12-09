@@ -1139,6 +1139,12 @@ function createDefaultMockResult(): EnrichedDiagnosticResult {
       category: 'ИТ и разработка',
     },
     {
+      id: 'hs-2b',
+      name: 'Анализ данных и ИИ',
+      score: 82,
+      category: 'ИТ и разработка',
+    },
+    {
       id: 'hs-3',
       name: 'Информационная безопасность',
       score: 72,
