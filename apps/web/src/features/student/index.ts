@@ -7,6 +7,7 @@ export { EDUCATION_HUB_TABS, EducationHubTabs, type EducationHubTabKey } from '.
 export { MorePage } from './MorePage';
 export { ProfileEditModal } from './ProfileEditModal';
 export { ProfilePage } from './ProfilePage';
+export { filterStudentSkills, SkillsProfilePage, type SkillKindFilter } from './SkillsProfilePage';
 export {
   ADMISSION_DEADLINES,
   StudentDashboardPage,

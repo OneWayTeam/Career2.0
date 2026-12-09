@@ -37,6 +37,7 @@ import {
   DiagnosticsHubPage,
   MorePage,
   ProfilePage,
+  SkillsProfilePage,
   StudentDashboardPage,
   StudentLayout,
   TrialsListPage,
@@ -343,11 +344,10 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     ) {
       return <DiagnosticResultsPage />;
     }
+    if (normalizedPath === '/student/skills') {
+      return <SkillsProfilePage />;
+    }
     const studentSections: Record<string, { title: string; description: string }> = {
-      '/student/skills': {
-        title: 'Профиль навыков',
-        description: 'Раздел оценки Hard и Soft компетенций подключается на следующем этапе.',
-      },
       '/student/admission': {
         title: 'Поступление в Колледж ГУАП',
         description:
