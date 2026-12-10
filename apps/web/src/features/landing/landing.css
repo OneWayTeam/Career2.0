@@ -1394,7 +1394,7 @@
   line-height: 1.54;
 }
 
-/* Kármán Line curved horizon marker with open central flight gate */
+/* Kármán Line continuous curved horizon with telemetry label to the left of the flight lane */
 .rj-karman-divider {
   position: relative;
   margin-block: 16px;
@@ -1411,11 +1411,11 @@
 .rj-karman-telemetry {
   position: relative;
   inline-size: min(100% - 40px, 1180px);
-  margin: -72px auto 0;
+  margin: -80px auto 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 152px minmax(0, 1fr);
   align-items: center;
-  min-block-size: 32px;
+  min-block-size: 28px;
 }
 
 .rj-karman-wing {
@@ -1431,13 +1431,7 @@
 .rj-karman-wing-left {
   grid-column: 1;
   text-align: end;
-  padding-inline-end: 8px;
-}
-
-.rj-karman-wing-right {
-  grid-column: 3;
-  text-align: start;
-  padding-inline-start: 8px;
+  padding-inline-end: 12px;
 }
 
 /* ==========================================================================
@@ -1445,7 +1439,7 @@
    ========================================================================== */
 
 .rj-scene-journey {
-  padding-block: 96px 112px;
+  padding-block: 240px 112px;
 }
 
 .rj-route-list {
@@ -1795,8 +1789,8 @@
 .rj-ascent-shell[data-ascent-mode='inverted'] .rj-station-zenith {
   block-size: 100svh;
   min-block-size: 740px;
-  padding-block: clamp(92px, 12svh, 124px) 0;
-  align-items: flex-start;
+  padding-block: 0 clamp(14px, 2.6svh, 30px);
+  align-items: flex-end;
 }
 
 .rj-station-zenith-inner {
@@ -1852,19 +1846,15 @@
 .rj-ascent-shell[data-ascent-mode='inverted'] .rj-admission-copy-wrap {
   block-size: 100%;
   align-items: flex-start;
-  padding-block-start: clamp(368px, 44svh, 408px);
+  padding-block-start: clamp(92px, 12svh, 132px);
   will-change: transform, opacity;
 }
 
 .rj-admission-copy {
   max-inline-size: 620px;
   inline-size: 100%;
-  padding: 36px 40px;
-  background: radial-gradient(
-    ellipse 74% 68% at 50% 48%,
-    var(--rj-bg-admission) 52%,
-    transparent 100%
-  );
+  padding: 16px 24px;
+  background: transparent;
   display: grid;
   justify-items: center;
   gap: 14px;
@@ -2315,7 +2305,7 @@
   }
 
   .rj-scene-journey {
-    padding-block: 64px 80px;
+    padding-block: 180px 80px;
   }
 
   .rj-route-list {
@@ -2361,7 +2351,8 @@
 
   .rj-ascent-shell[data-ascent-mode='inverted'] .rj-station-zenith {
     min-block-size: 680px;
-    padding-block-start: 148px;
+    padding-block: 0 20px;
+    align-items: flex-end;
   }
 
   .rj-ascent-shell[data-ascent-mode='inverted'] .rj-scene-admission {
@@ -2370,7 +2361,7 @@
 
   .rj-ascent-shell[data-ascent-mode='inverted'] .rj-admission-copy-wrap {
     inline-size: min(100% - 32px, 680px);
-    padding-block-start: 316px;
+    padding-block-start: 88px;
   }
 
   .story-site-header-inner {

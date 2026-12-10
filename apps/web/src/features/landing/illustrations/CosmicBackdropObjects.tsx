@@ -68,40 +68,27 @@ export function LaunchHorizonSvg() {
 }
 
 /**
- * Architectural curved boundary marking entry from upper atmosphere into orbital flight (100 km).
- * Opens a clean central transit gate so the rocket passes through without crossing any pill box.
+ * Continuous architectural curved boundary marking entry from upper atmosphere into orbit (100 km).
+ * The dashed arc stays unbroken across the flight axis while the telemetry label sits cleanly to the left.
  */
 export function KarmanLineSvg() {
   return (
     <div className="rj-karman-divider" aria-hidden="true">
       <svg className="rj-karman-svg" viewBox="0 0 1440 112" preserveAspectRatio="none" fill="none">
-        {/* Left & right dashed boundary wings framing an open center flight corridor (640..800) */}
         <path
-          d="M 0 96 Q 360 44 634 30"
+          d="M 0 96 Q 720 14 1440 96"
           stroke="var(--rj-line)"
           strokeWidth="1.5"
           strokeDasharray="8 10"
           opacity="0.62"
         />
-        <path
-          d="M 806 30 Q 1080 44 1440 96"
-          stroke="var(--rj-line)"
-          strokeWidth="1.5"
-          strokeDasharray="8 10"
-          opacity="0.62"
-        />
-        <path d="M 0 108 Q 360 56 634 42" stroke="var(--rj-orbit-line)" strokeWidth="1" />
-        <path d="M 806 42 Q 1080 56 1440 108" stroke="var(--rj-orbit-line)" strokeWidth="1" />
-        {/* Architectural portal ticks flanking the center corridor */}
-        <line x1="634" y1="22" x2="634" y2="48" stroke="var(--rj-line)" strokeWidth="1.5" />
-        <line x1="806" y1="22" x2="806" y2="48" stroke="var(--rj-line)" strokeWidth="1.5" />
-        <circle cx="634" cy="30" r="2.5" fill="var(--rj-line)" />
-        <circle cx="806" cy="30" r="2.5" fill="var(--rj-line)" />
+        <path d="M 0 108 Q 720 26 1440 108" stroke="var(--rj-orbit-line)" strokeWidth="1" />
       </svg>
 
       <div className="rj-karman-telemetry">
-        <span className="rj-karman-wing rj-karman-wing-left">100 км · Линия Кармана</span>
-        <span className="rj-karman-wing rj-karman-wing-right">Выход на орбиту</span>
+        <span className="rj-karman-wing rj-karman-wing-left">
+          100 км · Линия Кармана · Выход на орбиту
+        </span>
       </div>
     </div>
   );

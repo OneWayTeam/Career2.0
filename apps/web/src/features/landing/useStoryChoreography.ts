@@ -29,6 +29,8 @@ interface FlightGeometry {
   dockScale: number;
   launchPt: Point;
   dockPt: Point;
+  exitPt: Point;
+  zenithBottomY: number;
   samples: PathSample[];
   obstacleYs: number[];
   checkpointYs: number[];
@@ -160,11 +162,17 @@ function buildFlightGeometry(
   const dockDeckEl = worldEl.querySelector<HTMLElement>('[data-flight-anchor="dock"]');
   const dockDeck = dockDeckEl
     ? centerRelativeTo(dockDeckEl, rect)
-    : { x: width * 0.5, y: inverted ? 240 : height - 260 };
+    : { x: width * 0.5, y: inverted ? 560 : height - 260 };
   const dockPt: Point = {
     x: dockDeck.x,
     y: dockDeck.y - ROCKET_SKID_OFFSET * dockScale,
   };
+
+  const zenithEl = worldEl.querySelector<HTMLElement>('.rj-station-zenith');
+  const zenithBottomY = zenithEl
+    ? Math.max(0, zenithEl.getBoundingClientRect().bottom - rect.top)
+    : Math.min(height, window.innerHeight || 900);
+  const exitPt: Point = inverted ? { x: dockPt.x, y: zenithBottomY + 28 } : dockPt;
 
   const obstacleAnchors = Array.from(
     worldEl.querySelectorAll<HTMLElement>('[data-flight-anchor^="problem-"]'),
@@ -212,8 +220,8 @@ function buildFlightGeometry(
     ...obstaclePts,
     ...desktopCapPts,
     ...checkpointPts,
-    { x: dockPt.x, y: dockPt.y - dir * (isCompact ? 88 : 138) },
-    dockPt,
+    { x: exitPt.x, y: exitPt.y - dir * (isCompact ? 84 : 128) },
+    exitPt,
   ];
 
   // Clamp horizontal coordinate cleanly and keep vertical direction strictly monotonic
@@ -236,9 +244,9 @@ function buildFlightGeometry(
     }
     ordered.push({ x, y });
   }
-  // Keep final anchor glued strictly to exact docking berth center
+  // Keep final flight-path anchor aligned with the ascent exit (or dock in static mode)
   if (ordered.length > 0) {
-    ordered[ordered.length - 1] = dockPt;
+    ordered[ordered.length - 1] = exitPt;
   }
 
   const d = buildSmoothVerticalSpline(ordered, isCompact ? 0.24 : 0.28);
@@ -275,6 +283,8 @@ function buildFlightGeometry(
     dockScale,
     launchPt,
     dockPt,
+    exitPt,
+    zenithBottomY,
     samples,
     obstacleYs,
     checkpointYs,
@@ -600,34 +610,45 @@ export function useStoryChoreography({
       const p = worldMaxAscent > 0 ? flightS / worldMaxAscent : 0;
       const isCompact = geo.width < COMPACT_BREAKPOINT;
 
-      // Move entire world strictly DOWNWARD 1:1 until station reaches zenith, then dwell briefly
+      // Move entire world strictly DOWNWARD 1:1 until station reaches bottom of viewport, then dwell
       const worldY = -worldMaxAscent + flightS;
       gsap.set(worldEl, { y: worldY, force3D: true });
 
       const liftoffBand = isCompact ? 260 : 420;
-      const dockBand = isCompact ? 280 : 440;
       const liftEase = smoothstep(flightS / liftoffBand);
-      const dockEase = smoothstep((flightS - (worldMaxAscent - dockBand)) / dockBand);
 
-      // Keep closing copy completely hidden until the rocket has finished arriving & docking
+      // Phase 1: after stage 10, rocket surges off the TOP of the viewport before station enters.
+      // Phase 2: while still offscreen above viewport, rocket switches to landed pose on station berth,
+      //          then the entire station + landed rocket descend smoothly to the bottom of the screen.
+      const exitEnd = Math.max(0, worldMaxAscent - geo.zenithBottomY - 24);
+      const exitStart = Math.max(0, exitEnd - Math.round(vh * 0.4));
+      const exitT = smoothstep((flightS - exitStart) / Math.max(120, exitEnd - exitStart));
+      const isLanded = flightS >= exitEnd;
+      const stationDescentT = isLanded
+        ? smoothstep((flightS - exitEnd) / Math.max(120, worldMaxAscent - exitEnd))
+        : 0;
+
+      // Phase 3: after station + landed rocket settle at bottom, reveal open headline & CTAs ABOVE them
       if (admissionCopyRef.current) {
         const revealT = smoothstep((s - worldMaxAscent) / Math.max(100, arrivalTail * 0.84));
         gsap.set(admissionCopyRef.current, {
-          y: worldY + (1 - revealT) * 20,
+          y: worldY - (1 - revealT) * 18,
           opacity: revealT,
           pointerEvents: revealT > 0.72 ? 'auto' : 'none',
           force3D: true,
         });
       }
 
-      // Track rocket horizontally along smooth upward spline, held in the lower-mid clear viewing band
+      // Track rocket along upward spline, then surge cleanly off-screen top before switching to landed pose
       const visibleTopWorldY = -worldY;
       const sweetWorldY = visibleTopWorldY + vh * (isCompact ? 0.6 : 0.56);
       const cruiseY = lerp(geo.launchPt.y, sweetWorldY, liftEase);
-      const targetY = clamp(lerp(cruiseY, geo.dockPt.y, dockEase), geo.dockPt.y, geo.launchPt.y);
+      const targetY = isLanded
+        ? geo.exitPt.y
+        : clamp(lerp(cruiseY, geo.exitPt.y, exitT), geo.exitPt.y, geo.launchPt.y);
 
-      const arcLen = findArcLengthForAscendingY(geo, targetY);
-      const u = arcLen / geo.totalLength;
+      const arcLen = isLanded ? geo.totalLength : findArcLengthForAscendingY(geo, targetY);
+      const u = isLanded ? 1 : arcLen / geo.totalLength;
       const dashOffset = Math.max(0, geo.totalLength - arcLen);
       const offsetStr = `${dashOffset.toFixed(1)}`;
       activePath.style.strokeDashoffset = offsetStr;
@@ -642,46 +663,54 @@ export function useStoryChoreography({
       const rawAngle = (Math.atan2(nextPt.y - prevPt.y, nextPt.x - prevPt.x) * 180) / Math.PI + 90;
       const safeBank = clamp(rawAngle, -22, 22);
       const padLock = smoothstep(arcLen / 90);
-      const dockLock = 1 - smoothstep((arcLen - (geo.totalLength - 130)) / 130);
-      const angle = safeBank * padLock * dockLock;
+      const exitLock = 1 - smoothstep((arcLen - (geo.totalLength - 120)) / 120);
+      const angle = isLanded ? 0 : safeBank * padLock * exitLock;
 
       const scaleLift = lerp(geo.heroScale, geo.cruiseScale, smoothstep(flightS / 360));
-      const scale = lerp(scaleLift, geo.dockScale, dockEase);
+      const scale = isLanded ? geo.dockScale : scaleLift;
+      const offscreenLiftY = isLanded ? 0 : -exitT * exitT * (vh * 0.62 + 220);
 
       gsap.set(rocketEl, {
-        x: pt.x - ROCKET_PIVOT_X,
-        y: pt.y - ROCKET_PIVOT_Y,
+        x: (isLanded ? geo.dockPt.x : pt.x) - ROCKET_PIVOT_X,
+        y: (isLanded ? geo.dockPt.y : pt.y + offscreenLiftY) - ROCKET_PIVOT_Y,
         rotation: angle,
         scale,
         opacity: 1,
         force3D: true,
       });
 
-      // Scroll-driven exhaust plume with strong ignition surge & cutoff cleanly upon touchdown
+      // Scroll-driven exhaust plume: strong surge on liftoff & offscreen departure; off once landed
       if (exhaustRef.current) {
-        const ignition = smoothstep(flightS / 48);
-        const liftoffSurge = Math.sin(clamp(flightS / 460, 0, 1) * Math.PI) * 0.44;
-        const brakingBurn =
-          dockEase > 0 && dockEase < 0.96 ? Math.sin(dockEase * Math.PI) * 0.24 : 0;
-        const cutoff = 1 - smoothstep((dockEase - 0.84) / 0.16);
-        const plumeY = clamp(
-          lerp(0.08, 0.78 + liftoffSurge + brakingBurn + velocityBoost * 0.82, ignition) * cutoff,
-          0,
-          1.62,
-        );
-        const plumeX = lerp(0.86, 1.08, clamp(ignition + velocityBoost * 0.45, 0, 1));
-        const plumeOp = clamp(lerp(0.18, 0.98, ignition) * cutoff, 0, 1);
-        gsap.set(exhaustRef.current, {
-          svgOrigin: '60 151',
-          scaleY: plumeY,
-          scaleX: plumeX,
-          opacity: plumeOp,
-        });
+        if (isLanded) {
+          gsap.set(exhaustRef.current, {
+            svgOrigin: '60 151',
+            scaleY: 0,
+            scaleX: 0.9,
+            opacity: 0,
+          });
+        } else {
+          const ignition = smoothstep(flightS / 48);
+          const liftoffSurge = Math.sin(clamp(flightS / 460, 0, 1) * Math.PI) * 0.44;
+          const exitSurge = Math.sin(exitT * Math.PI) * 0.52;
+          const plumeY = clamp(
+            lerp(0.08, 0.78 + liftoffSurge + exitSurge + velocityBoost * 0.82, ignition),
+            0,
+            1.68,
+          );
+          const plumeX = lerp(0.86, 1.08, clamp(ignition + velocityBoost * 0.45, 0, 1));
+          const plumeOp = clamp(lerp(0.18, 0.98, ignition), 0, 1);
+          gsap.set(exhaustRef.current, {
+            svgOrigin: '60 151',
+            scaleY: plumeY,
+            scaleX: plumeX,
+            opacity: plumeOp,
+          });
+        }
       }
 
       // Aerodynamic supersonic vapor chevron blooms briefly during brisk scroll flight
       if (machConeRef.current) {
-        const inFlight = smoothstep(flightS / 180) * (1 - dockEase);
+        const inFlight = isLanded ? 0 : smoothstep(flightS / 180);
         const coneOp = clamp((velocityBoost - 0.08) * 1.55, 0, 0.86) * inFlight;
         gsap.set(machConeRef.current, {
           svgOrigin: '60 44',
@@ -732,23 +761,23 @@ export function useStoryChoreography({
         });
       }
 
-      // Station arrival rings & docking guide clamps engaging softly at zenith touchdown
+      // Station arrival rings & docking guide clamps already locked around the landed rocket
       if (innerRing) {
         gsap.set(innerRing, {
           svgOrigin: '440 176',
-          scale: 0.76 + 0.24 * dockEase,
-          opacity: 0.22 + 0.66 * dockEase,
+          scale: 0.86 + 0.14 * stationDescentT,
+          opacity: 0.36 + 0.52 * stationDescentT,
         });
       }
       if (outerRing) {
         gsap.set(outerRing, {
           svgOrigin: '440 176',
-          scale: 0.84 + 0.16 * dockEase,
-          opacity: 0.14 + 0.5 * dockEase,
+          scale: 0.9 + 0.1 * stationDescentT,
+          opacity: 0.24 + 0.4 * stationDescentT,
         });
       }
-      if (clampLeft) gsap.set(clampLeft, { x: (1 - dockEase) * -8 });
-      if (clampRight) gsap.set(clampRight, { x: (1 - dockEase) * 8 });
+      if (clampLeft) gsap.set(clampLeft, { x: 0 });
+      if (clampRight) gsap.set(clampRight, { x: 0 });
 
       // Multi-depth viewport sky parallax (all drift DOWNWARD as altitude climbs UP)
       if (skyGradient) {
@@ -779,7 +808,7 @@ export function useStoryChoreography({
       }
       if (skyStreaks) {
         const streakOffset = ((flightS * 0.55) % 260) - 180;
-        const inFlight = smoothstep(flightS / 90) * (1 - dockEase);
+        const inFlight = smoothstep(flightS / 90) * (1 - stationDescentT);
         const streakOp = clamp((0.12 + velocityBoost * 1.15) * inFlight, 0, 0.82);
         gsap.set(skyStreaks, {
           y: streakOffset,
