@@ -14,4 +14,5 @@ export {
   type AdmissionDeadline,
 } from './StudentDashboardPage';
 export { StudentLayout } from './StudentLayout';
+export { TrialDetailPage } from './TrialDetailPage';
 export { TrialsListPage } from './TrialsListPage';

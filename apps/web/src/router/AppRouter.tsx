@@ -40,6 +40,7 @@ import {
   SkillsProfilePage,
   StudentDashboardPage,
   StudentLayout,
+  TrialDetailPage,
   TrialsListPage,
 } from '@/features/student';
 import { useAppStore } from '@/store/appStore';
@@ -332,6 +333,9 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     }
     if (normalizedPath === '/student/trials') {
       return <TrialsListPage />;
+    }
+    if (/^\/student\/trials\/[^/]+$/.test(normalizedPath)) {
+      return <TrialDetailPage />;
     }
     if (normalizedPath === '/student/diagnostics') {
       return <DiagnosticsHubPage />;
