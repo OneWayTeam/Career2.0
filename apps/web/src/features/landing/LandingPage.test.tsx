@@ -46,15 +46,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('повествование следует от Hero к проблеме, возможностям, результату, маршруту без номеров и финалу сайта', () => {
+test('Rocket Journey отображает 4 сцены, 5 проблем, 10 пронумерованных этапов, строгий 2D SVG и калькулятор аттестата', () => {
   renderLanding();
 
-  // No decorative grid, no numeric checkpoint indices, and no culmination photo plaque
+  // Strictly 2D vector presentation: zero canvas/WebGL and zero legacy background grid
+  expect(document.querySelector('canvas')).toBeNull();
   expect(document.querySelector('.story-atmosphere-grid')).toBeNull();
-  expect(document.querySelector('.story-node-index')).toBeNull();
-  expect(document.querySelector('.story-culmination-portal')).toBeNull();
+  expect(screen.getByTestId('journey-rocket')).toBeInTheDocument();
 
-  // Opening -> Problem -> Capabilities -> Outcome -> Route -> Product CTA & Footer DOM order
+  // Scene 1 verbatim copy & CTA
+  expect(
+    screen.getByRole('heading', { level: 1, name: 'Твой путь к поступлению начинается здесь' }),
+  ).toBeVisible();
+  expect(
+    screen.getByText('Построй персональный маршрут, раскрой свой потенциал и поступи в вуз мечты'),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Начать свой путь' })).toHaveAttribute(
+    'href',
+    '#problem',
+  );
+
+  // Opening -> Problem -> Capabilities -> Outcome -> Route -> Product CTA DOM order
   const opening = document.querySelector('#opening');
   const problem = document.querySelector('#problem');
   const capabilities = document.querySelector('#capabilities');
@@ -81,11 +93,16 @@ test('повествование следует от Hero к проблеме, �
     ).toBeTruthy();
   }
 
+  // Scene 2: all 5 student problem obstacles
+  expect(PROBLEM_DILEMMAS).toHaveLength(5);
   for (const dilemma of PROBLEM_DILEMMAS) {
     expect(screen.getByRole('heading', { level: 3, name: dilemma.title })).toBeVisible();
   }
 
+  // Scene 3: all 10 numbered real project checkpoints
+  expect(STORY_CHECKPOINTS).toHaveLength(10);
   for (const checkpoint of STORY_CHECKPOINTS) {
+    expect(screen.getByText(`Этап ${checkpoint.stepNumber}`)).toBeVisible();
     expect(screen.getByRole('heading', { level: 3, name: checkpoint.title })).toBeVisible();
   }
 
@@ -98,8 +115,13 @@ test('повествование следует от Hero к проблеме, �
   fireEvent.change(slider, { target: { value: '4.85' } });
   expect(screen.getByText('Высокий шанс на бюджет СПО')).toBeVisible();
 
-  // Finale CTA & Footer
-  expect(screen.getByRole('heading', { level: 2, name: 'Карьерный навигатор ГУАП' })).toBeVisible();
+  // Scene 4 Admission station, verbatim heading, CTA & Footer
+  expect(
+    screen.getByRole('img', { name: /космическая станция и корпус Колледжа ГУАП/i }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('heading', { level: 2, name: 'Твоя цель ближе, чем кажется' }),
+  ).toBeVisible();
   expect(screen.getByText('Твоё будущее начинается с правильного выбора')).toBeVisible();
   expect(document.querySelector('footer.story-site-footer')).toBeVisible();
   expect(screen.getAllByRole('link', { name: 'Создать аккаунт' })[0]).toHaveAttribute(
@@ -108,6 +130,21 @@ test('повествование следует от Hero к проблеме, �
   );
   expect(document.body.textContent).not.toMatch(/152\s*-?\s*ФЗ/i);
   expect(document.body.textContent).not.toMatch(/ЕГЭ/i);
+  expect(document.body.textContent).not.toMatch(/стажировк/i);
+  expect(document.body.textContent).not.toMatch(/ваканси/i);
+});
+
+test('переключатель темы на лендинге переключает data-theme между light и dark', () => {
+  renderLanding();
+  expect(document.documentElement.dataset.theme).toBe('light');
+
+  const toDark = screen.getByRole('button', { name: 'Переключить на тёмную тему' });
+  fireEvent.click(toDark);
+  expect(document.documentElement.dataset.theme).toBe('dark');
+
+  const toLight = screen.getByRole('button', { name: 'Переключить на светлую тему' });
+  fireEvent.click(toLight);
+  expect(document.documentElement.dataset.theme).toBe('light');
 });
 
 test('плавающая кнопка входа скрывается при активной прокрутке и появляется после паузы', () => {
@@ -147,7 +184,6 @@ test('плавающая кнопка входа не скрывается пр�
   const floatingLogin = document.querySelector<HTMLElement>('.story-floating-auth');
   expect(floatingLogin).not.toBeNull();
 
-  // Focus keeps button visible during wheel/scroll
   act(() => {
     floatingLogin?.focus();
   });
@@ -163,7 +199,6 @@ test('плавающая кнопка входа не скрывается пр�
     floatingLogin?.blur();
   });
 
-  // Enabling prefers-reduced-motion live via matchMedia keeps button visible without reload
   act(() => {
     mockMql.matches = true;
     for (const listener of listeners) {
@@ -173,7 +208,6 @@ test('плавающая кнопка входа не скрывается пр�
   });
   expect(floatingLogin).toHaveAttribute('data-scroll-visible', 'true');
 
-  // Disabling prefers-reduced-motion restores scroll-hide behavior
   act(() => {
     mockMql.matches = false;
     for (const listener of listeners) {

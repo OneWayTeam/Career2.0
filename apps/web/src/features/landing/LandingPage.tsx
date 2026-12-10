@@ -1,48 +1,28 @@
-import {
-  ArrowRight,
-  Award,
-  BookOpen,
-  Calculator,
-  Check,
-  ChevronDown,
-  Compass,
-  Cpu,
-  GraduationCap,
-  Route as RouteIcon,
-  Sparkles,
-  Target,
-} from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { Check, Moon, Sun } from 'lucide-react';
+import { type CSSProperties, useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { homeFor } from '@/router/roles';
 import { useAuthStore } from '@/store/authStore';
+import { useTheme } from '@/theme/ThemeProvider';
 import { BrandLogo } from '@/ui';
 import { FloatingAuthButton } from './FloatingAuthButton';
+import { JourneySkyDecor, ProblemSkyDecor } from './illustrations/CosmicBackdropObjects';
+import { LaunchPadSceneSvg } from './illustrations/LaunchPadSceneSvg';
+import { ObstacleArt } from './illustrations/ObstacleArt';
+import { RocketVehicleSvg } from './illustrations/RocketVehicleSvg';
+import { GpaArcGaugeSvg, StageArt } from './illustrations/StageArt';
+import { UniversityStationSvg } from './illustrations/UniversityStationSvg';
 import { LandingSiteHeader } from './LandingSiteHeader';
 import {
   INTEREST_WEIGHTS,
   OUTCOME_HIGHLIGHTS,
   PROBLEM_DILEMMAS,
   SPO_PROGRAMS,
-  STORY_ASSETS,
   STORY_CHECKPOINTS,
   type StoryCheckpoint,
 } from './storyData';
 import { useStoryChoreography } from './useStoryChoreography';
 import './landing.css';
-
-const CHECKPOINT_ICONS = [
-  Compass,
-  Target,
-  Sparkles,
-  Cpu,
-  BookOpen,
-  RouteIcon,
-  Calculator,
-  Award,
-  Check,
-  GraduationCap,
-] as const;
 
 function describeChance(gpa: number): { label: string; detail: string } {
   const coveredBudget = SPO_PROGRAMS.filter((program) => gpa >= Number(program.gpa));
@@ -74,34 +54,27 @@ function describeChance(gpa: number): { label: string; detail: string } {
   };
 }
 
-function CheckpointVisual({ checkpoint }: { checkpoint: StoryCheckpoint }) {
-  if (checkpoint.kind === 'photo-arch' && checkpoint.image) {
+function CheckpointDetail({ checkpoint }: { checkpoint: StoryCheckpoint }) {
+  if (checkpoint.kind === 'art' && checkpoint.art) {
     return (
-      <figure className="story-masked-media" data-story-mask="arch">
-        <img
-          src={checkpoint.image}
-          alt={checkpoint.imageAlt ?? ''}
-          width={1376}
-          height={768}
-          decoding="async"
-          loading="eager"
-        />
-      </figure>
+      <div className="rj-stage-figure">
+        <StageArt kind={checkpoint.art} />
+      </div>
     );
   }
 
   if (checkpoint.kind === 'axes') {
     return (
-      <div className="story-axes-inline" aria-label="Распределение склонностей">
+      <div className="rj-axes" aria-label="Распределение склонностей">
         {INTEREST_WEIGHTS.map((axis) => (
-          <div key={axis.label} className="story-axis-item">
-            <div className="story-axis-head">
+          <div key={axis.label} className="rj-axis-row">
+            <div className="rj-axis-head">
               <span>{axis.label}</span>
               <strong>{axis.value}%</strong>
             </div>
-            <div className="story-axis-line" aria-hidden="true">
+            <div className="rj-axis-track" aria-hidden="true">
               <div
-                className="story-axis-fill"
+                className="rj-axis-fill"
                 data-axis-fill={`${axis.value}%`}
                 style={{ inlineSize: `${axis.value}%` }}
               />
@@ -112,44 +85,23 @@ function CheckpointVisual({ checkpoint }: { checkpoint: StoryCheckpoint }) {
     );
   }
 
-  if (checkpoint.kind === 'photo-diagonal' && checkpoint.image) {
+  if (checkpoint.kind === 'statement') {
     return (
-      <figure className="story-masked-media" data-story-mask="diagonal">
-        <img
-          src={checkpoint.image}
-          alt={checkpoint.imageAlt ?? ''}
-          width={1376}
-          height={768}
-          decoding="async"
-          loading="eager"
-        />
-      </figure>
-    );
-  }
-
-  if (checkpoint.kind === 'programs' && checkpoint.image) {
-    return (
-      <figure className="story-masked-media story-masked-compact" data-story-mask="soft">
-        <img
-          src={checkpoint.image}
-          alt={checkpoint.imageAlt ?? ''}
-          width={1376}
-          height={768}
-          decoding="async"
-          loading="eager"
-        />
-      </figure>
+      <blockquote className="rj-pullquote">
+        Два-три точных профиля, подтверждённых практикой в лаборатории, вместо случайного списка
+        летом.
+      </blockquote>
     );
   }
 
   if (checkpoint.kind === 'gpa') {
     return (
-      <div className="story-chance-threshold">
-        <div className="story-chance-row">
+      <div className="rj-threshold-list">
+        <div className="rj-threshold-row">
           <span>Бюджетные профили СПО (база 9 кл., очно)</span>
           <strong>от 4.18 до 4.68</strong>
         </div>
-        <div className="story-chance-row">
+        <div className="rj-threshold-row">
           <span>Договорная форма обучения</span>
           <strong>от 3.60 аттестата</strong>
         </div>
@@ -157,37 +109,13 @@ function CheckpointVisual({ checkpoint }: { checkpoint: StoryCheckpoint }) {
     );
   }
 
-  if (checkpoint.kind === 'statement') {
-    return (
-      <blockquote className="story-pullquote">
-        Два-три точных профиля, подтверждённых практикой в лаборатории, вместо случайного списка
-        летом.
-      </blockquote>
-    );
-  }
-
-  if (checkpoint.kind === 'photo-window' && checkpoint.image) {
-    return (
-      <figure className="story-masked-media" data-story-mask="soft">
-        <img
-          src={checkpoint.image}
-          alt={checkpoint.imageAlt ?? ''}
-          width={1376}
-          height={768}
-          decoding="async"
-          loading="eager"
-        />
-      </figure>
-    );
-  }
-
   if (checkpoint.kind === 'readiness') {
     return (
-      <div className="story-readiness-lines">
-        <p>Портфолио профпроб собрано и проверено преподавателем</p>
-        <p>Родитель видит динамику подготовки по безопасному коду доступа</p>
-        <p>Целевой балл аттестата и сроки приёмной кампании перед глазами</p>
-      </div>
+      <ul className="rj-readiness-list">
+        <li>Портфолио профпроб собрано и проверено преподавателем</li>
+        <li>Родитель видит динамику подготовки по безопасному коду доступа</li>
+        <li>Целевой балл аттестата и сроки приёмной кампании перед глазами</li>
+      </ul>
     );
   }
 
@@ -196,13 +124,16 @@ function CheckpointVisual({ checkpoint }: { checkpoint: StoryCheckpoint }) {
 
 export function LandingPage() {
   const rootRef = useRef<HTMLDivElement>(null);
-  const routeRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const glowPathRef = useRef<SVGPathElement>(null);
   const activePathRef = useRef<SVGPathElement>(null);
   const ghostPathRef = useRef<SVGPathElement>(null);
+  const rocketRef = useRef<HTMLDivElement>(null);
+  const exhaustRef = useRef<SVGGElement>(null);
 
   const user = useAuthStore((state) => state.user);
+  const { resolvedMode, setMode } = useTheme();
   const [activeIndex, setActiveIndex] = useState(0);
   const [inProductZone, setInProductZone] = useState(false);
   const [previewGpa, setPreviewGpa] = useState(4.65);
@@ -217,399 +148,416 @@ export function LandingPage() {
 
   useStoryChoreography({
     rootRef,
-    routeRef,
+    trackRef,
     svgRef,
     glowPathRef,
     activePathRef,
     ghostPathRef,
+    rocketRef,
+    exhaustRef,
     onCheckpointChange: handleCheckpointChange,
     onProductZoneChange: handleProductZoneChange,
   });
 
   const chanceVerdict = describeChance(previewGpa);
-  const gpaFillPercent = Math.round(((previewGpa - 3) / 2) * 100);
+  const nextMode = resolvedMode === 'dark' ? 'light' : 'dark';
+  const themeLabel =
+    resolvedMode === 'dark' ? 'Переключить на светлую тему' : 'Переключить на тёмную тему';
 
   return (
-    <div ref={rootRef} className="story-root">
-      <div className="story-atmosphere" aria-hidden="true">
-        <div className="story-atmosphere-glow" />
-      </div>
+    <div ref={rootRef} className="story-root rj-root">
+      <a className="ui-skip-link" href="#main-content">
+        К содержанию
+      </a>
 
       <FloatingAuthButton suppressed={inProductZone} />
       <LandingSiteHeader visible={inProductZone} />
 
-      <main id="main-content" tabIndex={-1} className="story-main">
-        {/* STAGE 1: ASYMMETRIC CINEMATIC HERO */}
-        <section id="opening" className="story-opening" aria-label="Начало пути">
-          <div className="story-opening-backdrop" aria-hidden="true">
-            <img
-              className="story-opening-photo"
-              src={STORY_ASSETS.openingCampus}
-              alt=""
-              width={1376}
-              height={768}
-              decoding="async"
-              loading="eager"
-            />
-            <div className="story-opening-vignette" />
-          </div>
-
-          <div className="story-opening-shell">
-            <div className="story-opening-brand story-opening-fade">
-              <BrandLogo alt="" size={36} />
-              <span>Карьерный навигатор ГУАП</span>
-            </div>
-
-            <div className="story-opening-asymmetry">
-              <h1
-                className="story-hero-display"
-                aria-label="Твой путь в технологии начинается здесь"
-              >
-                <span className="story-line-mask">
-                  <span className="story-line-inner">Твой путь</span>
-                </span>
-                <span className="story-line-mask">
-                  <span className="story-line-inner">в технологии</span>
-                </span>
-                <span className="story-line-mask">
-                  <span className="story-line-inner story-line-accent">начинается здесь</span>
-                </span>
-              </h1>
-
-              <div className="story-hero-counterweight">
-                <div className="story-hero-counterweight-inner story-opening-fade">
-                  <svg
-                    className="story-hero-orbit"
-                    viewBox="0 0 120 120"
-                    width={120}
-                    height={120}
-                    aria-hidden="true"
-                  >
-                    <circle cx="60" cy="60" r="46" className="story-orbit-ring" />
-                    <circle cx="60" cy="60" r="28" className="story-orbit-ring story-orbit-inner" />
-                    <circle cx="92" cy="28" r="4" className="story-orbit-dot" />
-                  </svg>
-
-                  <p className="story-hero-premise">
-                    От первых вопросов в 8–11 классе — к реальной практике в лабораториях и честному
-                    поступлению в Колледж ГУАП.
-                  </p>
-
-                  <a href="#problem" className="story-opening-cue">
-                    <span>Листать историю</span>
-                    <ChevronDown size={18} strokeWidth={1.85} aria-hidden="true" />
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* STAGE 2: THE STUDENT PROBLEM */}
-        <section id="problem" tabIndex={-1} className="story-stage story-problem-stage">
-          <div className="story-stage-inner story-problem-grid">
-            <div className="story-problem-lead" data-scene-enter="left">
-              <h2>Выбор после школы часто делается наугад</h2>
-              <p>
-                Перед приёмной кампанией абитуриент и родители сталкиваются с десятками кодов
-                программ и противоречивых советов.
-              </p>
-            </div>
-
-            <ul className="story-dilemma-stream" aria-label="Сложности выбора профессии">
-              {PROBLEM_DILEMMAS.map((item) => (
-                <li key={item.title} className="story-dilemma-item" data-scene-enter="right">
-                  <h3>{item.title}</h3>
-                  <p>{item.detail}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="story-stage-inner story-problem-pivot" data-scene-enter="up">
-            <p>Выбор специальности не должен быть догадкой в последний месяц лета.</p>
-          </div>
-        </section>
-
-        {/* STAGE 3: PLATFORM CAPABILITIES (VARIED SCROLL COMPOSITIONS) */}
-        <section id="capabilities" tabIndex={-1} className="story-capabilities-stage">
-          {/* 3A: Adaptive Compass & Interests */}
-          <div className="story-stage-inner story-cap-split" data-cap-scene>
-            <div className="story-cap-orbit-wrap" aria-hidden="true">
-              <svg className="story-cap-compass" viewBox="0 0 320 320">
-                <circle cx="160" cy="160" r="132" className="story-compass-ring" />
-                <circle cx="160" cy="160" r="92" className="story-compass-ring story-compass-mid" />
-                <circle
-                  cx="160"
-                  cy="160"
-                  r="52"
-                  className="story-compass-ring story-compass-core"
-                />
-                <path d="M 160 28 A 132 132 0 0 1 286 196" className="story-compass-arc" />
-              </svg>
-            </div>
-
-            <div className="story-cap-copy" data-scene-enter="right">
-              <h2>Узнать свои сильные стороны без шаблонных тестов</h2>
-              <p>
-                Адаптивная диагностика подстраивает следующие вопросы под ваши ответы и показывает
-                живой баланс склонностей к разработке, беспилотным технологиям и кибербезопасности.
-              </p>
-            </div>
-          </div>
-
-          {/* 3B: Hands-on Professional Trials */}
-          <div className="story-cap-wide" data-cap-scene>
-            <div className="story-stage-inner story-cap-trials-grid">
-              <div className="story-cap-copy" data-scene-enter="left">
-                <h2>Попробовать разные профессии руками</h2>
-                <p>
-                  Онлайн-профпробы и очные смены в лабораториях Колледжа ГУАП позволяют выполнить
-                  настоящую техническую задачу и получить обратную связь от преподавателя ещё до
-                  поступления.
-                </p>
-              </div>
-
-              <figure className="story-masked-media story-cap-photo" data-story-mask="diagonal">
-                <img
-                  src={STORY_ASSETS.roboticsPractice}
-                  alt="Настройка автономного беспилотного аппарата и датчиков телеметрии"
-                  width={1376}
-                  height={768}
-                  decoding="async"
-                  loading="eager"
-                />
-              </figure>
-            </div>
-          </div>
-
-          {/* 3C: Specialties Directory + Honest Certificate GPA Estimation */}
-          <div className="story-stage-inner story-cap-specialties" data-cap-scene>
-            <figure className="story-masked-media story-tall-mask" data-story-mask="arch">
-              <img
-                src={STORY_ASSETS.aerospaceLab}
-                alt="Аэрокосмическая и приборостроительная лаборатория ГУАП"
-                width={1376}
-                height={768}
-                decoding="async"
-                loading="eager"
-              />
-            </figure>
-
-            <div className="story-cap-copy" data-scene-enter="right">
-              <h2>Познакомиться со специальностями и оценить свои шансы</h2>
-              <p>
-                Открытый справочник СПО Колледжа ГУАП и расчёт конкурса по среднему баллу аттестата
-                на бюджет и договорную форму.
-              </p>
-
-              <div className="story-programs-ledger" aria-label="Направления Колледжа ГУАП">
-                {SPO_PROGRAMS.map((program) => (
-                  <div key={program.code} className="story-program-row">
-                    <span className="story-program-code">{program.code}</span>
-                    <span className="story-program-title">{program.title}</span>
-                    <span className="story-program-gpa">от {program.gpa}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="story-gpa-inline">
-                <div className="story-gpa-head">
-                  <label htmlFor="story-gpa-slider">Средний балл аттестата</label>
-                  <output htmlFor="story-gpa-slider">{previewGpa.toFixed(2)}</output>
-                </div>
-                <input
-                  id="story-gpa-slider"
-                  type="range"
-                  min={3}
-                  max={5}
-                  step={0.05}
-                  value={previewGpa}
-                  onChange={(event) => setPreviewGpa(Number(event.currentTarget.value))}
-                  className="story-gpa-slider"
-                />
-                <div className="story-gpa-bar" aria-hidden="true">
-                  <div
-                    className="story-gpa-bar-fill"
-                    style={{ inlineSize: `${gpaFillPercent}%` }}
-                  />
-                </div>
-                <div className="story-gpa-verdict">
-                  <strong>{chanceVerdict.label}</strong>
-                  <span>{chanceVerdict.detail}</span>
-                </div>
-                <p className="story-gpa-note">
-                  Демонстрационный пример на основе ориентиров очного приёма СПО ГУАП на базе 9
-                  классов (конкурс предыдущей приёмной кампании).
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* STAGE 4: PERSONALIZED OUTCOME BRIDGE */}
-        <section id="outcome-bridge" tabIndex={-1} className="story-stage story-outcome-stage">
-          <div className="story-stage-inner story-outcome-layout">
-            <figure className="story-masked-media story-outcome-panoramic" data-story-mask="soft">
-              <img
-                src={STORY_ASSETS.campusHall}
-                alt="Атриум технологического университета"
-                width={1376}
-                height={768}
-                decoding="async"
-                loading="eager"
-              />
-            </figure>
-
-            <div className="story-outcome-copy" data-scene-enter="up">
-              <h2>Вместо тревоги — понятное направление развития</h2>
-              <div className="story-outcome-threads">
-                {OUTCOME_HIGHLIGHTS.map((line) => (
-                  <p key={line}>{line}</p>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* STAGE 5: CONTINUOUS 10-CHECKPOINT EDUCATIONAL ROUTE */}
-        <section
-          id="route-story"
-          tabIndex={-1}
-          className="story-route-section"
-          aria-label="Персональный образовательный маршрут"
-        >
-          <div className="story-route-intro" data-scene-enter="up">
-            <h2>Персональный маршрут школьника к колледжу ГУАП</h2>
-            <p>
-              Все шаги складываются в единую линию пути: от первого знакомства с платформой и
-              профпроб до спокойного зачисления.
-            </p>
-          </div>
-
-          <div ref={routeRef} className="story-route-canvas">
-            <svg ref={svgRef} className="story-route-svg" aria-hidden="true">
-              <path ref={ghostPathRef} className="story-route-ghost" />
-              <path ref={glowPathRef} className="story-route-glow" />
-              <path ref={activePathRef} className="story-route-active" />
+      <main id="main-content" tabIndex={-1} className="rj-main">
+        {/* Unified continuous flight track spanning Launch -> Obstacles -> Capabilities -> 10-step Route -> Station Dock */}
+        <div ref={trackRef} className="rj-flight-track">
+          {/* Trajectory spline layer sits cleanly beneath opaque cards and waypoint numerals */}
+          <div className="rj-flight-path-layer" aria-hidden="true">
+            <svg ref={svgRef} className="rj-flight-svg" preserveAspectRatio="none">
+              <path ref={ghostPathRef} className="rj-path-ghost" />
+              <path ref={glowPathRef} className="rj-path-glow" />
+              <path ref={activePathRef} className="rj-path-active" />
             </svg>
+          </div>
 
-            <ol className="story-checkpoints">
-              {STORY_CHECKPOINTS.map((checkpoint, idx) => {
-                const state =
-                  idx < activeIndex ? 'done' : idx === activeIndex ? 'active' : 'upcoming';
-                const Icon = CHECKPOINT_ICONS[idx] ?? Compass;
+          {/* Continuous 2D rocket rides above trajectory, waypoint rings, and pad bases */}
+          <div className="rj-rocket-layer" aria-hidden="true">
+            <div ref={rocketRef} className="rj-rocket-actor" data-testid="journey-rocket">
+              <RocketVehicleSvg className="rj-rocket-svg" exhaustRef={exhaustRef} showExhaust />
+            </div>
+          </div>
 
-                return (
+          {/* SCENE 1 — START */}
+          <section id="opening" className="rj-scene rj-scene-start" aria-label="Старт маршрута">
+            <div className="rj-container rj-start-shell">
+              <div className="rj-topbar-minimal">
+                <div className="rj-brand">
+                  <BrandLogo alt="" size={36} />
+                  <span>Карьерный навигатор ГУАП</span>
+                </div>
+                <button
+                  type="button"
+                  className="rj-theme-toggle"
+                  aria-label={themeLabel}
+                  title={themeLabel}
+                  onClick={() => setMode(nextMode)}
+                >
+                  {resolvedMode === 'dark' ? (
+                    <Sun size={18} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Moon size={18} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+
+              <div className="rj-start-grid">
+                <div className="rj-start-copy">
+                  <h1 className="rj-hero-title">Твой путь к поступлению начинается здесь</h1>
+                  <p className="rj-hero-lead">
+                    Построй персональный маршрут, раскрой свой потенциал и поступи в вуз мечты
+                  </p>
+                  <div className="rj-start-actions">
+                    <a href="#problem" className="rj-btn rj-btn-primary">
+                      Начать свой путь
+                    </a>
+                    <a href="#route-story" className="rj-btn rj-btn-quiet">
+                      Смотреть маршрут
+                    </a>
+                  </div>
+                </div>
+
+                <div className="rj-launchpad-stage">
+                  <LaunchPadSceneSvg />
+                  <span
+                    className="rj-anchor rj-anchor-launch"
+                    data-flight-anchor="launch"
+                    aria-hidden="true"
+                  />
+                  {/* Visible only when JavaScript is unavailable before flight-ready mounts */}
+                  <div className="rj-rocket-noscript" aria-hidden="true">
+                    <RocketVehicleSvg className="rj-rocket-svg" showExhaust={false} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* SCENE 2 — PROBLEMS */}
+          <section
+            id="problem"
+            tabIndex={-1}
+            className="rj-scene rj-scene-problems"
+            aria-labelledby="rj-problems-heading"
+          >
+            <ProblemSkyDecor />
+
+            <div className="rj-container">
+              <header className="rj-section-head rj-section-head-center" data-rj-reveal>
+                <h2 id="rj-problems-heading">Что мешает выйти на курс</h2>
+                <p>
+                  Перед приёмной кампанией абитуриент и родители сталкиваются с десятками кодов
+                  программ и противоречивых советов.
+                </p>
+              </header>
+
+              <ol className="rj-obstacle-corridor" aria-label="Сложности выбора профессии">
+                {PROBLEM_DILEMMAS.map((item, idx) => (
                   <li
-                    key={checkpoint.key}
-                    className="story-checkpoint"
-                    data-align={checkpoint.align}
-                    data-kind={checkpoint.kind}
-                    data-state={state}
+                    key={item.key}
+                    className="rj-obstacle-item"
+                    data-obstacle-item
+                    data-side={item.side}
+                    data-obstacle-state="upcoming"
                   >
-                    <div className="story-node-anchor">
-                      <div
-                        className="story-node-disc"
-                        data-checkpoint-node={checkpoint.key}
-                        data-state={state}
-                      >
-                        <span className="story-node-lip" aria-hidden="true" />
-                        <span className="story-node-face">
-                          {state === 'done' ? (
-                            <Check size={20} strokeWidth={2.4} aria-hidden="true" />
-                          ) : (
-                            <Icon size={20} strokeWidth={2} aria-hidden="true" />
-                          )}
+                    <div className="rj-obstacle-content">
+                      <div className="rj-obstacle-art" data-obstacle-art>
+                        <ObstacleArt kind={item.key} />
+                      </div>
+                      <div className="rj-obstacle-copy">
+                        <span className="rj-obstacle-index" aria-hidden="true">
+                          0{idx + 1}
                         </span>
+                        <h3>{item.title}</h3>
+                        <p>{item.detail}</p>
                       </div>
                     </div>
 
-                    <div className="story-checkpoint-body">
-                      <h3>{checkpoint.title}</h3>
-                      <p className="story-checkpoint-narrative">{checkpoint.narrative}</p>
-                      <p className="story-checkpoint-emphasis">{checkpoint.emphasis}</p>
-
-                      <CheckpointVisual checkpoint={checkpoint} />
+                    <div className="rj-corridor-gate" aria-hidden="true">
+                      <span
+                        className="rj-anchor"
+                        data-flight-anchor={`problem-${idx}`}
+                        style={
+                          {
+                            '--rj-gate-offset': item.side === 'left' ? '26px' : '-26px',
+                          } as CSSProperties
+                        }
+                      />
                     </div>
                   </li>
-                );
-              })}
-            </ol>
-          </div>
-        </section>
+                ))}
+              </ol>
 
-        {/* STAGE 6: ADMISSION TRANSITION TO REAL PRODUCT SITE */}
-        <section id="product-cta" className="story-product-zone" aria-label="Переход к платформе">
-          <div className="story-daylight-bridge" aria-hidden="true" />
-
-          <div className="story-finale">
-            <div className="story-finale-inner">
-              <BrandLogo alt="" size={52} />
-
-              <h2 className="story-finale-title">Карьерный навигатор ГУАП</h2>
-
-              <p className="story-finale-slogan">Твоё будущее начинается с правильного выбора</p>
-
-              <p className="story-finale-sub">
-                Единая образовательная среда для школьников 8–11 классов, родителей и преподавателей
-                Колледжа СПО ГУАП.
+              <p className="rj-pivot-statement" data-rj-reveal>
+                Выбор специальности не должен быть догадкой в последний месяц лета.
               </p>
+            </div>
+          </section>
 
-              <div className="story-finale-actions">
-                {user ? (
-                  <Link to={homeFor(user.role)} className="story-cta story-cta-primary">
-                    <span>Перейти в личный кабинет</span>
-                    <ArrowRight size={18} strokeWidth={1.85} aria-hidden="true" />
-                  </Link>
-                ) : (
-                  <>
-                    <Link to="/register" className="story-cta story-cta-primary">
-                      <span>Создать аккаунт</span>
-                      <ArrowRight size={18} strokeWidth={1.85} aria-hidden="true" />
+          {/* ORBITAL DECK — REAL GUAP SPECIALTIES & CERTIFICATE GPA ESTIMATOR */}
+          <section
+            id="capabilities"
+            tabIndex={-1}
+            className="rj-scene rj-scene-capabilities"
+            aria-labelledby="rj-capabilities-heading"
+          >
+            <span
+              className="rj-anchor rj-anchor-cap-entry"
+              data-flight-anchor="cap-entry"
+              aria-hidden="true"
+            />
+            <span
+              className="rj-anchor rj-anchor-cap-mid"
+              data-flight-anchor="cap-mid"
+              aria-hidden="true"
+            />
+            <span
+              className="rj-anchor rj-anchor-cap-exit"
+              data-flight-anchor="cap-exit"
+              aria-hidden="true"
+            />
+
+            <div className="rj-container rj-capabilities-wrap">
+              <header className="rj-section-head" data-rj-reveal>
+                <h2 id="rj-capabilities-heading">
+                  Познакомиться со специальностями и оценить свои шансы
+                </h2>
+                <p>
+                  Открытый справочник СПО Колледжа ГУАП и расчёт конкурса по среднему баллу
+                  аттестата на бюджет и договорную форму.
+                </p>
+              </header>
+
+              <div className="rj-capabilities-split" data-rj-reveal>
+                <div className="rj-programs-panel">
+                  <div className="rj-programs-ledger" aria-label="Направления Колледжа ГУАП">
+                    {SPO_PROGRAMS.map((program) => {
+                      const covered = previewGpa >= Number(program.gpa);
+                      return (
+                        <div
+                          key={program.code}
+                          className="rj-program-row"
+                          data-covered={covered ? 'true' : 'false'}
+                        >
+                          <span className="rj-program-code">{program.code}</span>
+                          <span className="rj-program-title">{program.title}</span>
+                          <span className="rj-program-gpa">от {program.gpa}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <p className="rj-gpa-note">
+                    Демонстрационный пример на основе ориентиров очного приёма СПО ГУАП на базе 9
+                    классов (конкурс предыдущей приёмной кампании).
+                  </p>
+                </div>
+
+                <div className="rj-gpa-panel">
+                  <div className="rj-gpa-visual">
+                    <GpaArcGaugeSvg gpa={previewGpa} />
+                    <output className="rj-gpa-readout" htmlFor="story-gpa-slider">
+                      {previewGpa.toFixed(2)}
+                    </output>
+                  </div>
+
+                  <div className="rj-gpa-control">
+                    <div className="rj-gpa-label-row">
+                      <label htmlFor="story-gpa-slider">Средний балл аттестата</label>
+                      <span className="rj-gpa-range-hint">3.00 — 5.00</span>
+                    </div>
+                    <input
+                      id="story-gpa-slider"
+                      type="range"
+                      min={3}
+                      max={5}
+                      step={0.05}
+                      value={previewGpa}
+                      onChange={(event) => setPreviewGpa(Number(event.currentTarget.value))}
+                      className="rj-gpa-slider"
+                    />
+                  </div>
+
+                  <div className="rj-gpa-verdict">
+                    <strong>{chanceVerdict.label}</strong>
+                    <span>{chanceVerdict.detail}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div id="outcome-bridge" tabIndex={-1} className="rj-outcome-strip" data-rj-reveal>
+                <h3 className="rj-outcome-title">Вместо тревоги — понятное направление развития</h3>
+                <ul className="rj-outcome-threads">
+                  {OUTCOME_HIGHLIGHTS.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          {/* SCENE 3 — PERSONAL JOURNEY (10-STEP SPATIAL 2D ORBITAL TRAJECTORY) */}
+          <section
+            id="route-story"
+            tabIndex={-1}
+            className="rj-scene rj-scene-journey"
+            aria-labelledby="rj-journey-heading"
+          >
+            <JourneySkyDecor />
+
+            <div className="rj-container">
+              <header className="rj-section-head rj-section-head-center" data-rj-reveal>
+                <h2 id="rj-journey-heading">Персональный маршрут школьника к колледжу ГУАП</h2>
+                <p>
+                  Все шаги складываются в единую траекторию: от диагностики склонностей и
+                  практических профпроб до спокойного зачисления.
+                </p>
+              </header>
+
+              <ol className="rj-route-list">
+                {STORY_CHECKPOINTS.map((checkpoint, idx) => {
+                  const state =
+                    idx < activeIndex ? 'done' : idx === activeIndex ? 'active' : 'upcoming';
+
+                  return (
+                    <li
+                      key={checkpoint.key}
+                      className="rj-checkpoint"
+                      data-side={checkpoint.side}
+                      data-panel-style={checkpoint.panelStyle}
+                      data-state={state}
+                      style={{ '--rj-lane-x': `${checkpoint.trackX}%` } as CSSProperties}
+                    >
+                      <div
+                        className="rj-node"
+                        data-checkpoint-node={checkpoint.key}
+                        data-state={state}
+                        aria-hidden="true"
+                      >
+                        <span className="rj-node-ring" />
+                        <span className="rj-node-core">
+                          {state === 'done' ? (
+                            <Check size={16} strokeWidth={2.4} />
+                          ) : (
+                            checkpoint.stepNumber
+                          )}
+                        </span>
+                      </div>
+
+                      <article className="rj-checkpoint-panel">
+                        <span className="rj-step-number">Этап {checkpoint.stepNumber}</span>
+                        <h3>{checkpoint.title}</h3>
+                        <p className="rj-checkpoint-narrative">{checkpoint.narrative}</p>
+                        <p className="rj-checkpoint-emphasis">{checkpoint.emphasis}</p>
+                        <CheckpointDetail checkpoint={checkpoint} />
+                      </article>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </section>
+
+          {/* SCENE 4 — ADMISSION & STATION TOUCHDOWN */}
+          <section
+            id="product-cta"
+            tabIndex={-1}
+            className="rj-scene rj-scene-admission story-product-zone"
+            aria-labelledby="rj-admission-heading"
+          >
+            <div className="rj-container rj-admission-shell">
+              <div className="rj-station-stage">
+                <UniversityStationSvg />
+                <span
+                  className="rj-anchor rj-anchor-dock"
+                  data-flight-anchor="dock"
+                  aria-hidden="true"
+                />
+              </div>
+
+              <div className="rj-admission-copy" data-rj-reveal>
+                <h2 id="rj-admission-heading" className="rj-admission-title">
+                  Твоя цель ближе, чем кажется
+                </h2>
+
+                <div className="rj-admission-brand">
+                  <BrandLogo alt="" size={40} />
+                  <span>Карьерный навигатор ГУАП</span>
+                </div>
+
+                <p className="rj-admission-slogan">Твоё будущее начинается с правильного выбора</p>
+                <p className="rj-admission-sub">
+                  Единая образовательная среда для школьников 8–11 классов, родителей и
+                  преподавателей Колледжа СПО ГУАП.
+                </p>
+
+                <div className="rj-admission-actions">
+                  {user ? (
+                    <Link to={homeFor(user.role)} className="rj-btn rj-btn-primary">
+                      Перейти в личный кабинет
                     </Link>
-                    <Link to="/login" className="story-cta story-cta-secondary">
-                      Войти
-                    </Link>
-                  </>
-                )}
+                  ) : (
+                    <>
+                      <Link to="/register" className="rj-btn rj-btn-primary">
+                        Создать аккаунт
+                      </Link>
+                      <Link to="/login" className="rj-btn rj-btn-secondary">
+                        Войти
+                      </Link>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <footer className="story-site-footer">
+          <div className="story-site-footer-inner">
+            <div className="story-footer-brand">
+              <div className="story-footer-brand-row">
+                <BrandLogo alt="" size={30} />
+                <strong>Карьерный навигатор ГУАП</strong>
+              </div>
+              <p>
+                Платформа профориентации, онлайн-профпроб и расчёта шансов поступления в Колледж СПО
+                ГУАП по среднему баллу аттестата.
+              </p>
+            </div>
+
+            <div className="story-footer-cols">
+              <div className="story-footer-col">
+                <strong>Разделы</strong>
+                <a href="#opening">Начало</a>
+                <a href="#problem">Препятствия</a>
+                <a href="#capabilities">Возможности</a>
+                <a href="#route-story">Персональный маршрут</a>
+              </div>
+
+              <div className="story-footer-col">
+                <strong>Доступ</strong>
+                <Link to="/login">Войти</Link>
+                <Link to="/register">Создать аккаунт</Link>
+                <Link to="/forgot-password">Восстановление пароля</Link>
+                <Link to="/operator/login">Вход для оператора</Link>
               </div>
             </div>
           </div>
-
-          <footer className="story-site-footer">
-            <div className="story-site-footer-inner">
-              <div className="story-footer-brand">
-                <div className="story-footer-brand-row">
-                  <BrandLogo alt="" size={30} />
-                  <strong>Карьерный навигатор ГУАП</strong>
-                </div>
-                <p>
-                  Платформа профориентации, онлайн-профпроб и расчёта шансов поступления в Колледж
-                  СПО ГУАП по среднему баллу аттестата.
-                </p>
-              </div>
-
-              <div className="story-footer-cols">
-                <div className="story-footer-col">
-                  <strong>Разделы</strong>
-                  <a href="#opening">Начало</a>
-                  <a href="#problem">Проблема и решение</a>
-                  <a href="#capabilities">Возможности</a>
-                  <a href="#route-story">Персональный маршрут</a>
-                </div>
-
-                <div className="story-footer-col">
-                  <strong>Доступ</strong>
-                  <Link to="/login">Войти</Link>
-                  <Link to="/register">Создать аккаунт</Link>
-                  <Link to="/forgot-password">Восстановление пароля</Link>
-                  <Link to="/operator/login">Вход для оператора</Link>
-                </div>
-              </div>
-            </div>
-          </footer>
-        </section>
+        </footer>
       </main>
     </div>
   );

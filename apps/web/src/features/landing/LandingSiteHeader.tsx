@@ -1,7 +1,9 @@
+import { Moon, Sun } from 'lucide-react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { env } from '@/config/env';
 import { homeFor } from '@/router/roles';
 import { useAuthStore } from '@/store/authStore';
+import { useTheme } from '@/theme/ThemeProvider';
 import { BrandLogo } from '@/ui';
 
 interface LandingSiteHeaderProps {
@@ -18,6 +20,10 @@ function SafeLink({ href, ...props }: React.ComponentPropsWithoutRef<'a'> & { hr
 
 export function LandingSiteHeader({ visible }: LandingSiteHeaderProps) {
   const user = useAuthStore((state) => state.user);
+  const { resolvedMode, setMode } = useTheme();
+  const nextMode = resolvedMode === 'dark' ? 'light' : 'dark';
+  const themeLabel =
+    resolvedMode === 'dark' ? 'Переключить на светлую тему' : 'Переключить на тёмную тему';
 
   return (
     <header
@@ -35,6 +41,9 @@ export function LandingSiteHeader({ visible }: LandingSiteHeaderProps) {
           <a href="#opening" tabIndex={visible ? 0 : -1}>
             Начало
           </a>
+          <a href="#problem" tabIndex={visible ? 0 : -1}>
+            Препятствия
+          </a>
           <a href="#capabilities" tabIndex={visible ? 0 : -1}>
             Возможности
           </a>
@@ -47,6 +56,21 @@ export function LandingSiteHeader({ visible }: LandingSiteHeaderProps) {
         </nav>
 
         <div className="story-site-actions">
+          <button
+            type="button"
+            className="rj-theme-toggle"
+            aria-label={themeLabel}
+            title={themeLabel}
+            tabIndex={visible ? 0 : -1}
+            onClick={() => setMode(nextMode)}
+          >
+            {resolvedMode === 'dark' ? (
+              <Sun size={18} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Moon size={18} strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </button>
+
           {user ? (
             <SafeLink
               href={homeFor(user.role)}
