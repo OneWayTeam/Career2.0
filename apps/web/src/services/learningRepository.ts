@@ -100,9 +100,16 @@ export interface StudentAssignmentDetail {
   autoTestQuestions: AutoTestQuestionItem[];
 }
 
-export interface StudentLessonDetail extends Lesson {
+export interface StudentLessonAttachment extends LessonAttachment {
+  fileId?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+}
+
+export interface StudentLessonDetail extends Omit<Lesson, 'attachments'> {
   moduleOrder: number;
   moduleTitle: string;
+  attachments?: StudentLessonAttachment[];
   assignment: StudentAssignmentDetail | null;
 }
 
@@ -496,31 +503,124 @@ function parseAutoTestQuestions(
     }));
 }
 
+function inferMimeType(file: File): string {
+  const direct = file.type.trim().toLowerCase();
+  if (direct && direct !== 'application/octet-stream') {
+    return direct;
+  }
+  const lowerName = file.name.toLowerCase();
+  if (lowerName.endsWith('.pdf')) return 'application/pdf';
+  if (lowerName.endsWith('.png')) return 'image/png';
+  if (lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) return 'image/jpeg';
+  if (lowerName.endsWith('.webp')) return 'image/webp';
+  if (lowerName.endsWith('.txt')) return 'text/plain';
+  if (lowerName.endsWith('.zip')) return 'application/zip';
+  return direct || 'application/octet-stream';
+}
+
+export function formatLearningError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'SESSION_EXPIRED' || error.statusCode === 401) {
+      return 'Сессия истекла — войдите в аккаунт повторно.';
+    }
+    if (error.code === 'NETWORK_OFFLINE' || error.statusCode === 0) {
+      return 'Нет подключения к серверу. Проверьте сеть и повторите попытку.';
+    }
+    if (error.statusCode === 408) {
+      return 'Сервер не ответил вовремя. Повторите попытку.';
+    }
+    if (error.statusCode === 429 || error.code === 'RATE_LIMITED') {
+      return 'Слишком много запросов. Подождите немного и попробуйте снова.';
+    }
+    if (error.statusCode >= 500) {
+      return 'Ошибка на сервере. Повторите попытку через несколько секунд.';
+    }
+    const raw = error.message.trim();
+    const lower = raw.toLowerCase();
+    if (lower.includes('magic-byte') || lower.includes('signature')) {
+      return 'Содержимое файла не соответствует его формату. Выберите корректный файл.';
+    }
+    if (lower.includes('disallowed') && lower.includes('mime')) {
+      return 'Неподдерживаемый формат файла. Допустимы: PDF, PNG, JPG, WEBP, TXT или ZIP.';
+    }
+    if (lower.includes('exceeds maximum')) {
+      return 'Размер файла превышает допустимый лимит 20 МБ.';
+    }
+    if (lower.includes('file attachments are disabled')) {
+      return 'Для этого задания прикрепление файлов отключено — введите текстовое решение.';
+    }
+    if (lower.includes('textanswer or attachmentfileids required')) {
+      return 'Введите текст решения или прикрепите файл перед отправкой.';
+    }
+    if (lower.includes('cannot be appealed')) {
+      return 'Апелляцию можно подать только после завершения проверки работы.';
+    }
+    if (lower.includes('requires an accepted submission')) {
+      return 'Чтобы завершить этот этап, сначала дождитесь зачёта практического задания.';
+    }
+    if (lower.includes('not found') || error.statusCode === 404) {
+      return 'Запрошенная профпроба, урок или задание не найдены.';
+    }
+    if (
+      error.statusCode === 403 ||
+      lower.includes('access denied') ||
+      lower.includes('forbidden')
+    ) {
+      return 'Недостаточно прав для выполнения этого действия.';
+    }
+    if (/[А-Яа-яЁё]/.test(raw)) {
+      return raw;
+    }
+    return fallback;
+  }
+
+  if (error instanceof Error) {
+    const raw = error.message.trim();
+    const lower = raw.toLowerCase();
+    if (
+      lower.includes('failed to fetch') ||
+      lower.includes('networkerror') ||
+      lower.includes('load failed') ||
+      lower.includes('network request failed')
+    ) {
+      return 'Не удалось выполнить сетевой запрос. Проверьте подключение и работу сервисов.';
+    }
+    if (error.name === 'AbortError' || lower.includes('aborted')) {
+      return 'Превышено время ожидания ответа. Повторите попытку.';
+    }
+    if (/[А-Яа-яЁё]/.test(raw)) {
+      return raw;
+    }
+  }
+
+  return fallback;
+}
+
 function parseApiAttachments(
   raw: Array<Record<string, unknown>> | null | undefined,
-): LessonAttachment[] {
+): StudentLessonAttachment[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((item, idx): LessonAttachment | null => {
-      const name = typeof item.name === 'string' ? item.name : null;
-      const url = typeof item.url === 'string' ? item.url : null;
+    .map((item, idx): StudentLessonAttachment | null => {
+      const name = typeof item.name === 'string' ? item.name.trim() : '';
+      const fileId = typeof item.fileId === 'string' ? item.fileId : undefined;
+      const urlRaw = typeof item.url === 'string' ? item.url.trim() : '';
+      const url = urlRaw || (fileId ? `asset://lesson-file/${fileId}` : '');
       if (!name || !url) return null;
       const kindRaw = typeof item.kind === 'string' ? item.kind.toUpperCase() : 'FILE';
       const kind: LessonAttachment['kind'] =
         kindRaw === 'IMAGE' || kindRaw === 'LINK' ? kindRaw : 'FILE';
       return {
-        id:
-          typeof item.id === 'string'
-            ? item.id
-            : typeof item.fileId === 'string'
-              ? item.fileId
-              : `att-${idx + 1}`,
+        id: typeof item.id === 'string' ? item.id : (fileId ?? `att-${idx + 1}`),
+        fileId,
         name,
         url,
         kind,
+        mimeType: typeof item.mimeType === 'string' ? item.mimeType : undefined,
+        sizeBytes: typeof item.sizeBytes === 'number' ? item.sizeBytes : undefined,
       };
     })
-    .filter((item): item is LessonAttachment => item !== null);
+    .filter((item): item is StudentLessonAttachment => item !== null);
 }
 
 function parseApiChecklist(
@@ -838,14 +938,16 @@ function createInitialMockLearningDb(): MockLearningDb {
         attachments: [
           {
             id: 'att-guide-pdf',
-            name: 'Методичка по телеметрии ГУАП.pdf',
-            url: 'https://cdn.guap.ru/files/telemetry-guide.pdf',
+            name: 'Методичка по телеметрии ГУАП.txt',
+            url: '/materials/guap-telemetry-guide.txt',
+            mimeType: 'text/plain',
+            sizeBytes: 1280,
             kind: 'FILE',
           },
           {
             id: 'att-schema-link',
             name: 'Спецификация JSON-схемы пакета',
-            url: 'https://docs.guap.ru/telemetry-schema',
+            url: 'https://guap.ru/fpti',
             kind: 'LINK',
           },
         ],
@@ -1562,7 +1664,7 @@ export const learningRepository = {
     if (file.size > MAX_UPLOAD_SIZE_BYTES) {
       throw new Error('Размер файла превышает 20 МБ');
     }
-    const normalizedMime = (file.type || 'application/octet-stream').toLowerCase();
+    const normalizedMime = inferMimeType(file);
     if (!(ALLOWED_UPLOAD_MIME_TYPES as readonly string[]).includes(normalizedMime)) {
       throw new Error('Допустимые форматы: PDF, PNG, JPG, WEBP, TXT или ZIP');
     }
@@ -1581,36 +1683,63 @@ export const learningRepository = {
     onProgress?.(15);
     const headerBytesBase64 = await readFileHeaderBase64(file);
 
-    const issued = await apiClient.request('/storage/upload-url', apiUploadUrlResponseSchema, {
-      method: 'POST',
-      body: {
-        filename: file.name,
-        mimeType: normalizedMime,
-        sizeBytes: file.size,
-        purpose: 'ASSIGNMENT_ATTACHMENT',
-        headerBytesBase64,
-      },
-    });
+    let issued: z.infer<typeof apiUploadUrlResponseSchema>;
+    try {
+      issued = await apiClient.request('/storage/upload-url', apiUploadUrlResponseSchema, {
+        method: 'POST',
+        body: {
+          filename: file.name,
+          mimeType: normalizedMime,
+          sizeBytes: file.size,
+          purpose: 'ASSIGNMENT_ATTACHMENT',
+          headerBytesBase64,
+        },
+      });
+    } catch (error) {
+      throw new Error(formatLearningError(error, 'Не удалось подготовить загрузку файла.'));
+    }
 
     onProgress?.(55);
-    const putResponse = await fetch(issued.uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': normalizedMime },
-      body: file,
-    });
+    const uploadController = new AbortController();
+    const uploadTimeout = setTimeout(() => uploadController.abort(), 20_000);
+    let putResponse: Response;
+    try {
+      putResponse = await fetch(issued.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': normalizedMime },
+        body: file,
+        signal: uploadController.signal,
+      });
+    } catch (error) {
+      const isTimeout = error instanceof Error && error.name === 'AbortError';
+      throw new Error(
+        isTimeout
+          ? 'Превышено время ожидания загрузки файла в хранилище. Попробуйте ещё раз или отправьте текстовое решение.'
+          : 'Хранилище файлов (MinIO) недоступно. Вы можете отправить текстовое решение без вложения или повторить попытку позже.',
+      );
+    } finally {
+      clearTimeout(uploadTimeout);
+    }
+
     if (!putResponse.ok) {
-      throw new Error('Не удалось загрузить файл в хранилище');
+      throw new Error(
+        `Не удалось сохранить файл в хранилище (код ${putResponse.status}). Попробуйте ещё раз или отправьте решение текстом.`,
+      );
     }
 
     onProgress?.(85);
-    await apiClient.request(
-      `/storage/files/${encodeURIComponent(issued.fileId)}/confirm`,
-      apiConfirmUploadResponseSchema,
-      {
-        method: 'POST',
-        body: { headerBytesBase64 },
-      },
-    );
+    try {
+      await apiClient.request(
+        `/storage/files/${encodeURIComponent(issued.fileId)}/confirm`,
+        apiConfirmUploadResponseSchema,
+        {
+          method: 'POST',
+          body: { headerBytesBase64 },
+        },
+      );
+    } catch (error) {
+      throw new Error(formatLearningError(error, 'Не удалось подтвердить загрузку файла.'));
+    }
 
     onProgress?.(100);
     return {

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
+  formatLearningError,
   learningQueryKeys,
   learningRepository,
   type TrialDetailData,
@@ -100,10 +101,13 @@ export function TrialDetailPage() {
         message: 'Вы записаны на профпробу — уроки и практика открыты',
       });
     },
-    onError: () => {
+    onError: (error) => {
       showToast({
         tone: 'error',
-        message: 'Не удалось записаться на профпробу. Попробуйте ещё раз',
+        message: formatLearningError(
+          error,
+          'Не удалось записаться на профпробу. Попробуйте ещё раз.',
+        ),
       });
     },
   });
@@ -118,9 +122,18 @@ export function TrialDetailPage() {
         <Card>
           <ErrorState
             title="Не удалось загрузить профпробу"
-            description="Проверьте подключение или вернитесь в каталог профпроб Колледжа ГУАП."
+            description={formatLearningError(
+              detailQuery.error,
+              'Проверьте подключение или вернитесь в каталог профпроб Колледжа ГУАП.',
+            )}
             onRetry={() => void detailQuery.refetch()}
           />
+          <div className="diagnostics-hub-btn-row" style={{ marginTop: '12px' }}>
+            <Button variant="secondary" onClick={() => navigate('/student/trials')}>
+              <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>К каталогу профпроб</span>
+            </Button>
+          </div>
         </Card>
       </div>
     );

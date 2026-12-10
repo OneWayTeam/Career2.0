@@ -12,14 +12,17 @@ import {
   FileText,
   Flag,
   MessageSquare,
+  RefreshCw,
   Send,
   Trash2,
   UploadCloud,
+  X,
 } from 'lucide-react';
 import { type DragEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   type AssignmentWorkspaceData,
+  formatLearningError,
   learningQueryKeys,
   learningRepository,
   type StudentSubmissionDetail,
@@ -106,9 +109,23 @@ export function AssignmentPage() {
         <Card>
           <ErrorState
             title="Не удалось загрузить практическое задание"
-            description="Проверьте подключение и повторите попытку или вернитесь к программе профпробы."
+            description={formatLearningError(
+              workspaceQuery.error,
+              'Проверьте подключение и повторите попытку или вернитесь к программе профпробы.',
+            )}
             onRetry={() => void workspaceQuery.refetch()}
           />
+          {trialId && (
+            <div className="diagnostics-hub-btn-row" style={{ marginTop: '12px' }}>
+              <Button
+                variant="secondary"
+                onClick={() => navigate(`/student/trials/${encodeURIComponent(trialId)}`)}
+              >
+                <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>К программе пробы</span>
+              </Button>
+            </div>
+          )}
         </Card>
       </div>
     );
@@ -119,6 +136,8 @@ export function AssignmentPage() {
       key={`${workspaceQuery.data.assignment.id}:${workspaceQuery.data.latestSubmission?.id ?? 'new'}`}
       data={workspaceQuery.data}
       onBackToTrial={() => navigate(`/student/trials/${encodeURIComponent(trialId)}`)}
+      onRefreshStatus={() => void workspaceQuery.refetch()}
+      isRefreshing={workspaceQuery.isFetching}
     />
   );
 }
@@ -126,9 +145,16 @@ export function AssignmentPage() {
 interface AssignmentWorkspaceViewProps {
   data: AssignmentWorkspaceData;
   onBackToTrial: () => void;
+  onRefreshStatus: () => void;
+  isRefreshing: boolean;
 }
 
-function AssignmentWorkspaceView({ data, onBackToTrial }: AssignmentWorkspaceViewProps) {
+function AssignmentWorkspaceView({
+  data,
+  onBackToTrial,
+  onRefreshStatus,
+  isRefreshing,
+}: AssignmentWorkspaceViewProps) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -181,7 +207,7 @@ function AssignmentWorkspaceView({ data, onBackToTrial }: AssignmentWorkspaceVie
     onError: (error) => {
       showToast({
         tone: 'error',
-        message: error instanceof Error ? error.message : 'Не удалось отправить работу',
+        message: formatLearningError(error, 'Не удалось отправить работу. Попробуйте ещё раз.'),
       });
     },
   });
@@ -200,7 +226,7 @@ function AssignmentWorkspaceView({ data, onBackToTrial }: AssignmentWorkspaceVie
     onError: (error) => {
       showToast({
         tone: 'error',
-        message: error instanceof Error ? error.message : 'Не удалось отправить апелляцию',
+        message: formatLearningError(error, 'Не удалось отправить апелляцию. Попробуйте ещё раз.'),
       });
     },
   });
@@ -217,7 +243,10 @@ function AssignmentWorkspaceView({ data, onBackToTrial }: AssignmentWorkspaceVie
     onError: (error) => {
       showToast({
         tone: 'error',
-        message: error instanceof Error ? error.message : 'Не удалось отправить комментарий',
+        message: formatLearningError(
+          error,
+          'Не удалось отправить комментарий. Попробуйте ещё раз.',
+        ),
       });
     },
   });
@@ -235,7 +264,7 @@ function AssignmentWorkspaceView({ data, onBackToTrial }: AssignmentWorkspaceVie
         setUploadedFiles((prev) => [...prev, uploaded]);
         showToast({ tone: 'success', message: `Файл «${uploaded.filename}» загружен` });
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Ошибка загрузки файла';
+        const message = formatLearningError(error, 'Не удалось загрузить файл.');
         setUploadError(message);
         showToast({ tone: 'error', message });
       } finally {
@@ -393,14 +422,35 @@ function AssignmentWorkspaceView({ data, onBackToTrial }: AssignmentWorkspaceVie
             )}
           </div>
 
-          {submission.feedbackComment && (
+          {submission.feedbackComment ? (
             <p
               className="diagnostics-last-result-summary"
               data-testid="assignment-feedback-comment"
             >
               {submission.feedbackComment}
             </p>
-          )}
+          ) : submission.status === 'AI_PENDING' ||
+            submission.status === 'MANUAL_PENDING' ||
+            submission.status === 'SUBMITTED' ? (
+            <div className="learning-controls-stack">
+              <p className="diagnostics-last-result-summary">
+                {submission.status === 'AI_PENDING'
+                  ? 'Работа поставлена в очередь на автоматическую проверку по AI-рубрике. Как только оценка будет готова, баллы появятся здесь.'
+                  : 'Работа отправлена преподавателю ГУАП и ожидает ручной проверки.'}
+              </p>
+              <div>
+                <Button
+                  variant="secondary"
+                  disabled={isRefreshing}
+                  data-testid="assignment-refresh-status-btn"
+                  onClick={onRefreshStatus}
+                >
+                  <RefreshCw size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{isRefreshing ? 'Обновляем…' : 'Обновить статус проверки'}</span>
+                </Button>
+              </div>
+            </div>
+          ) : null}
 
           {submission.appealReason && (
             <p className="diagnostics-empty-copy" data-testid="assignment-appeal-reason-echo">
@@ -434,6 +484,12 @@ function AssignmentWorkspaceView({ data, onBackToTrial }: AssignmentWorkspaceVie
                 value={appealReason}
                 onChange={(event) => setAppealReason(event.target.value)}
               />
+              {appealReason.trim().length < 5 && (
+                <p className="assignment-field-hint">
+                  Минимум 5 символов для отправки апелляции (сейчас: {appealReason.trim().length}
+                  /5).
+                </p>
+              )}
               <div className="diagnostics-hub-btn-row">
                 <Button
                   disabled={appealReason.trim().length < 5 || appealMutation.isPending}
@@ -500,6 +556,13 @@ function AssignmentWorkspaceView({ data, onBackToTrial }: AssignmentWorkspaceVie
                   </div>
                 </div>
               ))}
+              {assignment.autoTestQuestions.length > 0 && !canSubmitAutoTest && (
+                <p className="assignment-field-hint">
+                  Ответьте на все вопросы автотеста:{' '}
+                  {assignment.autoTestQuestions.filter((q) => Boolean(quizAnswers[q.id])).length} из{' '}
+                  {assignment.autoTestQuestions.length}.
+                </p>
+              )}
             </div>
           ) : (
             <div className="learning-controls-stack">
@@ -514,6 +577,13 @@ function AssignmentWorkspaceView({ data, onBackToTrial }: AssignmentWorkspaceVie
                 value={textAnswer}
                 onChange={(event) => setTextAnswer(event.target.value)}
               />
+              {!canSubmitWritten && (
+                <p className="assignment-field-hint" data-testid="assignment-submit-hint">
+                  Для отправки введите минимум 10 символов текста (сейчас:{' '}
+                  {textAnswer.trim().length}
+                  /10){assignment.allowFileUpload ? ' или прикрепите файл' : ''}.
+                </p>
+              )}
 
               {assignment.allowFileUpload && (
                 <div className="learning-controls-stack">
@@ -563,9 +633,24 @@ function AssignmentWorkspaceView({ data, onBackToTrial }: AssignmentWorkspaceVie
                   )}
 
                   {uploadError && (
-                    <p className="diagnostics-empty-copy" role="alert">
-                      {uploadError}
-                    </p>
+                    <div
+                      className="assignment-error-alert"
+                      role="alert"
+                      data-testid="assignment-upload-error"
+                    >
+                      <span className="lesson-attachment-left">
+                        <AlertTriangle size={16} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{uploadError}</span>
+                      </span>
+                      <Button
+                        variant="quiet"
+                        iconOnly
+                        aria-label="Скрыть сообщение об ошибке загрузки"
+                        onClick={() => setUploadError(null)}
+                      >
+                        <X size={15} strokeWidth={1.75} aria-hidden="true" />
+                      </Button>
+                    </div>
                   )}
 
                   {uploadedFiles.length > 0 && (

@@ -1,3 +1,4 @@
+import { ApiError } from '@career-nav/api-contracts';
 import type { SubmissionStatus, User } from '@career-nav/shared-types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -5,7 +6,11 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/services/apiClient';
-import { learningRepository, resetMockLearningState } from '@/services/learningRepository';
+import {
+  formatLearningError,
+  learningRepository,
+  resetMockLearningState,
+} from '@/services/learningRepository';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -223,7 +228,7 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
     expect(screen.getByTestId('lesson-video-card')).toBeVisible();
     expect(screen.getByTestId('lesson-video-transcript')).toBeVisible();
     expect(screen.getByTestId('lesson-attachment-att-guide-pdf')).toHaveTextContent(
-      'Методичка по телеметрии ГУАП.pdf',
+      'Методичка по телеметрии ГУАП.txt',
     );
     expect(screen.getByTestId('lesson-checklist-card')).toBeVisible();
 
@@ -516,5 +521,73 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
       expect.anything(),
       expect.objectContaining({ method: 'POST' }),
     );
+  });
+
+  it('handles downloadable attachments, media fallbacks, MinIO offline upload errors and validation hints cleanly in Russian', async () => {
+    // 1. Downloadable attachment + image error fallback in LessonPage
+    renderLearningApp('/student/trials/trial-telemetry-dev/lessons/les-tel-1');
+    const fileAttachment = await screen.findByTestId('lesson-attachment-att-guide-pdf');
+    expect(fileAttachment).toHaveAttribute('download', 'Методичка по телеметрии ГУАП.txt');
+    expect(fileAttachment).toHaveTextContent('Скачать');
+    expect(fileAttachment).toHaveTextContent('1.3 КБ');
+
+    const linkAttachment = screen.getByTestId('lesson-attachment-att-schema-link');
+    expect(linkAttachment).toHaveTextContent('Открыть');
+
+    const firstImg = within(screen.getByTestId('lesson-image-btn-0')).getByRole('img');
+    fireEvent.error(firstImg);
+    expect(await screen.findByTestId('lesson-image-fallback-0')).toHaveTextContent(
+      'Иллюстрация 1 временно недоступна',
+    );
+
+    cleanup();
+
+    // 2. AssignmentPage shows clear hint when text < 10 chars
+    renderLearningApp(
+      '/student/trials/trial-telemetry-dev/assignments/asgn-telemetry-rubric?lessonId=les-tel-4',
+    );
+    const textarea = await screen.findByTestId('assignment-text-input');
+    fireEvent.change(textarea, { target: { value: 'ff' } });
+    expect(screen.getByTestId('assignment-submit-hint')).toHaveTextContent('2/10');
+    expect(screen.getByTestId('assignment-submit-btn')).toBeDisabled();
+
+    // 3. MinIO offline PUT ("Failed to fetch") returns friendly Russian error instead of raw English
+    authenticateStudent('api');
+    vi.spyOn(apiClient, 'request').mockResolvedValueOnce({
+      fileId: '22222222-2222-4222-8222-222222222222',
+      uploadUrl: 'http://localhost:9000/career-nav-uploads/offline',
+      expiresInSeconds: 600,
+    } as never);
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    const photo = new File(['\x89PNG\r\n\x1a\ncontent'], 'photo.png', { type: 'image/png' });
+    await expect(learningRepository.uploadAssignmentFile(photo)).rejects.toThrow(
+      /Хранилище файлов \(MinIO\) недоступно/i,
+    );
+
+    // 4. Centralized Russian error formatting for backend/network errors
+    expect(formatLearningError(new TypeError('Failed to fetch'), 'Ошибка')).toMatch(
+      /сетевой запрос/i,
+    );
+    expect(
+      formatLearningError(
+        new ApiError({
+          code: 'VALIDATION_ERROR',
+          statusCode: 400,
+          message: 'File magic-byte signature does not match declared MIME type',
+        }),
+        'Ошибка',
+      ),
+    ).toMatch(/не соответствует его формату/i);
+    expect(
+      formatLearningError(
+        new ApiError({
+          code: 'CONFLICT',
+          statusCode: 409,
+          message: "Submission in status 'AI_PENDING' cannot be appealed yet",
+        }),
+        'Ошибка',
+      ),
+    ).toMatch(/после завершения проверки/i);
   });
 });

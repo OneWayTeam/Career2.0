@@ -1,12 +1,14 @@
 import type { LessonAttachment } from '@career-nav/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   ExternalLink,
   FileCheck2,
   FileText,
@@ -17,11 +19,14 @@ import {
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
+  formatLearningError,
   learningQueryKeys,
   learningRepository,
+  type StudentLessonAttachment,
   type StudentLessonDetail,
   type TrialDetailData,
 } from '@/services/learningRepository';
+import { storageRepository } from '@/services/storageRepository';
 import { studentQueryKeys } from '@/services/studentRepository';
 import { Badge, Button, Card, ErrorState, Modal, Skeleton, useToast } from '@/ui';
 import campusImg from '../../../../mobile/assets/images/hero-campus.jpg';
@@ -151,6 +156,33 @@ function isDirectVideoFile(url: string): boolean {
   return /\.(mp4|webm|ogg)(\?.*)?$/i.test(url.trim());
 }
 
+function getSafeResourceUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function formatAttachmentSize(sizeBytes?: number): string | null {
+  if (!sizeBytes || sizeBytes <= 0) return null;
+  if (sizeBytes < 1024) return `${sizeBytes} Б`;
+  if (sizeBytes < 1024 * 1024) return `${(sizeBytes / 1024).toFixed(1)} КБ`;
+  return `${(sizeBytes / (1024 * 1024)).toFixed(1)} МБ`;
+}
+
+function extractLessonFileId(attachment: StudentLessonAttachment): string | null {
+  if (attachment.fileId) return attachment.fileId;
+  const match = /^asset:\/\/lesson-file\/([0-9a-f-]{36})$/i.exec(attachment.url.trim());
+  return match?.[1] ?? null;
+}
+
 function renderAttachmentIcon(kind: LessonAttachment['kind']) {
   if (kind === 'LINK') return <Link2 size={18} strokeWidth={1.75} aria-hidden="true" />;
   if (kind === 'IMAGE') return <ImageIcon size={18} strokeWidth={1.75} aria-hidden="true" />;
@@ -193,9 +225,23 @@ export function LessonPage() {
         <Card>
           <ErrorState
             title="Не удалось загрузить урок"
-            description="Проверьте подключение и повторите попытку или вернитесь к программе профпробы."
+            description={formatLearningError(
+              lessonQuery.error,
+              'Проверьте подключение и повторите попытку или вернитесь к программе профпробы.',
+            )}
             onRetry={() => void lessonQuery.refetch()}
           />
+          {trialId && (
+            <div className="diagnostics-hub-btn-row" style={{ marginTop: '12px' }}>
+              <Button
+                variant="secondary"
+                onClick={() => navigate(`/student/trials/${encodeURIComponent(trialId)}`)}
+              >
+                <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>К программе пробы</span>
+              </Button>
+            </div>
+          )}
         </Card>
       </div>
     );
@@ -235,16 +281,49 @@ function LessonContentView({
     ),
   );
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [downloadingAttachmentId, setDownloadingAttachmentId] = useState<string | null>(null);
 
   const isCompleted = completedLocally || lesson.isCompleted;
   const resolvedImages = useMemo(
     () => (lesson.imageUrls ?? []).map((raw) => resolveLessonImageUrl(raw)),
     [lesson.imageUrls],
   );
+  const safeVideoUrl = useMemo(
+    () => (lesson.videoUrl ? getSafeResourceUrl(lesson.videoUrl) : null),
+    [lesson.videoUrl],
+  );
   const markdownBlocks = useMemo(
     () => (lesson.theoryMarkdown ? parseLessonMarkdown(lesson.theoryMarkdown) : []),
     [lesson.theoryMarkdown],
   );
+
+  async function handleDownloadStoredAttachment(
+    attachment: StudentLessonAttachment,
+    fileId: string,
+  ) {
+    setDownloadingAttachmentId(attachment.id);
+    try {
+      const signedUrl = await storageRepository.lessonFileUrl(fileId);
+      const link = document.createElement('a');
+      link.href = signedUrl;
+      link.download = attachment.name;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.click();
+    } catch (error) {
+      showToast({
+        tone: 'error',
+        message: formatLearningError(
+          error,
+          `Не удалось скачать файл «${attachment.name}» — хранилище временно недоступно.`,
+        ),
+      });
+    } finally {
+      setDownloadingAttachmentId(null);
+    }
+  }
 
   const currentIdx = trialDetail.lessons.findIndex((item) => item.id === lesson.id);
   const nextLessonSummary = currentIdx >= 0 ? trialDetail.lessons[currentIdx + 1] : undefined;
@@ -290,10 +369,13 @@ function LessonContentView({
           outcome.xpAdded > 0 ? `Урок завершён: +${outcome.xpAdded} XP` : 'Урок отмечен пройденным',
       });
     },
-    onError: () => {
+    onError: (error) => {
       showToast({
         tone: 'error',
-        message: 'Не удалось отметить урок пройденным. Попробуйте ещё раз',
+        message: formatLearningError(
+          error,
+          'Не удалось отметить урок пройденным. Попробуйте ещё раз.',
+        ),
       });
     },
   });
@@ -342,45 +424,80 @@ function LessonContentView({
             <h2 id="lesson-gallery-heading">Иллюстрации и фото ({resolvedImages.length})</h2>
           </div>
           <div className="lesson-gallery-grid" data-testid="lesson-images-gallery">
-            {resolvedImages.map((src, index) => (
-              <button
-                key={`${src}-${index}`}
-                type="button"
-                className="lesson-gallery-btn"
-                data-testid={`lesson-image-btn-${index}`}
-                aria-label={`Открыть фото ${index + 1} крупным планом`}
-                onClick={() => setLightboxIndex(index)}
-              >
-                <img src={src} alt={`${lesson.title} — иллюстрация ${index + 1}`} loading="lazy" />
-              </button>
-            ))}
+            {resolvedImages.map((src, index) => {
+              const isBroken = Boolean(failedImages[index]);
+              return isBroken ? (
+                <div
+                  key={`${src}-${index}`}
+                  className="lesson-image-fallback"
+                  role="status"
+                  data-testid={`lesson-image-fallback-${index}`}
+                >
+                  <ImageIcon size={22} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Иллюстрация {index + 1} временно недоступна</span>
+                </div>
+              ) : (
+                <button
+                  key={`${src}-${index}`}
+                  type="button"
+                  className="lesson-gallery-btn"
+                  data-testid={`lesson-image-btn-${index}`}
+                  aria-label={`Открыть фото ${index + 1} крупным планом`}
+                  onClick={() => setLightboxIndex(index)}
+                >
+                  <img
+                    src={src}
+                    alt={`${lesson.title} — иллюстрация ${index + 1}`}
+                    loading="lazy"
+                    onError={() => setFailedImages((prev) => ({ ...prev, [index]: true }))}
+                  />
+                </button>
+              );
+            })}
           </div>
         </section>
       )}
 
-      {lesson.videoUrl && (
+      {safeVideoUrl && (
         <Card variant="subtle" className="lesson-video-card" data-testid="lesson-video-card">
-          {isDirectVideoFile(lesson.videoUrl) ? (
-            <video className="lesson-video-player" controls src={lesson.videoUrl}>
+          {isDirectVideoFile(safeVideoUrl) && !videoFailed ? (
+            <video
+              className="lesson-video-player"
+              controls
+              src={safeVideoUrl}
+              onError={() => setVideoFailed(true)}
+            >
               <track kind="captions" />
             </video>
           ) : (
             <div className="lesson-video-link-row">
               <div className="lesson-video-link-meta">
-                <PlayCircle size={22} strokeWidth={1.75} aria-hidden="true" />
+                {videoFailed ? (
+                  <AlertTriangle size={22} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <PlayCircle size={22} strokeWidth={1.75} aria-hidden="true" />
+                )}
                 <div>
-                  <strong>Видеоразбор урока ГУАП</strong>
-                  <div className="diagnostics-date-label">{lesson.videoUrl}</div>
+                  <strong>
+                    {videoFailed
+                      ? 'Видеофайл временно недоступен в браузере'
+                      : 'Видеоразбор урока ГУАП'}
+                  </strong>
+                  <div className="diagnostics-date-label">
+                    {videoFailed
+                      ? 'Изучите текстовый конспект ниже или откройте ссылку на видео отдельно.'
+                      : safeVideoUrl}
+                  </div>
                 </div>
               </div>
               <a
-                href={lesson.videoUrl}
+                href={safeVideoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="ui-button"
                 data-variant="secondary"
               >
-                <span>Смотреть видео</span>
+                <span>{videoFailed ? 'Открыть ссылку' : 'Смотреть видео'}</span>
                 <ExternalLink size={15} strokeWidth={1.75} aria-hidden="true" />
               </a>
             </div>
@@ -459,22 +576,68 @@ function LessonContentView({
             <h2 id="lesson-attachments-heading">Дополнительные материалы и методички</h2>
           </div>
           <div className="lesson-attachments-list" data-testid="lesson-attachments-list">
-            {lesson.attachments.map((attachment) => (
-              <a
-                key={attachment.id}
-                href={attachment.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="lesson-attachment-link"
-                data-testid={`lesson-attachment-${attachment.id}`}
-              >
-                <span className="lesson-attachment-left">
-                  {renderAttachmentIcon(attachment.kind)}
-                  <span>{attachment.name}</span>
-                </span>
-                <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
-              </a>
-            ))}
+            {lesson.attachments.map((attachment) => {
+              const safeHref = getSafeResourceUrl(attachment.url);
+              const storedFileId = extractLessonFileId(attachment);
+              const sizeLabel = formatAttachmentSize(attachment.sizeBytes);
+              const isFileLike = attachment.kind !== 'LINK';
+              const isBusy = downloadingAttachmentId === attachment.id;
+
+              if (!safeHref && storedFileId) {
+                return (
+                  <button
+                    key={attachment.id}
+                    type="button"
+                    className="lesson-attachment-link"
+                    disabled={isBusy}
+                    data-testid={`lesson-attachment-${attachment.id}`}
+                    onClick={() => void handleDownloadStoredAttachment(attachment, storedFileId)}
+                  >
+                    <span className="lesson-attachment-left">
+                      {renderAttachmentIcon(attachment.kind)}
+                      <span className="lesson-attachment-meta">
+                        <span>{attachment.name}</span>
+                        {sizeLabel && <small>{sizeLabel}</small>}
+                      </span>
+                    </span>
+                    <span className="lesson-attachment-action">
+                      <span>{isBusy ? 'Загрузка…' : 'Скачать'}</span>
+                      <Download size={16} strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                  </button>
+                );
+              }
+
+              if (!safeHref) return null;
+
+              return (
+                <a
+                  key={attachment.id}
+                  href={safeHref}
+                  download={isFileLike ? attachment.name : undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="lesson-attachment-link"
+                  data-testid={`lesson-attachment-${attachment.id}`}
+                >
+                  <span className="lesson-attachment-left">
+                    {renderAttachmentIcon(attachment.kind)}
+                    <span className="lesson-attachment-meta">
+                      <span>{attachment.name}</span>
+                      {sizeLabel && <small>{sizeLabel}</small>}
+                    </span>
+                  </span>
+                  <span className="lesson-attachment-action">
+                    <span>{isFileLike ? 'Скачать' : 'Открыть'}</span>
+                    {isFileLike ? (
+                      <Download size={16} strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <ExternalLink size={16} strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                  </span>
+                </a>
+              );
+            })}
           </div>
         </section>
       )}

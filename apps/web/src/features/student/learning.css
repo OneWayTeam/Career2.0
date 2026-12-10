@@ -551,3 +551,65 @@
 .assignment-table-scroll {
   overflow-x: auto;
 }
+
+.lesson-attachment-meta {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+  text-align: left;
+}
+
+.lesson-attachment-meta small {
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+}
+
+.lesson-attachment-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--cn-text-link);
+  font: var(--cn-type-caption-font);
+  font-weight: 600;
+}
+
+button.lesson-attachment-link {
+  inline-size: 100%;
+  cursor: pointer;
+  font: inherit;
+}
+
+.lesson-image-fallback {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--cn-space-8);
+  padding: var(--cn-space-16);
+  border-radius: var(--cn-radius-md);
+  border: 1px dashed var(--cn-border-strong);
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+  text-align: center;
+  aspect-ratio: 16 / 10;
+}
+
+.assignment-field-hint {
+  margin: 0;
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
+}
+
+.assignment-error-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cn-space-12);
+  padding: var(--cn-space-12) var(--cn-space-16);
+  border-radius: var(--cn-radius-md);
+  border: 1px solid color-mix(in srgb, var(--cn-danger) 50%, var(--cn-border));
+  background: color-mix(in srgb, var(--cn-danger) 12%, var(--cn-surface));
+  color: var(--cn-text-primary);
+  font: var(--cn-type-body-small-font);
+}

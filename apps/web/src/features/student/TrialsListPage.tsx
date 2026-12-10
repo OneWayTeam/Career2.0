@@ -16,6 +16,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { formatSkillTagLabel } from '@/services/diagnosticsRepository';
 import {
+  formatLearningError,
   learningQueryKeys,
   learningRepository,
   type TrialCatalogItem,
@@ -263,7 +264,10 @@ export function TrialsListPage() {
         <Card>
           <ErrorState
             title="Не удалось загрузить каталог профпроб"
-            description="Проверьте подключение и повторите попытку."
+            description={formatLearningError(
+              trialsQuery.error,
+              'Проверьте подключение и повторите попытку.',
+            )}
             onRetry={() => void trialsQuery.refetch()}
           />
         </Card>
