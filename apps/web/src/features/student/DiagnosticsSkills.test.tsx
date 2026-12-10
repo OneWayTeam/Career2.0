@@ -18,6 +18,7 @@ import { ToastProvider } from '@/ui';
 import { DiagnosticResultsPage } from './DiagnosticResultsPage';
 import { DiagnosticRunnerPage } from './DiagnosticRunnerPage';
 import { DiagnosticsHubPage } from './DiagnosticsHubPage';
+import { EducationHubLayout } from './EducationHubLayout';
 import { SkillsProfilePage } from './SkillsProfilePage';
 import { TrialsListPage } from './TrialsListPage';
 
@@ -70,19 +71,21 @@ function renderStudentEducationApp(initialEntry = '/student/diagnostics') {
         <ThemeProvider>
           <ToastProvider>
             <Routes>
-              <Route path="/student/trials" element={<TrialsListPage />} />
-              <Route path="/student/diagnostics" element={<DiagnosticsHubPage />} />
+              <Route element={<EducationHubLayout />}>
+                <Route path="/student/trials" element={<TrialsListPage />} />
+                <Route path="/student/diagnostics" element={<DiagnosticsHubPage />} />
+                <Route path="/student/diagnostics/results" element={<DiagnosticResultsPage />} />
+                <Route
+                  path="/student/diagnostics/results/:resultId"
+                  element={<DiagnosticResultsPage />}
+                />
+                <Route path="/student/skills" element={<SkillsProfilePage />} />
+              </Route>
               <Route path="/student/diagnostics/run" element={<DiagnosticRunnerPage />} />
               <Route
                 path="/student/diagnostics/run/:attemptId"
                 element={<DiagnosticRunnerPage />}
               />
-              <Route path="/student/diagnostics/results" element={<DiagnosticResultsPage />} />
-              <Route
-                path="/student/diagnostics/results/:resultId"
-                element={<DiagnosticResultsPage />}
-              />
-              <Route path="/student/skills" element={<SkillsProfilePage />} />
               <Route path="/student/specialties" element={<div>Каталог специальностей</div>} />
             </Routes>
             <CurrentLocationEcho />
@@ -135,21 +138,25 @@ describe('Subgroup 1.3: EducationHubTabs, Adaptive Diagnostics & Skills Profile'
     };
 
     expect(await screen.findByTestId('diagnostics-hub-page')).toBeVisible();
+    const initialTablist = screen.getByRole('tablist', { name: 'Разделы хаба «Обучение»' });
     assertHubTabs('Диагностика');
 
-    // Switch to Skills
+    // Switch to Skills without remounting the hub tablist
     await user.click(screen.getByRole('tab', { name: 'Навыки' }));
     expect(await screen.findByTestId('skills-profile-page')).toBeVisible();
+    expect(screen.getByRole('tablist', { name: 'Разделы хаба «Обучение»' })).toBe(initialTablist);
     assertHubTabs('Навыки');
 
-    // Switch to Trials
+    // Switch to Trials without remounting the hub tablist
     await user.click(screen.getByRole('tab', { name: 'Профпробы' }));
     expect(await screen.findByTestId('trials-list-page')).toBeVisible();
+    expect(screen.getByRole('tablist', { name: 'Разделы хаба «Обучение»' })).toBe(initialTablist);
     assertHubTabs('Профпробы');
 
-    // Switch back to Diagnostics
+    // Switch back to Diagnostics without remounting the hub tablist
     await user.click(screen.getByRole('tab', { name: 'Диагностика' }));
     expect(await screen.findByTestId('diagnostics-hub-page')).toBeVisible();
+    expect(screen.getByRole('tablist', { name: 'Разделы хаба «Обучение»' })).toBe(initialTablist);
     assertHubTabs('Диагностика');
   });
 

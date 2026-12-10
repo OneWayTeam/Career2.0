@@ -16,6 +16,7 @@ import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { ToastProvider } from '@/ui';
 import { AssignmentPage, getSubmissionStatusMeta } from './AssignmentPage';
+import { EducationHubLayout } from './EducationHubLayout';
 import { LessonPage } from './LessonPage';
 import { TrialDetailPage } from './TrialDetailPage';
 import { TrialsListPage } from './TrialsListPage';
@@ -74,7 +75,9 @@ function renderLearningApp(initialEntry = '/student/trials') {
                 path="/student/courses/*"
                 element={<Navigate to="/student/trials" replace />}
               />
-              <Route path="/student/trials" element={<TrialsListPage />} />
+              <Route element={<EducationHubLayout />}>
+                <Route path="/student/trials" element={<TrialsListPage />} />
+              </Route>
               <Route path="/student/trials/:trialId" element={<TrialDetailPage />} />
               <Route path="/student/trials/:trialId/lessons/:lessonId" element={<LessonPage />} />
               <Route
@@ -127,11 +130,7 @@ afterEach(() => {
   cleanup();
   if (typeof HTMLDialogElement !== 'undefined') {
     if (ORIGINAL_DIALOG_SHOW_MODAL) {
-      Object.defineProperty(
-        HTMLDialogElement.prototype,
-        'showModal',
-        ORIGINAL_DIALOG_SHOW_MODAL,
-      );
+      Object.defineProperty(HTMLDialogElement.prototype, 'showModal', ORIGINAL_DIALOG_SHOW_MODAL);
     } else {
       Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
     }
@@ -158,14 +157,21 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
     expect(await screen.findByTestId('trials-list-page')).toBeVisible();
     expect(screen.getByLabelText('Текущий маршрут').textContent).toBe('/student/trials');
 
-    // Heading is strictly "Профпробы" without "Онлайн-профпробы" and without "Курсы" tab
-    expect(screen.getByRole('heading', { level: 1, name: 'Профпробы' })).toBeVisible();
+    // Shared EducationHubLayout heading and strictly 3 tabs without "Курсы"
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Обучение и профориентация' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('heading', { name: /Онлайн-профпробы/i })).not.toBeInTheDocument();
     const tablist = screen.getByRole('tablist', { name: 'Разделы хаба «Обучение»' });
     expect(
       within(tablist)
         .getAllByRole('tab')
         .map((t) => t.textContent),
     ).toEqual(['Профпробы', 'Диагностика', 'Навыки']);
+    expect(within(tablist).getByRole('tab', { name: 'Профпробы' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
 
     // Online and Offline Campus GUAP badges on cards
     expect(await screen.findByTestId('trial-format-trial-telemetry-dev')).toHaveTextContent(

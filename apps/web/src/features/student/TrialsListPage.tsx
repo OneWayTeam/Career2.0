@@ -31,7 +31,6 @@ import {
   ProgressBar,
   Skeleton,
 } from '@/ui';
-import { EducationHubTabs } from './EducationHubTabs';
 import './student.css';
 import './diagnostics.css';
 import './learning.css';
@@ -161,18 +160,7 @@ export function TrialsListPage() {
   }
 
   return (
-    <div className="student-workspace diagnostics-page" data-testid="trials-list-page">
-      <header className="student-page-head">
-        <div>
-          <h1>Профпробы</h1>
-          <p className="student-page-subtitle">
-            Онлайн и очные практические пробы Колледжа (ФПТИ) СПО ГУАП для школьников 8–11 классов
-          </p>
-        </div>
-      </header>
-
-      <EducationHubTabs activeTab="trials" />
-
+    <div className="diagnostics-page" data-testid="trials-list-page">
       <HeroBanner
         image="trials"
         heading="h2"

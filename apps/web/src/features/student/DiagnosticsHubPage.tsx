@@ -12,14 +12,12 @@ import { useNavigate } from 'react-router-dom';
 import { diagnosticsQueryKeys, diagnosticsRepository } from '@/services/diagnosticsRepository';
 import { formatShortDate } from '@/services/studentRepository';
 import { Badge, Button, Card, ErrorState, HeroBanner, Skeleton, useToast } from '@/ui';
-import { EducationHubTabs } from './EducationHubTabs';
 import './student.css';
 import './diagnostics.css';
 
 function DiagnosticsHubSkeleton() {
   return (
-    <div className="student-workspace student-skeleton-stack" aria-busy="true">
-      <EducationHubTabs activeTab="diagnostics" />
+    <div className="student-skeleton-stack" aria-busy="true">
       <Skeleton variant="block" />
       <Skeleton variant="block" />
     </div>
@@ -64,8 +62,7 @@ export function DiagnosticsHubPage() {
 
   if (hubQuery.isError || !hubQuery.data) {
     return (
-      <div className="student-workspace diagnostics-page">
-        <EducationHubTabs activeTab="diagnostics" />
+      <div className="diagnostics-page">
         <Card>
           <ErrorState
             title="Не удалось загрузить раздел диагностики"
@@ -87,18 +84,7 @@ export function DiagnosticsHubPage() {
       : { label: 'Не пройдена', tone: 'neutral' as const };
 
   return (
-    <div className="student-workspace diagnostics-page" data-testid="diagnostics-hub-page">
-      <header className="student-page-head">
-        <div>
-          <h1>Обучение и профориентация</h1>
-          <p className="student-page-subtitle">
-            Единый хаб профпроб, адаптивной диагностики и карты компетенций Колледжа ГУАП
-          </p>
-        </div>
-      </header>
-
-      <EducationHubTabs activeTab="diagnostics" />
-
+    <div className="diagnostics-page" data-testid="diagnostics-hub-page">
       <HeroBanner
         image="diagnostics"
         heading="h2"

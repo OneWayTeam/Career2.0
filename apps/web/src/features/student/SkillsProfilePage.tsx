@@ -10,7 +10,6 @@ import {
 } from '@/services/diagnosticsRepository';
 import { formatShortDate } from '@/services/studentRepository';
 import { Badge, Button, Card, EmptyState, ErrorState, ProgressBar, Skeleton, StatTile } from '@/ui';
-import { EducationHubTabs } from './EducationHubTabs';
 import './student.css';
 import './diagnostics.css';
 
@@ -43,8 +42,7 @@ function averageScore(items: readonly StudentSkillItem[]): number {
 
 function SkillsSkeleton() {
   return (
-    <div className="student-workspace student-skeleton-stack" aria-busy="true">
-      <EducationHubTabs activeTab="skills" />
+    <div className="student-skeleton-stack" aria-busy="true">
       <Skeleton variant="block" />
       <Skeleton variant="block" />
     </div>
@@ -82,8 +80,7 @@ export function SkillsProfilePage() {
 
   if (skillsQuery.isError || !data) {
     return (
-      <div className="student-workspace diagnostics-page">
-        <EducationHubTabs activeTab="skills" />
+      <div className="diagnostics-page">
         <Card>
           <ErrorState
             title="Не удалось загрузить профиль навыков"
@@ -97,18 +94,7 @@ export function SkillsProfilePage() {
 
   if (!data.hasProfile || allSkills.length === 0) {
     return (
-      <div className="student-workspace diagnostics-page" data-testid="skills-profile-empty">
-        <header className="student-page-head">
-          <div>
-            <h1>Профиль навыков</h1>
-            <p className="student-page-subtitle">
-              Карта технических (Hard) и гибких (Soft) компетенций школьника
-            </p>
-          </div>
-        </header>
-
-        <EducationHubTabs activeTab="skills" />
-
+      <div className="diagnostics-page" data-testid="skills-profile-empty">
         <Card>
           <EmptyState
             title="Профиль навыков ещё не заполнен"
@@ -136,18 +122,7 @@ export function SkillsProfilePage() {
   ];
 
   return (
-    <div className="student-workspace diagnostics-page" data-testid="skills-profile-page">
-      <header className="student-page-head">
-        <div>
-          <h1>Профиль навыков</h1>
-          <p className="student-page-subtitle">
-            Карта инженерных (Hard) и гибких (Soft) компетенций для поступления в Колледж ГУАП
-          </p>
-        </div>
-      </header>
-
-      <EducationHubTabs activeTab="skills" />
-
+    <div className="diagnostics-page" data-testid="skills-profile-page">
       <Card variant="goal" className="skills-index-card" data-testid="skills-index-card">
         <div className="diagnostics-last-result-top">
           <Badge tone="brand">Индекс компетенций</Badge>

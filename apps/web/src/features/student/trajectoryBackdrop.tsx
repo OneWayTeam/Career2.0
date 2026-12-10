@@ -110,8 +110,17 @@ export const TrajectorySvgDefs = memo(function TrajectorySvgDefs({
       </radialGradient>
 
       <radialGradient id={`${idPrefix}-gauge-aura`} cx="50%" cy="50%" r="50%">
-        <stop offset="0%" style={{ stopColor: 'var(--rts-aura-cobalt)', stopOpacity: 'var(--rts-aura-cobalt-opacity)' }} />
-        <stop offset="56%" style={{ stopColor: 'var(--rts-aura-teal)', stopOpacity: 'var(--rts-aura-teal-opacity)' }} />
+        <stop
+          offset="0%"
+          style={{
+            stopColor: 'var(--rts-aura-cobalt)',
+            stopOpacity: 'var(--rts-aura-cobalt-opacity)',
+          }}
+        />
+        <stop
+          offset="56%"
+          style={{ stopColor: 'var(--rts-aura-teal)', stopOpacity: 'var(--rts-aura-teal-opacity)' }}
+        />
         <stop offset="100%" style={{ stopColor: 'var(--rts-aura-teal)' }} stopOpacity="0" />
       </radialGradient>
 

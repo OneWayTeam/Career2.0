@@ -21,7 +21,6 @@ import {
 import { formatShortDate } from '@/services/studentRepository';
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
 import { AxisDistributionChart, CompetenceRadarChart } from './DiagnosticCharts';
-import { EducationHubTabs } from './EducationHubTabs';
 import './student.css';
 import './diagnostics.css';
 
@@ -64,8 +63,7 @@ async function loadResultsBundle(
 
 function ResultsSkeleton() {
   return (
-    <div className="student-workspace student-skeleton-stack" aria-busy="true">
-      <EducationHubTabs activeTab="diagnostics" />
+    <div className="student-skeleton-stack" aria-busy="true">
       <Skeleton variant="block" />
       <Skeleton variant="block" />
     </div>
@@ -127,8 +125,7 @@ export function DiagnosticResultsPage() {
 
   if (resultsQuery.isError || !bundle) {
     return (
-      <div className="student-workspace diagnostics-page">
-        <EducationHubTabs activeTab="diagnostics" />
+      <div className="diagnostics-page">
         <Card>
           <ErrorState
             title="Не удалось загрузить результаты диагностики"
@@ -142,8 +139,7 @@ export function DiagnosticResultsPage() {
 
   if (!result) {
     return (
-      <div className="student-workspace diagnostics-page" data-testid="diagnostic-results-empty">
-        <EducationHubTabs activeTab="diagnostics" />
+      <div className="diagnostics-page" data-testid="diagnostic-results-empty">
         <Card>
           <EmptyState
             title="Результаты диагностики ещё не сформированы"
@@ -173,10 +169,10 @@ export function DiagnosticResultsPage() {
   const leadingTrack = result.skillProfile.dominantTracks[0] ?? 'Инженерно-цифровой профиль';
 
   return (
-    <div className="student-workspace diagnostics-page" data-testid="diagnostic-results-page">
+    <div className="diagnostics-page" data-testid="diagnostic-results-page">
       <div className="runner-top-bar">
         <div>
-          <h1>Результаты диагностики</h1>
+          <h2>Результаты диагностики</h2>
           <p className="student-page-subtitle">
             Профиль склонностей и рекомендации Колледжа (ФПТИ) СПО ГУАП
           </p>
@@ -186,8 +182,6 @@ export function DiagnosticResultsPage() {
           <span>К хабу диагностики</span>
         </Button>
       </div>
-
-      <EducationHubTabs activeTab="diagnostics" />
 
       <Card variant="goal" className="results-summary-card" data-testid="results-summary-card">
         <div className="results-summary-head">

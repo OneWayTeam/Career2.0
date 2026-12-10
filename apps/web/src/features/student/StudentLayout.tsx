@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { env } from '@/config/env';
 import { type StudentProfileFull, studentQueryKeys } from '@/services/studentRepository';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
@@ -254,7 +255,7 @@ export function StudentLayout({ children }: { children: ReactNode }) {
               <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
             </button>
 
-            <Link to="/student" className="sd-brand" aria-label="Карьерный навигатор ГУАП — Главная">
+            <Link to="/" className="sd-brand" aria-label={env.appName}>
               <BrandLogo size={36} alt="" />
               <span className="sd-brand-wordmark" aria-hidden="true">
                 <span>КАРЬЕРНЫЙ</span>

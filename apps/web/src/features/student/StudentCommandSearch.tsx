@@ -365,7 +365,12 @@ function extractDynamicEntries(
           : typeof goal.organizationName === 'string' && goal.organizationName.trim()
             ? goal.organizationName.trim()
             : 'Целевая программа СПО';
-      pushSpecialty(goal.code, goal.title, typeof goal.id === 'string' ? goal.id : goal.code, description);
+      pushSpecialty(
+        goal.code,
+        goal.title,
+        typeof goal.id === 'string' ? goal.id : goal.code,
+        description,
+      );
     }
   }
 
@@ -542,7 +547,9 @@ function scoreToken(token: string, entry: IndexedEntry): number {
   return 0;
 }
 
-function buildQueryVariants(rawQuery: string): Array<{ full: string; tokens: string[]; penalty: number }> {
+function buildQueryVariants(
+  rawQuery: string,
+): Array<{ full: string; tokens: string[]; penalty: number }> {
   const folded = foldText(rawQuery.trim());
   if (!folded) return [];
 
@@ -712,12 +719,7 @@ export function StudentCommandSearch({
       specialtiesQuery.data,
     );
     return dynamic.length > 0 ? [...INDEXED_STATIC, ...dynamic] : INDEXED_STATIC;
-  }, [
-    cachedAchievements.data,
-    cachedDashboard.data,
-    cachedRoadmap.data,
-    specialtiesQuery.data,
-  ]);
+  }, [cachedAchievements.data, cachedDashboard.data, cachedRoadmap.data, specialtiesQuery.data]);
 
   const variants = useMemo(() => buildQueryVariants(query), [query]);
 
@@ -860,7 +862,11 @@ export function StudentCommandSearch({
     }
   }
 
-  const activePhase: SearchPhase = open ? (phase === 'closed' || phase === 'closing' ? 'entering' : phase) : phase;
+  const activePhase: SearchPhase = open
+    ? phase === 'closed' || phase === 'closing'
+      ? 'entering'
+      : phase
+    : phase;
   const showClosingShell = !open && activePhase === 'closing';
 
   return (
@@ -924,7 +930,11 @@ export function StudentCommandSearch({
             </button>
           </div>
 
-          <div id={panelId} className="sd-search-dropdown sd-search-listbox" data-phase={activePhase}>
+          <div
+            id={panelId}
+            className="sd-search-dropdown sd-search-listbox"
+            data-phase={activePhase}
+          >
             {results.length === 0 ? (
               <div className="sd-search-empty" role="status">
                 <span>Ничего не найдено по запросу «{trimmedQuery}»</span>

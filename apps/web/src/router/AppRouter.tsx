@@ -36,6 +36,7 @@ import {
   DiagnosticResultsPage,
   DiagnosticRunnerPage,
   DiagnosticsHubPage,
+  EducationHubLayout,
   LessonPage,
   MorePage,
   ProfilePage,
@@ -334,7 +335,11 @@ function Workspace({ role }: { role: WorkspaceRole }) {
       return <Navigate to="/student/trials" replace />;
     }
     if (normalizedPath === '/student/trials') {
-      return <TrialsListPage />;
+      return (
+        <EducationHubLayout activeTab="trials">
+          <TrialsListPage />
+        </EducationHubLayout>
+      );
     }
     if (/^\/student\/trials\/[^/]+$/.test(normalizedPath)) {
       return <TrialDetailPage />;
@@ -346,7 +351,11 @@ function Workspace({ role }: { role: WorkspaceRole }) {
       return <AssignmentPage />;
     }
     if (normalizedPath === '/student/diagnostics') {
-      return <DiagnosticsHubPage />;
+      return (
+        <EducationHubLayout activeTab="diagnostics">
+          <DiagnosticsHubPage />
+        </EducationHubLayout>
+      );
     }
     if (
       normalizedPath === '/student/diagnostics/run' ||
@@ -358,10 +367,18 @@ function Workspace({ role }: { role: WorkspaceRole }) {
       normalizedPath === '/student/diagnostics/results' ||
       normalizedPath.startsWith('/student/diagnostics/results/')
     ) {
-      return <DiagnosticResultsPage />;
+      return (
+        <EducationHubLayout activeTab="diagnostics">
+          <DiagnosticResultsPage />
+        </EducationHubLayout>
+      );
     }
     if (normalizedPath === '/student/skills') {
-      return <SkillsProfilePage />;
+      return (
+        <EducationHubLayout activeTab="skills">
+          <SkillsProfilePage />
+        </EducationHubLayout>
+      );
     }
     const studentSections: Record<string, { title: string; description: string }> = {
       '/student/admission': {
