@@ -226,6 +226,9 @@ export class LearningService {
               lessons: {
                 where: { deletedAt: null },
               },
+              assignments: {
+                where: { deletedAt: null },
+              },
             },
           },
         },
@@ -247,6 +250,7 @@ export class LearningService {
         isProTrial: course.isProTrial,
         publishedAt: course.publishedAt,
         lessonsCount: course._count.lessons,
+        assignmentsCount: course._count.assignments ?? 0,
         specialties: course.courseSpecialties.map((cs) => cs.specialty),
       })),
       meta: buildPaginationMeta(total, pagination.page, pagination.limit) as unknown as Record<
@@ -254,6 +258,20 @@ export class LearningService {
         unknown
       >,
     };
+  }
+
+  async listStudentEnrollments(studentUserId: string) {
+    const enrollments = await this.prisma.courseEnrollment.findMany({
+      where: { studentId: studentUserId },
+      select: {
+        courseId: true,
+        status: true,
+        progressPercent: true,
+        startedAt: true,
+        completedAt: true,
+      },
+    });
+    return enrollments;
   }
 
   async getPublishedCourseOrTrialById(courseId: string) {
@@ -306,6 +324,7 @@ export class LearningService {
       level: course.level,
       durationHours: Number(course.durationHours),
       skillTags: course.skillTags,
+      deliveryFormat: course.deliveryFormat,
       status: course.status,
       hasCertificate: course.hasCertificate,
       isProTrial: course.isProTrial,

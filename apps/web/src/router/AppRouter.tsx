@@ -323,7 +323,11 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     if (normalizedPath === '/student/roadmap') {
       return <CareerRoadmapPage />;
     }
-    if (normalizedPath === '/student/learning') {
+    if (
+      normalizedPath === '/student/learning' ||
+      normalizedPath === '/student/courses' ||
+      normalizedPath.startsWith('/student/courses/')
+    ) {
       return <Navigate to="/student/trials" replace />;
     }
     if (normalizedPath === '/student/trials') {

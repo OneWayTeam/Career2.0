@@ -233,6 +233,7 @@ export const SWAGGER_SUMMARIES: Record<string, string> = {
 
   // Learning (Student & Org)
   LearningStudentController_listTrials: 'Каталог профпроб',
+  LearningStudentController_listMyEnrollments: 'Мои записи и прогресс по профпробам',
   LearningStudentController_getTrial: 'Карточка профпробы',
   LearningStudentController_enrollInTrial: 'Записаться на профпробу',
   LearningStudentController_getTrialProgress: 'Прогресс по профпробе',

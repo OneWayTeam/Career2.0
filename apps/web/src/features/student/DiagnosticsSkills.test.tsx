@@ -598,7 +598,7 @@ describe('Subgroup 1.3: EducationHubTabs, Adaptive Diagnostics & Skills Profile'
       'Информационная безопасность',
     );
     const matchedCard = await screen.findByTestId('trial-card-trial-api-offline-cyber');
-    expect(within(matchedCard).getByText('Офлайн')).toBeVisible();
+    expect(within(matchedCard).getByText('Офлайн · Кампус ГУАП')).toBeVisible();
     expect(within(matchedCard).getByText('Информационная безопасность')).toBeVisible();
     expect(within(matchedCard).getByText('Программирование и разработка ПО')).toBeVisible();
     expect(within(matchedCard).queryByText('CYBERSEC')).not.toBeInTheDocument();
