@@ -1,6 +1,8 @@
 import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../../../database/prisma.service';
+import type { AuditService } from '../../audit/audit.service';
 import type { GamificationService } from '../../gamification/gamification.service';
+import { LearningService } from '../../learning/learning.service';
 import { DiagnosticsService } from '../diagnostics.service';
 
 describe('DiagnosticsService — Hub & Skills endpoints (1.3)', () => {
@@ -153,5 +155,62 @@ describe('DiagnosticsService — Hub & Skills endpoints (1.3)', () => {
       { code: '09.02.07', title: 'Информационные системы и программирование' },
     ]);
     expect(profile.softSkills[0]?.levelLabel).toBe('Высокий');
+  });
+
+  it('returns deliveryFormat and specialties from LearningService.listTrials', async () => {
+    const prisma = {
+      course: {
+        count: jest.fn().mockResolvedValue(1),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'trial-1',
+            organizationId: 'org-1',
+            organization: {
+              id: 'org-1',
+              shortName: 'ГУАП',
+              fullName: 'Колледж ГУАП',
+              city: 'Санкт-Петербург',
+            },
+            title: 'Очная профпроба на киберполигоне',
+            shortDescription: 'Практика по ИБ',
+            level: 'BEGINNER',
+            durationHours: 4,
+            skillTags: ['CYBERSEC'],
+            deliveryFormat: 'OFFLINE',
+            hasCertificate: true,
+            isProTrial: true,
+            publishedAt: new Date('2026-12-01T10:00:00.000Z'),
+            _count: { lessons: 3 },
+            courseSpecialties: [
+              {
+                specialty: {
+                  id: 'spec-10',
+                  code: '10.02.05',
+                  title: 'Обеспечение информационной безопасности АС',
+                  level: 'SPO',
+                },
+              },
+            ],
+          },
+        ]),
+      },
+    } as unknown as PrismaService;
+
+    const learning = new LearningService(
+      prisma,
+      { log: jest.fn() } as unknown as AuditService,
+      { awardXpInTransaction: jest.fn() } as unknown as GamificationService,
+    );
+
+    const response = await learning.listTrials({});
+    expect(response.data[0]?.deliveryFormat).toBe('OFFLINE');
+    expect(response.data[0]?.specialties).toEqual([
+      {
+        id: 'spec-10',
+        code: '10.02.05',
+        title: 'Обеспечение информационной безопасности АС',
+        level: 'SPO',
+      },
+    ]);
   });
 });

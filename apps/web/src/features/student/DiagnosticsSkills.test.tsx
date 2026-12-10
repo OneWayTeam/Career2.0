@@ -408,20 +408,20 @@ describe('Subgroup 1.3: EducationHubTabs, Adaptive Diagnostics & Skills Profile'
               prompt: 'API вопрос',
               primarySkill: {
                 id: 'sk-1',
-                code: 'PROG',
-                name: 'Программирование и разработка ПО',
+                code: 'CYBERSEC',
+                name: 'Информационная безопасность',
                 kind: 'HARD',
-                category: 'ИТ и разработка',
+                category: 'Кибербезопасность',
               },
               options: [
                 {
                   id: 'opt-api-1',
                   orderIndex: 1,
-                  label: 'Вариант кода',
+                  label: 'Защита систем',
                   weights: [
                     {
-                      skillCode: 'PROG',
-                      skillName: 'Программирование и разработка ПО',
+                      skillCode: 'CYBERSEC',
+                      skillName: 'Информационная безопасность',
                       weight: 10,
                     },
                   ],
@@ -469,8 +469,9 @@ describe('Subgroup 1.3: EducationHubTabs, Adaptive Diagnostics & Skills Profile'
 
     const active = await diagnosticsRepository.getActiveDiagnostic();
     expect(active.questions[0]?.adaptiveStage).toBe('CLARIFYING');
-    expect(active.questions[0]?.targetDirections).toContain('it_dev');
-    expect(active.questions[0]?.options?.[0]?.weightMap.it_dev).toBe(10);
+    expect(active.questions[0]?.targetDirections).toContain('cyber');
+    // Verify CYBERSEC is NOT double-weighted (only mapped direction key, not duplicate Russian domain key)
+    expect(active.questions[0]?.options?.[0]?.weightMap).toEqual({ cyber: 10 });
 
     const skills = await diagnosticsRepository.getSkillProfile();
     expect(skills.hasProfile).toBe(true);
@@ -485,5 +486,123 @@ describe('Subgroup 1.3: EducationHubTabs, Adaptive Diagnostics & Skills Profile'
       expect.anything(),
       expect.anything(),
     );
+  });
+
+  it('maps real GET /trials API contract (deliveryFormat, specialties, DB skill codes) and filters from SkillsProfilePage without empty catalog', async () => {
+    const user = userEvent.setup();
+    authenticateStudent('api');
+
+    vi.spyOn(apiClient, 'request').mockImplementation(async (path) => {
+      if (path === '/diagnostics/skills') {
+        return {
+          hasProfile: true,
+          updatedAt: '2026-12-10T10:00:00.000Z',
+          lastResultId: 'res-api-2',
+          dominantTracks: ['Кибербезопасность'],
+          hardSkills: [
+            {
+              id: 'sk-cyber',
+              code: 'CYBERSEC',
+              name: 'Информационная безопасность',
+              category: 'Кибербезопасность',
+              score: 90,
+              levelLabel: 'Высокий',
+              specialtyTags: [
+                {
+                  code: '10.02.05',
+                  title: 'Обеспечение информационной безопасности АС',
+                },
+              ],
+            },
+          ],
+          softSkills: [],
+        } as never;
+      }
+
+      if (path === '/trials') {
+        // Real LearningService.listTrials() payload shape
+        return {
+          data: [
+            {
+              id: 'trial-api-offline-cyber',
+              title: 'Очная профпроба на киберполигоне ГУАП',
+              shortDescription: 'Анализ сетевых атак и защита узлов.',
+              deliveryFormat: 'OFFLINE',
+              durationHours: 5,
+              skillTags: ['CYBERSEC', 'PROG'],
+              organization: { shortName: 'Колледж ГУАП', fullName: 'Колледж ГУАП' },
+              specialties: [
+                {
+                  id: 'spec-10',
+                  code: '10.02.05',
+                  title: 'Обеспечение информационной безопасности АС',
+                  level: 'SPO',
+                },
+              ],
+            },
+            {
+              id: 'trial-api-online-emb',
+              title: 'Онлайн-профпроба по робототехнике',
+              shortDescription: 'Моделирование датчиков.',
+              deliveryFormat: 'ONLINE',
+              durationHours: 4,
+              skillTags: ['EMBEDDED'],
+              organization: { shortName: 'Колледж ГУАП', fullName: 'Колледж ГУАП' },
+              specialties: [
+                {
+                  id: 'spec-15',
+                  code: '15.02.10',
+                  title: 'Мехатроника и робототехника',
+                  level: 'SPO',
+                },
+              ],
+            },
+          ],
+        } as never;
+      }
+
+      throw new Error(`Unexpected API path: ${path}`);
+    });
+
+    // Direct repository contract verification on real API response shape
+    const allTrials = await diagnosticsRepository.listTrials();
+    expect(allTrials).toHaveLength(2);
+    expect(allTrials[0]).toMatchObject({
+      id: 'trial-api-offline-cyber',
+      format: 'OFFLINE',
+      specialtyCodes: ['10.02.05'],
+      skillCodes: ['CYBERSEC', 'PROG'],
+      skillTags: ['Информационная безопасность', 'Программирование и разработка ПО'],
+    });
+    expect(allTrials[1]).toMatchObject({
+      id: 'trial-api-online-emb',
+      format: 'ONLINE',
+      specialtyCodes: ['15.02.10'],
+      skillCodes: ['EMBEDDED'],
+      skillTags: ['Встраиваемые системы и робототехника'],
+    });
+
+    // Filtering by Russian skill name matches DB code PROG
+    const byRussianName = await diagnosticsRepository.listTrials(
+      'Программирование и разработка ПО',
+    );
+    expect(byRussianName.map((t) => t.id)).toEqual(['trial-api-offline-cyber']);
+
+    // UI flow in API mode: SkillsProfilePage -> "Развить на профпробе" -> TrialsListPage (non-empty, OFFLINE badge, Russian tags)
+    renderStudentEducationApp('/student/skills');
+    expect(await screen.findByTestId('skills-profile-page')).toBeVisible();
+    await user.click(screen.getByTestId('develop-skill-sk-cyber'));
+
+    expect(await screen.findByTestId('trials-list-page')).toBeVisible();
+    expect(screen.getByTestId('trials-active-filter')).toHaveTextContent(
+      'Информационная безопасность',
+    );
+    const matchedCard = await screen.findByTestId('trial-card-trial-api-offline-cyber');
+    expect(within(matchedCard).getByText('Офлайн')).toBeVisible();
+    expect(within(matchedCard).getByText('Информационная безопасность')).toBeVisible();
+    expect(within(matchedCard).getByText('Программирование и разработка ПО')).toBeVisible();
+    expect(within(matchedCard).queryByText('CYBERSEC')).not.toBeInTheDocument();
+    expect(within(matchedCard).queryByText('PROG')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('trial-card-trial-api-online-emb')).not.toBeInTheDocument();
   });
 });

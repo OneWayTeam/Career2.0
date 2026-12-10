@@ -345,8 +345,13 @@ function AdaptiveRunnerSession({ data, onExit, onCompleted }: AdaptiveRunnerSess
       const nextStep = evaluateAdaptiveStep(questions, nextCommitted);
       if (!nextStep.shouldFinish && nextStep.nextQuestionId) {
         const nextId = nextStep.nextQuestionId;
-        setHistoryIds((prev) => (prev.includes(nextId) ? prev : [...prev, nextId]));
-        setCursor(historyIds.length);
+        const existingHistoryIdx = historyIds.indexOf(nextId);
+        if (existingHistoryIdx >= 0) {
+          setCursor(existingHistoryIdx);
+        } else {
+          setHistoryIds((prev) => [...prev, nextId]);
+          setCursor(historyIds.length);
+        }
       }
     } catch {
       const msg = 'Не удалось сохранить ответ. Проверьте соединение и повторите попытку.';

@@ -329,11 +329,13 @@ export function DiagnosticResultsPage() {
               <div className="trial-card-actions">
                 <Button
                   variant="secondary"
-                  onClick={() =>
-                    navigate(
-                      `/student/trials?skill=${encodeURIComponent(trial.skillTags[0] ?? '')}`,
-                    )
-                  }
+                  onClick={() => {
+                    const params = new URLSearchParams();
+                    if (trial.skillTags[0]) params.set('skill', trial.skillTags[0]);
+                    if (trial.skillCodes[0]) params.set('skillCode', trial.skillCodes[0]);
+                    const qs = params.toString();
+                    navigate(qs ? `/student/trials?${qs}` : '/student/trials');
+                  }}
                 >
                   <span>Открыть профпробу</span>
                   <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />

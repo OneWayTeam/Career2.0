@@ -1,7 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { Clock, Compass, FilterX, GraduationCap, Monitor, MapPin } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { diagnosticsQueryKeys, diagnosticsRepository } from '@/services/diagnosticsRepository';
+import {
+  diagnosticsQueryKeys,
+  diagnosticsRepository,
+  formatSkillTagLabel,
+} from '@/services/diagnosticsRepository';
 import { Badge, Button, Card, EmptyState, ErrorState, HeroBanner, Skeleton } from '@/ui';
 import { EducationHubTabs } from './EducationHubTabs';
 import './student.css';
@@ -10,22 +14,25 @@ import './diagnostics.css';
 export function TrialsListPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeSkillFilter = (
-    searchParams.get('skill') ??
-    searchParams.get('direction') ??
-    ''
-  ).trim();
+  const rawSkillParam = (searchParams.get('skill') ?? '').trim();
+  const rawSkillCodeParam = (searchParams.get('skillCode') ?? '').trim();
+  const rawDirectionParam = (searchParams.get('direction') ?? '').trim();
+  const querySkillFilter = rawSkillCodeParam || rawSkillParam || rawDirectionParam;
+  const activeSkillLabel = formatSkillTagLabel(
+    rawSkillParam || rawSkillCodeParam || rawDirectionParam,
+  );
 
   const trialsQuery = useQuery({
-    queryKey: diagnosticsQueryKeys.trials(activeSkillFilter || undefined),
+    queryKey: diagnosticsQueryKeys.trials(querySkillFilter || undefined),
     queryFn: ({ signal }) =>
-      diagnosticsRepository.listTrials(activeSkillFilter || undefined, signal),
+      diagnosticsRepository.listTrials(querySkillFilter || undefined, signal),
     retry: false,
   });
 
   function clearFilter() {
     const next = new URLSearchParams(searchParams);
     next.delete('skill');
+    next.delete('skillCode');
     next.delete('direction');
     setSearchParams(next, { replace: true });
   }
@@ -50,11 +57,11 @@ export function TrialsListPage() {
         description="Решайте реальные инженерные и IT-кейсы ГУАП в онлайн- и очном формате."
       />
 
-      {activeSkillFilter && (
+      {activeSkillLabel && (
         <Card variant="subtle" className="trials-filter-banner" data-testid="trials-active-filter">
           <div className="trials-filter-banner-copy">
             <span>Фильтр по навыку:</span>
-            <Badge tone="brand">{activeSkillFilter}</Badge>
+            <Badge tone="brand">{activeSkillLabel}</Badge>
           </div>
           <Button variant="secondary" onClick={clearFilter} data-testid="trials-clear-filter-btn">
             <FilterX size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -82,7 +89,7 @@ export function TrialsListPage() {
             title="По выбранному навыку профпроб пока нет"
             description="Сбросьте фильтр, чтобы увидеть все доступные профпробы Колледжа ГУАП."
             action={
-              activeSkillFilter ? (
+              activeSkillLabel ? (
                 <Button variant="secondary" onClick={clearFilter}>
                   Показать все профпробы
                 </Button>

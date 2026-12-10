@@ -242,6 +242,7 @@ export class LearningService {
         level: course.level,
         durationHours: Number(course.durationHours),
         skillTags: course.skillTags,
+        deliveryFormat: course.deliveryFormat,
         hasCertificate: course.hasCertificate,
         isProTrial: course.isProTrial,
         publishedAt: course.publishedAt,

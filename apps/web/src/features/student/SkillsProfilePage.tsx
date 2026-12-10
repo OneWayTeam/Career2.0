@@ -273,9 +273,13 @@ export function SkillsProfilePage() {
                 <Button
                   variant="secondary"
                   data-testid={`develop-skill-${skill.id}`}
-                  onClick={() =>
-                    navigate(`/student/trials?skill=${encodeURIComponent(skill.name)}`)
-                  }
+                  onClick={() => {
+                    const params = new URLSearchParams({ skill: skill.name });
+                    if (skill.code) {
+                      params.set('skillCode', skill.code);
+                    }
+                    navigate(`/student/trials?${params.toString()}`);
+                  }}
                 >
                   <span>Развить на профпробе</span>
                   <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />

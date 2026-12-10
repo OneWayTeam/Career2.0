@@ -95,6 +95,7 @@ export interface RecommendedTrialItem {
   format: 'ONLINE' | 'OFFLINE';
   durationHours: number;
   skillTags: string[];
+  skillCodes: string[];
   specialtyCodes: string[];
 }
 
@@ -298,6 +299,16 @@ const apiTrialItemSchema = z.object({
       }),
     )
     .optional(),
+  specialties: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        code: z.string(),
+        title: z.string().optional(),
+        level: z.string().optional(),
+      }),
+    )
+    .optional(),
 });
 
 const apiTrialsResponseSchema = z.union([
@@ -318,6 +329,66 @@ const DB_SKILL_CODE_TO_DIRECTION: Record<string, string> = {
   EMBEDDED: 'robotics',
   UX_PRODUCT: 'quality',
 };
+
+export const SKILL_CODE_LABELS: Record<string, string> = {
+  PROG: 'Программирование и разработка ПО',
+  ALGO: 'Алгоритмы и системная архитектура',
+  CYBERSEC: 'Информационная безопасность',
+  DATA_AI: 'Анализ данных и искусственный интеллект',
+  EMBEDDED: 'Встраиваемые системы и робототехника',
+  AERO_NAV: 'Аэрокосмические системы и навигация',
+  UX_PRODUCT: 'Продуктовый дизайн и проектирование интерфейсов',
+  MATH_LOGIC: 'Математическое моделирование и логика',
+  TEAMWORK: 'Командное взаимодействие',
+  ANALYTICAL: 'Критическое и аналитическое мышление',
+  COMMUNICATION: 'Деловая коммуникация и презентация',
+  LEADERSHIP: 'Инициативность и лидерство',
+};
+
+const SKILL_SYNONYM_TO_CODE: Record<string, string> = {
+  'алгоритмы и программирование': 'PROG',
+  'программирование и разработка по': 'PROG',
+  'алгоритмы и системная архитектура': 'ALGO',
+  'системное проектирование': 'ALGO',
+  'информационная безопасность': 'CYBERSEC',
+  'телекоммуникации и сети': 'CYBERSEC',
+  'анализ данных и ии': 'DATA_AI',
+  'анализ данных и искусственный интеллект': 'DATA_AI',
+  'встраиваемые системы и робототехника': 'EMBEDDED',
+  'мехатроника и робототехника': 'EMBEDDED',
+  'аэрокосмические системы и навигация': 'AERO_NAV',
+  'электроника и навигация': 'AERO_NAV',
+  'продуктовый дизайн и проектирование интерфейсов': 'UX_PRODUCT',
+  'управление качеством': 'UX_PRODUCT',
+  'математическое моделирование и логика': 'MATH_LOGIC',
+  'командное взаимодействие': 'TEAMWORK',
+  'командная работа': 'TEAMWORK',
+  'критическое и аналитическое мышление': 'ANALYTICAL',
+  'аналитическое мышление': 'ANALYTICAL',
+  'деловая коммуникация и презентация': 'COMMUNICATION',
+  'инициативность и лидерство': 'LEADERSHIP',
+};
+
+export function formatSkillTagLabel(rawTag: string): string {
+  const trimmed = rawTag.trim();
+  if (!trimmed) return '';
+  return SKILL_CODE_LABELS[trimmed.toUpperCase()] ?? trimmed;
+}
+
+export function resolveSkillCode(rawSkill: string): string | undefined {
+  const trimmed = rawSkill.trim();
+  if (!trimmed) return undefined;
+  const upper = trimmed.toUpperCase();
+  if (SKILL_CODE_LABELS[upper]) return upper;
+  const lower = trimmed.toLowerCase();
+  if (SKILL_SYNONYM_TO_CODE[lower]) return SKILL_SYNONYM_TO_CODE[lower];
+  for (const [synonym, code] of Object.entries(SKILL_SYNONYM_TO_CODE)) {
+    if (lower.includes(synonym) || synonym.includes(lower)) {
+      return code;
+    }
+  }
+  return undefined;
+}
 
 const SKILL_NAME_TO_SPECIALTIES: Record<string, readonly SkillSpecialtyTag[]> = {
   'алгоритмы и программирование': [
@@ -1089,6 +1160,7 @@ const MOCK_TRIALS: readonly RecommendedTrialItem[] = [
     format: 'ONLINE',
     durationHours: 6,
     skillTags: ['Алгоритмы и программирование', 'Системное проектирование', 'Анализ данных и ИИ'],
+    skillCodes: ['PROG', 'ALGO', 'DATA_AI'],
     specialtyCodes: ['09.02.07'],
   },
   {
@@ -1100,6 +1172,7 @@ const MOCK_TRIALS: readonly RecommendedTrialItem[] = [
     format: 'OFFLINE',
     durationHours: 4,
     skillTags: ['Информационная безопасность', 'Телекоммуникации и сети', 'Аналитическое мышление'],
+    skillCodes: ['CYBERSEC', 'ANALYTICAL'],
     specialtyCodes: ['10.02.05', '09.02.06'],
   },
   {
@@ -1110,6 +1183,7 @@ const MOCK_TRIALS: readonly RecommendedTrialItem[] = [
     format: 'OFFLINE',
     durationHours: 5,
     skillTags: ['Мехатроника и робототехника', 'Электроника и навигация'],
+    skillCodes: ['EMBEDDED', 'AERO_NAV'],
     specialtyCodes: ['15.02.10', '11.02.16'],
   },
   {
@@ -1120,6 +1194,7 @@ const MOCK_TRIALS: readonly RecommendedTrialItem[] = [
     format: 'ONLINE',
     durationHours: 4,
     skillTags: ['Управление качеством', 'Командная работа', 'Аналитическое мышление'],
+    skillCodes: ['UX_PRODUCT', 'TEAMWORK', 'ANALYTICAL'],
     specialtyCodes: ['27.02.07', '09.02.07'],
   },
 ];
@@ -1422,11 +1497,12 @@ export const diagnosticsRepository = {
       const options = (q.options ?? []).map((opt) => {
         const weightMap: Record<string, number> = {};
         for (const entry of opt.weights ?? []) {
-          weightMap[entry.skillName] = entry.weight;
           const mappedDir = resolveDirectionFromDbSkill(entry.skillCode, entry.skillName);
           if (mappedDir) {
             weightMap[mappedDir] = (weightMap[mappedDir] ?? 0) + entry.weight;
             directionSet.add(mappedDir);
+          } else {
+            weightMap[entry.skillName] = (weightMap[entry.skillName] ?? 0) + entry.weight;
           }
         }
         return {
@@ -1752,23 +1828,32 @@ export const diagnosticsRepository = {
   },
 
   async listTrials(skillFilter?: string, signal?: AbortSignal): Promise<RecommendedTrialItem[]> {
-    const normalizedFilter = (skillFilter ?? '').trim().toLowerCase();
+    const trimmedFilter = (skillFilter ?? '').trim();
+    const normalizedFilter = trimmedFilter.toLowerCase();
+    const filterCode = resolveSkillCode(trimmedFilter);
+    const filterLabel = formatSkillTagLabel(trimmedFilter).toLowerCase();
 
     const applyFilter = (items: RecommendedTrialItem[]): RecommendedTrialItem[] => {
       if (!normalizedFilter) return items;
-      const matched = items.filter((item) => {
-        const inTags = item.skillTags.some(
-          (tag) =>
-            tag.toLowerCase().includes(normalizedFilter) ||
-            normalizedFilter.includes(tag.toLowerCase()),
-        );
+      return items.filter((item) => {
+        if (filterCode && item.skillCodes.includes(filterCode)) {
+          return true;
+        }
+        const inTags = item.skillTags.some((tag) => {
+          const lowerTag = tag.toLowerCase();
+          return (
+            lowerTag.includes(normalizedFilter) ||
+            normalizedFilter.includes(lowerTag) ||
+            (filterLabel.length > 0 &&
+              (lowerTag.includes(filterLabel) || filterLabel.includes(lowerTag)))
+          );
+        });
         const inText =
           item.title.toLowerCase().includes(normalizedFilter) ||
           item.shortDescription.toLowerCase().includes(normalizedFilter) ||
           item.specialtyCodes.some((code) => code.toLowerCase().includes(normalizedFilter));
         return inTags || inText;
       });
-      return matched;
     };
 
     if (isMockSession()) {
@@ -1776,6 +1861,7 @@ export const diagnosticsRepository = {
         MOCK_TRIALS.map((item) => ({
           ...item,
           skillTags: [...item.skillTags],
+          skillCodes: [...item.skillCodes],
           specialtyCodes: [...item.specialtyCodes],
         })),
       );
@@ -1784,7 +1870,24 @@ export const diagnosticsRepository = {
     const raw = await apiClient.request('/trials', apiTrialsResponseSchema, { signal });
     const rows = Array.isArray(raw) ? raw : (raw.items ?? raw.data ?? []);
     const mapped: RecommendedTrialItem[] = rows.map((row) => {
-      const rawFormat = (row.format ?? row.deliveryFormat ?? 'ONLINE').toUpperCase();
+      const rawFormat = (row.deliveryFormat ?? row.format ?? 'ONLINE').toUpperCase();
+      const rawTags = toStringArray(row.skillTags);
+      const skillTags = Array.from(
+        new Set(rawTags.map((tag) => formatSkillTagLabel(tag)).filter(Boolean)),
+      );
+      const skillCodes = Array.from(
+        new Set(
+          rawTags
+            .map((tag) => resolveSkillCode(tag))
+            .filter((code): code is string => Boolean(code)),
+        ),
+      );
+      const fromSpecialties = (row.specialties ?? []).map((spec) => spec.code);
+      const fromCourseSpecialties = (row.courseSpecialties ?? [])
+        .map((item) => item.specialty?.code)
+        .filter((code): code is string => Boolean(code));
+      const specialtyCodes = Array.from(new Set([...fromSpecialties, ...fromCourseSpecialties]));
+
       return {
         id: row.id,
         title: row.title,
@@ -1795,10 +1898,9 @@ export const diagnosticsRepository = {
         organizationName: row.organization?.shortName ?? 'Колледж ГУАП',
         format: rawFormat === 'OFFLINE' ? 'OFFLINE' : 'ONLINE',
         durationHours: row.durationHours ?? row.estimatedHours ?? 4,
-        skillTags: toStringArray(row.skillTags),
-        specialtyCodes: (row.courseSpecialties ?? [])
-          .map((item) => item.specialty?.code)
-          .filter((code): code is string => Boolean(code)),
+        skillTags,
+        skillCodes,
+        specialtyCodes,
       };
     });
 
