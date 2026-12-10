@@ -98,13 +98,28 @@ describe('LearningService — Student Trials & Enrollments (1.4)', () => {
         completedAt: null,
       },
     ];
+    const findMany = jest.fn().mockResolvedValue(mockRows);
     const service = createService({
       courseEnrollment: {
-        findMany: jest.fn().mockResolvedValue(mockRows),
+        findMany,
       },
     });
 
     const enrollments = await service.listStudentEnrollments('stu-1');
     expect(enrollments).toEqual(mockRows);
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        studentId: 'stu-1',
+        course: { isProTrial: true, status: 'PUBLISHED', deletedAt: null },
+      },
+      orderBy: { startedAt: 'desc' },
+      select: {
+        courseId: true,
+        status: true,
+        progressPercent: true,
+        startedAt: true,
+        completedAt: true,
+      },
+    });
   });
 });

@@ -38,6 +38,19 @@
   font: var(--cn-type-body-small-font);
 }
 
+.learning-search-input:focus-visible,
+.assignment-comment-input:focus-visible,
+.assignment-textarea:focus-visible,
+.lesson-gallery-btn:focus-visible,
+.assignment-file-link:focus-visible {
+  outline: 2px solid var(--cn-primary);
+  outline-offset: 2px;
+}
+
+.learning-inline-action {
+  margin-block-start: var(--cn-space-12);
+}
+
 .learning-filters-bar {
   display: flex;
   flex-wrap: wrap;
@@ -74,7 +87,7 @@
 .trial-card-meta-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--cn-space-4);
 }
 
 .trial-card-meta-item--practice {
@@ -126,7 +139,7 @@
   font: var(--cn-type-body-small-font);
 }
 
-.trial-mentor-dept {
+.trial-mentor-info .trial-mentor-dept {
   color: var(--cn-text-link);
   font: var(--cn-type-caption-font);
 }
@@ -319,6 +332,16 @@
   font: var(--cn-type-body-small-font);
 }
 
+.lesson-md-inline-code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--cn-radius-sm);
+  border: 1px solid var(--cn-border);
+  background: var(--cn-surface-subtle);
+  color: var(--cn-text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875em;
+}
+
 .lesson-md-code {
   margin: 0;
   padding: var(--cn-space-12) var(--cn-space-16);
@@ -355,7 +378,7 @@
 .lesson-video-player {
   inline-size: 100%;
   border-radius: var(--cn-radius-md);
-  background: #000000;
+  background: var(--cn-media-backdrop, rgba(15, 23, 42, 0.88));
 }
 
 .lesson-transcript {
@@ -567,7 +590,7 @@
 .lesson-attachment-action {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--cn-space-8);
   flex-shrink: 0;
   color: var(--cn-text-link);
   font: var(--cn-type-caption-font);
@@ -601,6 +624,49 @@ button.lesson-attachment-link {
   font: var(--cn-type-caption-font);
 }
 
+.assignment-comment-input {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  min-block-size: var(--cn-control-input-height);
+  padding-inline: var(--cn-space-12);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: var(--cn-radius-sm);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  font: var(--cn-type-body-small-font);
+}
+
+.assignment-file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cn-space-8);
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cn-radius-sm);
+  background: transparent;
+  color: var(--cn-text-link);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.assignment-file-link:hover {
+  text-decoration: underline;
+}
+
+.assignment-file-link:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.assignment-file-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cn-space-4);
+  flex-shrink: 0;
+}
+
 .assignment-error-alert {
   display: flex;
   align-items: center;
@@ -608,8 +674,8 @@ button.lesson-attachment-link {
   gap: var(--cn-space-12);
   padding: var(--cn-space-12) var(--cn-space-16);
   border-radius: var(--cn-radius-md);
-  border: 1px solid color-mix(in srgb, var(--cn-danger) 50%, var(--cn-border));
-  background: color-mix(in srgb, var(--cn-danger) 12%, var(--cn-surface));
+  border: 1px solid color-mix(in srgb, var(--cn-error) 50%, var(--cn-border));
+  background: color-mix(in srgb, var(--cn-error) 12%, var(--cn-surface));
   color: var(--cn-text-primary);
   font: var(--cn-type-body-small-font);
 }

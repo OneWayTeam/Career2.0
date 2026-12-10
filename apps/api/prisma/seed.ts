@@ -909,7 +909,7 @@ async function seedCoursesAndAssignments(
           name: 'Методичка по бортовой телеметрии ГУАП.txt',
           url: '/materials/guap-telemetry-guide.txt',
           mimeType: 'text/plain',
-          sizeBytes: 1280,
+          sizeBytes: 1887,
           kind: 'FILE',
         },
         {
@@ -938,7 +938,7 @@ async function seedCoursesAndAssignments(
           name: 'Памятка по видеоразбору стенда ГУАП.txt',
           url: '/materials/guap-telemetry-lab-checklist.txt',
           mimeType: 'text/plain',
-          sizeBytes: 640,
+          sizeBytes: 763,
           kind: 'FILE',
         },
       ],
@@ -972,15 +972,22 @@ async function seedCoursesAndAssignments(
     await prisma.lesson.upsert({
       where: { id: l.id },
       update: {
-        title: l.title,
-        moduleTitle: l.moduleTitle,
         moduleOrder: l.moduleOrder,
-        ...('description' in l && l.description ? { description: l.description } : {}),
-        ...('theoryMarkdown' in l && l.theoryMarkdown ? { theoryMarkdown: l.theoryMarkdown } : {}),
-        ...('imageUrls' in l && l.imageUrls ? { imageUrls: l.imageUrls } : {}),
-        ...('attachmentsJson' in l && l.attachmentsJson
-          ? { attachmentsJson: l.attachmentsJson as Prisma.InputJsonValue }
-          : {}),
+        moduleTitle: l.moduleTitle,
+        orderIndex: l.orderIndex,
+        title: l.title,
+        type: l.type,
+        durationMinutes: l.durationMinutes,
+        description: 'description' in l ? (l.description ?? null) : null,
+        theoryMarkdown: l.theoryMarkdown ?? null,
+        videoUrl: l.videoUrl ?? null,
+        videoTranscript: l.videoTranscript ?? null,
+        imageUrls: 'imageUrls' in l && l.imageUrls ? l.imageUrls : [],
+        attachmentsJson:
+          'attachmentsJson' in l && l.attachmentsJson
+            ? (l.attachmentsJson as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
+        checklistItems: l.checklistItems ?? Prisma.JsonNull,
       },
       create: {
         id: l.id,

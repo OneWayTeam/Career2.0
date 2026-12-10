@@ -464,6 +464,7 @@ describe('Subgroup 1.3: EducationHubTabs, Adaptive Diagnostics & Skills Profile'
           ],
         } as never;
       }
+
       throw new Error(`Unexpected API path: ${path}`);
     });
 
@@ -559,6 +560,10 @@ describe('Subgroup 1.3: EducationHubTabs, Adaptive Diagnostics & Skills Profile'
             },
           ],
         } as never;
+      }
+
+      if (path === '/trials/my-enrollments') {
+        return [] as never;
       }
 
       throw new Error(`Unexpected API path: ${path}`);

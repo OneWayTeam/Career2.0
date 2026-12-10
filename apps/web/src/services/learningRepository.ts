@@ -17,6 +17,7 @@ import { env } from '@/config/env';
 import { useAuthStore } from '@/store/authStore';
 import { apiClient } from './apiClient';
 import { formatSkillTagLabel, resolveSkillCode } from './diagnosticsRepository';
+import { storageRepository } from './storageRepository';
 
 export const learningQueryKeys = {
   trials: (skill?: string) => ['student', 'learning', 'trials', skill ?? 'all'] as const,
@@ -114,6 +115,7 @@ export interface StudentLessonDetail extends Omit<Lesson, 'attachments'> {
 }
 
 export interface UploadedAssignmentFile {
+  id?: string;
   fileId: string;
   filename: string;
   mimeType: string;
@@ -125,9 +127,14 @@ export interface StudentSubmissionDetail extends AssignmentSubmission {
   attachmentFiles: UploadedAssignmentFile[];
 }
 
+export interface StudentSubmissionMessage extends SubmissionMessage {
+  rawSenderRole?: string;
+  senderRoleLabel?: string;
+}
+
 export interface TrialDetailData {
   trial: TrialCatalogItem;
-  mentor: TrialMentorInfo;
+  mentor?: TrialMentorInfo;
   lessons: TrialLessonSummary[];
   certificate: TrialCertificateInfo | null;
   submissions: StudentSubmissionDetail[];
@@ -138,7 +145,7 @@ export interface AssignmentWorkspaceData {
   lesson: StudentLessonDetail;
   assignment: StudentAssignmentDetail;
   latestSubmission: StudentSubmissionDetail | null;
-  comments: SubmissionMessage[];
+  comments: StudentSubmissionMessage[];
 }
 
 export const ALLOWED_UPLOAD_MIME_TYPES = [
@@ -282,6 +289,7 @@ const apiSubmissionSchema = z.object({
   totalScore: z.number().nullable().optional(),
   feedbackComment: z.string().nullable().optional(),
   reviewerId: z.string().nullable().optional(),
+  reviewerUserId: z.string().nullable().optional(),
   appealReason: z.string().nullable().optional(),
   submittedAt: z.string().optional(),
   reviewedAt: z.string().nullable().optional(),
@@ -291,6 +299,7 @@ const apiSubmissionSchema = z.object({
         criterionId: z.string(),
         score: z.number(),
         comment: z.string().nullable().optional(),
+        scoredByType: z.enum(['AI', 'HUMAN', 'TEACHER', 'MANUAL', 'AUTO']).optional(),
       }),
     )
     .optional(),
@@ -646,16 +655,86 @@ function parseApiChecklist(
     .filter((item): item is LessonChecklistItem => item !== null);
 }
 
+function isNotFoundApiError(error: unknown): boolean {
+  return error instanceof ApiError && error.statusCode === 404;
+}
+
+function isSafeDirectUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//') && !trimmed.startsWith('/\\');
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function getRubricScorerRank(scoredByType?: string): number {
+  const upper = (scoredByType ?? '').toUpperCase();
+  if (upper === 'HUMAN' || upper === 'TEACHER' || upper === 'MANUAL') return 2;
+  return 1;
+}
+
+function mapSubmissionComment(
+  item: z.infer<typeof apiSubmissionCommentSchema>,
+  fallbackSubmissionId: string,
+  fallbackSenderName = 'Участник',
+  defaultRole: 'STUDENT' | 'TEACHER_REVIEWER' = 'TEACHER_REVIEWER',
+): StudentSubmissionMessage {
+  const rawRole = (item.senderRole ?? item.sender?.role ?? defaultRole).toUpperCase();
+  const isStudent = rawRole === 'STUDENT';
+  const isPlatformAdmin = rawRole === 'PLATFORM_ADMIN';
+  const baseName = item.sender?.fullName?.trim();
+  const senderName = isPlatformAdmin
+    ? baseName
+      ? `${baseName} (Администратор)`
+      : 'Администратор платформы'
+    : baseName || fallbackSenderName;
+
+  return {
+    id: item.id,
+    submissionId: item.submissionId ?? fallbackSubmissionId,
+    senderId: item.senderUserId ?? item.sender?.id ?? (isStudent ? 'student' : 'user'),
+    senderName,
+    senderRole: isStudent ? 'STUDENT' : 'TEACHER_REVIEWER',
+    rawSenderRole: rawRole || undefined,
+    senderRoleLabel: isStudent
+      ? 'Школьник'
+      : isPlatformAdmin
+        ? 'Администратор платформы'
+        : 'Преподаватель',
+    body: item.body,
+    createdAt: item.createdAt,
+  };
+}
+
 function mapApiSubmission(
   raw: z.infer<typeof apiSubmissionSchema>,
   studentName = 'Школьник',
 ): StudentSubmissionDetail {
-  const fileIds = toStringArray(raw.attachmentFileIds);
-  const rubricScores: RubricScore[] = (raw.rubricScores ?? []).map((item) => ({
-    criterionId: item.criterionId,
-    score: Math.round(item.score),
-    comment: item.comment ?? '',
-  }));
+  const fileIds = toStringArray(raw.attachmentFileIds)
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const rubricByCriterion = new Map<string, { rank: number; score: RubricScore }>();
+  for (const item of raw.rubricScores ?? []) {
+    const rank = getRubricScorerRank(item.scoredByType);
+    const existing = rubricByCriterion.get(item.criterionId);
+    if (!existing || rank >= existing.rank) {
+      rubricByCriterion.set(item.criterionId, {
+        rank,
+        score: {
+          criterionId: item.criterionId,
+          score: Math.round(item.score),
+          comment: item.comment ?? '',
+        },
+      });
+    }
+  }
+  const rubricScores = Array.from(rubricByCriterion.values(), (entry) => entry.score);
 
   return {
     id: raw.id,
@@ -664,19 +743,21 @@ function mapApiSubmission(
     studentName,
     attemptNumber: raw.attemptNumber ?? 1,
     textAnswer: raw.textAnswer ?? undefined,
-    attachmentUrls: fileIds,
+    attachmentUrls: fileIds.filter(isSafeDirectUrl),
     attachmentFiles: fileIds.map((fileId, idx) => ({
+      id: fileId,
       fileId,
       filename: `Вложение ${idx + 1}`,
       mimeType: 'application/octet-stream',
       sizeBytes: 0,
+      url: isSafeDirectUrl(fileId) ? fileId : undefined,
     })),
     status: raw.status,
     totalScore:
       raw.totalScore !== null && raw.totalScore !== undefined ? raw.totalScore : undefined,
     rubricScores,
     feedbackComment: raw.feedbackComment ?? undefined,
-    reviewerId: raw.reviewerId ?? undefined,
+    reviewerId: raw.reviewerUserId ?? raw.reviewerId ?? undefined,
     appealReason: raw.appealReason ?? undefined,
     submittedAt: raw.submittedAt ?? new Date().toISOString(),
     reviewedAt: raw.reviewedAt ?? undefined,
@@ -941,7 +1022,7 @@ function createInitialMockLearningDb(): MockLearningDb {
             name: 'Методичка по телеметрии ГУАП.txt',
             url: '/materials/guap-telemetry-guide.txt',
             mimeType: 'text/plain',
-            sizeBytes: 1280,
+            sizeBytes: 1887,
             kind: 'FILE',
           },
           {
@@ -1224,6 +1305,83 @@ function recomputeMockTrialProgress(trialId: string) {
   }
 }
 
+async function fetchLessonForTrial(
+  trialDetail: TrialDetailData,
+  lessonId: string,
+  signal?: AbortSignal,
+): Promise<StudentLessonDetail> {
+  const trialId = trialDetail.trial.id;
+  if (isMockSession()) {
+    const lessons = mockLearningDb.lessonsByTrial[trialId] ?? [];
+    const found = lessons.find((item) => item.id === lessonId);
+    if (!found) {
+      throw new ApiError({
+        code: 'NOT_FOUND',
+        message: 'Урок не найден',
+        statusCode: 404,
+      });
+    }
+    return {
+      ...found,
+      imageUrls: found.imageUrls ? [...found.imageUrls] : undefined,
+      attachments: found.attachments ? found.attachments.map((a) => ({ ...a })) : undefined,
+      checklistItems: found.checklistItems
+        ? found.checklistItems.map((c) => ({ ...c }))
+        : undefined,
+    };
+  }
+
+  const raw = await apiClient.request(
+    `/lessons/${encodeURIComponent(lessonId)}`,
+    apiLessonDetailSchema,
+    { signal },
+  );
+  const summary = trialDetail.lessons.find((l) => l.id === raw.id);
+  const isCompleted = summary?.isCompleted ?? false;
+
+  const assignment: StudentAssignmentDetail | null = raw.assignment
+    ? {
+        id: raw.assignment.id,
+        courseId: raw.courseId,
+        lessonId: raw.id,
+        title: raw.assignment.title,
+        instructions: raw.assignment.instructions,
+        checkMode: mapEvaluationModeToCheckMode(raw.assignment.evaluationMode),
+        maxScore: raw.assignment.maxScore,
+        passingScore: raw.assignment.passingScore,
+        allowFileUpload: raw.assignment.allowFileUpload ?? true,
+        rubric: (raw.assignment.rubric?.criteria ?? []).map((c) => ({
+          id: c.id,
+          title: c.title,
+          description: c.description,
+          maxScore: c.maxScore,
+        })),
+        autoTestQuestions: parseAutoTestQuestions(raw.assignment.autoTestSchema),
+      }
+    : null;
+
+  return {
+    id: raw.id,
+    courseId: raw.courseId,
+    moduleOrder: raw.moduleOrder ?? 1,
+    moduleTitle: raw.moduleTitle ?? `Модуль ${raw.moduleOrder ?? 1}`,
+    order: raw.orderIndex ?? summary?.order ?? 1,
+    title: raw.title,
+    type: raw.type,
+    durationMinutes: raw.durationMinutes ?? 0,
+    description: raw.description ?? undefined,
+    theoryMarkdown: raw.theoryMarkdown ?? undefined,
+    videoUrl: raw.videoUrl ?? undefined,
+    videoTranscript: raw.videoTranscript ?? undefined,
+    imageUrls: raw.imageUrls ?? undefined,
+    attachments: parseApiAttachments(raw.attachments),
+    checklistItems: parseApiChecklist(raw.checklistItems, isCompleted),
+    assignmentId: assignment?.id ?? summary?.assignmentId,
+    isCompleted,
+    assignment,
+  };
+}
+
 // ============================================================================
 // Repository
 // ============================================================================
@@ -1270,10 +1428,8 @@ export const learningRepository = {
     }
 
     const [rawTrials, enrollments] = await Promise.all([
-      apiClient.request('/trials', apiTrialsResponseSchema, { signal }),
-      apiClient
-        .request('/trials/my-enrollments', apiMyEnrollmentsSchema, { signal })
-        .catch(() => []),
+      apiClient.request('/trials', apiTrialsResponseSchema, { query: { limit: 100 }, signal }),
+      apiClient.request('/trials/my-enrollments', apiMyEnrollmentsSchema, { signal }),
     ]);
 
     const enrollmentByCourse = new Map(enrollments.map((e) => [e.courseId, e]));
@@ -1306,12 +1462,13 @@ export const learningRepository = {
           row.shortDescription ??
           row.description ??
           'Практическое задание от преподавателей Колледжа ГУАП.',
-        organizationName: row.organization?.shortName ?? 'Колледж ГУАП',
+        organizationName:
+          row.organization?.shortName ?? row.organization?.fullName ?? 'Колледж ГУАП',
         format: rawFormat === 'OFFLINE' ? 'OFFLINE' : 'ONLINE',
-        durationHours: row.durationHours ?? row.estimatedHours ?? 4,
-        lessonsCount: row.lessonsCount ?? 3,
-        hasPractice: (row.assignmentsCount ?? 1) > 0,
-        hasCertificate: row.hasCertificate ?? true,
+        durationHours: row.durationHours ?? row.estimatedHours ?? 0,
+        lessonsCount: row.lessonsCount ?? 0,
+        hasPractice: (row.assignmentsCount ?? 0) > 0,
+        hasCertificate: row.hasCertificate ?? false,
         level: row.level ?? 'SCHOOL_9',
         targetGradesLabel: mapLevelToGradesLabel(row.level),
         skillTags,
@@ -1375,7 +1532,10 @@ export const learningRepository = {
         .request(`/trials/${encodeURIComponent(trialId)}/progress`, apiTrialProgressSchema, {
           signal,
         })
-        .catch(() => null),
+        .catch((error: unknown) => {
+          if (isNotFoundApiError(error)) return null;
+          throw error;
+        }),
     ]);
 
     const completedIds = new Set(
@@ -1397,7 +1557,7 @@ export const learningRepository = {
       order: lesson.orderIndex ?? idx + 1,
       title: lesson.title,
       type: lesson.type,
-      durationMinutes: lesson.durationMinutes ?? 15,
+      durationMinutes: lesson.durationMinutes ?? 0,
       isCompleted: completedIds.has(lesson.id),
       assignmentId: lesson.assignment?.id,
       assignmentMode: lesson.assignment
@@ -1405,7 +1565,8 @@ export const learningRepository = {
         : undefined,
     }));
 
-    const organizationName = detail.organization?.shortName ?? 'Колледж ГУАП';
+    const organizationName =
+      detail.organization?.shortName ?? detail.organization?.fullName ?? 'Колледж ГУАП';
     const trial: TrialCatalogItem = {
       id: detail.id,
       title: detail.title,
@@ -1413,10 +1574,10 @@ export const learningRepository = {
         detail.shortDescription ?? 'Практическая программа от преподавателей Колледжа ГУАП.',
       organizationName,
       format: rawFormat === 'OFFLINE' ? 'OFFLINE' : 'ONLINE',
-      durationHours: detail.durationHours ?? 4,
+      durationHours: detail.durationHours ?? 0,
       lessonsCount: lessonsList.length,
       hasPractice: lessonsList.some((l) => Boolean(l.assignmentId) || l.type === 'ASSIGNMENT'),
-      hasCertificate: detail.hasCertificate ?? true,
+      hasCertificate: detail.hasCertificate ?? false,
       level: detail.level ?? 'SCHOOL_9',
       targetGradesLabel: mapLevelToGradesLabel(detail.level),
       skillTags,
@@ -1439,7 +1600,7 @@ export const learningRepository = {
 
     return {
       trial,
-      mentor: resolveMentorForTrial(detail.id, organizationName),
+      mentor: undefined,
       lessons: lessonsList,
       certificate: cert,
       submissions: (progress?.submissions ?? []).map((sub) => mapApiSubmission(sub, studentName)),
@@ -1476,80 +1637,7 @@ export const learningRepository = {
     signal?: AbortSignal,
   ): Promise<{ trialDetail: TrialDetailData; lesson: StudentLessonDetail }> {
     const trialDetail = await this.getTrialDetail(trialId, signal);
-
-    if (isMockSession()) {
-      const lessons = mockLearningDb.lessonsByTrial[trialId] ?? [];
-      const found = lessons.find((item) => item.id === lessonId);
-      if (!found) {
-        throw new ApiError({
-          code: 'NOT_FOUND',
-          message: 'Урок не найден',
-          statusCode: 404,
-        });
-      }
-      return {
-        trialDetail,
-        lesson: {
-          ...found,
-          imageUrls: found.imageUrls ? [...found.imageUrls] : undefined,
-          attachments: found.attachments ? found.attachments.map((a) => ({ ...a })) : undefined,
-          checklistItems: found.checklistItems
-            ? found.checklistItems.map((c) => ({ ...c }))
-            : undefined,
-        },
-      };
-    }
-
-    const raw = await apiClient.request(
-      `/lessons/${encodeURIComponent(lessonId)}`,
-      apiLessonDetailSchema,
-      { signal },
-    );
-    const summary = trialDetail.lessons.find((l) => l.id === raw.id);
-    const isCompleted = summary?.isCompleted ?? false;
-
-    const assignment: StudentAssignmentDetail | null = raw.assignment
-      ? {
-          id: raw.assignment.id,
-          courseId: raw.courseId,
-          lessonId: raw.id,
-          title: raw.assignment.title,
-          instructions: raw.assignment.instructions,
-          checkMode: mapEvaluationModeToCheckMode(raw.assignment.evaluationMode),
-          maxScore: raw.assignment.maxScore,
-          passingScore: raw.assignment.passingScore,
-          allowFileUpload: raw.assignment.allowFileUpload ?? true,
-          rubric: (raw.assignment.rubric?.criteria ?? []).map((c) => ({
-            id: c.id,
-            title: c.title,
-            description: c.description,
-            maxScore: c.maxScore,
-          })),
-          autoTestQuestions: parseAutoTestQuestions(raw.assignment.autoTestSchema),
-        }
-      : null;
-
-    const lesson: StudentLessonDetail = {
-      id: raw.id,
-      courseId: raw.courseId,
-      moduleOrder: raw.moduleOrder ?? 1,
-      moduleTitle: raw.moduleTitle ?? `Модуль ${raw.moduleOrder ?? 1}`,
-      order: raw.orderIndex ?? summary?.order ?? 1,
-      title: raw.title,
-      type: raw.type,
-      durationMinutes: raw.durationMinutes ?? 15,
-      description: raw.description ?? undefined,
-      theoryMarkdown: raw.theoryMarkdown ?? undefined,
-      videoUrl: raw.videoUrl ?? undefined,
-      videoTranscript: raw.videoTranscript ?? undefined,
-      imageUrls: raw.imageUrls ?? undefined,
-      attachments: parseApiAttachments(raw.attachments),
-      checklistItems: parseApiChecklist(raw.checklistItems, isCompleted),
-      assignmentId: assignment?.id ?? summary?.assignmentId,
-      isCompleted,
-      assignment,
-    };
-
+    const lesson = await fetchLessonForTrial(trialDetail, lessonId, signal);
     return { trialDetail, lesson };
   },
 
@@ -1607,23 +1695,26 @@ export const learningRepository = {
     const trialDetail = await this.getTrialDetail(trialId, signal);
     const matchingSummary =
       trialDetail.lessons.find((l) => l.type === 'ASSIGNMENT' && l.assignmentId === assignmentId) ??
-      (lessonIdHint ? trialDetail.lessons.find((l) => l.id === lessonIdHint) : undefined) ??
       trialDetail.lessons.find((l) => l.assignmentId === assignmentId) ??
-      trialDetail.lessons.find((l) => l.type === 'ASSIGNMENT');
+      (lessonIdHint
+        ? trialDetail.lessons.find(
+            (l) => l.id === lessonIdHint && (!l.assignmentId || l.assignmentId === assignmentId),
+          )
+        : undefined);
 
     if (!matchingSummary) {
       throw new ApiError({
         code: 'NOT_FOUND',
-        message: 'Практическое задание не найдено',
+        message: 'Задание не найдено',
         statusCode: 404,
       });
     }
 
-    const { lesson } = await this.getLessonDetail(trialId, matchingSummary.id, signal);
-    if (!lesson.assignment) {
+    const lesson = await fetchLessonForTrial(trialDetail, matchingSummary.id, signal);
+    if (!lesson.assignment || lesson.assignment.id !== assignmentId) {
       throw new ApiError({
         code: 'NOT_FOUND',
-        message: 'Описание практического задания недоступно',
+        message: 'Задание не найдено',
         statusCode: 404,
       });
     }
@@ -1636,13 +1727,20 @@ export const learningRepository = {
     if (!isMockSession() && latestSubmission) {
       try {
         latestSubmission = await this.getSubmissionDetail(latestSubmission.id, signal);
-      } catch {
-        // Keep summary submission if detailed fetch fails
+      } catch (error: unknown) {
+        if (isNotFoundApiError(error)) {
+          latestSubmission = null;
+        } else {
+          throw error;
+        }
       }
     }
 
     const comments = latestSubmission
-      ? await this.listSubmissionComments(latestSubmission.id, signal).catch(() => [])
+      ? await this.listSubmissionComments(latestSubmission.id, signal).catch((error: unknown) => {
+          if (isNotFoundApiError(error)) return [];
+          throw error;
+        })
       : [];
 
     return {
@@ -1652,6 +1750,21 @@ export const learningRepository = {
       latestSubmission,
       comments,
     };
+  },
+
+  async getSubmissionAttachmentUrl(fileId: string, signal?: AbortSignal): Promise<string> {
+    const trimmed = fileId.trim();
+    if (!trimmed) {
+      throw new ApiError({
+        code: 'VALIDATION_ERROR',
+        message: 'Не указан идентификатор вложения',
+        statusCode: 400,
+      });
+    }
+    if (isMockSession()) {
+      return isSafeDirectUrl(trimmed) ? trimmed : '/materials/guap-telemetry-guide.txt';
+    }
+    return storageRepository.lessonFileUrl(trimmed, signal);
   },
 
   async uploadAssignmentFile(
@@ -1672,8 +1785,10 @@ export const learningRepository = {
     if (isMockSession()) {
       onProgress?.(40);
       onProgress?.(100);
+      const mockFileId = `00000000-0000-4000-8000-${String(mockCounter++).padStart(12, '0')}`;
       return {
-        fileId: `00000000-0000-4000-8000-${String(mockCounter++).padStart(12, '0')}`,
+        id: mockFileId,
+        fileId: mockFileId,
         filename: file.name,
         mimeType: normalizedMime,
         sizeBytes: file.size,
@@ -1743,6 +1858,7 @@ export const learningRepository = {
 
     onProgress?.(100);
     return {
+      id: issued.fileId,
       fileId: issued.fileId,
       filename: file.name,
       mimeType: normalizedMime,
@@ -1822,8 +1938,11 @@ export const learningRepository = {
         studentName,
         attemptNumber,
         textAnswer: payload.textAnswer,
-        attachmentUrls: attachmentFileIds,
-        attachmentFiles: [...(payload.uploadedFiles ?? [])],
+        attachmentUrls: attachmentFileIds.filter(isSafeDirectUrl),
+        attachmentFiles: (payload.uploadedFiles ?? []).map((file) => ({
+          ...file,
+          id: file.id ?? file.fileId,
+        })),
         status,
         totalScore,
         rubricScores,
@@ -1834,7 +1953,7 @@ export const learningRepository = {
 
       mockLearningDb.submissionsByAssignment[assignment.id] = [created, ...existingList];
 
-      if (status === 'ACCEPTED' || status === 'AI_SCORED') {
+      if (status === 'ACCEPTED') {
         const lessons = mockLearningDb.lessonsByTrial[trialId] ?? [];
         const lesson = lessons.find((l) => l.id === assignment.lessonId);
         if (lesson) {
@@ -1864,7 +1983,10 @@ export const learningRepository = {
 
     const mapped = mapApiSubmission(raw, useAuthStore.getState().user?.fullName ?? 'Школьник');
     if (payload.uploadedFiles && payload.uploadedFiles.length > 0) {
-      mapped.attachmentFiles = [...payload.uploadedFiles];
+      mapped.attachmentFiles = payload.uploadedFiles.map((file) => ({
+        ...file,
+        id: file.id ?? file.fileId,
+      }));
     }
     return mapped;
   },
@@ -1905,7 +2027,7 @@ export const learningRepository = {
       for (const list of Object.values(mockLearningDb.submissionsByAssignment)) {
         const found = list.find((s) => s.id === submissionId);
         if (found) {
-          found.status = 'APPEALED';
+          found.status = 'MANUAL_PENDING';
           found.appealReason = trimmed;
           return { ...found, rubricScores: [...found.rubricScores] };
         }
@@ -1928,7 +2050,7 @@ export const learningRepository = {
   async listSubmissionComments(
     submissionId: string,
     signal?: AbortSignal,
-  ): Promise<SubmissionMessage[]> {
+  ): Promise<StudentSubmissionMessage[]> {
     if (isMockSession()) {
       return [...(mockLearningDb.commentsBySubmission[submissionId] ?? [])];
     }
@@ -1939,30 +2061,27 @@ export const learningRepository = {
       { signal },
     );
 
-    return raw.map((item) => ({
-      id: item.id,
-      submissionId: item.submissionId ?? submissionId,
-      senderId: item.senderUserId ?? item.sender?.id ?? 'user',
-      senderName: item.sender?.fullName ?? 'Участник',
-      senderRole: item.senderRole === 'STUDENT' ? 'STUDENT' : 'TEACHER_REVIEWER',
-      body: item.body,
-      createdAt: item.createdAt,
-    }));
+    return raw.map((item) => mapSubmissionComment(item, submissionId, 'Участник'));
   },
 
-  async addSubmissionComment(submissionId: string, body: string): Promise<SubmissionMessage> {
+  async addSubmissionComment(
+    submissionId: string,
+    body: string,
+  ): Promise<StudentSubmissionMessage> {
     const trimmed = body.trim();
     if (!trimmed) {
       throw new Error('Введите текст сообщения');
     }
 
     if (isMockSession()) {
-      const msg: SubmissionMessage = {
+      const msg: StudentSubmissionMessage = {
         id: `msg-mock-${mockCounter++}`,
         submissionId,
         senderId: useAuthStore.getState().user?.id ?? 'demo-STUDENT',
         senderName: useAuthStore.getState().user?.fullName ?? 'Артём Соколов',
         senderRole: 'STUDENT',
+        rawSenderRole: 'STUDENT',
+        senderRoleLabel: 'Школьник',
         body: trimmed,
         createdAt: new Date().toISOString(),
       };
@@ -1977,14 +2096,11 @@ export const learningRepository = {
       { method: 'POST', body: { body: trimmed } },
     );
 
-    return {
-      id: raw.id,
-      submissionId: raw.submissionId ?? submissionId,
-      senderId: raw.senderUserId ?? raw.sender?.id ?? 'student',
-      senderName: raw.sender?.fullName ?? useAuthStore.getState().user?.fullName ?? 'Школьник',
-      senderRole: 'STUDENT',
-      body: raw.body,
-      createdAt: raw.createdAt,
-    };
+    return mapSubmissionComment(
+      raw,
+      submissionId,
+      useAuthStore.getState().user?.fullName ?? 'Школьник',
+      'STUDENT',
+    );
   },
 };

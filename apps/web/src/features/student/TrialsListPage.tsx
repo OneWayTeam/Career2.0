@@ -182,9 +182,13 @@ export function TrialsListPage() {
 
       <div className="learning-controls-stack">
         <div className="learning-search-row">
-          <div className="learning-search-input-wrap">
+          <form
+            className="learning-search-input-wrap"
+            role="search"
+            onSubmit={(event) => event.preventDefault()}
+          >
             <Search
-              size={18}
+              size={16}
               strokeWidth={1.75}
               className="learning-search-icon"
               aria-hidden="true"
@@ -198,7 +202,7 @@ export function TrialsListPage() {
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
             />
-          </div>
+          </form>
 
           <div role="group" aria-label="Фильтр по формату проведения" className="ui-filter-chips">
             {FORMAT_OPTIONS.map((option) => (
@@ -383,7 +387,7 @@ export function TrialsListPage() {
                   <Button
                     variant={isStarted ? 'primary' : 'secondary'}
                     data-testid={`open-trial-${trial.id}`}
-                    onClick={() => navigate(`/student/trials/${trial.id}`)}
+                    onClick={() => navigate(`/student/trials/${encodeURIComponent(trial.id)}`)}
                   >
                     <span>
                       {trial.studentStatus === 'COMPLETED'

@@ -16,7 +16,7 @@ import {
   Link2,
   PlayCircle,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Fragment, type ReactNode, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   formatLearningError,
@@ -35,7 +35,7 @@ import campusImg from '../../../../mobile/assets/images/hero-campus.jpg';
 import collegeImg from '../../../../mobile/assets/images/hero-college.jpg';
 import diagnosticsImg from '../../../../mobile/assets/images/hero-diagnostics.jpg';
 import trialsImg from '../../../../mobile/assets/images/hero-trials.jpg';
-import { getLessonTypeLabel } from './TrialDetailPage';
+import { getLessonTypeLabel, safeDecodeRouteParam } from './TrialDetailPage';
 import './student.css';
 import './diagnostics.css';
 import './learning.css';
@@ -49,8 +49,51 @@ const ASSET_IMAGE_MAP: Record<string, string> = {
   'asset://guap-robotics-practice': roboticsPracticeImg,
 };
 
-function resolveLessonImageUrl(raw: string): string {
-  return ASSET_IMAGE_MAP[raw] ?? raw;
+const FALLBACK_LESSON_IMAGE = trialsImg;
+
+export function getSafeResourceUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/')) {
+    if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+      return null;
+    }
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function resolveLessonImageUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (Object.prototype.hasOwnProperty.call(ASSET_IMAGE_MAP, trimmed)) {
+    const mapped = ASSET_IMAGE_MAP[trimmed];
+    return mapped ? (getSafeResourceUrl(mapped) ?? mapped) : null;
+  }
+  if (/^asset:\/\//i.test(trimmed)) {
+    return getSafeResourceUrl(FALLBACK_LESSON_IMAGE) ?? FALLBACK_LESSON_IMAGE;
+  }
+  return getSafeResourceUrl(trimmed);
+}
+
+function renderInlineMarkdown(text: string): ReactNode {
+  const parts = text.split(/(`[^`\n]+`)/g);
+  if (parts.length === 1) return text;
+  return parts.map((part, idx) => {
+    if (part.length >= 2 && part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code key={idx} className="lesson-md-inline-code">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part.length > 0 ? <Fragment key={idx}>{part}</Fragment> : null;
+  });
 }
 
 export type LessonMarkdownBlock =
@@ -160,20 +203,6 @@ function isDirectVideoFile(url: string): boolean {
   return /\.(mp4|webm|ogg)(\?.*)?$/i.test(url.trim());
 }
 
-function getSafeResourceUrl(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith('/')) {
-    return trimmed;
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
-  } catch {
-    return null;
-  }
-}
-
 function formatAttachmentSize(sizeBytes?: number): string | null {
   if (!sizeBytes || sizeBytes <= 0) return null;
   if (sizeBytes < 1024) return `${sizeBytes} Б`;
@@ -209,8 +238,8 @@ export function LessonPage() {
   const navigate = useNavigate();
 
   const pathMatch = pathname.match(/^\/student\/trials\/([^/]+)\/lessons\/([^/]+)\/?$/);
-  const trialId = params.trialId ?? (pathMatch?.[1] ? decodeURIComponent(pathMatch[1]) : '');
-  const lessonId = params.lessonId ?? (pathMatch?.[2] ? decodeURIComponent(pathMatch[2]) : '');
+  const trialId = params.trialId ?? safeDecodeRouteParam(pathMatch?.[1]);
+  const lessonId = params.lessonId ?? safeDecodeRouteParam(pathMatch?.[2]);
 
   const lessonQuery = useQuery({
     queryKey: learningQueryKeys.lessonDetail(trialId, lessonId),
@@ -236,7 +265,7 @@ export function LessonPage() {
             onRetry={() => void lessonQuery.refetch()}
           />
           {trialId && (
-            <div className="diagnostics-hub-btn-row" style={{ marginTop: '12px' }}>
+            <div className="diagnostics-hub-btn-row learning-inline-action">
               <Button
                 variant="secondary"
                 onClick={() => navigate(`/student/trials/${encodeURIComponent(trialId)}`)}
@@ -291,7 +320,10 @@ function LessonContentView({
 
   const isCompleted = completedLocally || lesson.isCompleted;
   const resolvedImages = useMemo(
-    () => (lesson.imageUrls ?? []).map((raw) => resolveLessonImageUrl(raw)),
+    () =>
+      (lesson.imageUrls ?? [])
+        .map((raw) => resolveLessonImageUrl(raw))
+        .filter((src): src is string => src !== null),
     [lesson.imageUrls],
   );
   const safeVideoUrl = useMemo(
@@ -302,6 +334,17 @@ function LessonContentView({
     () => (lesson.theoryMarkdown ? parseLessonMarkdown(lesson.theoryMarkdown) : []),
     [lesson.theoryMarkdown],
   );
+  const renderableAttachments = useMemo(
+    () =>
+      (lesson.attachments ?? [])
+        .map((attachment) => ({
+          attachment,
+          safeHref: getSafeResourceUrl(attachment.url),
+          storedFileId: extractLessonFileId(attachment),
+        }))
+        .filter((entry) => Boolean(entry.safeHref || entry.storedFileId)),
+    [lesson.attachments],
+  );
 
   async function handleDownloadStoredAttachment(
     attachment: StudentLessonAttachment,
@@ -310,8 +353,16 @@ function LessonContentView({
     setDownloadingAttachmentId(attachment.id);
     try {
       const signedUrl = await storageRepository.lessonFileUrl(fileId);
+      const safeSignedUrl = getSafeResourceUrl(signedUrl);
+      if (!safeSignedUrl) {
+        showToast({
+          tone: 'error',
+          message: `Небезопасная ссылка для файла «${attachment.name}» заблокирована.`,
+        });
+        return;
+      }
       const link = document.createElement('a');
-      link.href = signedUrl;
+      link.href = safeSignedUrl;
       link.download = attachment.name;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
@@ -347,7 +398,7 @@ function LessonContentView({
       return `/student/trials/${encodeURIComponent(trialDetail.trial.id)}/assignments/${encodeURIComponent(nextLessonSummary.assignmentId)}?lessonId=${encodeURIComponent(nextLessonSummary.id)}`;
     }
     return `/student/trials/${encodeURIComponent(trialDetail.trial.id)}/lessons/${encodeURIComponent(nextLessonSummary.id)}`;
-  }, [lesson.assignmentId, lesson.id, nextLessonSummary, trialDetail.trial.id]);
+  }, [lesson.assignmentId, nextLessonSummary, trialDetail.lessons, trialDetail.trial.id]);
 
   const completeMutation = useMutation({
     mutationFn: () =>
@@ -522,14 +573,14 @@ function LessonContentView({
             if (block.kind === 'h1') {
               return (
                 <h2 key={index} className="lesson-md-h1">
-                  {block.text}
+                  {renderInlineMarkdown(block.text)}
                 </h2>
               );
             }
             if (block.kind === 'h2') {
               return (
                 <h3 key={index} className="lesson-md-h2">
-                  {block.text}
+                  {renderInlineMarkdown(block.text)}
                 </h3>
               );
             }
@@ -537,7 +588,7 @@ function LessonContentView({
               return (
                 <ul key={index} className="lesson-md-list">
                   {block.items.map((item, itemIdx) => (
-                    <li key={itemIdx}>{item}</li>
+                    <li key={itemIdx}>{renderInlineMarkdown(item)}</li>
                   ))}
                 </ul>
               );
@@ -546,7 +597,7 @@ function LessonContentView({
               return (
                 <ol key={index} className="lesson-md-list">
                   {block.items.map((item, itemIdx) => (
-                    <li key={itemIdx}>{item}</li>
+                    <li key={itemIdx}>{renderInlineMarkdown(item)}</li>
                   ))}
                 </ol>
               );
@@ -554,7 +605,7 @@ function LessonContentView({
             if (block.kind === 'tip') {
               return (
                 <blockquote key={index} className="lesson-md-tip">
-                  {block.text}
+                  {renderInlineMarkdown(block.text)}
                 </blockquote>
               );
             }
@@ -567,22 +618,20 @@ function LessonContentView({
             }
             return (
               <p key={index} className="lesson-md-p">
-                {block.text}
+                {renderInlineMarkdown(block.text)}
               </p>
             );
           })}
         </Card>
       )}
 
-      {lesson.attachments && lesson.attachments.length > 0 && (
+      {renderableAttachments.length > 0 && (
         <section className="diagnostics-section" aria-labelledby="lesson-attachments-heading">
           <div className="diagnostics-section-head">
             <h2 id="lesson-attachments-heading">Дополнительные материалы и методички</h2>
           </div>
           <div className="lesson-attachments-list" data-testid="lesson-attachments-list">
-            {lesson.attachments.map((attachment) => {
-              const safeHref = getSafeResourceUrl(attachment.url);
-              const storedFileId = extractLessonFileId(attachment);
+            {renderableAttachments.map(({ attachment, safeHref, storedFileId }) => {
               const sizeLabel = formatAttachmentSize(attachment.sizeBytes);
               const isFileLike = attachment.kind !== 'LINK';
               const isBusy = downloadingAttachmentId === attachment.id;

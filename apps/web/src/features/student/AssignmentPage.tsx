@@ -1,14 +1,11 @@
-import type {
-  AssignmentCheckMode,
-  SubmissionMessage,
-  SubmissionStatus,
-} from '@career-nav/shared-types';
+import type { AssignmentCheckMode, SubmissionStatus } from '@career-nav/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowLeft,
   Check,
   CheckCircle2,
+  Download,
   FileText,
   Flag,
   MessageSquare,
@@ -25,11 +22,12 @@ import {
   formatLearningError,
   learningQueryKeys,
   learningRepository,
-  type StudentSubmissionDetail,
   type UploadedAssignmentFile,
 } from '@/services/learningRepository';
 import { formatShortDate, studentQueryKeys } from '@/services/studentRepository';
 import { Badge, Button, Card, ErrorState, ProgressBar, Skeleton, useToast } from '@/ui';
+import { getSafeResourceUrl } from './LessonPage';
+import { safeDecodeRouteParam } from './TrialDetailPage';
 import './student.css';
 import './diagnostics.css';
 import './learning.css';
@@ -86,13 +84,13 @@ export function AssignmentPage() {
   const navigate = useNavigate();
 
   const pathMatch = pathname.match(/^\/student\/trials\/([^/]+)\/assignments\/([^/]+)\/?$/);
-  const trialId = params.trialId ?? (pathMatch?.[1] ? decodeURIComponent(pathMatch[1]) : '');
-  const assignmentId =
-    params.assignmentId ?? (pathMatch?.[2] ? decodeURIComponent(pathMatch[2]) : '');
+  const trialId = params.trialId ?? safeDecodeRouteParam(pathMatch?.[1]);
+  const assignmentId = params.assignmentId ?? safeDecodeRouteParam(pathMatch?.[2]);
   const lessonIdHint = searchParams.get('lessonId') ?? undefined;
+  const workspaceQueryKey = learningQueryKeys.assignmentDetail(trialId, assignmentId, lessonIdHint);
 
   const workspaceQuery = useQuery({
-    queryKey: learningQueryKeys.assignmentDetail(trialId, assignmentId, lessonIdHint),
+    queryKey: workspaceQueryKey,
     queryFn: ({ signal }) =>
       learningRepository.getAssignmentWorkspace(trialId, assignmentId, lessonIdHint, signal),
     enabled: trialId.length > 0 && assignmentId.length > 0,
@@ -116,7 +114,7 @@ export function AssignmentPage() {
             onRetry={() => void workspaceQuery.refetch()}
           />
           {trialId && (
-            <div className="diagnostics-hub-btn-row" style={{ marginTop: '12px' }}>
+            <div className="diagnostics-hub-btn-row learning-inline-action">
               <Button
                 variant="secondary"
                 onClick={() => navigate(`/student/trials/${encodeURIComponent(trialId)}`)}
@@ -133,8 +131,9 @@ export function AssignmentPage() {
 
   return (
     <AssignmentWorkspaceView
-      key={`${workspaceQuery.data.assignment.id}:${workspaceQuery.data.latestSubmission?.id ?? 'new'}`}
+      key={workspaceQuery.data.assignment.id}
       data={workspaceQuery.data}
+      workspaceQueryKey={workspaceQueryKey}
       onBackToTrial={() => navigate(`/student/trials/${encodeURIComponent(trialId)}`)}
       onRefreshStatus={() => void workspaceQuery.refetch()}
       isRefreshing={workspaceQuery.isFetching}
@@ -144,6 +143,7 @@ export function AssignmentPage() {
 
 interface AssignmentWorkspaceViewProps {
   data: AssignmentWorkspaceData;
+  workspaceQueryKey: ReturnType<typeof learningQueryKeys.assignmentDetail>;
   onBackToTrial: () => void;
   onRefreshStatus: () => void;
   isRefreshing: boolean;
@@ -151,6 +151,7 @@ interface AssignmentWorkspaceViewProps {
 
 function AssignmentWorkspaceView({
   data,
+  workspaceQueryKey,
   onBackToTrial,
   onRefreshStatus,
   isRefreshing,
@@ -159,11 +160,7 @@ function AssignmentWorkspaceView({
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { trial, assignment } = data;
-  const [submission, setSubmission] = useState<StudentSubmissionDetail | null>(
-    data.latestSubmission,
-  );
-  const [comments, setComments] = useState<SubmissionMessage[]>(data.comments);
+  const { trial, assignment, latestSubmission: submission, comments } = data;
 
   const [textAnswer, setTextAnswer] = useState(data.latestSubmission?.textAnswer ?? '');
   const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
@@ -172,6 +169,7 @@ function AssignmentWorkspaceView({
   );
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [downloadingFileId, setDownloadingFileId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   const [appealOpen, setAppealOpen] = useState(false);
@@ -180,16 +178,31 @@ function AssignmentWorkspaceView({
 
   const effectiveStatus: SubmissionStatus = submission?.status ?? 'DRAFT';
   const statusMeta = getSubmissionStatusMeta(effectiveStatus);
+  const isPendingReview =
+    submission !== null &&
+    (submission.status === 'AI_PENDING' ||
+      submission.status === 'MANUAL_PENDING' ||
+      submission.status === 'SUBMITTED');
 
   const submitMutation = useMutation({
     mutationFn: () =>
       learningRepository.submitAssignment(trial.id, assignment, {
         textAnswer: assignment.checkMode === 'AUTO_TEST' ? undefined : textAnswer.trim(),
         autoTestAnswers: assignment.checkMode === 'AUTO_TEST' ? quizAnswers : undefined,
-        uploadedFiles,
+        uploadedFiles:
+          assignment.checkMode === 'AUTO_TEST' || !assignment.allowFileUpload ? [] : uploadedFiles,
       }),
     onSuccess: (created) => {
-      setSubmission(created);
+      queryClient.setQueryData<AssignmentWorkspaceData>(workspaceQueryKey, (prev) => {
+        if (!prev) return prev;
+        const isNewSubmission = prev.latestSubmission?.id !== created.id;
+        return {
+          ...prev,
+          latestSubmission: created,
+          comments: isNewSubmission ? [] : prev.comments,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: workspaceQueryKey });
       void queryClient.invalidateQueries({ queryKey: learningQueryKeys.trialDetail(trial.id) });
       void queryClient.invalidateQueries({ queryKey: ['student', 'learning', 'trials'] });
       void queryClient.invalidateQueries({ queryKey: studentQueryKeys.dashboard });
@@ -218,7 +231,11 @@ function AssignmentWorkspaceView({
       return learningRepository.appealSubmission(submission.id, appealReason);
     },
     onSuccess: (updated) => {
-      setSubmission(updated);
+      queryClient.setQueryData<AssignmentWorkspaceData>(workspaceQueryKey, (prev) =>
+        prev ? { ...prev, latestSubmission: updated } : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey: workspaceQueryKey });
+      void queryClient.invalidateQueries({ queryKey: learningQueryKeys.trialDetail(trial.id) });
       setAppealOpen(false);
       setAppealReason('');
       showToast({ tone: 'info', message: 'Апелляция отправлена преподавателю ГУАП' });
@@ -237,7 +254,15 @@ function AssignmentWorkspaceView({
       return learningRepository.addSubmissionComment(submission.id, commentBody);
     },
     onSuccess: (created) => {
-      setComments((prev) => [...prev, created]);
+      queryClient.setQueryData<AssignmentWorkspaceData>(workspaceQueryKey, (prev) => {
+        if (!prev) return prev;
+        const alreadyExists = prev.comments.some((item) => item.id === created.id);
+        return {
+          ...prev,
+          comments: alreadyExists ? prev.comments : [...prev.comments, created],
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: workspaceQueryKey });
       setCommentBody('');
     },
     onError: (error) => {
@@ -250,6 +275,56 @@ function AssignmentWorkspaceView({
       });
     },
   });
+
+  async function handleDownloadAttachment(file: UploadedAssignmentFile) {
+    const directSafeUrl = file.url ? getSafeResourceUrl(file.url) : null;
+    if (directSafeUrl) {
+      const link = document.createElement('a');
+      link.href = directSafeUrl;
+      link.download = file.filename;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.click();
+      return;
+    }
+
+    if (!file.fileId) {
+      showToast({
+        tone: 'error',
+        message: `Файл «${file.filename}» недоступен для скачивания.`,
+      });
+      return;
+    }
+
+    setDownloadingFileId(file.fileId);
+    try {
+      const rawSignedUrl = await learningRepository.getSubmissionAttachmentUrl(file.fileId);
+      const safeSignedUrl = getSafeResourceUrl(rawSignedUrl);
+      if (!safeSignedUrl) {
+        showToast({
+          tone: 'error',
+          message: `Небезопасная ссылка для файла «${file.filename}» заблокирована.`,
+        });
+        return;
+      }
+      const link = document.createElement('a');
+      link.href = safeSignedUrl;
+      link.download = file.filename;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.click();
+    } catch (error) {
+      showToast({
+        tone: 'error',
+        message: formatLearningError(
+          error,
+          `Не удалось скачать файл «${file.filename}» — хранилище временно недоступно.`,
+        ),
+      });
+    } finally {
+      setDownloadingFileId(null);
+    }
+  }
 
   async function handleFilesSelected(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
@@ -280,6 +355,7 @@ function AssignmentWorkspaceView({
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setIsDragging(false);
+    if (uploadProgress !== null) return;
     void handleFilesSelected(event.dataTransfer.files);
   }
 
@@ -309,6 +385,7 @@ function AssignmentWorkspaceView({
     (submission.totalScore !== undefined ||
       submission.feedbackComment ||
       submission.rubricScores.length > 0 ||
+      submission.attachmentFiles.length > 0 ||
       submission.status === 'APPEALED' ||
       submission.status === 'SUBMITTED' ||
       submission.status === 'AI_PENDING' ||
@@ -429,28 +506,58 @@ function AssignmentWorkspaceView({
             >
               {submission.feedbackComment}
             </p>
-          ) : submission.status === 'AI_PENDING' ||
-            submission.status === 'MANUAL_PENDING' ||
-            submission.status === 'SUBMITTED' ? (
-            <div className="learning-controls-stack">
-              <p className="diagnostics-last-result-summary">
-                {submission.status === 'AI_PENDING'
-                  ? 'Работа поставлена в очередь на автоматическую проверку по AI-рубрике. Как только оценка будет готова, баллы появятся здесь.'
-                  : 'Работа отправлена преподавателю ГУАП и ожидает ручной проверки.'}
-              </p>
-              <div>
-                <Button
-                  variant="secondary"
-                  disabled={isRefreshing}
-                  data-testid="assignment-refresh-status-btn"
-                  onClick={onRefreshStatus}
-                >
-                  <RefreshCw size={15} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{isRefreshing ? 'Обновляем…' : 'Обновить статус проверки'}</span>
-                </Button>
-              </div>
-            </div>
+          ) : isPendingReview ? (
+            <p className="diagnostics-last-result-summary">
+              {submission.status === 'AI_PENDING'
+                ? 'Работа поставлена в очередь на автоматическую проверку по AI-рубрике. Как только оценка будет готова, баллы появятся здесь.'
+                : 'Работа отправлена преподавателю ГУАП и ожидает ручной проверки.'}
+            </p>
           ) : null}
+
+          {isPendingReview && (
+            <div>
+              <Button
+                variant="secondary"
+                disabled={isRefreshing}
+                data-testid="assignment-refresh-status-btn"
+                onClick={onRefreshStatus}
+              >
+                <RefreshCw size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>{isRefreshing ? 'Обновляем…' : 'Обновить статус проверки'}</span>
+              </Button>
+            </div>
+          )}
+
+          {submission.attachmentFiles.length > 0 && (
+            <div className="assignment-file-list" data-testid="submission-attached-files">
+              {submission.attachmentFiles.map((file) => {
+                const isDownloading = downloadingFileId === file.fileId;
+                return (
+                  <div key={file.fileId} className="assignment-file-chip">
+                    <button
+                      type="button"
+                      className="assignment-file-link"
+                      disabled={isDownloading}
+                      data-testid={`submission-file-download-${file.fileId}`}
+                      onClick={() => void handleDownloadAttachment(file)}
+                    >
+                      <FileText size={16} strokeWidth={1.75} aria-hidden="true" />
+                      <span>{file.filename}</span>
+                    </button>
+                    <Button
+                      variant="quiet"
+                      disabled={isDownloading}
+                      aria-label={`Скачать файл ${file.filename}`}
+                      onClick={() => void handleDownloadAttachment(file)}
+                    >
+                      <Download size={16} strokeWidth={1.75} aria-hidden="true" />
+                      <span>{isDownloading ? 'Загрузка…' : 'Скачать'}</span>
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {submission.appealReason && (
             <p className="diagnostics-empty-copy" data-testid="assignment-appeal-reason-echo">
@@ -573,7 +680,11 @@ function AssignmentWorkspaceView({
                 id="assignment-text-answer"
                 className="assignment-textarea"
                 data-testid="assignment-text-input"
-                placeholder="Опишите ход решения, алгоритм или выводы (минимум 10 символов или прикрепите файл)..."
+                placeholder={
+                  assignment.allowFileUpload
+                    ? 'Опишите ход решения, алгоритм или выводы (минимум 10 символов или прикрепите файл)...'
+                    : 'Опишите ход решения, алгоритм или выводы (минимум 10 символов)...'
+                }
                 value={textAnswer}
                 onChange={(event) => setTextAnswer(event.target.value)}
               />
@@ -655,26 +766,46 @@ function AssignmentWorkspaceView({
 
                   {uploadedFiles.length > 0 && (
                     <div className="assignment-file-list" data-testid="assignment-attached-files">
-                      {uploadedFiles.map((file) => (
-                        <div key={file.fileId} className="assignment-file-chip">
-                          <span className="lesson-attachment-left">
-                            <FileText size={16} strokeWidth={1.75} aria-hidden="true" />
-                            <span>{file.filename}</span>
-                          </span>
-                          <Button
-                            variant="quiet"
-                            iconOnly
-                            aria-label={`Удалить файл ${file.filename}`}
-                            onClick={() =>
-                              setUploadedFiles((prev) =>
-                                prev.filter((item) => item.fileId !== file.fileId),
-                              )
-                            }
-                          >
-                            <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
-                          </Button>
-                        </div>
-                      ))}
+                      {uploadedFiles.map((file) => {
+                        const isDownloading = downloadingFileId === file.fileId;
+                        return (
+                          <div key={file.fileId} className="assignment-file-chip">
+                            <button
+                              type="button"
+                              className="assignment-file-link"
+                              disabled={isDownloading}
+                              data-testid={`assignment-file-download-${file.fileId}`}
+                              onClick={() => void handleDownloadAttachment(file)}
+                            >
+                              <FileText size={16} strokeWidth={1.75} aria-hidden="true" />
+                              <span>{file.filename}</span>
+                            </button>
+                            <span className="assignment-file-actions">
+                              <Button
+                                variant="quiet"
+                                iconOnly
+                                disabled={isDownloading}
+                                aria-label={`Скачать файл ${file.filename}`}
+                                onClick={() => void handleDownloadAttachment(file)}
+                              >
+                                <Download size={16} strokeWidth={1.75} aria-hidden="true" />
+                              </Button>
+                              <Button
+                                variant="quiet"
+                                iconOnly
+                                aria-label={`Удалить файл ${file.filename}`}
+                                onClick={() =>
+                                  setUploadedFiles((prev) =>
+                                    prev.filter((item) => item.fileId !== file.fileId),
+                                  )
+                                }
+                              >
+                                <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                              </Button>
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -738,10 +869,18 @@ function AssignmentWorkspaceView({
               </div>
             )}
 
-            <div className="learning-search-row">
+            <form
+              className="learning-search-row"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (commentBody.trim().length > 0 && !commentMutation.isPending) {
+                  commentMutation.mutate();
+                }
+              }}
+            >
               <input
                 type="text"
-                className="learning-search-input"
+                className="assignment-comment-input"
                 aria-label="Комментарий к работе"
                 data-testid="assignment-comment-input"
                 placeholder="Написать комментарий преподавателю..."
@@ -749,15 +888,15 @@ function AssignmentWorkspaceView({
                 onChange={(event) => setCommentBody(event.target.value)}
               />
               <Button
+                type="submit"
                 variant="secondary"
                 disabled={commentBody.trim().length === 0 || commentMutation.isPending}
                 data-testid="assignment-send-comment-btn"
-                onClick={() => commentMutation.mutate()}
               >
                 <Send size={15} strokeWidth={1.75} aria-hidden="true" />
                 <span>Отправить</span>
               </Button>
-            </div>
+            </form>
           </Card>
         </section>
       )}

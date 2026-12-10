@@ -262,7 +262,11 @@ export class LearningService {
 
   async listStudentEnrollments(studentUserId: string) {
     const enrollments = await this.prisma.courseEnrollment.findMany({
-      where: { studentId: studentUserId },
+      where: {
+        studentId: studentUserId,
+        course: { isProTrial: true, status: 'PUBLISHED', deletedAt: null },
+      },
+      orderBy: { startedAt: 'desc' },
       select: {
         courseId: true,
         status: true,

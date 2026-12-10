@@ -57,6 +57,15 @@ function getLessonTypeIcon(type: LessonType) {
   }
 }
 
+export function safeDecodeRouteParam(value: string | undefined): string {
+  if (!value) return '';
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return '';
+  }
+}
+
 function buildLessonHref(trialId: string, lesson: TrialLessonSummary): string {
   if (lesson.type === 'ASSIGNMENT' && lesson.assignmentId) {
     return `/student/trials/${encodeURIComponent(trialId)}/assignments/${encodeURIComponent(lesson.assignmentId)}?lessonId=${encodeURIComponent(lesson.id)}`;
@@ -82,7 +91,7 @@ export function TrialDetailPage() {
   const { showToast } = useToast();
 
   const pathMatch = pathname.match(/^\/student\/trials\/([^/]+)\/?$/);
-  const trialId = params.trialId ?? (pathMatch?.[1] ? decodeURIComponent(pathMatch[1]) : '');
+  const trialId = params.trialId ?? safeDecodeRouteParam(pathMatch?.[1]);
 
   const detailQuery = useQuery({
     queryKey: learningQueryKeys.trialDetail(trialId),
@@ -128,7 +137,7 @@ export function TrialDetailPage() {
             )}
             onRetry={() => void detailQuery.refetch()}
           />
-          <div className="diagnostics-hub-btn-row" style={{ marginTop: '12px' }}>
+          <div className="diagnostics-hub-btn-row learning-inline-action">
             <Button variant="secondary" onClick={() => navigate('/student/trials')}>
               <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
               <span>К каталогу профпроб</span>
@@ -140,7 +149,10 @@ export function TrialDetailPage() {
   }
 
   const { trial, mentor, lessons, certificate, submissions } = detailQuery.data;
-  const isEnrolled = trial.studentStatus !== 'NOT_STARTED';
+  const isLockedTrial = trial.studentStatus === 'LOCKED';
+  const isEnrolled = trial.studentStatus === 'IN_PROGRESS' || trial.studentStatus === 'COMPLETED';
+  const hasEarnedCertificate =
+    Boolean(certificate) || (trial.hasCertificate && trial.studentStatus === 'COMPLETED');
   const statusMeta = getTrialStatusDisplay(trial.studentStatus);
   const completedLessons = lessons.filter((l) => l.isCompleted).length;
   const nextStepLesson = lessons.find((l) => !l.isCompleted) ?? lessons[0];
@@ -236,7 +248,12 @@ export function TrialDetailPage() {
         </div>
 
         <div className="diagnostics-hub-btn-row">
-          {!isEnrolled ? (
+          {isLockedTrial ? (
+            <Button variant="secondary" disabled data-testid="trial-locked-btn">
+              <Lock size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>Скоро откроется</span>
+            </Button>
+          ) : !isEnrolled ? (
             <Button
               disabled={enrollMutation.isPending}
               data-testid="trial-enroll-btn"
@@ -261,19 +278,21 @@ export function TrialDetailPage() {
         </div>
       </Card>
 
-      <section className="diagnostics-section" aria-labelledby="trial-mentor-heading">
-        <div className="diagnostics-section-head">
-          <h2 id="trial-mentor-heading">Наставник ГУАП</h2>
-        </div>
-        <Card className="trial-mentor-card" data-testid="trial-mentor-card">
-          <Avatar name={mentor.name} size="lg" />
-          <div className="trial-mentor-info">
-            <strong>{mentor.name}</strong>
-            <span>{mentor.role}</span>
-            <span className="trial-mentor-dept">{mentor.department}</span>
+      {mentor && (
+        <section className="diagnostics-section" aria-labelledby="trial-mentor-heading">
+          <div className="diagnostics-section-head">
+            <h2 id="trial-mentor-heading">Наставник ГУАП</h2>
           </div>
-        </Card>
-      </section>
+          <Card className="trial-mentor-card" data-testid="trial-mentor-card">
+            <Avatar name={mentor.name} size="lg" />
+            <div className="trial-mentor-info">
+              <strong>{mentor.name}</strong>
+              <span>{mentor.role}</span>
+              <span className="trial-mentor-dept">{mentor.department}</span>
+            </div>
+          </Card>
+        </section>
+      )}
 
       <section className="diagnostics-section" aria-labelledby="trial-program-heading">
         <div className="diagnostics-section-head">
@@ -340,13 +359,15 @@ export function TrialDetailPage() {
                   onClick={() => navigate(buildLessonHref(trial.id, lesson))}
                 >
                   <span>
-                    {isLocked
-                      ? 'Запишитесь'
-                      : lesson.type === 'ASSIGNMENT'
-                        ? 'Открыть задание'
-                        : lesson.isCompleted
-                          ? 'Повторить'
-                          : 'Открыть урок'}
+                    {isLockedTrial
+                      ? 'Скоро'
+                      : isLocked
+                        ? 'Запишитесь'
+                        : lesson.type === 'ASSIGNMENT'
+                          ? 'Открыть задание'
+                          : lesson.isCompleted
+                            ? 'Повторить'
+                            : 'Открыть урок'}
                   </span>
                   {!isLocked && <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />}
                 </Button>
@@ -356,7 +377,7 @@ export function TrialDetailPage() {
         </div>
       </section>
 
-      {trial.studentStatus === 'COMPLETED' || certificate ? (
+      {hasEarnedCertificate ? (
         <Card className="trial-certificate-card" data-testid="trial-certificate-card">
           <div className="trial-certificate-head">
             <Award size={24} strokeWidth={1.75} aria-hidden="true" />

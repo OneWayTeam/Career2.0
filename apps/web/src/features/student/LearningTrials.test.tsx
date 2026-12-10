@@ -92,15 +92,32 @@ function renderLearningApp(initialEntry = '/student/trials') {
   );
 }
 
+const ORIGINAL_DIALOG_SHOW_MODAL =
+  typeof HTMLDialogElement !== 'undefined'
+    ? Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
+    : undefined;
+const ORIGINAL_DIALOG_CLOSE =
+  typeof HTMLDialogElement !== 'undefined'
+    ? Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
+    : undefined;
+
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
   if (typeof HTMLDialogElement !== 'undefined') {
-    HTMLDialogElement.prototype.showModal = function showModal() {
-      this.setAttribute('open', '');
-    };
-    HTMLDialogElement.prototype.close = function close() {
-      this.removeAttribute('open');
-    };
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      writable: true,
+      value: function showModal(this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+      },
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      configurable: true,
+      writable: true,
+      value: function close(this: HTMLDialogElement) {
+        this.removeAttribute('open');
+      },
+    });
   }
   resetMockLearningState();
   authenticateStudent('mock');
@@ -108,6 +125,22 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  if (typeof HTMLDialogElement !== 'undefined') {
+    if (ORIGINAL_DIALOG_SHOW_MODAL) {
+      Object.defineProperty(
+        HTMLDialogElement.prototype,
+        'showModal',
+        ORIGINAL_DIALOG_SHOW_MODAL,
+      );
+    } else {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+    if (ORIGINAL_DIALOG_CLOSE) {
+      Object.defineProperty(HTMLDialogElement.prototype, 'close', ORIGINAL_DIALOG_CLOSE);
+    } else {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+    }
+  }
   useAuthStore.setState(INITIAL_AUTH_STATE);
   useAppStore.setState(useAppStore.getInitialState());
   localStorage.clear();
@@ -221,6 +254,8 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
     ).toBeVisible();
     expect(within(mdCard).getByRole('heading', { name: 'Ключевые поля пакета' })).toBeVisible();
     expect(mdCard.querySelector('ul li')).not.toBeNull();
+    expect(mdCard.querySelector('code.lesson-md-inline-code')).toHaveTextContent('timestamp');
+    expect(mdCard.textContent).not.toContain('`timestamp`');
     expect(mdCard.querySelector('blockquote.lesson-md-tip')).not.toBeNull();
     expect(mdCard.querySelector('pre.lesson-md-code code')).toHaveTextContent('is_valid_packet');
 
@@ -297,7 +332,12 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
     expect(screen.getByTestId('assignment-total-score')).toHaveTextContent('88 / 100 б.');
     expect(screen.getByTestId('rubric-row-crit-arch')).toHaveTextContent('35 / 40');
 
-    // Submit appeal -> status becomes APPEALED
+    // AI_SCORED in mock mode must NOT auto-complete the trial before ACCEPTED
+    const detailAfterAiScore = await learningRepository.getTrialDetail('trial-telemetry-dev');
+    expect(detailAfterAiScore.trial.studentStatus).not.toBe('COMPLETED');
+    expect(detailAfterAiScore.certificate).toBeNull();
+
+    // Submit appeal -> status becomes MANUAL_PENDING (matches backend contract)
     await user.click(screen.getByTestId('assignment-open-appeal-btn'));
     fireEvent.change(screen.getByTestId('assignment-appeal-input'), {
       target: {
@@ -307,7 +347,9 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
     });
     await user.click(screen.getByTestId('assignment-submit-appeal-btn'));
     await waitFor(() => {
-      expect(screen.getByTestId('assignment-status-badge')).toHaveTextContent('На апелляции');
+      expect(screen.getByTestId('assignment-status-badge')).toHaveTextContent(
+        'На проверке преподавателя',
+      );
     });
     expect(screen.getByTestId('assignment-appeal-reason-echo')).toHaveTextContent(
       'Прошу пересмотреть критерий обработки сбоев',
@@ -472,7 +514,7 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
           return {
             id: 'sub-api-1',
             assignmentId: 'asgn-1',
-            status: 'APPEALED',
+            status: 'MANUAL_PENDING',
             appealReason: 'Пересмотр балла',
           } as never;
         }
@@ -515,7 +557,7 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
     expect(submitted.totalScore).toBe(86);
 
     const appealed = await learningRepository.appealSubmission('sub-api-1', 'Пересмотр балла');
-    expect(appealed.status).toBe('APPEALED');
+    expect(appealed.status).toBe('MANUAL_PENDING');
     expect(requestSpy).toHaveBeenCalledWith(
       '/submissions/sub-api-1/appeal',
       expect.anything(),
@@ -529,7 +571,7 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
     const fileAttachment = await screen.findByTestId('lesson-attachment-att-guide-pdf');
     expect(fileAttachment).toHaveAttribute('download', 'Методичка по телеметрии ГУАП.txt');
     expect(fileAttachment).toHaveTextContent('Скачать');
-    expect(fileAttachment).toHaveTextContent('1.3 КБ');
+    expect(fileAttachment).toHaveTextContent('1.8 КБ');
 
     const linkAttachment = screen.getByTestId('lesson-attachment-att-schema-link');
     expect(linkAttachment).toHaveTextContent('Открыть');
@@ -589,5 +631,214 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
         'Ошибка',
       ),
     ).toMatch(/после завершения проверки/i);
+  });
+
+  it('refreshes assignment status, score, feedback, and comments when submission.id stays identical', async () => {
+    const user = userEvent.setup();
+    const baseWorkspace = await learningRepository.getAssignmentWorkspace(
+      'trial-telemetry-dev',
+      'asgn-telemetry-rubric',
+      'les-tel-4',
+    );
+    const pendingWorkspace = {
+      ...baseWorkspace,
+      latestSubmission: {
+        id: 'sub-same-1',
+        assignmentId: baseWorkspace.assignment.id,
+        studentId: 'student-learn-1',
+        studentName: 'Артём Соколов',
+        attemptNumber: 1,
+        textAnswer: 'Черновая реализация телеметрии с базовыми проверками.',
+        attachmentUrls: [],
+        attachmentFiles: [
+          {
+            fileId: '33333333-3333-4333-8333-333333333333',
+            filename: 'report.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 0,
+          },
+        ],
+        status: 'AI_PENDING' as const,
+        feedbackComment: 'Идёт первичный разбор в очереди проверки.',
+        rubricScores: [],
+        submittedAt: '2026-12-10T10:00:00.000Z',
+      },
+      comments: [],
+    };
+    const gradedWorkspace = {
+      ...pendingWorkspace,
+      latestSubmission: {
+        ...pendingWorkspace.latestSubmission,
+        status: 'ACCEPTED' as const,
+        totalScore: 96,
+        feedbackComment: 'Отличная фильтрация выбросов и чистый код.',
+        rubricScores: [
+          { criterionId: 'crit-arch', score: 39, comment: 'Чёткая архитектура модуля' },
+        ],
+      },
+      comments: [
+        {
+          id: 'msg-updated-1',
+          submissionId: 'sub-same-1',
+          senderId: 'teacher-1',
+          senderName: 'Преподаватель ГУАП',
+          senderRole: 'TEACHER_REVIEWER' as const,
+          body: 'Комментарий появился после обновления статуса.',
+          createdAt: '2026-12-10T10:05:00.000Z',
+        },
+      ],
+    };
+
+    const workspaceSpy = vi
+      .spyOn(learningRepository, 'getAssignmentWorkspace')
+      .mockResolvedValueOnce(pendingWorkspace)
+      .mockResolvedValue(gradedWorkspace);
+
+    const downloadUrlSpy = vi
+      .spyOn(learningRepository, 'getSubmissionAttachmentUrl')
+      .mockResolvedValueOnce('javascript:alert(1)');
+
+    renderLearningApp(
+      '/student/trials/trial-telemetry-dev/assignments/asgn-telemetry-rubric?lessonId=les-tel-4',
+    );
+
+    // Refresh button stays visible for pending submission even when feedbackComment is populated
+    const refreshBtn = await screen.findByTestId('assignment-refresh-status-btn');
+    expect(screen.getByTestId('assignment-status-badge')).toHaveTextContent('Проверяется ИИ');
+
+    // Reloaded submission attachment uses click-to-download button (no raw UUID anchor) and rejects unsafe signed URLs
+    const submittedFiles = screen.getByTestId('submission-attached-files');
+    expect(submittedFiles.querySelector('a[href]')).toBeNull();
+    await user.click(
+      screen.getByTestId('submission-file-download-33333333-3333-4333-8333-333333333333'),
+    );
+    expect(downloadUrlSpy).toHaveBeenCalledWith('33333333-3333-4333-8333-333333333333');
+    expect(
+      await within(screen.getByRole('list', { name: 'Уведомления' })).findByText(
+        /Небезопасная ссылка/i,
+      ),
+    ).toBeVisible();
+
+    await user.click(refreshBtn);
+
+    await waitFor(() => {
+      expect(workspaceSpy).toHaveBeenCalledTimes(2);
+      expect(screen.getByTestId('assignment-status-badge')).toHaveTextContent('Зачтено');
+    });
+    expect(screen.getByTestId('assignment-total-score')).toHaveTextContent('96 / 100 б.');
+    expect(screen.getByTestId('assignment-feedback-comment')).toHaveTextContent(
+      'Отличная фильтрация выбросов и чистый код.',
+    );
+    expect(screen.getByTestId('rubric-row-crit-arch')).toHaveTextContent('39 / 40');
+    expect(screen.getByTestId('assignment-comments-list')).toHaveTextContent(
+      'Комментарий появился после обновления статуса.',
+    );
+  });
+
+  it('clears comments from the previous submission attempt after resubmitting with a new id', async () => {
+    const user = userEvent.setup();
+    renderLearningApp(
+      '/student/trials/trial-quality-team/assignments/asgn-quality-manual?lessonId=les-qual-2',
+    );
+
+    expect(await screen.findByTestId('assignment-comments-list')).toHaveTextContent(
+      'Добавьте минимум 3 негативных кейса',
+    );
+
+    fireEvent.change(screen.getByTestId('assignment-text-input'), {
+      target: {
+        value: 'Обновил тест-план: добавил 4 негативных кейса и проверку граничных значений.',
+      },
+    });
+    await user.click(screen.getByTestId('assignment-submit-btn'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('assignment-status-badge')).toHaveTextContent('Отправлено');
+    });
+    expect(screen.queryByTestId('assignment-comments-list')).not.toBeInTheDocument();
+  });
+
+  it('does not treat LOCKED trials as enrolled, hides absent mentor cards, and blocks certificate badge when hasCertificate is false', async () => {
+    const baseDetail = await learningRepository.getTrialDetail('trial-cyber-polygon');
+
+    vi.spyOn(learningRepository, 'getTrialDetail').mockResolvedValueOnce({
+      ...baseDetail,
+      mentor: undefined,
+      trial: {
+        ...baseDetail.trial,
+        studentStatus: 'LOCKED',
+        progressPercent: 0,
+      },
+    });
+
+    renderLearningApp('/student/trials/trial-cyber-polygon');
+    expect(await screen.findByTestId('trial-detail-page')).toBeVisible();
+    expect(screen.queryByTestId('trial-continue-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('trial-enroll-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('trial-locked-btn')).toBeDisabled();
+    expect(screen.getByTestId('open-program-step-les-cyb-1')).toBeDisabled();
+    expect(screen.queryByTestId('trial-mentor-card')).not.toBeInTheDocument();
+
+    cleanup();
+
+    vi.spyOn(learningRepository, 'getTrialDetail').mockResolvedValueOnce({
+      ...baseDetail,
+      certificate: null,
+      trial: {
+        ...baseDetail.trial,
+        studentStatus: 'COMPLETED',
+        progressPercent: 100,
+        hasCertificate: false,
+      },
+    });
+
+    renderLearningApp('/student/trials/trial-cyber-polygon');
+    expect(await screen.findByTestId('trial-detail-page')).toBeVisible();
+    expect(screen.queryByTestId('trial-certificate-card')).not.toBeInTheDocument();
+    expect(screen.queryByText('Получен')).not.toBeInTheDocument();
+  });
+
+  it('neutralizes protocol-relative and javascript URLs and renders safe fallback images in LessonPage', async () => {
+    const baseLesson = await learningRepository.getLessonDetail('trial-telemetry-dev', 'les-tel-1');
+    vi.spyOn(learningRepository, 'getLessonDetail').mockResolvedValueOnce({
+      ...baseLesson,
+      lesson: {
+        ...baseLesson.lesson,
+        videoUrl: '//evil.example/x.mp4',
+        imageUrls: [
+          '//evil.example/banner.png',
+          'javascript:alert(1)',
+          'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>',
+          'asset://unknown-lesson-art',
+        ],
+        attachments: [
+          {
+            id: 'att-proto-rel',
+            name: 'Protocol relative',
+            url: '//evil.example/file.pdf',
+            kind: 'FILE',
+          },
+          {
+            id: 'att-js',
+            name: 'Javascript link',
+            url: 'javascript:alert(1)',
+            kind: 'LINK',
+          },
+        ],
+      },
+    });
+
+    renderLearningApp('/student/trials/trial-telemetry-dev/lessons/les-tel-1');
+    expect(await screen.findByTestId('lesson-page')).toBeVisible();
+    expect(screen.queryByTestId('lesson-video-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('lesson-attachments-list')).not.toBeInTheDocument();
+
+    const gallery = screen.getByTestId('lesson-images-gallery');
+    const images = within(gallery).getAllByRole('img');
+    expect(images).toHaveLength(1);
+    const renderedSrc = images[0]?.getAttribute('src') ?? '';
+    expect(renderedSrc).not.toContain('evil.example');
+    expect(renderedSrc).not.toMatch(/^javascript:/i);
+    expect(renderedSrc).not.toMatch(/^asset:/i);
   });
 });
