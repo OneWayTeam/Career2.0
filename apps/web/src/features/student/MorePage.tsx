@@ -37,6 +37,7 @@ import {
   useToast,
 } from '@/ui';
 import './student.css';
+import './student-shared.css';
 
 interface ServiceItem {
   id: string;
@@ -279,10 +280,11 @@ export function MorePage() {
 
   const displayName = profileQuery.data?.user.fullName ?? user?.fullName ?? 'Школьник';
   const displayEmail = profileQuery.data?.user.email ?? user?.email ?? '';
+  const avatarSrc = profileQuery.data?.user.avatarUrl || user?.avatarUrl;
   const roleLabel = roleNames.STUDENT;
 
   return (
-    <div className="student-workspace">
+    <div className="student-workspace student-shared-page">
       <header className="student-page-head">
         <div>
           <h1>Все сервисы</h1>
@@ -292,7 +294,7 @@ export function MorePage() {
 
       <Link to="/student/profile" className="student-more-profile" aria-label="Открыть профиль">
         <div className="student-more-profile-left">
-          <Avatar name={displayName} src={user?.avatarUrl} size="lg" />
+          <Avatar name={displayName} src={avatarSrc} size="lg" />
           <div className="student-more-profile-copy">
             <strong>{displayName}</strong>
             {displayEmail && <span>{displayEmail}</span>}
@@ -306,7 +308,12 @@ export function MorePage() {
             </div>
           </div>
         </div>
-        <ChevronRight size={20} strokeWidth={1.75} aria-hidden="true" />
+        <ChevronRight
+          size={20}
+          strokeWidth={1.75}
+          className="student-more-profile-chevron"
+          aria-hidden="true"
+        />
       </Link>
 
       <div className="student-more-search">
@@ -316,7 +323,7 @@ export function MorePage() {
           placeholder="Поиск сервисов и разделов"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
-          leadingIcon={<Search size={18} strokeWidth={1.75} />}
+          leadingIcon={<Search size={16} strokeWidth={1.75} />}
         />
       </div>
 

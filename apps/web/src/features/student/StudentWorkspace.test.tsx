@@ -1,3 +1,4 @@
+import { calculateCollegeAdmissionChance } from '@career-nav/domain';
 import type { User } from '@career-nav/shared-types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -10,6 +11,7 @@ import {
   notificationsRepository,
   resetMockNotificationsState,
 } from '@/services/notificationsRepository';
+import { studentDashboardExtras } from '@/services/studentDashboardExtras';
 import {
   calculateReadiness,
   DEMO_ACCESS_CODE,
@@ -24,7 +26,12 @@ import { ToastProvider } from '@/ui';
 import { AchievementsPage, filterAchievements } from './AchievementsPage';
 import { MorePage } from './MorePage';
 import { ProfilePage } from './ProfilePage';
-import { StudentDashboardPage } from './StudentDashboardPage';
+import {
+  ADMISSION_DEADLINES,
+  computeRoadmapFrontier,
+  isAdmissionDeadlineActive,
+  StudentDashboardPage,
+} from './StudentDashboardPage';
 import { StudentLayout } from './StudentLayout';
 
 vi.mock('@/config/env', () => ({
@@ -133,6 +140,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   useAuthStore.setState(INITIAL_AUTH_STATE);
   useAppStore.setState(useAppStore.getInitialState());
@@ -220,8 +228,17 @@ describe('Task 1.1.1: StudentLayout & StudentDashboardPage', () => {
       screen.getByText('Нет подключения к сети. Показаны сохранённые данные кабинета'),
     ).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: /Меню аккаунта: Артём Соколов/ }));
+    const accountBtn = screen.getByRole('button', { name: /Меню аккаунта: Артём Соколов/ });
+    expect(accountBtn.querySelector('img[src*="student-avatar"]')).toBeNull();
+    expect(accountBtn).toHaveTextContent('АС');
+
+    await user.click(accountBtn);
     const menu = screen.getByRole('menu', { name: 'Меню аккаунта' });
+    for (const label of ['Светлая', 'Тёмная', 'Системная']) {
+      const themeBtn = within(menu).getByRole('button', { name: label });
+      expect(themeBtn).toBeVisible();
+      expect(themeBtn).toHaveAttribute('aria-pressed');
+    }
     expect(within(menu).getByRole('menuitem', { name: 'Профиль' })).toHaveAttribute(
       'href',
       '/student/profile',
@@ -233,55 +250,413 @@ describe('Task 1.1.1: StudentLayout & StudentDashboardPage', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Выйти' })).toBeVisible();
   });
 
-  it('renders GUAP college admission deadlines, 6 quick actions, and excludes internships/vacancies/courses', async () => {
+  it('renders redesigned hero trajectory stage, SPO Navi prompts, aria-describedby tooltips, achievements medallions, and non-negative deadlines', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T12:00:00+03:00'));
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('prefers-reduced-motion: reduce'),
+      }),
+    );
+    const user = userEvent.setup();
+
     renderWithProviders(<StudentDashboardPage />);
 
     expect(
       await screen.findByRole('heading', { name: 'Информационные системы и программирование' }),
     ).toBeVisible();
+    expect(screen.getByText('Целевая траектория СПО')).toBeVisible();
+    expect(screen.getByText('Колледж (ФПТИ) СПО ГУАП')).toBeVisible();
+    expect(screen.queryByText(/4\.50/)).not.toBeInTheDocument();
 
-    // Readiness by certificate GPA (no ЕГЭ)
-    expect(screen.getByText('99%')).toBeVisible();
-    expect(screen.getByText('готовность по аттестату')).toBeVisible();
-    expect(screen.getByText('4.65 / 4.68')).toBeVisible();
+    // Hero primary & secondary CTA links
+    expect(screen.getByRole('link', { name: 'Маршрут траектории' })).toHaveAttribute(
+      'href',
+      '/student/roadmap',
+    );
+    expect(screen.getByRole('link', { name: 'Сравнить направления' })).toHaveAttribute(
+      'href',
+      '/student/specialties',
+    );
 
-    // 6 quick actions strictly without vacancies or standalone "Курсы"
-    const quickHeading = screen.getByRole('heading', { name: 'Быстрые действия' });
-    const quickSection = quickHeading.closest('section');
-    expect(quickSection).not.toBeNull();
-    const quickScope = within(quickSection!);
-    for (const label of [
-      'Профпробы',
-      'Диагностика',
-      'Карта маршрута',
+    // Animated hero readiness trajectory stage KPI readout (without manual replay button)
+    expect(screen.getByTestId('trajectory-readiness-value')).toHaveTextContent('99%');
+    expect(screen.queryByTestId('trajectory-replay-btn')).not.toBeInTheDocument();
+
+    // ИИ Нави dark banner prompt links (strictly GUAP SPO domain)
+    const afterSpoPrompt = screen.getByRole('link', { name: 'Куда пойти после СПО?' });
+    expect(afterSpoPrompt).toHaveAttribute(
+      'href',
+      `/student/navi?prompt=${encodeURIComponent('Куда пойти после СПО?')}`,
+    );
+    const budgetPrompt = screen.getByRole('link', { name: 'Оценить шансы на бюджет' });
+    expect(budgetPrompt).toHaveAttribute(
+      'href',
+      `/student/navi?prompt=${encodeURIComponent('Оценить шансы на бюджет')}`,
+    );
+
+    // Horizontal roadmap stepper milestones (plain rail, zero SVG arrowhead) with tooltip wiring
+    const roadmapBar = screen.getByTestId('roadmap-horizontal-bar');
+    expect(roadmapBar.querySelector('svg')).toBeNull();
+    const milestones = screen.getAllByTestId('roadmap-bar-milestone');
+    expect(milestones).toHaveLength(6);
+    for (const milestone of milestones) {
+      const describedBy = milestone.getAttribute('aria-describedby');
+      expect(describedBy).toBeTruthy();
+      const tooltip = document.getElementById(describedBy!);
+      expect(tooltip).not.toBeNull();
+      expect(tooltip).toHaveAttribute('role', 'tooltip');
+    }
+    expect(screen.getByText('6 контрольных точек')).toBeVisible();
+
+    // Compact row cards all expose semantic level-2 headings
+    for (const heading of [
       'Калькулятор аттестата',
       'Специальности СПО',
-      'ИИ Нави',
+      'Профпробы',
+      'Диагностика',
     ]) {
-      expect(quickScope.getByText(label)).toBeVisible();
+      expect(screen.getByRole('heading', { level: 2, name: heading })).toBeVisible();
     }
-    expect(quickScope.queryByText(/^Курсы$/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Специальности СПО/ })).toHaveAttribute(
+      'href',
+      '/student/specialties',
+    );
+    expect(screen.getByRole('link', { name: /Профпробы/ })).toHaveAttribute(
+      'href',
+      '/student/trials',
+    );
+    expect(screen.getByRole('link', { name: /Диагностика/ })).toHaveAttribute(
+      'href',
+      '/student/diagnostics',
+    );
+    expect(screen.getByTestId('diagnostic-mini-radar')).toHaveAttribute('data-state', 'pending');
+    expect(screen.queryByTestId('diagnostic-radar-polygon')).not.toBeInTheDocument();
+    expect(screen.getByText('Диагностика пройдена')).toBeVisible();
+    expect(screen.queryByText(/^Курсы$/i)).not.toBeInTheDocument();
 
-    // Next step widget & stats
-    expect(screen.getByText('Следующий шаг')).toBeVisible();
-    expect(screen.getByText('Пройти онлайн-профпробу по программированию')).toBeVisible();
-    expect(screen.getByText('420 XP')).toBeVisible();
-    expect(screen.getByText('2 из 6')).toBeVisible();
+    // Educational progress panel, flat next step row & achievements medallion row
+    const progressHeading = screen.getByRole('heading', { name: 'Образовательный прогресс' });
+    expect(progressHeading).toBeVisible();
+    const progressScope = within(progressHeading.closest('section')!);
+    const nextStepLink = progressScope.getByRole('link', {
+      name: /Следующий шаг.*Пройти онлайн-профпробу по программированию/,
+    });
+    expect(nextStepLink).toBeVisible();
+    expect(nextStepLink).toHaveAttribute('href', '/student/trials');
+    expect(progressScope.getByText('420 XP')).toBeVisible();
+    expect(progressScope.getByText('2 из 6')).toBeVisible();
 
-    // GUAP 2026 College admission deadlines
-    expect(screen.getByText('15.08.2026')).toBeVisible();
-    expect(screen.getByText('Приём аттестатов в Колледж ГУАП (бюджет)')).toBeVisible();
-    expect(screen.getByText('18.08.2026')).toBeVisible();
+    const achievementsRow = screen.getByTestId('dashboard-achievements-row');
+    expect(within(achievementsRow).getAllByRole('img')).toHaveLength(5);
+    expect(within(achievementsRow).getByTitle('Старт траектории ГУАП')).toHaveClass(
+      'sd-medallion--unlocked',
+    );
+    expect(within(achievementsRow).getByTitle('Исследователь инженерных треков')).not.toHaveClass(
+      'sd-medallion--unlocked',
+    );
+
+    // GUAP 2026 College admission deadlines timeline & exported shape (inactive outside campaign)
+    expect(ADMISSION_DEADLINES).toHaveLength(3);
+    for (const item of ADMISSION_DEADLINES) {
+      expect(item.id).toBeTruthy();
+      expect(item.dateLabel).toBeTruthy();
+      expect(item.hint).toBeTruthy();
+      expect(item.href).toMatch(/^\/student\//);
+    }
+    expect(screen.getByRole('heading', { name: 'Сроки приёма · Колледж ГУАП' })).toBeVisible();
+    expect(screen.getByText('Приём документов в Колледж ГУАП (бюджет)')).toBeVisible();
+    expect(screen.queryByText('Активно')).not.toBeInTheDocument();
     expect(screen.getByText('Подача оригинала аттестата на зачисление')).toBeVisible();
-    expect(screen.getByText('22.08.2026')).toBeVisible();
     expect(screen.getByText('Приказ о зачислении в Колледж ГУАП')).toBeVisible();
+
+    const noticeText = screen.getByTestId('deadlines-notice').textContent ?? '';
+    expect(noticeText).not.toMatch(/[-−]\s*\d+/);
 
     // Strict check: zero words стажировк* or ваканси* or ЕГЭ on the dashboard
     const pageText = document.body.textContent ?? '';
     expect(pageText).not.toMatch(/стажировк|ваканси|егэ/i);
+
+    // Navigating via the flat "Следующий шаг" row reaches the active step route
+    await user.click(nextStepLink);
+    expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/student/trials');
+  });
+
+  it('activates admission deadline badge strictly inside its real date window', async () => {
+    const docsDeadline = ADMISSION_DEADLINES[0]!;
+    expect(isAdmissionDeadlineActive(docsDeadline, new Date('2026-05-01T12:00:00+03:00'))).toBe(
+      false,
+    );
+    expect(isAdmissionDeadlineActive(docsDeadline, new Date('2026-07-10T12:00:00+03:00'))).toBe(
+      true,
+    );
+    expect(isAdmissionDeadlineActive(docsDeadline, new Date('2026-12-10T12:00:00+03:00'))).toBe(
+      false,
+    );
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-07-10T12:00:00+03:00'));
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('prefers-reduced-motion: reduce'),
+      }),
+    );
+
+    renderWithProviders(<StudentDashboardPage />);
+    expect(
+      await screen.findByRole('heading', { name: 'Сроки приёма · Колледж ГУАП' }),
+    ).toBeVisible();
+    expect(screen.getByText('Активно')).toBeVisible();
+    expect(screen.getByTestId('deadlines-notice')).toHaveTextContent(
+      /До окончания приёма оригиналов: \d+ д/,
+    );
+  });
+
+  it('renders neutral pending diagnostic radar and contiguous roadmap frontier for out-of-order completion', async () => {
+    const frontier = computeRoadmapFrontier(
+      [
+        { id: 's1', status: 'COMPLETED' },
+        { id: 's2', status: 'COMPLETED' },
+        { id: 's3', status: 'ACTIVE' },
+        { id: 's4', status: 'COMPLETED' },
+        { id: 's5', status: 'LOCKED' },
+      ],
+      's3',
+    );
+    expect(frontier).toEqual({ solidRatio: 0.5, frontierIndex: 2 });
+
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('prefers-reduced-motion: reduce'),
+      }),
+    );
+    const baseRoadmap = await studentRepository.getRoadmap();
+    vi.spyOn(studentRepository, 'getRoadmap').mockResolvedValueOnce({
+      ...baseRoadmap,
+      steps: baseRoadmap.steps.map((step) => {
+        if (step.id === 'step-diagnostic') return { ...step, status: 'ACTIVE' as const };
+        if (step.id === 'step-specialties') return { ...step, status: 'COMPLETED' as const };
+        return step;
+      }),
+    });
+
+    renderWithProviders(<StudentDashboardPage />);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Диагностика' })).toBeVisible();
+    expect(screen.getByTestId('diagnostic-mini-radar')).toHaveAttribute('data-state', 'pending');
+    expect(screen.queryByTestId('diagnostic-radar-polygon')).not.toBeInTheDocument();
+    expect(screen.getByText('Пройти тест склонностей')).toBeVisible();
+
+    const milestones = screen.getAllByTestId('roadmap-bar-milestone');
+    expect(milestones[3]).toHaveAttribute('data-out-of-order', 'true');
+  });
+
+  it('highlights strictly one active milestone and one active progress segment when multiple steps are ACTIVE', async () => {
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('prefers-reduced-motion: reduce'),
+      }),
+    );
+    const baseRoadmap = await studentRepository.getRoadmap();
+    vi.spyOn(studentRepository, 'getRoadmap').mockResolvedValueOnce({
+      ...baseRoadmap,
+      steps: baseRoadmap.steps.map((step) => {
+        if (step.id === 'step-trial' || step.id === 'step-specialties') {
+          return { ...step, status: 'ACTIVE' as const };
+        }
+        return step;
+      }),
+    });
+
+    renderWithProviders(<StudentDashboardPage />);
+    const roadmapBar = await screen.findByTestId('roadmap-horizontal-bar');
+    const activeMilestones = roadmapBar.querySelectorAll('.sd-roadmap-node--active');
+    expect(activeMilestones).toHaveLength(1);
+    const milestones = within(roadmapBar).getAllByTestId('roadmap-bar-milestone');
+    expect(milestones[2]).toHaveAttribute('data-active', 'true');
+    expect(milestones[2]).toHaveAttribute('aria-label', expect.stringContaining('Текущий этап'));
+    expect(milestones[3]).not.toHaveAttribute('data-active');
+    expect(milestones[3]).toHaveAttribute('aria-label', expect.stringContaining('Впереди'));
+
+    const progressBar = screen.getByRole('progressbar', { name: 'Прогресс этапов маршрута' });
+    expect(progressBar.querySelectorAll('.sd-segment--active')).toHaveLength(1);
+    const segments = within(progressBar).getAllByTestId('progress-bar-segment');
+    expect(segments[2]).toHaveAttribute('data-active', 'true');
+    expect(segments[3]).not.toHaveAttribute('data-active');
+  });
+
+  it('updates mini-GPA calculator preview and budget chance without calling API mutations', async () => {
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('prefers-reduced-motion: reduce'),
+      }),
+    );
+    const user = userEvent.setup();
+    const updateProfileSpy = vi.spyOn(studentRepository, 'updateProfile');
+    const requestSpy = vi.spyOn(apiClient, 'request');
+
+    renderWithProviders(<StudentDashboardPage />);
+
+    const gpaValue = await screen.findByTestId('mini-calc-gpa');
+    const chanceValue = screen.getByTestId('mini-calc-chance');
+    expect(chanceValue).toHaveAttribute('aria-live', 'polite');
+    const gpaInput = screen.getByRole('textbox', {
+      name: 'Средний балл аттестата для предпросмотра',
+    });
+    expect(gpaInput).toHaveAttribute('name', 'preview-gpa');
+    expect(gpaInput).toHaveAttribute('autocomplete', 'off');
+    expect(gpaValue).toHaveTextContent('4.65');
+    const expectedAt = (certificateGpa: number) =>
+      calculateCollegeAdmissionChance({
+        certificateGpa,
+        baseGrade: 9,
+        cutoffBudgetGpa: 4.68,
+        cutoffPaidGpa: 3.85,
+      }).budgetProbabilityPercent;
+    const initialChance = Number.parseInt(chanceValue.textContent ?? '0', 10);
+    expect(initialChance).toBe(expectedAt(4.65));
+
+    const incBtn = screen.getByRole('button', { name: 'Увеличить средний балл' });
+    const decBtn = screen.getByRole('button', { name: 'Уменьшить средний балл' });
+
+    await user.click(incBtn);
+    expect(gpaValue).toHaveTextContent('4.70');
+    expect(Number.parseInt(chanceValue.textContent ?? '0', 10)).toBe(expectedAt(4.7));
+
+    await user.click(decBtn);
+    await user.click(decBtn);
+    expect(gpaValue).toHaveTextContent('4.60');
+    expect(Number.parseInt(chanceValue.textContent ?? '0', 10)).toBe(expectedAt(4.6));
+
+    expect(updateProfileSpy).not.toHaveBeenCalled();
+    expect(requestSpy).not.toHaveBeenCalled();
+  });
+
+  it('omits fake 4.50, 09.02.07, and 4.68 values when goalSpecialty is null', async () => {
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('prefers-reduced-motion: reduce'),
+      }),
+    );
+    const baseRoadmap = await studentRepository.getRoadmap();
+    vi.spyOn(studentRepository, 'getRoadmap').mockResolvedValueOnce({
+      ...baseRoadmap,
+      currentGoalTitle: 'Выбор специальности',
+      currentGoalSpecialtyId: null,
+      currentGoalSpecialtyCode: null,
+      completionPercent: 33,
+    });
+    vi.spyOn(studentRepository, 'getGoalSpecialty').mockResolvedValueOnce(null);
+
+    renderWithProviders(<StudentDashboardPage />);
+    expect(await screen.findByRole('heading', { name: 'Выбор специальности' })).toBeVisible();
+    expect(screen.getByText('Личный маршрут подготовки и поступления')).toBeVisible();
+    expect(screen.getByTestId('trajectory-readiness-value')).toHaveTextContent('33%');
+    expect(screen.getByTestId('mini-calc-empty')).toHaveTextContent('Выберите специальность');
+    expect(screen.queryByTestId('mini-calc-chance')).not.toBeInTheDocument();
+    expect(screen.getByText('Все программы колледжа')).toBeVisible();
+
+    const pageText = document.body.textContent ?? '';
+    expect(pageText).not.toMatch(/4\.50|09\.02\.07|4\.68/);
+  });
+
+  it('plots MiniRadarGraphic from real diagnostic axes and displays live specialties and trials counts', async () => {
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('prefers-reduced-motion: reduce'),
+      }),
+    );
+    vi.spyOn(studentDashboardExtras, 'listSpecialties').mockResolvedValueOnce([
+      { id: 'sp-1', code: '24.02.01', title: 'Производство летательных аппаратов', level: 'SPO' },
+      { id: 'sp-2', code: '10.02.05', title: 'Информационная безопасность', level: 'SPO' },
+      { id: 'sp-3', code: '09.02.01', title: 'Компьютерные системы', level: 'SPO' },
+      { id: 'sp-4', code: '09.02.07', title: 'Информационные системы', level: 'SPO' },
+    ]);
+    vi.spyOn(studentDashboardExtras, 'getTrialsSummary').mockResolvedValueOnce({ total: 2 });
+    vi.spyOn(studentDashboardExtras, 'getLatestDiagnosticRadar').mockResolvedValueOnce([
+      { label: 'Алгоритмы', score: 90 },
+      { label: 'Сети', score: 70 },
+      { label: 'БД', score: 80 },
+      { label: 'Тестирование', score: 60 },
+      { label: 'Интерфейсы', score: 75 },
+    ]);
+
+    renderWithProviders(<StudentDashboardPage />);
+    expect(await screen.findByTestId('diagnostic-radar-polygon')).toBeInTheDocument();
+    expect(screen.getByTestId('diagnostic-mini-radar')).toHaveAttribute('data-state', 'completed');
+    const polygon = screen.getByTestId('diagnostic-radar-polygon');
+    expect((polygon.getAttribute('points') ?? '').trim().split(/\s+/)).toHaveLength(5);
+    expect(screen.getByText('Профиль склонностей')).toBeVisible();
+
+    const specialtiesLink = screen.getByRole('link', { name: /Специальности СПО/ });
+    expect(within(specialtiesLink).getByText('09.02.07')).toBeVisible();
+    expect(within(specialtiesLink).getByText('24.02.01')).toBeVisible();
+    expect(within(specialtiesLink).getByText('10.02.05')).toBeVisible();
+    expect(within(specialtiesLink).queryByText('09.02.01')).not.toBeInTheDocument();
+    expect(within(specialtiesLink).getByText('4 программы')).toBeVisible();
+
+    expect(screen.getByText('Доступно: 2 профпробы')).toBeVisible();
+  });
+
+  it('expands inline StudentLayout smart search on click (no Ctrl+K modal) with layout and typo tolerance', async () => {
+    const user = userEvent.setup();
+
+    renderWithProviders(
+      <StudentLayout>
+        <StudentDashboardPage />
+      </StudentLayout>,
+      { initialEntries: ['/student'] },
+    );
+
+    // Ctrl+K must NOT open any modal dialog or inline combobox
+    await user.keyboard('{Control>}k{/Control}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Поиск по кабинету' })).not.toBeInTheDocument();
+
+    // Clicking the header button expands strictly one inline combobox and one listbox (no dialog)
+    await user.click(screen.getByRole('button', { name: 'Поиск по кабинету' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const comboboxes = screen.getAllByRole('combobox');
+    expect(comboboxes).toHaveLength(1);
+    expect(screen.getAllByRole('listbox')).toHaveLength(1);
+    const searchInput = comboboxes[0]!;
+    expect(searchInput).toHaveAccessibleName('Поиск по кабинету');
+    expect(searchInput).toBeVisible();
+
+    // Wrong keyboard layout query: "yfcnhjqrb" -> "Настройки"
+    await user.type(searchInput, 'yfcnhjqrb');
+    const layoutListbox = screen.getByRole('listbox', { name: 'Результаты поиска' });
+    expect(within(layoutListbox).getByRole('option', { name: /Настройки/ })).toBeVisible();
+
+    // Typo-tolerant query: "диагностка" -> "Диагностика"
+    await user.clear(searchInput);
+    await user.type(searchInput, 'диагностка');
+    const typoListbox = screen.getByRole('listbox', { name: 'Результаты поиска' });
+    expect(within(typoListbox).getByRole('option', { name: /Диагностика/ })).toBeVisible();
+
+    // Escape closes inline search and restores header button
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('combobox', { name: 'Поиск по кабинету' })).not.toBeInTheDocument();
+
+    // Re-open, select option found via layout conversion, and navigate
+    await user.click(screen.getByRole('button', { name: 'Поиск по кабинету' }));
+    const reopenInput = screen.getByRole('combobox', { name: 'Поиск по кабинету' });
+    await user.type(reopenInput, 'yfcnhjqrb');
+    await user.click(
+      within(screen.getByRole('listbox', { name: 'Результаты поиска' })).getByRole('option', {
+        name: /Настройки/,
+      }),
+    );
+
+    expect(screen.queryByRole('combobox', { name: 'Поиск по кабинету' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/student/settings');
   });
 
   it('shows error state and retries dashboard loading on failure', async () => {
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query.includes('prefers-reduced-motion: reduce'),
+      }),
+    );
     const user = userEvent.setup();
     const spy = vi
       .spyOn(studentRepository, 'getProfile')
