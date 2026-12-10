@@ -3,18 +3,20 @@ import { type RefObject, useId } from 'react';
 interface RocketVehicleSvgProps {
   className?: string;
   exhaustRef?: RefObject<SVGGElement | null>;
+  machConeRef?: RefObject<SVGGElement | null>;
   showExhaust?: boolean;
   label?: string;
 }
 
 /**
  * Strictly 2D flat-geometric editorial spacecraft illustration.
- * Uses semantic --rj-* tokens so Light and Dark themes render crisp, tailored contrast.
- * Nose aligns vertically up (0 deg) along x = 60; engine bell exit sits at y = 152.
+ * Always flies nose-up (0 deg, gentle tilt on subtle course corrections).
+ * Center pivot: (60, 96); thruster bell exit: y = 152.
  */
 export function RocketVehicleSvg({
   className,
   exhaustRef,
+  machConeRef,
   showExhaust = true,
   label,
 }: RocketVehicleSvgProps) {
@@ -27,9 +29,9 @@ export function RocketVehicleSvg({
   return (
     <svg
       className={className}
-      viewBox="0 0 120 228"
+      viewBox="0 0 120 264"
       width={120}
-      height={228}
+      height={264}
       fill="none"
       role={label ? 'img' : undefined}
       aria-label={label}
@@ -61,58 +63,113 @@ export function RocketVehicleSvg({
         <linearGradient
           id={flameOuterId}
           x1="60"
-          y1="152"
+          y1="150"
           x2="60"
-          y2="224"
+          y2="260"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0%" stopColor="var(--rj-rocket-flame-outer)" stopOpacity="0.96" />
-          <stop offset="68%" stopColor="var(--rj-rocket-flame-mid)" stopOpacity="0.58" />
+          <stop offset="0%" stopColor="var(--rj-rocket-flame-outer)" stopOpacity="0.98" />
+          <stop offset="56%" stopColor="var(--rj-rocket-flame-mid)" stopOpacity="0.64" />
           <stop offset="100%" stopColor="var(--rj-rocket-flame-outer)" stopOpacity="0" />
         </linearGradient>
         <linearGradient
           id={flameInnerId}
           x1="60"
-          y1="152"
+          y1="150"
           x2="60"
-          y2="196"
+          y2="218"
           gradientUnits="userSpaceOnUse"
         >
           <stop offset="0%" stopColor="var(--rj-rocket-flame-inner)" stopOpacity="1" />
+          <stop offset="72%" stopColor="var(--rj-rocket-flame-mid)" stopOpacity="0.72" />
           <stop offset="100%" stopColor="var(--rj-rocket-flame-mid)" stopOpacity="0" />
         </linearGradient>
       </defs>
 
-      {/* Scroll-driven exhaust plume (scaled cleanly from engine bell exit at y = 152) */}
+      {/* Scroll-velocity-reactive 2D aerodynamic vapor chevron flanking the nosecone */}
+      {showExhaust && (
+        <g ref={machConeRef} className="rj-mach-cone" opacity="0">
+          <path
+            d="M 60 6 C 40 24 22 50 10 82"
+            stroke="var(--rj-vapor-stroke)"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 60 6 C 80 24 98 50 110 82"
+            stroke="var(--rj-vapor-stroke)"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 60 18 C 44 34 30 56 20 80"
+            stroke="var(--rj-accent)"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            opacity="0.65"
+          />
+          <path
+            d="M 60 18 C 76 34 90 56 100 80"
+            stroke="var(--rj-accent)"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            opacity="0.65"
+          />
+          <path
+            d="M 33 58 C 44 64 76 64 87 58"
+            stroke="var(--rj-vapor-stroke)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            opacity="0.7"
+          />
+        </g>
+      )}
+
+      {/* Scroll-driven ion exhaust plume with crisp flat aerospace Mach shock diamonds */}
       {showExhaust && (
         <g ref={exhaustRef} className="rj-rocket-exhaust">
+          {/* Outer faint slipstream envelope */}
+          <path
+            d="M 38 151 L 82 151 L 71 214 L 60 260 L 49 214 Z"
+            fill={`url(#${flameOuterId})`}
+            opacity="0.34"
+          />
           {/* Side booster micro jets */}
-          <path d="M 27 148 L 35 148 L 31 180 Z" fill={`url(#${flameOuterId})`} opacity="0.72" />
-          <path d="M 85 148 L 93 148 L 89 180 Z" fill={`url(#${flameOuterId})`} opacity="0.72" />
-          {/* Main exhaust stream */}
-          <path d="M 46 152 L 74 152 L 66 196 L 60 224 L 54 196 Z" fill={`url(#${flameOuterId})`} />
-          <path d="M 52 152 L 68 152 L 63 178 L 60 198 L 57 178 Z" fill={`url(#${flameInnerId})`} />
-          {/* Crisp flat telemetry wake ticks inside exhaust */}
-          <line
-            x1="60"
-            y1="162"
-            x2="60"
-            y2="188"
-            stroke="var(--rj-rocket-flame-inner)"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            opacity="0.85"
+          <path d="M 26 148 L 36 148 L 31 198 Z" fill={`url(#${flameOuterId})`} opacity="0.82" />
+          <path d="M 28.5 148 L 33.5 148 L 31 178 Z" fill={`url(#${flameInnerId})`} opacity="0.9" />
+          <path d="M 84 148 L 94 148 L 89 198 Z" fill={`url(#${flameOuterId})`} opacity="0.82" />
+          <path d="M 86.5 148 L 91.5 148 L 89 178 Z" fill={`url(#${flameInnerId})`} opacity="0.9" />
+          {/* Primary exhaust flame cone */}
+          <path d="M 45 151 L 75 151 L 67 208 L 60 250 L 53 208 Z" fill={`url(#${flameOuterId})`} />
+          <path d="M 51 151 L 69 151 L 64 190 L 60 218 L 56 190 Z" fill={`url(#${flameInnerId})`} />
+          {/* Flat faceted Mach shock diamonds */}
+          <polygon
+            points="60,157 66,166 60,175 54,166"
+            fill="var(--rj-rocket-flame-inner)"
+            opacity="0.96"
           />
-          <line
-            x1="50"
-            y1="168"
-            x2="70"
-            y2="168"
-            stroke="var(--rj-rocket-flame-inner)"
-            strokeWidth="1"
-            strokeLinecap="round"
-            opacity="0.45"
+          <polygon
+            points="60,179 64.5,187 60,195 55.5,187"
+            fill="var(--rj-rocket-flame-inner)"
+            opacity="0.78"
           />
+          <polygon
+            points="60,199 63,206 60,213 57,206"
+            fill="var(--rj-rocket-flame-inner)"
+            opacity="0.54"
+          />
+          {/* Detached crisp geometric thrust wake pellets */}
+          <rect
+            x="58.5"
+            y="222"
+            width="3"
+            height="10"
+            rx="1.5"
+            fill="var(--rj-accent)"
+            opacity="0.65"
+          />
+          <circle cx="51" cy="212" r="2" fill="var(--rj-rocket-flame-mid)" opacity="0.55" />
+          <circle cx="69" cy="218" r="1.8" fill="var(--rj-rocket-flame-mid)" opacity="0.5" />
         </g>
       )}
 
@@ -126,7 +183,7 @@ export function RocketVehicleSvg({
         strokeWidth="1.8"
         strokeLinecap="round"
       />
-      <circle cx="60" cy="4" r="2" fill="var(--rj-rocket-accent)" />
+      <circle cx="60" cy="4" r="2.2" fill="var(--rj-rocket-accent)" />
 
       {/* Rear primary swept delta fins */}
       <path
@@ -212,7 +269,7 @@ export function RocketVehicleSvg({
         y2="147.5"
         stroke="var(--rj-rocket-accent)"
         strokeWidth="1.1"
-        opacity="0.7"
+        opacity="0.75"
       />
 
       {/* Core geometric fuselage silhouette */}
@@ -220,7 +277,6 @@ export function RocketVehicleSvg({
         d="M 60 14 C 73 29 81 47 81 69 L 81 142 L 39 142 L 39 69 C 39 47 47 29 60 14 Z"
         fill={`url(#${bodyGradId})`}
       />
-      {/* Crisp right-half flat architectural terminator shadow */}
       <path
         d="M 60 14 C 73 29 81 47 81 69 L 81 142 L 60 142 Z"
         fill="var(--rj-rocket-shade)"
@@ -249,9 +305,9 @@ export function RocketVehicleSvg({
         fill="var(--rj-rocket-fin-shade)"
         opacity="0.45"
       />
-      <rect x="39" y="127" width="42" height="3" fill="var(--rj-rocket-accent)" opacity="0.7" />
+      <rect x="39" y="127" width="42" height="3" fill="var(--rj-rocket-accent)" opacity="0.75" />
 
-      {/* Outer crisp hull contour drawn clean above fills */}
+      {/* Crisp hull contour lines */}
       <path
         d="M 60 14 C 73 29 81 47 81 69 L 81 142 L 39 142 L 39 69 C 39 47 47 29 60 14 Z"
         stroke="var(--rj-rocket-stroke)"
@@ -269,7 +325,7 @@ export function RocketVehicleSvg({
       <line x1="39" y1="114" x2="81" y2="114" stroke="var(--rj-rocket-stroke)" strokeWidth="1.4" />
       <line x1="39" y1="124" x2="81" y2="124" stroke="var(--rj-rocket-stroke)" strokeWidth="1.2" />
 
-      {/* Precision center porthole window */}
+      {/* Center circular viewport */}
       <circle
         cx="60"
         cy="82"
@@ -293,7 +349,7 @@ export function RocketVehicleSvg({
         strokeLinecap="round"
       />
 
-      {/* Minimal center fin ridge & telemetry markings */}
+      {/* Center stabilizer fin & drafting rivets */}
       <line
         x1="60"
         y1="101"
@@ -318,7 +374,7 @@ export function RocketVehicleSvg({
       <circle cx="46" cy="107" r="1.3" fill="var(--rj-rocket-stroke)" opacity="0.55" />
       <circle cx="74" cy="107" r="1.3" fill="var(--rj-rocket-stroke)" opacity="0.55" />
 
-      {/* Retractable-style compact flat landing skids tucked neatly along core base */}
+      {/* Compact landing skids */}
       <line
         x1="44"
         y1="142"

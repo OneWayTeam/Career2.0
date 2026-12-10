@@ -250,6 +250,21 @@ export function LaunchPadSceneSvg() {
         </g>
       </g>
 
+      {/* Expanding concentric acoustic shock rings visible right during liftoff */}
+      <g data-liftoff-ring="outer" opacity="0">
+        <circle
+          cx="284"
+          cy="422"
+          r="118"
+          stroke="var(--rj-accent)"
+          strokeWidth="1.6"
+          strokeDasharray="6 6"
+        />
+      </g>
+      <g data-liftoff-ring="inner" opacity="0">
+        <circle cx="284" cy="422" r="76" stroke="var(--rj-line)" strokeWidth="2" />
+      </g>
+
       {/* Launch pedestal deck & hold-down clamps */}
       <path
         d="M 218 422 L 350 422 L 368 442 L 200 442 Z"
@@ -269,6 +284,22 @@ export function LaunchPadSceneSvg() {
         strokeWidth="2"
         strokeLinecap="round"
       />
+
+      {/* Horizontal flat blast-trench vapor plumes surging outward on liftoff */}
+      <g data-blast-plume="left" opacity="0">
+        <path
+          d="M 278 444 H 104 A 18 18 0 0 1 122 426 A 26 26 0 0 1 172 416 A 28 28 0 0 1 226 420 A 22 22 0 0 1 278 444 Z"
+          fill="var(--rj-rocket-flame-mid)"
+          opacity="0.48"
+        />
+      </g>
+      <g data-blast-plume="right" opacity="0">
+        <path
+          d="M 290 444 H 464 A 18 18 0 0 0 446 426 A 26 26 0 0 0 396 416 A 28 28 0 0 0 342 420 A 22 22 0 0 0 290 444 Z"
+          fill="var(--rj-rocket-flame-mid)"
+          opacity="0.48"
+        />
+      </g>
 
       {/* Layered flat geometric cloud shelves parting horizontally at liftoff */}
       <g data-launch-cloud="left">

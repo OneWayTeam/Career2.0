@@ -53,6 +53,8 @@ test('Rocket Journey отображает 4 сцены, 5 проблем, 10 п�
   expect(document.querySelector('canvas')).toBeNull();
   expect(document.querySelector('.story-atmosphere-grid')).toBeNull();
   expect(screen.getByTestId('journey-rocket')).toBeInTheDocument();
+  expect(screen.getByTestId('altitude-readout')).toHaveTextContent('0 км');
+  expect(screen.getByText(/100 км · Линия Кармана/i)).toBeInTheDocument();
 
   // Scene 1 verbatim copy & CTA
   expect(

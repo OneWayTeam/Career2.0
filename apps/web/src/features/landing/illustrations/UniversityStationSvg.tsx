@@ -278,29 +278,33 @@ export function UniversityStationSvg() {
         strokeWidth="1.6"
         strokeLinejoin="round"
       />
-      {/* Twin landing guide beacons flanking central berth */}
-      <rect
-        x="372"
-        y="160"
-        width="10"
-        height="16"
-        rx="1.5"
-        fill="var(--rj-accent-soft)"
-        stroke="var(--rj-rocket-stroke)"
-        strokeWidth="1.4"
-      />
-      <circle cx="377" cy="156" r="3.5" fill="var(--rj-accent)" />
-      <rect
-        x="498"
-        y="160"
-        width="10"
-        height="16"
-        rx="1.5"
-        fill="var(--rj-accent-soft)"
-        stroke="var(--rj-rocket-stroke)"
-        strokeWidth="1.4"
-      />
-      <circle cx="503" cy="156" r="3.5" fill="var(--rj-accent)" />
+      {/* Twin landing guide beacons flanking central berth (gently engage inward on docking) */}
+      <g data-dock-clamp="left">
+        <rect
+          x="372"
+          y="160"
+          width="10"
+          height="16"
+          rx="1.5"
+          fill="var(--rj-accent-soft)"
+          stroke="var(--rj-rocket-stroke)"
+          strokeWidth="1.4"
+        />
+        <circle cx="377" cy="156" r="3.5" fill="var(--rj-accent)" />
+      </g>
+      <g data-dock-clamp="right">
+        <rect
+          x="498"
+          y="160"
+          width="10"
+          height="16"
+          rx="1.5"
+          fill="var(--rj-accent-soft)"
+          stroke="var(--rj-rocket-stroke)"
+          strokeWidth="1.4"
+        />
+        <circle cx="503" cy="156" r="3.5" fill="var(--rj-accent)" />
+      </g>
       <line
         x1="408"
         y1="183"

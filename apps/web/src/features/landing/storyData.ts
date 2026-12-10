@@ -72,7 +72,7 @@ export interface StoryCheckpoint {
   title: string;
   narrative: string;
   emphasis: string;
-  /** Varied horizontal lane on desktop (percentage of route canvas width) for organic orbital sweep. */
+  /** Subtle, flowing horizontal lane near the center axis (46–54%) to avoid harsh jumps. */
   trackX: number;
   side: 'left' | 'right' | 'center';
   panelStyle: 'minimal' | 'framed' | 'wide' | 'quote';
@@ -89,7 +89,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     narrative:
       'Школьник 8–11 класса открывает единое пространство без разрозненных таблиц и рекламного шума.',
     emphasis: 'Первый шаг от сомнений к ясному плану',
-    trackX: 28,
+    trackX: 47,
     side: 'right',
     panelStyle: 'minimal',
     kind: 'origin',
@@ -102,7 +102,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     narrative:
       'Вопросы подстраиваются под ответы в реальном времени — без шаблонных анкет на сотню пунктов.',
     emphasis: 'Живой диалог вместо формального теста',
-    trackX: 70,
+    trackX: 53,
     side: 'left',
     panelStyle: 'wide',
     kind: 'art',
@@ -116,7 +116,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     narrative:
       'Алгоритм выделяет реальные склонности к коду, конструированию, электронике или системной аналитике.',
     emphasis: 'Точный профиль с опорой на сильные стороны',
-    trackX: 34,
+    trackX: 46,
     side: 'right',
     panelStyle: 'framed',
     kind: 'axes',
@@ -129,7 +129,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     narrative:
       'Практические задания от методистов Колледжа ГУАП позволяют испытать будущую специальность руками.',
     emphasis: 'Онлайн-модули и оценка преподавателя',
-    trackX: 74,
+    trackX: 54,
     side: 'left',
     panelStyle: 'wide',
     kind: 'art',
@@ -143,7 +143,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     narrative:
       'Открываются реальные программы СПО после 9-го и 11-го классов со сроками обучения и проходными баллами.',
     emphasis: 'Актуальные направления Колледжа ГУАП',
-    trackX: 26,
+    trackX: 46,
     side: 'right',
     panelStyle: 'wide',
     kind: 'art',
@@ -157,7 +157,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     narrative:
       'После практики список сужается до двух-трёх осознанных специальностей, где совпадают интерес и результат.',
     emphasis: 'Уверенный фокус вместо спешки летом',
-    trackX: 64,
+    trackX: 54,
     side: 'left',
     panelStyle: 'quote',
     kind: 'statement',
@@ -170,7 +170,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     narrative:
       'Расчёт по среднему баллу аттестата показывает реальную картину на бюджет и договорные места.',
     emphasis: 'Честный прогноз на основе вашего аттестата',
-    trackX: 32,
+    trackX: 47,
     side: 'right',
     panelStyle: 'framed',
     kind: 'gpa',
@@ -183,7 +183,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     narrative:
       'Учёба в школе, профпробы и целевой средний балл складываются в последовательную дорожную карту.',
     emphasis: 'Единый маршрут до самого зачисления',
-    trackX: 72,
+    trackX: 53,
     side: 'left',
     panelStyle: 'wide',
     kind: 'art',
@@ -197,7 +197,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     narrative:
       'Удобный ритм подготовки виден и ученику, и родителю по безопасному коду доступа — без авралов перед приёмной комиссией.',
     emphasis: 'Собранное портфолио и целевой балл аттестата',
-    trackX: 30,
+    trackX: 48,
     side: 'right',
     panelStyle: 'minimal',
     kind: 'readiness',
@@ -215,4 +215,11 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     panelStyle: 'framed',
     kind: 'culmination',
   },
+] as const;
+
+export const ALTITUDE_WAYPOINTS = [
+  { id: 'opening', label: 'Старт', km: 0 },
+  { id: 'problem', label: 'Барьеры', km: 45 },
+  { id: 'route-story', label: 'Маршрут', km: 140 },
+  { id: 'product-cta', label: 'Станция', km: 400 },
 ] as const;

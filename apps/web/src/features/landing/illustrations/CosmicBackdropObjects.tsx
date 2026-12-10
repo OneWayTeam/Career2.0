@@ -1,228 +1,438 @@
 /**
- * Quiet, editorial flat 2D celestial & atmospheric markers placed in open margins
- * across Scenes 2 and 3. Driven strictly by gentle scroll-linked vertical parallax
- * via [data-parallax-y] — zero independent loops.
+ * Full-bleed flat 2D ground horizon framing the bottom of Scene 1 (START).
+ */
+export function LaunchHorizonSvg() {
+  return (
+    <svg
+      className="rj-launch-horizon-svg"
+      viewBox="0 0 1440 200"
+      preserveAspectRatio="none"
+      fill="none"
+      aria-hidden="true"
+    >
+      {/* Distant sweeping cloud ridge */}
+      <path
+        d="M 0 148 H 340 A 48 48 0 0 0 292 100 A 68 68 0 0 0 174 78 A 56 56 0 0 0 76 98 A 44 44 0 0 0 0 120 Z"
+        fill="var(--rj-cloud-back)"
+        opacity="0.72"
+      />
+      <path
+        d="M 1060 152 H 1440 V 114 A 46 46 0 0 0 1378 96 A 64 64 0 0 0 1262 76 A 54 54 0 0 0 1166 102 A 42 42 0 0 0 1060 152 Z"
+        fill="var(--rj-cloud-back)"
+        opacity="0.72"
+      />
+      {/* Gentle planetary surface arc */}
+      <path d="M 0 162 Q 720 96 1440 162 L 1440 200 L 0 200 Z" fill="var(--rj-horizon-back)" />
+      <path d="M 0 162 Q 720 96 1440 162" stroke="var(--rj-orbit-line-strong)" strokeWidth="1.5" />
+      <path d="M 0 182 Q 720 132 1440 182 L 1440 200 L 0 200 Z" fill="var(--rj-horizon-front)" />
+      {/* Distant minimal drafting relay silhouettes (left edge) */}
+      <g opacity="0.45">
+        <line
+          x1="118"
+          y1="126"
+          x2="118"
+          y2="152"
+          stroke="var(--rj-structure-stroke)"
+          strokeWidth="1.4"
+        />
+        <line
+          x1="110"
+          y1="152"
+          x2="118"
+          y2="136"
+          stroke="var(--rj-structure-stroke)"
+          strokeWidth="1"
+        />
+        <line
+          x1="126"
+          y1="152"
+          x2="118"
+          y2="136"
+          stroke="var(--rj-structure-stroke)"
+          strokeWidth="1"
+        />
+        <circle cx="118" cy="124" r="2.2" fill="var(--rj-accent)" />
+        <rect
+          x="148"
+          y="138"
+          width="26"
+          height="12"
+          rx="1.5"
+          fill="var(--rj-surface)"
+          stroke="var(--rj-structure-stroke)"
+          strokeWidth="1.2"
+        />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * Architectural curved boundary marking entry from upper atmosphere into orbital flight (100 km).
+ */
+export function KarmanLineSvg() {
+  return (
+    <div className="rj-karman-divider" aria-hidden="true">
+      <svg className="rj-karman-svg" viewBox="0 0 1440 112" preserveAspectRatio="none" fill="none">
+        <path
+          d="M 0 96 Q 720 8 1440 96"
+          stroke="var(--rj-line)"
+          strokeWidth="1.5"
+          strokeDasharray="8 10"
+          opacity="0.58"
+        />
+        <path d="M 0 108 Q 720 22 1440 108" stroke="var(--rj-orbit-line)" strokeWidth="1" />
+      </svg>
+      <span className="rj-karman-label">100 км · Линия Кармана · Выход на орбиту</span>
+    </div>
+  );
+}
+
+/**
+ * Rich, cohesive flat 2D stratosphere layers & atmospheric clouds for Scene 2 (PROBLEMS).
  */
 export function ProblemSkyDecor() {
   return (
     <div className="rj-decor-layer" aria-hidden="true">
       <svg
-        className="rj-decor rj-decor-cloud-band"
-        viewBox="0 0 320 96"
-        width={320}
-        height={96}
-        fill="none"
-        data-parallax-y="-36"
-      >
-        <path
-          d="M 16 74 H 304 A 22 22 0 0 0 282 52 A 34 34 0 0 0 220 34 A 42 42 0 0 0 140 28 A 32 32 0 0 0 78 46 A 24 24 0 0 0 16 74 Z"
-          fill="var(--rj-cloud-back)"
-          opacity="0.72"
-        />
-      </svg>
-
-      <svg
-        className="rj-decor rj-decor-small-planet"
-        viewBox="0 0 112 112"
-        width={112}
+        className="rj-decor rj-decor-cloud-left-low"
+        viewBox="0 0 360 112"
+        width={360}
         height={112}
         fill="none"
-        data-parallax-y="44"
       >
-        <circle
-          cx="56"
-          cy="56"
-          r="46"
-          stroke="var(--rj-orbit-line)"
-          strokeWidth="1"
-          strokeDasharray="3 7"
-        />
-        <circle
-          cx="56"
-          cy="56"
-          r="22"
-          fill="var(--rj-planet-secondary)"
-          stroke="var(--rj-line)"
-          strokeWidth="1.5"
-        />
         <path
-          d="M 56 34 A 22 22 0 0 1 56 78 A 12 22 0 0 0 56 34 Z"
-          fill="var(--rj-planet-shade)"
-          opacity="0.5"
+          d="M 12 88 H 346 A 26 26 0 0 0 320 62 A 40 40 0 0 0 248 40 A 48 48 0 0 0 156 32 A 36 36 0 0 0 86 54 A 26 26 0 0 0 12 88 Z"
+          fill="var(--rj-cloud-front)"
+          stroke="var(--rj-cloud-stroke)"
+          strokeWidth="1.3"
+          opacity="0.82"
         />
-        <circle cx="96" cy="34" r="4" fill="var(--rj-accent)" />
       </svg>
 
       <svg
-        className="rj-decor rj-decor-star-field-a"
-        viewBox="0 0 160 220"
-        width={160}
-        height={220}
+        className="rj-decor rj-decor-cloud-right-mid"
+        viewBox="0 0 340 104"
+        width={340}
+        height={104}
         fill="none"
-        data-parallax-y="-24"
       >
         <path
-          d="M 42 28 L 44 35 L 51 37 L 44 39 L 42 46 L 40 39 L 33 37 L 40 35 Z"
-          fill="var(--rj-star)"
+          d="M 16 82 H 324 A 24 24 0 0 0 300 58 A 36 36 0 0 0 232 38 A 44 44 0 0 0 148 34 A 34 34 0 0 0 82 52 A 24 24 0 0 0 16 82 Z"
+          fill="var(--rj-cloud-back)"
+          opacity="0.82"
         />
-        <path
-          d="M 124 134 L 126 139 L 131 141 L 126 143 L 124 148 L 122 143 L 117 141 L 122 139 Z"
-          fill="var(--rj-accent)"
-        />
-        <circle cx="94" cy="74" r="2.2" fill="var(--rj-star)" opacity="0.7" />
-        <circle cx="28" cy="176" r="2" fill="var(--rj-star)" opacity="0.55" />
-      </svg>
-    </div>
-  );
-}
-
-export function JourneySkyDecor() {
-  return (
-    <div className="rj-decor-layer" aria-hidden="true">
-      <svg
-        className="rj-decor rj-decor-ringed-left"
-        viewBox="0 0 190 130"
-        width={190}
-        height={130}
-        fill="none"
-        data-parallax-y="-52"
-      >
-        <ellipse
-          cx="95"
-          cy="65"
-          rx="80"
-          ry="21"
-          transform="rotate(17 95 65)"
-          stroke="var(--rj-line)"
-          strokeWidth="1.4"
-          opacity="0.6"
-        />
-        <circle
-          cx="95"
-          cy="65"
-          r="34"
-          fill="var(--rj-planet-fill)"
-          stroke="var(--rj-rocket-stroke)"
-          strokeWidth="1.6"
-        />
-        <path
-          d="M 95 31 A 34 34 0 0 1 95 99 A 19 34 0 0 0 95 31 Z"
-          fill="var(--rj-planet-shade)"
-          opacity="0.55"
-        />
-        <path
-          d="M 21 43 C 54 68 128 88 169 87"
-          stroke="var(--rj-accent)"
-          strokeWidth="1.8"
+        <line
+          x1="64"
+          y1="68"
+          x2="188"
+          y2="68"
+          stroke="var(--rj-cloud-stroke)"
+          strokeWidth="1.2"
           strokeLinecap="round"
         />
       </svg>
 
       <svg
-        className="rj-decor rj-decor-crescent-right"
-        viewBox="0 0 140 140"
-        width={140}
-        height={140}
+        className="rj-decor rj-decor-cloud-left-high"
+        viewBox="0 0 280 86"
+        width={280}
+        height={86}
         fill="none"
-        data-parallax-y="48"
+      >
+        <path
+          d="M 14 68 H 266 A 18 18 0 0 0 248 50 A 30 30 0 0 0 192 34 A 36 36 0 0 0 124 30 A 28 28 0 0 0 68 46 A 18 18 0 0 0 14 68 Z"
+          fill="var(--rj-cloud-back)"
+          opacity="0.68"
+        />
+      </svg>
+
+      <svg
+        className="rj-decor rj-decor-small-planet"
+        viewBox="0 0 132 132"
+        width={132}
+        height={132}
+        fill="none"
       >
         <circle
-          cx="70"
-          cy="70"
-          r="56"
-          stroke="var(--rj-orbit-line)"
-          strokeWidth="1.1"
-          strokeDasharray="4 8"
+          cx="66"
+          cy="66"
+          r="54"
+          stroke="var(--rj-orbit-line-strong)"
+          strokeWidth="1"
+          strokeDasharray="3 7"
         />
         <circle
-          cx="70"
-          cy="70"
-          r="28"
+          cx="66"
+          cy="66"
+          r="24"
           fill="var(--rj-planet-secondary)"
           stroke="var(--rj-line)"
           strokeWidth="1.5"
         />
-        <path d="M 80 44 A 28 28 0 1 0 92 88 A 22 22 0 1 1 80 44 Z" fill="var(--rj-bg-journey)" />
         <path
-          d="M 116 28 L 118 34 L 124 36 L 118 38 L 116 44 L 114 38 L 108 36 L 114 34 Z"
+          d="M 66 42 A 24 24 0 0 1 66 90 A 13 24 0 0 0 66 42 Z"
+          fill="var(--rj-planet-shade)"
+          opacity="0.52"
+        />
+        <circle cx="114" cy="40" r="4.5" fill="var(--rj-accent)" />
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * Orbital planets, moons, relay satellites, and drafted arcs framing Scene 3 (PERSONAL JOURNEY).
+ */
+export function JourneySkyDecor() {
+  return (
+    <div className="rj-decor-layer" aria-hidden="true">
+      <svg
+        className="rj-decor rj-decor-ringed-left"
+        viewBox="0 0 230 156"
+        width={230}
+        height={156}
+        fill="none"
+      >
+        <ellipse
+          cx="115"
+          cy="78"
+          rx="98"
+          ry="25"
+          transform="rotate(16 115 78)"
+          stroke="var(--rj-line)"
+          strokeWidth="1.5"
+          opacity="0.65"
+        />
+        <ellipse
+          cx="115"
+          cy="78"
+          rx="78"
+          ry="18"
+          transform="rotate(16 115 78)"
+          stroke="var(--rj-orbit-line-strong)"
+          strokeWidth="1"
+          strokeDasharray="4 5"
+        />
+        <circle
+          cx="115"
+          cy="78"
+          r="40"
+          fill="var(--rj-planet-fill)"
+          stroke="var(--rj-rocket-stroke)"
+          strokeWidth="1.75"
+        />
+        <path
+          d="M 115 38 A 40 40 0 0 1 115 118 A 22 40 0 0 0 115 38 Z"
+          fill="var(--rj-planet-shade)"
+          opacity="0.56"
+        />
+        <path
+          d="M 24 52 C 66 84 156 106 206 104"
+          stroke="var(--rj-accent)"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        <circle cx="204" cy="64" r="5" fill="var(--rj-accent)" />
+      </svg>
+
+      <svg
+        className="rj-decor rj-decor-crescent-right"
+        viewBox="0 0 164 164"
+        width={164}
+        height={164}
+        fill="none"
+      >
+        <circle
+          cx="82"
+          cy="82"
+          r="68"
+          stroke="var(--rj-orbit-line-strong)"
+          strokeWidth="1.15"
+          strokeDasharray="4 8"
+        />
+        <circle
+          cx="82"
+          cy="82"
+          r="34"
+          fill="var(--rj-planet-secondary)"
+          stroke="var(--rj-line)"
+          strokeWidth="1.6"
+        />
+        <path
+          d="M 94 50 A 34 34 0 1 0 108 104 A 27 27 0 1 1 94 50 Z"
+          fill="var(--rj-bg-journey)"
+          opacity="0.88"
+        />
+        <path
+          d="M 138 34 L 140 41 L 147 43 L 140 45 L 138 52 L 136 45 L 129 43 L 136 41 Z"
           fill="var(--rj-accent)"
         />
       </svg>
 
       <svg
         className="rj-decor rj-decor-satellite-left"
-        viewBox="0 0 132 104"
-        width={132}
-        height={104}
+        viewBox="0 0 156 120"
+        width={156}
+        height={120}
         fill="none"
-        data-parallax-y="-40"
       >
-        <g transform="rotate(-18 66 52)">
+        <g transform="rotate(-18 78 60)">
           <rect
             x="14"
-            y="40"
-            width="32"
-            height="24"
-            rx="2"
-            fill="var(--rj-accent-soft)"
-            stroke="var(--rj-line)"
-            strokeWidth="1.4"
-          />
-          <line x1="30" y1="40" x2="30" y2="64" stroke="var(--rj-line)" strokeWidth="1.1" />
-          <rect
-            x="86"
-            y="40"
-            width="32"
-            height="24"
-            rx="2"
-            fill="var(--rj-accent-soft)"
-            stroke="var(--rj-line)"
-            strokeWidth="1.4"
-          />
-          <line x1="102" y1="40" x2="102" y2="64" stroke="var(--rj-line)" strokeWidth="1.1" />
-          <line x1="46" y1="52" x2="86" y2="52" stroke="var(--rj-rocket-stroke)" strokeWidth="2" />
-          <rect
-            x="54"
-            y="38"
-            width="24"
+            y="46"
+            width="38"
             height="28"
+            rx="2"
+            fill="var(--rj-accent-soft)"
+            stroke="var(--rj-line)"
+            strokeWidth="1.5"
+          />
+          <line x1="33" y1="46" x2="33" y2="74" stroke="var(--rj-line)" strokeWidth="1.15" />
+          <line x1="14" y1="60" x2="52" y2="60" stroke="var(--rj-line)" strokeWidth="1.15" />
+          <rect
+            x="104"
+            y="46"
+            width="38"
+            height="28"
+            rx="2"
+            fill="var(--rj-accent-soft)"
+            stroke="var(--rj-line)"
+            strokeWidth="1.5"
+          />
+          <line x1="123" y1="46" x2="123" y2="74" stroke="var(--rj-line)" strokeWidth="1.15" />
+          <line x1="104" y1="60" x2="142" y2="60" stroke="var(--rj-line)" strokeWidth="1.15" />
+          <line
+            x1="52"
+            y1="60"
+            x2="104"
+            y2="60"
+            stroke="var(--rj-rocket-stroke)"
+            strokeWidth="2.2"
+          />
+          <rect
+            x="64"
+            y="42"
+            width="28"
+            height="36"
             rx="4"
             fill="var(--rj-surface)"
             stroke="var(--rj-rocket-stroke)"
-            strokeWidth="1.6"
+            strokeWidth="1.7"
           />
-          <circle cx="66" cy="52" r="5" fill="var(--rj-accent)" />
+          <circle cx="78" cy="60" r="6" fill="var(--rj-accent)" />
           <line
-            x1="66"
+            x1="78"
             y1="24"
-            x2="66"
-            y2="38"
+            x2="78"
+            y2="42"
             stroke="var(--rj-rocket-stroke)"
-            strokeWidth="1.4"
+            strokeWidth="1.5"
           />
-          <circle cx="66" cy="22" r="2.5" fill="var(--rj-line)" />
+          <circle cx="78" cy="22" r="3" fill="var(--rj-line)" />
         </g>
       </svg>
 
       <svg
-        className="rj-decor rj-decor-star-field-b"
-        viewBox="0 0 180 260"
+        className="rj-decor rj-decor-planet-right-low"
+        viewBox="0 0 180 180"
         width={180}
-        height={260}
+        height={180}
         fill="none"
-        data-parallax-y="32"
       >
-        <path
-          d="M 136 32 L 139 41 L 148 44 L 139 47 L 136 56 L 133 47 L 124 44 L 133 41 Z"
-          fill="var(--rj-star)"
+        <circle cx="90" cy="90" r="76" stroke="var(--rj-orbit-line)" strokeWidth="1.2" />
+        <circle
+          cx="90"
+          cy="90"
+          r="52"
+          stroke="var(--rj-orbit-line-strong)"
+          strokeWidth="1"
+          strokeDasharray="5 7"
+        />
+        <circle
+          cx="90"
+          cy="90"
+          r="26"
+          fill="var(--rj-planet-fill)"
+          stroke="var(--rj-rocket-stroke)"
+          strokeWidth="1.6"
+        />
+        <line
+          x1="66"
+          y1="84"
+          x2="114"
+          y2="84"
+          stroke="var(--rj-line)"
+          strokeWidth="1.3"
+          opacity="0.55"
+        />
+        <line
+          x1="70"
+          y1="96"
+          x2="110"
+          y2="96"
+          stroke="var(--rj-accent)"
+          strokeWidth="1.3"
+          opacity="0.65"
+        />
+        <circle cx="142" cy="38" r="5" fill="var(--rj-line)" />
+      </svg>
+
+      <svg
+        className="rj-decor rj-decor-probe-right-high"
+        viewBox="0 0 132 132"
+        width={132}
+        height={132}
+        fill="none"
+      >
+        <circle
+          cx="66"
+          cy="66"
+          r="18"
+          fill="var(--rj-surface)"
+          stroke="var(--rj-rocket-stroke)"
+          strokeWidth="1.6"
+        />
+        <circle cx="66" cy="66" r="7" fill="var(--rj-line)" />
+        <line
+          x1="52"
+          y1="78"
+          x2="22"
+          y2="110"
+          stroke="var(--rj-line)"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <line
+          x1="60"
+          y1="82"
+          x2="40"
+          y2="118"
+          stroke="var(--rj-accent)"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+        />
+        <line
+          x1="74"
+          y1="80"
+          x2="62"
+          y2="116"
+          stroke="var(--rj-line)"
+          strokeWidth="1.35"
+          strokeLinecap="round"
         />
         <path
-          d="M 48 164 L 50 170 L 56 172 L 50 174 L 48 180 L 46 174 L 40 172 L 46 170 Z"
-          fill="var(--rj-star)"
+          d="M 78 44 A 24 24 0 0 1 94 64"
+          stroke="var(--rj-accent)"
+          strokeWidth="1.4"
+          strokeLinecap="round"
         />
-        <circle cx="86" cy="108" r="2.5" fill="var(--rj-accent)" opacity="0.7" />
-        <circle cx="144" cy="222" r="2" fill="var(--rj-star)" opacity="0.6" />
-        <circle cx="28" cy="54" r="2" fill="var(--rj-star)" opacity="0.55" />
+        <path
+          d="M 84 34 A 34 34 0 0 1 106 62"
+          stroke="var(--rj-orbit-line-strong)"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+        />
       </svg>
     </div>
   );

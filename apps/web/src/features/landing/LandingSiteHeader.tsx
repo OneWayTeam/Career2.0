@@ -1,4 +1,5 @@
 import { Moon, Sun } from 'lucide-react';
+import type { MouseEvent } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { env } from '@/config/env';
 import { homeFor } from '@/router/roles';
@@ -8,6 +9,7 @@ import { BrandLogo } from '@/ui';
 
 interface LandingSiteHeaderProps {
   visible: boolean;
+  onNavigateSection?: (id: string) => void;
 }
 
 function SafeLink({ href, ...props }: React.ComponentPropsWithoutRef<'a'> & { href: string }) {
@@ -18,12 +20,18 @@ function SafeLink({ href, ...props }: React.ComponentPropsWithoutRef<'a'> & { hr
   return <a href={href} {...props} />;
 }
 
-export function LandingSiteHeader({ visible }: LandingSiteHeaderProps) {
+export function LandingSiteHeader({ visible, onNavigateSection }: LandingSiteHeaderProps) {
   const user = useAuthStore((state) => state.user);
   const { resolvedMode, setMode } = useTheme();
   const nextMode = resolvedMode === 'dark' ? 'light' : 'dark';
   const themeLabel =
     resolvedMode === 'dark' ? 'Переключить на светлую тему' : 'Переключить на тёмную тему';
+
+  const handleAnchor = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!onNavigateSection) return;
+    event.preventDefault();
+    onNavigateSection(id);
+  };
 
   return (
     <header
@@ -32,25 +40,34 @@ export function LandingSiteHeader({ visible }: LandingSiteHeaderProps) {
       aria-hidden={visible ? undefined : true}
     >
       <div className="story-site-header-inner">
-        <a href="#opening" className="story-site-brand" tabIndex={visible ? 0 : -1}>
+        <a
+          href="#opening"
+          className="story-site-brand"
+          tabIndex={visible ? 0 : -1}
+          onClick={handleAnchor('opening')}
+        >
           <BrandLogo alt="" size={32} />
           <span>{env.appName}</span>
         </a>
 
         <nav aria-label="Навигация по разделам" className="story-site-nav">
-          <a href="#opening" tabIndex={visible ? 0 : -1}>
+          <a href="#opening" tabIndex={visible ? 0 : -1} onClick={handleAnchor('opening')}>
             Начало
           </a>
-          <a href="#problem" tabIndex={visible ? 0 : -1}>
+          <a href="#problem" tabIndex={visible ? 0 : -1} onClick={handleAnchor('problem')}>
             Препятствия
           </a>
-          <a href="#capabilities" tabIndex={visible ? 0 : -1}>
+          <a
+            href="#capabilities"
+            tabIndex={visible ? 0 : -1}
+            onClick={handleAnchor('capabilities')}
+          >
             Возможности
           </a>
-          <a href="#route-story" tabIndex={visible ? 0 : -1}>
+          <a href="#route-story" tabIndex={visible ? 0 : -1} onClick={handleAnchor('route-story')}>
             Маршрут
           </a>
-          <a href="#product-cta" tabIndex={visible ? 0 : -1}>
+          <a href="#product-cta" tabIndex={visible ? 0 : -1} onClick={handleAnchor('product-cta')}>
             Поступление
           </a>
         </nav>
