@@ -69,22 +69,110 @@ export function LaunchHorizonSvg() {
 
 /**
  * Architectural curved boundary marking entry from upper atmosphere into orbital flight (100 km).
+ * Opens a clean central transit gate so the rocket passes through without crossing any pill box.
  */
 export function KarmanLineSvg() {
   return (
     <div className="rj-karman-divider" aria-hidden="true">
       <svg className="rj-karman-svg" viewBox="0 0 1440 112" preserveAspectRatio="none" fill="none">
+        {/* Left & right dashed boundary wings framing an open center flight corridor (640..800) */}
         <path
-          d="M 0 96 Q 720 8 1440 96"
+          d="M 0 96 Q 360 44 634 30"
           stroke="var(--rj-line)"
           strokeWidth="1.5"
           strokeDasharray="8 10"
-          opacity="0.58"
+          opacity="0.62"
         />
-        <path d="M 0 108 Q 720 22 1440 108" stroke="var(--rj-orbit-line)" strokeWidth="1" />
+        <path
+          d="M 806 30 Q 1080 44 1440 96"
+          stroke="var(--rj-line)"
+          strokeWidth="1.5"
+          strokeDasharray="8 10"
+          opacity="0.62"
+        />
+        <path d="M 0 108 Q 360 56 634 42" stroke="var(--rj-orbit-line)" strokeWidth="1" />
+        <path d="M 806 42 Q 1080 56 1440 108" stroke="var(--rj-orbit-line)" strokeWidth="1" />
+        {/* Architectural portal ticks flanking the center corridor */}
+        <line x1="634" y1="22" x2="634" y2="48" stroke="var(--rj-line)" strokeWidth="1.5" />
+        <line x1="806" y1="22" x2="806" y2="48" stroke="var(--rj-line)" strokeWidth="1.5" />
+        <circle cx="634" cy="30" r="2.5" fill="var(--rj-line)" />
+        <circle cx="806" cy="30" r="2.5" fill="var(--rj-line)" />
       </svg>
-      <span className="rj-karman-label">100 км · Линия Кармана · Выход на орбиту</span>
+
+      <div className="rj-karman-telemetry">
+        <span className="rj-karman-wing rj-karman-wing-left">100 км · Линия Кармана</span>
+        <span className="rj-karman-wing rj-karman-wing-right">Выход на орбиту</span>
+      </div>
     </div>
+  );
+}
+
+/**
+ * Minimalist flat 2D course-vector diagram balancing the Problem exit statement across the center lane.
+ */
+export function PivotVectorSvg() {
+  return (
+    <svg
+      className="rj-pivot-vector-svg"
+      viewBox="0 0 280 96"
+      width={280}
+      height={96}
+      fill="none"
+      aria-hidden="true"
+    >
+      <line x1="12" y1="68" x2="262" y2="68" stroke="var(--rj-orbit-line-strong)" strokeWidth="1" />
+      <path
+        d="M 28 68 C 92 68 124 30 226 30"
+        stroke="var(--rj-line)"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 28 68 C 96 68 136 52 212 52"
+        stroke="var(--rj-orbit-line-strong)"
+        strokeWidth="1.25"
+        strokeDasharray="4 5"
+      />
+      <path
+        d="M 28 68 C 98 68 142 82 204 82"
+        stroke="var(--rj-orbit-line)"
+        strokeWidth="1.25"
+        strokeDasharray="4 5"
+      />
+      <circle
+        cx="28"
+        cy="68"
+        r="4"
+        fill="var(--rj-surface)"
+        stroke="var(--rj-line)"
+        strokeWidth="1.75"
+      />
+      <circle
+        cx="226"
+        cy="30"
+        r="12"
+        stroke="var(--rj-orbit-line-strong)"
+        strokeWidth="1"
+        strokeDasharray="3 4"
+      />
+      <circle cx="226" cy="30" r="5.5" fill="var(--rj-line)" />
+      <circle
+        cx="212"
+        cy="52"
+        r="3"
+        fill="var(--rj-surface)"
+        stroke="var(--rj-border-strong)"
+        strokeWidth="1.4"
+      />
+      <circle
+        cx="204"
+        cy="82"
+        r="3"
+        fill="var(--rj-surface)"
+        stroke="var(--rj-border-strong)"
+        strokeWidth="1.4"
+      />
+    </svg>
   );
 }
 

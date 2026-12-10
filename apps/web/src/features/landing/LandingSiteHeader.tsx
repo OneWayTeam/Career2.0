@@ -10,6 +10,7 @@ import { BrandLogo } from '@/ui';
 interface LandingSiteHeaderProps {
   visible: boolean;
   onNavigateSection?: (id: string) => void;
+  onOpenLegal?: () => void;
 }
 
 function SafeLink({ href, ...props }: React.ComponentPropsWithoutRef<'a'> & { href: string }) {
@@ -20,7 +21,11 @@ function SafeLink({ href, ...props }: React.ComponentPropsWithoutRef<'a'> & { hr
   return <a href={href} {...props} />;
 }
 
-export function LandingSiteHeader({ visible, onNavigateSection }: LandingSiteHeaderProps) {
+export function LandingSiteHeader({
+  visible,
+  onNavigateSection,
+  onOpenLegal,
+}: LandingSiteHeaderProps) {
   const user = useAuthStore((state) => state.user);
   const { resolvedMode, setMode } = useTheme();
   const nextMode = resolvedMode === 'dark' ? 'light' : 'dark';
@@ -71,6 +76,15 @@ export function LandingSiteHeader({ visible, onNavigateSection }: LandingSiteHea
             Поступление
           </a>
         </nav>
+
+        <button
+          type="button"
+          className="story-site-legal-link"
+          tabIndex={visible ? 0 : -1}
+          onClick={onOpenLegal}
+        >
+          Правовые документы
+        </button>
 
         <div className="story-site-actions">
           <button

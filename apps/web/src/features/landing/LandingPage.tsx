@@ -10,6 +10,7 @@ import {
   JourneySkyDecor,
   KarmanLineSvg,
   LaunchHorizonSvg,
+  PivotVectorSvg,
   ProblemSkyDecor,
 } from './illustrations/CosmicBackdropObjects';
 import { LaunchPadSceneSvg } from './illustrations/LaunchPadSceneSvg';
@@ -19,6 +20,7 @@ import { SkyDepthLayer } from './illustrations/SkyDepthLayer';
 import { GpaArcGaugeSvg, StageArt } from './illustrations/StageArt';
 import { UniversityStationSvg } from './illustrations/UniversityStationSvg';
 import { LandingSiteHeader } from './LandingSiteHeader';
+import { LegalDocumentsDialog } from './LegalDocumentsDialog';
 import {
   ALTITUDE_WAYPOINTS,
   INTEREST_WEIGHTS,
@@ -151,6 +153,8 @@ export function LandingPage() {
   const [activeStage, setActiveStage] = useState('opening');
   const [inProductZone, setInProductZone] = useState(false);
   const [previewGpa, setPreviewGpa] = useState(4.65);
+  const [legalOpen, setLegalOpen] = useState(false);
+  const manualGpaLockScrollRef = useRef<number | null>(null);
 
   const handleCheckpointChange = useCallback((index: number) => {
     setActiveIndex(index);
@@ -162,6 +166,16 @@ export function LandingPage() {
 
   const handleStageChange = useCallback((id: string) => {
     setActiveStage(id);
+  }, []);
+
+  const handleAutoGpaChange = useCallback((nextGpa: number) => {
+    if (manualGpaLockScrollRef.current !== null && typeof window !== 'undefined') {
+      if (Math.abs(window.scrollY - manualGpaLockScrollRef.current) < 48) {
+        return;
+      }
+      manualGpaLockScrollRef.current = null;
+    }
+    setPreviewGpa(nextGpa);
   }, []);
 
   const { scrollToSection } = useStoryChoreography({
@@ -182,6 +196,7 @@ export function LandingPage() {
     onCheckpointChange: handleCheckpointChange,
     onProductZoneChange: handleProductZoneChange,
     onStageChange: handleStageChange,
+    onAutoGpaChange: handleAutoGpaChange,
   });
 
   const handleAnchor = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
@@ -201,7 +216,12 @@ export function LandingPage() {
       </a>
 
       <FloatingAuthButton suppressed={inProductZone} />
-      <LandingSiteHeader visible={inProductZone} onNavigateSection={scrollToSection} />
+      <LandingSiteHeader
+        visible={inProductZone}
+        onNavigateSection={scrollToSection}
+        onOpenLegal={() => setLegalOpen(true)}
+      />
+      <LegalDocumentsDialog open={legalOpen} onClose={() => setLegalOpen(false)} />
 
       <main id="main-content" tabIndex={-1} className="rj-main">
         {/*
@@ -388,9 +408,15 @@ export function LandingPage() {
                     ))}
                   </ol>
 
-                  <p className="rj-pivot-statement rj-head-plate">
-                    Выбор специальности не должен быть догадкой в последний месяц лета.
-                  </p>
+                  <div className="rj-pivot-band">
+                    <p className="rj-pivot-statement">
+                      Выбор специальности не должен быть догадкой в последний месяц лета.
+                    </p>
+                    <div className="rj-split-lane" aria-hidden="true" />
+                    <div className="rj-pivot-art">
+                      <PivotVectorSvg />
+                    </div>
+                  </div>
                 </div>
               </section>
 
@@ -464,7 +490,12 @@ export function LandingPage() {
                           max={5}
                           step={0.05}
                           value={previewGpa}
-                          onChange={(event) => setPreviewGpa(Number(event.currentTarget.value))}
+                          onChange={(event) => {
+                            if (typeof window !== 'undefined') {
+                              manualGpaLockScrollRef.current = window.scrollY;
+                            }
+                            setPreviewGpa(Number(event.currentTarget.value));
+                          }}
                           className="rj-gpa-slider"
                         />
                       </div>
@@ -476,20 +507,21 @@ export function LandingPage() {
                     </div>
                   </div>
 
-                  <div id="outcome-bridge" tabIndex={-1} className="rj-outcome-strip">
+                  <div id="outcome-bridge" tabIndex={-1} className="rj-outcome-split">
                     <h3 className="rj-outcome-title">
                       Вместо тревоги — понятное направление развития
                     </h3>
+                    <div className="rj-split-lane rj-outcome-lane" aria-hidden="true">
+                      <span
+                        className="rj-anchor rj-anchor-cap-exit"
+                        data-flight-anchor="cap-exit"
+                      />
+                    </div>
                     <ul className="rj-outcome-threads">
                       {OUTCOME_HIGHLIGHTS.map((line) => (
                         <li key={line}>{line}</li>
                       ))}
                     </ul>
-                    <span
-                      className="rj-anchor rj-anchor-cap-exit"
-                      data-flight-anchor="cap-exit"
-                      aria-hidden="true"
-                    />
                   </div>
 
                   <KarmanLineSvg />
@@ -623,47 +655,6 @@ export function LandingPage() {
             </div>
           </section>
         </div>
-
-        <footer className="story-site-footer">
-          <div className="story-site-footer-inner">
-            <div className="story-footer-brand">
-              <div className="story-footer-brand-row">
-                <BrandLogo alt="" size={30} />
-                <strong>Карьерный навигатор ГУАП</strong>
-              </div>
-              <p>
-                Платформа профориентации, онлайн-профпроб и расчёта шансов поступления в Колледж СПО
-                ГУАП по среднему баллу аттестата.
-              </p>
-            </div>
-
-            <div className="story-footer-cols">
-              <div className="story-footer-col">
-                <strong>Разделы</strong>
-                <a href="#opening" onClick={handleAnchor('opening')}>
-                  Начало
-                </a>
-                <a href="#problem" onClick={handleAnchor('problem')}>
-                  Препятствия
-                </a>
-                <a href="#capabilities" onClick={handleAnchor('capabilities')}>
-                  Возможности
-                </a>
-                <a href="#route-story" onClick={handleAnchor('route-story')}>
-                  Персональный маршрут
-                </a>
-              </div>
-
-              <div className="story-footer-col">
-                <strong>Доступ</strong>
-                <Link to="/login">Войти</Link>
-                <Link to="/register">Создать аккаунт</Link>
-                <Link to="/forgot-password">Восстановление пароля</Link>
-                <Link to="/operator/login">Вход для оператора</Link>
-              </div>
-            </div>
-          </div>
-        </footer>
       </main>
     </div>
   );

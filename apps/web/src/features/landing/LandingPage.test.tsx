@@ -117,7 +117,7 @@ test('Rocket Journey отображает 4 сцены, 5 проблем, 10 п�
   fireEvent.change(slider, { target: { value: '4.85' } });
   expect(screen.getByText('Высокий шанс на бюджет СПО')).toBeVisible();
 
-  // Scene 4 Admission station, verbatim heading, CTA & Footer
+  // Scene 4 Admission station, verbatim heading, CTA & header legal documents dialog
   expect(
     screen.getByRole('img', { name: /космическая станция и корпус Колледжа ГУАП/i }),
   ).toBeVisible();
@@ -125,7 +125,18 @@ test('Rocket Journey отображает 4 сцены, 5 проблем, 10 п�
     screen.getByRole('heading', { level: 2, name: 'Твоя цель ближе, чем кажется' }),
   ).toBeVisible();
   expect(screen.getByText('Твоё будущее начинается с правильного выбора')).toBeVisible();
-  expect(document.querySelector('footer.story-site-footer')).toBeVisible();
+  expect(document.querySelector('footer.story-site-footer')).toBeNull();
+  const legalTrigger = screen.getByRole('button', {
+    name: 'Правовые документы',
+    hidden: true,
+  });
+  fireEvent.click(legalTrigger);
+  const legalDialog = screen.getByRole('dialog', {
+    name: /Правовые документы и сведения о платформе/i,
+  });
+  expect(legalDialog).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getAllByRole('link', { name: 'Создать аккаунт' })[0]).toHaveAttribute(
     'href',
     '/register',
