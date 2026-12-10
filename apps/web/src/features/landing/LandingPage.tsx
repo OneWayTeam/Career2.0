@@ -618,38 +618,43 @@ export function LandingPage() {
             className="rj-scene-admission story-product-zone"
             aria-labelledby="rj-admission-heading"
           >
-            <div ref={admissionCopyRef} className="rj-admission-copy-wrap">
+            <div ref={admissionCopyRef} className="rj-admission-copy-wrap" data-revealed="false">
               <div className="rj-admission-copy">
-                <h2 id="rj-admission-heading" className="rj-admission-title">
-                  Твоя цель ближе, чем кажется
-                </h2>
-
-                <div className="rj-admission-brand">
-                  <BrandLogo alt="" size={36} />
-                  <span>Карьерный навигатор ГУАП</span>
+                <div className="rj-admission-lead">
+                  <div className="rj-admission-brand">
+                    <BrandLogo alt="" size={36} />
+                    <span>Карьерный навигатор ГУАП</span>
+                  </div>
+                  <h2 id="rj-admission-heading" className="rj-admission-title">
+                    Твоя цель ближе, чем кажется
+                  </h2>
                 </div>
 
-                <p className="rj-admission-slogan">Твоё будущее начинается с правильного выбора</p>
-                <p className="rj-admission-sub">
-                  Единая образовательная среда для школьников 8–11 классов, родителей и
-                  преподавателей Колледжа СПО ГУАП.
-                </p>
+                <div className="rj-admission-side">
+                  <p className="rj-admission-slogan">
+                    Твоё будущее начинается с правильного выбора
+                  </p>
+                  <p className="rj-admission-sub">
+                    Единая образовательная среда для школьников 8–11 классов, родителей и
+                    преподавателей Колледжа СПО ГУАП.
+                  </p>
 
-                <div className="rj-admission-actions">
-                  {user ? (
-                    <Link to={homeFor(user.role)} className="rj-btn rj-btn-primary">
-                      Перейти в личный кабинет
-                    </Link>
-                  ) : (
-                    <>
-                      <Link to="/register" className="rj-btn rj-btn-primary">
-                        Создать аккаунт
+                  <div className="rj-admission-actions">
+                    {user ? (
+                      <Link to={homeFor(user.role)} className="rj-btn rj-btn-primary">
+                        Перейти в личный кабинет
                       </Link>
-                      <Link to="/login" className="rj-btn rj-btn-secondary">
-                        Войти
-                      </Link>
-                    </>
-                  )}
+                    ) : (
+                      <>
+                        <Link to="/register" className="rj-btn rj-btn-primary">
+                          Создать аккаунт
+                        </Link>
+                        <Link to="/login" className="rj-btn rj-btn-secondary">
+                          Войти
+                        </Link>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

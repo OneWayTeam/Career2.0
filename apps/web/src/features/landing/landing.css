@@ -1439,7 +1439,7 @@
    ========================================================================== */
 
 .rj-scene-journey {
-  padding-block: 240px 112px;
+  padding-block: clamp(720px, 88svh, 940px) 112px;
 }
 
 .rj-route-list {
@@ -1846,29 +1846,69 @@
 .rj-ascent-shell[data-ascent-mode='inverted'] .rj-admission-copy-wrap {
   block-size: 100%;
   align-items: flex-start;
-  padding-block-start: clamp(92px, 12svh, 132px);
-  will-change: transform, opacity;
+  padding-block-start: clamp(104px, 14svh, 152px);
+  pointer-events: none;
+}
+
+.rj-ascent-shell[data-ascent-mode='inverted'] .rj-admission-copy-wrap[data-revealed='true'] {
+  pointer-events: auto;
 }
 
 .rj-admission-copy {
-  max-inline-size: 620px;
+  max-inline-size: 1080px;
   inline-size: 100%;
-  padding: 16px 24px;
+  padding: 16px 0;
   background: transparent;
   display: grid;
-  justify-items: center;
-  gap: 14px;
-  text-align: center;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: end;
+  gap: 24px 64px;
+  text-align: start;
+}
+
+.rj-admission-lead {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.rj-admission-side {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.rj-ascent-shell[data-ascent-mode='inverted'] .rj-admission-lead,
+.rj-ascent-shell[data-ascent-mode='inverted'] .rj-admission-side {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rj-ascent-shell[data-ascent-mode='inverted'] .rj-admission-side {
+  transition-delay: 110ms;
+}
+
+.rj-ascent-shell[data-ascent-mode='inverted']
+  .rj-admission-copy-wrap[data-revealed='true']
+  .rj-admission-lead,
+.rj-ascent-shell[data-ascent-mode='inverted']
+  .rj-admission-copy-wrap[data-revealed='true']
+  .rj-admission-side {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 .rj-admission-title {
   margin: 0;
   color: var(--rj-ink);
   font-family: 'Manrope', system-ui, sans-serif;
-  font-size: clamp(28px, 4vw, 46px);
+  font-size: clamp(32px, 4.4vw, 54px);
   font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.028em;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
 }
 
 .rj-admission-brand {
@@ -1884,7 +1924,7 @@
 .rj-admission-slogan {
   margin: 0;
   color: var(--rj-line);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1.4;
 }
@@ -1894,12 +1934,13 @@
   color: var(--rj-ink-muted);
   font-size: 15px;
   line-height: 1.56;
+  max-inline-size: 44ch;
 }
 
 .rj-admission-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 12px;
   padding-block-start: 8px;
 }
@@ -2192,8 +2233,14 @@
   }
 
   .rj-admission-copy {
-    padding: 24px 16px;
-    gap: 10px;
+    grid-template-columns: 1fr;
+    align-items: start;
+    padding: 8px 0;
+    gap: 16px;
+  }
+
+  .rj-admission-title {
+    font-size: clamp(28px, 7.6vw, 36px);
   }
 
   .rj-rocket-noscript {
@@ -2305,7 +2352,7 @@
   }
 
   .rj-scene-journey {
-    padding-block: 180px 80px;
+    padding-block: clamp(540px, 72svh, 700px) 80px;
   }
 
   .rj-route-list {
@@ -2408,7 +2455,9 @@
   .rj-node-ring,
   .rj-node-core,
   .rj-btn,
-  .rj-theme-toggle {
+  .rj-theme-toggle,
+  .rj-admission-lead,
+  .rj-admission-side {
     transition: none;
   }
 

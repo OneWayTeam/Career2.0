@@ -446,10 +446,7 @@ export function useStoryChoreography({
 
       const vh = window.innerHeight || 900;
       const worldHeight = Math.max(worldEl.offsetHeight, worldEl.scrollHeight, vh);
-      const isCompactViewport = worldEl.clientWidth < COMPACT_BREAKPOINT;
-      const arrivalTail = isCompactViewport ? 180 : 260;
       const worldMaxAscent = Math.max(0, worldHeight - vh);
-      const totalMaxScroll = worldMaxAscent + arrivalTail;
       const shellTop = shellEl.getBoundingClientRect().top + window.scrollY;
 
       if (id === 'opening') {
@@ -457,7 +454,7 @@ export function useStoryChoreography({
         return;
       }
       if (id === 'product-cta') {
-        animateWindowScroll(shellTop + totalMaxScroll);
+        animateWindowScroll(shellTop + worldMaxAscent);
         return;
       }
 
@@ -537,6 +534,7 @@ export function useStoryChoreography({
       shellEl.style.height = '';
       gsap.set(worldEl, { clearProps: 'transform' });
       if (admissionCopyRef.current) {
+        admissionCopyRef.current.dataset.revealed = 'true';
         gsap.set(admissionCopyRef.current, { clearProps: 'transform,opacity,pointerEvents' });
       }
       const syncStatic = () => {
@@ -590,58 +588,64 @@ export function useStoryChoreography({
     let geo: FlightGeometry | null = null;
     let vh = window.innerHeight || 900;
     let worldMaxAscent = 1;
-    let arrivalTail = 260;
-    let totalMaxScroll = 1;
     let problemEntryY = 0;
     let capEntryY = 0;
     let capExitY = 0;
     let routeEntryY = 0;
     let lastSmoothedScroll = 0;
+    let admissionRevealed = false;
 
     const readRawScroll = () => {
       const shellTop = shellEl.getBoundingClientRect().top + window.scrollY;
-      return clamp(window.scrollY - shellTop, 0, totalMaxScroll);
+      return clamp(window.scrollY - shellTop, 0, worldMaxAscent);
     };
 
     const renderAt = (scrollVal: number, velocityBoost: number) => {
       if (!geo || !rocketEl || geo.totalLength <= 0) return;
-      const s = clamp(scrollVal, 0, totalMaxScroll);
-      const flightS = clamp(s, 0, worldMaxAscent);
+      const flightS = clamp(scrollVal, 0, worldMaxAscent);
       const p = worldMaxAscent > 0 ? flightS / worldMaxAscent : 0;
       const isCompact = geo.width < COMPACT_BREAKPOINT;
 
-      // Move entire world strictly DOWNWARD 1:1 until station reaches bottom of viewport, then dwell
+      // Move entire world strictly DOWNWARD 1:1 until station settles cleanly at bottom of viewport
       const worldY = -worldMaxAscent + flightS;
       gsap.set(worldEl, { y: worldY, force3D: true });
 
       const liftoffBand = isCompact ? 260 : 420;
       const liftEase = smoothstep(flightS / liftoffBand);
 
-      // Phase 1: after stage 10, rocket surges off the TOP of the viewport before station enters.
-      // Phase 2: while still offscreen above viewport, rocket switches to landed pose on station berth,
-      //          then the entire station + landed rocket descend smoothly to the bottom of the screen.
-      const exitEnd = Math.max(0, worldMaxAscent - geo.zenithBottomY - 24);
-      const exitStart = Math.max(0, exitEnd - Math.round(vh * 0.4));
-      const exitT = smoothstep((flightS - exitStart) / Math.max(120, exitEnd - exitStart));
+      // Phase 1: Rocket keeps steady cruise past Stage 10, then accelerates strictly AFTER Stage 10
+      //          along the long open runway to exit off the top of the screen.
+      // Phase 2: While station is still above viewport, rocket switches offscreen to landed pose,
+      //          then station + landed rocket descend together to the bottom of the screen.
+      const sweetOffset = vh * (isCompact ? 0.6 : 0.56);
+      const stage10Y = geo.checkpointYs[geo.checkpointYs.length - 1] ?? geo.exitPt.y + 420;
+      const exitEnd = Math.max(120, worldMaxAscent - geo.zenithBottomY - 24);
+      const stage10PassedS = clamp(
+        worldMaxAscent - (stage10Y - sweetOffset) + 110,
+        0,
+        Math.max(0, exitEnd - 140),
+      );
+      const exitStart = stage10PassedS;
+      const exitT = smoothstep((flightS - exitStart) / Math.max(140, exitEnd - exitStart));
       const isLanded = flightS >= exitEnd;
       const stationDescentT = isLanded
         ? smoothstep((flightS - exitEnd) / Math.max(120, worldMaxAscent - exitEnd))
         : 0;
 
-      // Phase 3: after station + landed rocket settle at bottom, reveal open headline & CTAs ABOVE them
+      // Phase 3: Trigger smooth CSS animation (independent of scroll steps) once station nears bottom
       if (admissionCopyRef.current) {
-        const revealT = smoothstep((s - worldMaxAscent) / Math.max(100, arrivalTail * 0.84));
-        gsap.set(admissionCopyRef.current, {
-          y: worldY - (1 - revealT) * 18,
-          opacity: revealT,
-          pointerEvents: revealT > 0.72 ? 'auto' : 'none',
-          force3D: true,
-        });
+        if (!admissionRevealed && flightS >= worldMaxAscent - vh * 0.16) {
+          admissionRevealed = true;
+          admissionCopyRef.current.dataset.revealed = 'true';
+        } else if (admissionRevealed && flightS < worldMaxAscent - vh * 0.42) {
+          admissionRevealed = false;
+          admissionCopyRef.current.dataset.revealed = 'false';
+        }
       }
 
       // Track rocket along upward spline, then surge cleanly off-screen top before switching to landed pose
       const visibleTopWorldY = -worldY;
-      const sweetWorldY = visibleTopWorldY + vh * (isCompact ? 0.6 : 0.56);
+      const sweetWorldY = visibleTopWorldY + sweetOffset;
       const cruiseY = lerp(geo.launchPt.y, sweetWorldY, liftEase);
       const targetY = isLanded
         ? geo.exitPt.y
@@ -884,7 +888,7 @@ export function useStoryChoreography({
 
       // Active navigation altitude phase
       const stageId =
-        s >= worldMaxAscent - 80
+        flightS >= worldMaxAscent - 80
           ? 'product-cta'
           : pt.y <= routeEntryY
             ? 'route-story'
@@ -897,7 +901,7 @@ export function useStoryChoreography({
       }
 
       // Reveal sticky product header upon approaching the station zenith
-      const inZone = s >= worldMaxAscent - vh * 0.42;
+      const inZone = flightS >= worldMaxAscent - vh * 0.42;
       if (lastZoneRef.current !== inZone) {
         lastZoneRef.current = inZone;
         productZoneCbRef.current?.(inZone);
@@ -908,11 +912,8 @@ export function useStoryChoreography({
     const syncGeometry = () => {
       vh = window.innerHeight || 900;
       const worldHeight = Math.max(worldEl.offsetHeight, worldEl.scrollHeight, vh);
-      const isCompactViewport = worldEl.clientWidth < COMPACT_BREAKPOINT;
-      arrivalTail = isCompactViewport ? 180 : 260;
       worldMaxAscent = Math.max(1, worldHeight - vh);
-      totalMaxScroll = worldMaxAscent + arrivalTail;
-      shellEl.style.height = `${Math.round(worldHeight + arrivalTail)}px`;
+      shellEl.style.height = `${Math.round(worldHeight)}px`;
 
       geo = buildFlightGeometry(worldEl, svgEl, activePath, true);
       applyPathMarkup(geo, false);
