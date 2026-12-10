@@ -29,6 +29,8 @@ import {
 import { storageRepository } from '@/services/storageRepository';
 import { studentQueryKeys } from '@/services/studentRepository';
 import { Badge, Button, Card, ErrorState, Modal, Skeleton, useToast } from '@/ui';
+import aerospaceLabImg from '../../../assets/landing/editorial-aerospace-lab.jpg';
+import roboticsPracticeImg from '../../../assets/story/story-robotics-practice.jpg';
 import campusImg from '../../../../mobile/assets/images/hero-campus.jpg';
 import collegeImg from '../../../../mobile/assets/images/hero-college.jpg';
 import diagnosticsImg from '../../../../mobile/assets/images/hero-diagnostics.jpg';
@@ -43,6 +45,8 @@ const ASSET_IMAGE_MAP: Record<string, string> = {
   'asset://guap-college': collegeImg,
   'asset://guap-trials': trialsImg,
   'asset://guap-diagnostics': diagnosticsImg,
+  'asset://guap-aerospace-lab': aerospaceLabImg,
+  'asset://guap-robotics-practice': roboticsPracticeImg,
 };
 
 function resolveLessonImageUrl(raw: string): string {

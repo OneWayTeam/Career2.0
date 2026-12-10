@@ -885,7 +885,7 @@ async function seedCoursesAndAssignments(
       durationMinutes: 20,
       description:
         'Разбираем состав телеметрического пакета, проверку контрольной суммы CRC-16 и устройство лабораторных каналов передачи данных Колледжа (ФПТИ) ГУАП.',
-      imageUrls: ['asset://guap-trials', 'asset://guap-campus'],
+      imageUrls: ['asset://guap-robotics-practice', 'asset://guap-aerospace-lab'],
       theoryMarkdown: [
         '# Бортовая телеметрия',
         '',

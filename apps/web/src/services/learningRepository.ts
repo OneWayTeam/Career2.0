@@ -918,7 +918,7 @@ function createInitialMockLearningDb(): MockLearningDb {
         durationMinutes: 20,
         description:
           'В этом вводном уроке вы познакомитесь со структурой телеметрических пакетов и увидите реальный лабораторный стенд ФПТИ ГУАП.',
-        imageUrls: ['asset://guap-trials', 'asset://guap-campus'],
+        imageUrls: ['asset://guap-robotics-practice', 'asset://guap-aerospace-lab'],
         theoryMarkdown: [
           '# Структура пакета телеметрии',
           'Каждый бортовой датчик отправляет компактный пакет данных с меткой времени и контрольной суммой.',

@@ -139,11 +139,20 @@ export function TrialDetailPage() {
     );
   }
 
-  const { trial, mentor, lessons, certificate } = detailQuery.data;
+  const { trial, mentor, lessons, certificate, submissions } = detailQuery.data;
   const isEnrolled = trial.studentStatus !== 'NOT_STARTED';
   const statusMeta = getTrialStatusDisplay(trial.studentStatus);
   const completedLessons = lessons.filter((l) => l.isCompleted).length;
   const nextStepLesson = lessons.find((l) => !l.isCompleted) ?? lessons[0];
+  const latestSubmission = submissions[0] ?? null;
+  const waitingForReview =
+    latestSubmission !== null &&
+    (latestSubmission.status === 'AI_PENDING' ||
+      latestSubmission.status === 'MANUAL_PENDING' ||
+      latestSubmission.status === 'SUBMITTED' ||
+      latestSubmission.status === 'AI_SCORED' ||
+      latestSubmission.status === 'APPEALED');
+  const needsRevision = latestSubmission?.status === 'REVISION_REQUIRED';
 
   return (
     <div className="student-workspace diagnostics-page" data-testid="trial-detail-page">
@@ -347,14 +356,15 @@ export function TrialDetailPage() {
         </div>
       </section>
 
-      {(trial.studentStatus === 'COMPLETED' || certificate) && (
+      {trial.studentStatus === 'COMPLETED' || certificate ? (
         <Card className="trial-certificate-card" data-testid="trial-certificate-card">
           <div className="trial-certificate-head">
             <Award size={24} strokeWidth={1.75} aria-hidden="true" />
             <h3>Сертификат о прохождении профпробы</h3>
+            <Badge tone="success">Получен</Badge>
           </div>
           <p className="diagnostics-last-result-summary">
-            Все обязательные этапы профпробы «{trial.title}» выполнены.
+            Все обязательные этапы профпробы «{trial.title}» выполнены и зачтены.
           </p>
           {certificate && (
             <div className="trial-card-meta-row">
@@ -363,7 +373,32 @@ export function TrialDetailPage() {
             </div>
           )}
         </Card>
-      )}
+      ) : trial.hasCertificate ? (
+        <Card
+          variant="subtle"
+          className="trial-hero-card"
+          data-testid="trial-certificate-progress-card"
+        >
+          <div className="trial-certificate-head">
+            <Award size={22} strokeWidth={1.75} aria-hidden="true" />
+            <h3>Сертификат Колледжа ГУАП</h3>
+            <Badge tone={waitingForReview ? 'info' : needsRevision ? 'revision' : 'neutral'}>
+              {waitingForReview
+                ? 'Ожидает зачёта работы'
+                : needsRevision
+                  ? 'Требуется доработка'
+                  : `Выполнено ${completedLessons} из ${lessons.length}`}
+            </Badge>
+          </div>
+          <p className="diagnostics-last-result-summary">
+            {waitingForReview
+              ? 'Практическое задание отправлено на проверку. Сертификат и 100% прогресса откроются автоматически сразу после того, как преподаватель ГУАП зачтёт работу.'
+              : needsRevision
+                ? 'Проверяющий оставил замечания по практическому заданию. Отправьте доработанное решение — после зачёта сертификат откроется автоматически.'
+                : 'Завершите все уроки программы и получите зачёт по практическому заданию, чтобы автоматически получить именной сертификат Колледжа (ФПТИ) СПО ГУАП.'}
+          </p>
+        </Card>
+      ) : null}
     </div>
   );
 }
