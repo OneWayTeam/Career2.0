@@ -15,6 +15,7 @@ import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
 import { Avatar, Badge, Button, Card, ErrorState, Skeleton, useToast } from '@/ui';
 import { ProfileEditModal } from './ProfileEditModal';
 import './student.css';
+import './student-shared.css';
 
 function ProfileSkeleton() {
   return (
@@ -110,9 +111,10 @@ export function ProfilePage() {
     ? STUDENT_EDUCATION_STAGE_LABELS[profile.educationStage]
     : STUDENT_EDUCATION_STAGE_LABELS.SCHOOL_9;
   const showDemoSwitcher = isDemoMode || session?.source === 'mock';
+  const avatarSrc = user.avatarUrl || undefined;
 
   return (
-    <div className="student-workspace">
+    <div className="student-workspace student-shared-page">
       <header className="student-page-head">
         <div>
           <h1>Профиль школьника</h1>
@@ -131,7 +133,7 @@ export function ProfilePage() {
           <Card>
             <div className="student-profile-identity">
               <div className="student-profile-identity-main">
-                <Avatar name={user.fullName} src={user.avatarUrl} size="lg" />
+                <Avatar name={user.fullName} src={avatarSrc} size="lg" />
                 <div className="student-profile-identity-copy">
                   <h2>{user.fullName}</h2>
                   <p>{user.email}</p>
