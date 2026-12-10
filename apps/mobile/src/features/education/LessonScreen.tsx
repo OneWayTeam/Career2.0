@@ -51,6 +51,8 @@ const LESSON_IMAGE_ASSET_MAP: Record<string, ImageSourcePropType> = {
   'asset://guap-college': HERO_IMAGES.college,
   'asset://guap-trials': HERO_IMAGES.trials,
   'asset://guap-diagnostics': HERO_IMAGES.diagnostics,
+  'asset://guap-robotics-practice': HERO_IMAGES.trials,
+  'asset://guap-aerospace-lab': HERO_IMAGES.campus,
 };
 
 function resolveLessonImageSource(uri: string): ImageSourcePropType {

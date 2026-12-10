@@ -31,15 +31,19 @@ import {
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import {
   AchievementsPage,
+  AssignmentPage,
   CareerRoadmapPage,
   DiagnosticResultsPage,
   DiagnosticRunnerPage,
   DiagnosticsHubPage,
+  EducationHubLayout,
+  LessonPage,
   MorePage,
   ProfilePage,
   SkillsProfilePage,
   StudentDashboardPage,
   StudentLayout,
+  TrialDetailPage,
   TrialsListPage,
 } from '@/features/student';
 import { useAppStore } from '@/store/appStore';
@@ -323,14 +327,35 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     if (normalizedPath === '/student/roadmap') {
       return <CareerRoadmapPage />;
     }
-    if (normalizedPath === '/student/learning') {
+    if (
+      normalizedPath === '/student/learning' ||
+      normalizedPath === '/student/courses' ||
+      normalizedPath.startsWith('/student/courses/')
+    ) {
       return <Navigate to="/student/trials" replace />;
     }
     if (normalizedPath === '/student/trials') {
-      return <TrialsListPage />;
+      return (
+        <EducationHubLayout activeTab="trials">
+          <TrialsListPage />
+        </EducationHubLayout>
+      );
+    }
+    if (/^\/student\/trials\/[^/]+$/.test(normalizedPath)) {
+      return <TrialDetailPage />;
+    }
+    if (/^\/student\/trials\/[^/]+\/lessons\/[^/]+$/.test(normalizedPath)) {
+      return <LessonPage />;
+    }
+    if (/^\/student\/trials\/[^/]+\/assignments\/[^/]+$/.test(normalizedPath)) {
+      return <AssignmentPage />;
     }
     if (normalizedPath === '/student/diagnostics') {
-      return <DiagnosticsHubPage />;
+      return (
+        <EducationHubLayout activeTab="diagnostics">
+          <DiagnosticsHubPage />
+        </EducationHubLayout>
+      );
     }
     if (
       normalizedPath === '/student/diagnostics/run' ||
@@ -342,10 +367,18 @@ function Workspace({ role }: { role: WorkspaceRole }) {
       normalizedPath === '/student/diagnostics/results' ||
       normalizedPath.startsWith('/student/diagnostics/results/')
     ) {
-      return <DiagnosticResultsPage />;
+      return (
+        <EducationHubLayout activeTab="diagnostics">
+          <DiagnosticResultsPage />
+        </EducationHubLayout>
+      );
     }
     if (normalizedPath === '/student/skills') {
-      return <SkillsProfilePage />;
+      return (
+        <EducationHubLayout activeTab="skills">
+          <SkillsProfilePage />
+        </EducationHubLayout>
+      );
     }
     const studentSections: Record<string, { title: string; description: string }> = {
       '/student/admission': {

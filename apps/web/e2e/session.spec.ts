@@ -380,6 +380,14 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
           },
         ],
       };
+    } else if (request.method() === 'GET' && path === '/trials' && role === 'STUDENT') {
+      data = [];
+    } else if (
+      request.method() === 'GET' &&
+      path === '/diagnostics/results/latest' &&
+      role === 'STUDENT'
+    ) {
+      data = {};
     } else if (path === '/notifications' && role) {
       data = { items: [], unreadCount: 2 };
     } else {

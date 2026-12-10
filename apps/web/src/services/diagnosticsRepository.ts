@@ -343,6 +343,8 @@ export const SKILL_CODE_LABELS: Record<string, string> = {
   ANALYTICAL: 'Критическое и аналитическое мышление',
   COMMUNICATION: 'Деловая коммуникация и презентация',
   LEADERSHIP: 'Инициативность и лидерство',
+  NETWORK: 'Компьютерные сети',
+  PRACTICE: 'Лабораторная практика',
 };
 
 const SKILL_SYNONYM_TO_CODE: Record<string, string> = {
