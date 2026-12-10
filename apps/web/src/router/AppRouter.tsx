@@ -31,6 +31,7 @@ import {
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import {
   AchievementsPage,
+  AssignmentPage,
   CareerRoadmapPage,
   DiagnosticResultsPage,
   DiagnosticRunnerPage,
@@ -340,6 +341,9 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     }
     if (/^\/student\/trials\/[^/]+\/lessons\/[^/]+$/.test(normalizedPath)) {
       return <LessonPage />;
+    }
+    if (/^\/student\/trials\/[^/]+\/assignments\/[^/]+$/.test(normalizedPath)) {
+      return <AssignmentPage />;
     }
     if (normalizedPath === '/student/diagnostics') {
       return <DiagnosticsHubPage />;

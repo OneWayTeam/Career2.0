@@ -1,0 +1,681 @@
+import type {
+  AssignmentCheckMode,
+  SubmissionMessage,
+  SubmissionStatus,
+} from '@career-nav/shared-types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  FileText,
+  Flag,
+  MessageSquare,
+  Send,
+  Trash2,
+  UploadCloud,
+} from 'lucide-react';
+import { type DragEvent, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  type AssignmentWorkspaceData,
+  learningQueryKeys,
+  learningRepository,
+  type StudentSubmissionDetail,
+  type UploadedAssignmentFile,
+} from '@/services/learningRepository';
+import { formatShortDate, studentQueryKeys } from '@/services/studentRepository';
+import { Badge, Button, Card, ErrorState, ProgressBar, Skeleton, useToast } from '@/ui';
+import './student.css';
+import './diagnostics.css';
+import './learning.css';
+
+export function getCheckModeLabel(mode: AssignmentCheckMode): string {
+  switch (mode) {
+    case 'AUTO_TEST':
+      return 'Автотест';
+    case 'AI_RUBRIC':
+      return 'AI-рубрика';
+    default:
+      return 'Проверка преподавателем';
+  }
+}
+
+export function getSubmissionStatusMeta(status: SubmissionStatus): {
+  label: string;
+  tone: 'neutral' | 'info' | 'brand' | 'success' | 'warning' | 'revision';
+} {
+  switch (status) {
+    case 'DRAFT':
+      return { label: 'Черновик', tone: 'neutral' };
+    case 'SUBMITTED':
+      return { label: 'Отправлено', tone: 'info' };
+    case 'AI_PENDING':
+      return { label: 'Проверяется ИИ', tone: 'info' };
+    case 'AI_SCORED':
+      return { label: 'Оценено ИИ', tone: 'brand' };
+    case 'APPEALED':
+      return { label: 'На апелляции', tone: 'warning' };
+    case 'MANUAL_PENDING':
+      return { label: 'На проверке преподавателя', tone: 'info' };
+    case 'ACCEPTED':
+      return { label: 'Зачтено', tone: 'success' };
+    case 'REVISION_REQUIRED':
+      return { label: 'Требуется доработка', tone: 'revision' };
+  }
+}
+
+function AssignmentSkeleton() {
+  return (
+    <div className="student-workspace student-skeleton-stack" aria-busy="true">
+      <Skeleton variant="line" />
+      <Skeleton variant="block" />
+      <Skeleton variant="block" />
+    </div>
+  );
+}
+
+export function AssignmentPage() {
+  const params = useParams<{ trialId?: string; assignmentId?: string }>();
+  const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const pathMatch = pathname.match(/^\/student\/trials\/([^/]+)\/assignments\/([^/]+)\/?$/);
+  const trialId = params.trialId ?? (pathMatch?.[1] ? decodeURIComponent(pathMatch[1]) : '');
+  const assignmentId =
+    params.assignmentId ?? (pathMatch?.[2] ? decodeURIComponent(pathMatch[2]) : '');
+  const lessonIdHint = searchParams.get('lessonId') ?? undefined;
+
+  const workspaceQuery = useQuery({
+    queryKey: learningQueryKeys.assignmentDetail(trialId, assignmentId, lessonIdHint),
+    queryFn: ({ signal }) =>
+      learningRepository.getAssignmentWorkspace(trialId, assignmentId, lessonIdHint, signal),
+    enabled: trialId.length > 0 && assignmentId.length > 0,
+    retry: false,
+  });
+
+  if (workspaceQuery.isPending) {
+    return <AssignmentSkeleton />;
+  }
+
+  if (workspaceQuery.isError || !workspaceQuery.data) {
+    return (
+      <div className="student-workspace diagnostics-page">
+        <Card>
+          <ErrorState
+            title="Не удалось загрузить практическое задание"
+            description="Проверьте подключение и повторите попытку или вернитесь к программе профпробы."
+            onRetry={() => void workspaceQuery.refetch()}
+          />
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <AssignmentWorkspaceView
+      key={`${workspaceQuery.data.assignment.id}:${workspaceQuery.data.latestSubmission?.id ?? 'new'}`}
+      data={workspaceQuery.data}
+      onBackToTrial={() => navigate(`/student/trials/${encodeURIComponent(trialId)}`)}
+    />
+  );
+}
+
+interface AssignmentWorkspaceViewProps {
+  data: AssignmentWorkspaceData;
+  onBackToTrial: () => void;
+}
+
+function AssignmentWorkspaceView({ data, onBackToTrial }: AssignmentWorkspaceViewProps) {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { trial, assignment } = data;
+  const [submission, setSubmission] = useState<StudentSubmissionDetail | null>(
+    data.latestSubmission,
+  );
+  const [comments, setComments] = useState<SubmissionMessage[]>(data.comments);
+
+  const [textAnswer, setTextAnswer] = useState(data.latestSubmission?.textAnswer ?? '');
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedAssignmentFile[]>(
+    data.latestSubmission?.attachmentFiles ?? [],
+  );
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const [appealOpen, setAppealOpen] = useState(false);
+  const [appealReason, setAppealReason] = useState('');
+  const [commentBody, setCommentBody] = useState('');
+
+  const effectiveStatus: SubmissionStatus = submission?.status ?? 'DRAFT';
+  const statusMeta = getSubmissionStatusMeta(effectiveStatus);
+
+  const submitMutation = useMutation({
+    mutationFn: () =>
+      learningRepository.submitAssignment(trial.id, assignment, {
+        textAnswer: assignment.checkMode === 'AUTO_TEST' ? undefined : textAnswer.trim(),
+        autoTestAnswers: assignment.checkMode === 'AUTO_TEST' ? quizAnswers : undefined,
+        uploadedFiles,
+      }),
+    onSuccess: (created) => {
+      setSubmission(created);
+      void queryClient.invalidateQueries({ queryKey: learningQueryKeys.trialDetail(trial.id) });
+      void queryClient.invalidateQueries({ queryKey: ['student', 'learning', 'trials'] });
+      void queryClient.invalidateQueries({ queryKey: studentQueryKeys.dashboard });
+      void queryClient.invalidateQueries({ queryKey: studentQueryKeys.achievements });
+      showToast({
+        tone: 'success',
+        message:
+          created.status === 'ACCEPTED'
+            ? `Задание зачтено: ${created.totalScore ?? assignment.maxScore} из ${assignment.maxScore} б.`
+            : created.status === 'AI_SCORED'
+              ? `AI-проверка завершена: ${created.totalScore ?? 0} из ${assignment.maxScore} б.`
+              : 'Работа отправлена на проверку',
+      });
+    },
+    onError: (error) => {
+      showToast({
+        tone: 'error',
+        message: error instanceof Error ? error.message : 'Не удалось отправить работу',
+      });
+    },
+  });
+
+  const appealMutation = useMutation({
+    mutationFn: () => {
+      if (!submission) throw new Error('Нет отправленной работы для апелляции');
+      return learningRepository.appealSubmission(submission.id, appealReason);
+    },
+    onSuccess: (updated) => {
+      setSubmission(updated);
+      setAppealOpen(false);
+      setAppealReason('');
+      showToast({ tone: 'info', message: 'Апелляция отправлена преподавателю ГУАП' });
+    },
+    onError: (error) => {
+      showToast({
+        tone: 'error',
+        message: error instanceof Error ? error.message : 'Не удалось отправить апелляцию',
+      });
+    },
+  });
+
+  const commentMutation = useMutation({
+    mutationFn: () => {
+      if (!submission) throw new Error('Сначала отправьте работу, чтобы оставить комментарий');
+      return learningRepository.addSubmissionComment(submission.id, commentBody);
+    },
+    onSuccess: (created) => {
+      setComments((prev) => [...prev, created]);
+      setCommentBody('');
+    },
+    onError: (error) => {
+      showToast({
+        tone: 'error',
+        message: error instanceof Error ? error.message : 'Не удалось отправить комментарий',
+      });
+    },
+  });
+
+  async function handleFilesSelected(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    setUploadError(null);
+
+    for (const file of Array.from(fileList)) {
+      setUploadProgress(5);
+      try {
+        const uploaded = await learningRepository.uploadAssignmentFile(file, (percent) => {
+          setUploadProgress(percent);
+        });
+        setUploadedFiles((prev) => [...prev, uploaded]);
+        showToast({ tone: 'success', message: `Файл «${uploaded.filename}» загружен` });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Ошибка загрузки файла';
+        setUploadError(message);
+        showToast({ tone: 'error', message });
+      } finally {
+        setUploadProgress(null);
+      }
+    }
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDragging(false);
+    void handleFilesSelected(event.dataTransfer.files);
+  }
+
+  const canSubmitAutoTest =
+    assignment.checkMode === 'AUTO_TEST' &&
+    assignment.autoTestQuestions.length > 0 &&
+    assignment.autoTestQuestions.every((q) => Boolean(quizAnswers[q.id]));
+
+  const canSubmitWritten =
+    assignment.checkMode !== 'AUTO_TEST' &&
+    (textAnswer.trim().length >= 10 || uploadedFiles.length > 0);
+
+  const canSubmit =
+    (assignment.checkMode === 'AUTO_TEST' ? canSubmitAutoTest : canSubmitWritten) &&
+    !submitMutation.isPending &&
+    uploadProgress === null;
+
+  const canAppeal = Boolean(
+    submission &&
+    (submission.status === 'AI_SCORED' ||
+      submission.status === 'REVISION_REQUIRED' ||
+      submission.status === 'ACCEPTED'),
+  );
+
+  const hasResultCard = Boolean(
+    submission &&
+    (submission.totalScore !== undefined ||
+      submission.feedbackComment ||
+      submission.rubricScores.length > 0 ||
+      submission.status === 'APPEALED' ||
+      submission.status === 'SUBMITTED' ||
+      submission.status === 'AI_PENDING' ||
+      submission.status === 'MANUAL_PENDING'),
+  );
+
+  return (
+    <div className="student-workspace diagnostics-page" data-testid="assignment-page">
+      <div className="runner-top-bar">
+        <div>
+          <div className="trial-card-badges">
+            <span data-testid="assignment-mode-badge">
+              <Badge tone="brand">{getCheckModeLabel(assignment.checkMode)}</Badge>
+            </span>
+            <span data-testid="assignment-status-badge">
+              <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+            </span>
+          </div>
+          <h1>{assignment.title}</h1>
+          <p className="student-page-subtitle">{trial.title}</p>
+        </div>
+
+        <Button variant="secondary" onClick={onBackToTrial}>
+          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span>К программе пробы</span>
+        </Button>
+      </div>
+
+      <Card variant="goal" className="trial-hero-card" data-testid="assignment-brief-card">
+        <p className="diagnostics-last-result-summary">{assignment.instructions}</p>
+        <div className="trial-card-meta-row">
+          <span>Максимум: {assignment.maxScore} б.</span>
+          <span>Проходной балл: {assignment.passingScore} б.</span>
+          {submission && (
+            <span>
+              Попытка №{submission.attemptNumber} · {formatShortDate(submission.submittedAt)}
+            </span>
+          )}
+        </div>
+      </Card>
+
+      {submission?.status === 'REVISION_REQUIRED' && (
+        <div
+          className="assignment-revision-alert"
+          role="status"
+          data-testid="assignment-revision-alert"
+        >
+          <strong>
+            <AlertTriangle size={16} strokeWidth={1.75} aria-hidden="true" /> Требуется доработка:
+          </strong>{' '}
+          {submission.feedbackComment ??
+            'Ознакомьтесь с комментариями по критериям рубрики и отправьте обновлённое решение.'}
+        </div>
+      )}
+
+      {assignment.rubric.length > 0 && (
+        <section className="diagnostics-section" aria-labelledby="assignment-rubric-heading">
+          <div className="diagnostics-section-head">
+            <h2 id="assignment-rubric-heading">Критерии оценивания (рубрика)</h2>
+          </div>
+          <Card className="assignment-table-scroll" data-testid="assignment-rubric-card">
+            <table className="assignment-rubric-table">
+              <thead>
+                <tr>
+                  <th>Критерий</th>
+                  <th>Описание</th>
+                  <th>Балл</th>
+                  {submission && submission.rubricScores.length > 0 && <th>Комментарий</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {assignment.rubric.map((criterion) => {
+                  const scored = submission?.rubricScores.find(
+                    (item) => item.criterionId === criterion.id,
+                  );
+                  return (
+                    <tr key={criterion.id} data-testid={`rubric-row-${criterion.id}`}>
+                      <td>
+                        <strong>{criterion.title}</strong>
+                      </td>
+                      <td>{criterion.description}</td>
+                      <td>
+                        {scored
+                          ? `${scored.score} / ${criterion.maxScore}`
+                          : `до ${criterion.maxScore}`}
+                      </td>
+                      {submission && submission.rubricScores.length > 0 && (
+                        <td>{scored?.comment ?? '—'}</td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
+        </section>
+      )}
+
+      {hasResultCard && submission && (
+        <Card className="trial-hero-card" data-testid="assignment-result-card">
+          <div className="diagnostics-last-result-top">
+            <div className="trial-card-badges">
+              <CheckCircle2 size={18} strokeWidth={1.75} aria-hidden="true" />
+              <strong>Результат проверки</strong>
+              <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+            </div>
+            {submission.totalScore !== undefined && (
+              <strong data-testid="assignment-total-score">
+                {submission.totalScore} / {assignment.maxScore} б.
+              </strong>
+            )}
+          </div>
+
+          {submission.feedbackComment && (
+            <p
+              className="diagnostics-last-result-summary"
+              data-testid="assignment-feedback-comment"
+            >
+              {submission.feedbackComment}
+            </p>
+          )}
+
+          {submission.appealReason && (
+            <p className="diagnostics-empty-copy" data-testid="assignment-appeal-reason-echo">
+              <strong>Ваша апелляция:</strong> {submission.appealReason}
+            </p>
+          )}
+
+          {canAppeal && !appealOpen && (
+            <div>
+              <Button
+                variant="secondary"
+                data-testid="assignment-open-appeal-btn"
+                onClick={() => setAppealOpen(true)}
+              >
+                <Flag size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>Подать апелляцию преподавателю</span>
+              </Button>
+            </div>
+          )}
+
+          {appealOpen && (
+            <div className="learning-controls-stack" data-testid="assignment-appeal-form">
+              <label htmlFor="appeal-reason-input">
+                <strong>Аргументация апелляции</strong>
+              </label>
+              <textarea
+                id="appeal-reason-input"
+                className="assignment-textarea"
+                data-testid="assignment-appeal-input"
+                placeholder="Опишите, какой критерий просите пересмотреть преподавателем ГУАП..."
+                value={appealReason}
+                onChange={(event) => setAppealReason(event.target.value)}
+              />
+              <div className="diagnostics-hub-btn-row">
+                <Button
+                  disabled={appealReason.trim().length < 5 || appealMutation.isPending}
+                  data-testid="assignment-submit-appeal-btn"
+                  onClick={() => appealMutation.mutate()}
+                >
+                  {appealMutation.isPending ? 'Отправка…' : 'Отправить апелляцию'}
+                </Button>
+                <Button variant="secondary" onClick={() => setAppealOpen(false)}>
+                  Отмена
+                </Button>
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+
+      <section className="diagnostics-section" aria-labelledby="assignment-submit-heading">
+        <div className="diagnostics-section-head">
+          <h2 id="assignment-submit-heading">
+            {submission?.status === 'REVISION_REQUIRED'
+              ? 'Отправить доработанное решение'
+              : submission
+                ? 'Отправить новую попытку'
+                : 'Выполнение задания'}
+          </h2>
+        </div>
+
+        <Card className="trial-hero-card" data-testid="assignment-form-card">
+          {assignment.checkMode === 'AUTO_TEST' ? (
+            <div className="assignment-quiz-stack" data-testid="assignment-autotest-form">
+              {assignment.autoTestQuestions.map((question, qIdx) => (
+                <div key={question.id} className="assignment-quiz-question">
+                  <h3>
+                    {qIdx + 1}. {question.prompt} ({question.points} б.)
+                  </h3>
+                  <div
+                    className="runner-options-list"
+                    role="radiogroup"
+                    aria-label={question.prompt}
+                  >
+                    {question.options.map((option, optIdx) => {
+                      const selected = quizAnswers[question.id] === option;
+                      return (
+                        <button
+                          key={`${question.id}-${optIdx}`}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          data-selected={selected ? 'true' : 'false'}
+                          data-testid={`autotest-${question.id}-opt-${optIdx}`}
+                          className="runner-option-btn"
+                          onClick={() =>
+                            setQuizAnswers((prev) => ({ ...prev, [question.id]: option }))
+                          }
+                        >
+                          <span className="runner-option-indicator" aria-hidden="true">
+                            {selected && <Check size={13} strokeWidth={2.5} />}
+                          </span>
+                          <span className="runner-option-text">{option}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="learning-controls-stack">
+              <label htmlFor="assignment-text-answer">
+                <strong>Текст решения</strong>
+              </label>
+              <textarea
+                id="assignment-text-answer"
+                className="assignment-textarea"
+                data-testid="assignment-text-input"
+                placeholder="Опишите ход решения, алгоритм или выводы (минимум 10 символов или прикрепите файл)..."
+                value={textAnswer}
+                onChange={(event) => setTextAnswer(event.target.value)}
+              />
+
+              {assignment.allowFileUpload && (
+                <div className="learning-controls-stack">
+                  <div
+                    className="assignment-dropzone"
+                    data-dragging={isDragging ? 'true' : 'false'}
+                    data-testid="assignment-dropzone"
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={handleDrop}
+                  >
+                    <UploadCloud size={24} strokeWidth={1.75} aria-hidden="true" />
+                    <p className="diagnostics-empty-copy">
+                      Перетащите файл сюда или выберите с устройства (PDF, PNG, JPG, TXT, ZIP до 20
+                      МБ)
+                    </p>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.zip"
+                      data-testid="assignment-file-input"
+                      aria-label="Прикрепить файл к заданию"
+                      className="ui-visually-hidden"
+                      onChange={(event) => void handleFilesSelected(event.target.files)}
+                    />
+                    <Button
+                      variant="secondary"
+                      disabled={uploadProgress !== null}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      Выбрать файл
+                    </Button>
+                  </div>
+
+                  {uploadProgress !== null && (
+                    <div data-testid="assignment-upload-progress">
+                      <ProgressBar
+                        label={`Загрузка файла: ${uploadProgress}%`}
+                        value={uploadProgress}
+                        max={100}
+                      />
+                    </div>
+                  )}
+
+                  {uploadError && (
+                    <p className="diagnostics-empty-copy" role="alert">
+                      {uploadError}
+                    </p>
+                  )}
+
+                  {uploadedFiles.length > 0 && (
+                    <div className="assignment-file-list" data-testid="assignment-attached-files">
+                      {uploadedFiles.map((file) => (
+                        <div key={file.fileId} className="assignment-file-chip">
+                          <span className="lesson-attachment-left">
+                            <FileText size={16} strokeWidth={1.75} aria-hidden="true" />
+                            <span>{file.filename}</span>
+                          </span>
+                          <Button
+                            variant="quiet"
+                            iconOnly
+                            aria-label={`Удалить файл ${file.filename}`}
+                            onClick={() =>
+                              setUploadedFiles((prev) =>
+                                prev.filter((item) => item.fileId !== file.fileId),
+                              )
+                            }
+                          >
+                            <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div>
+            <Button
+              disabled={!canSubmit}
+              data-testid="assignment-submit-btn"
+              onClick={() => submitMutation.mutate()}
+            >
+              <Send size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                {submitMutation.isPending
+                  ? 'Отправка…'
+                  : assignment.checkMode === 'AUTO_TEST'
+                    ? 'Проверить ответы'
+                    : 'Отправить на проверку'}
+              </span>
+            </Button>
+          </div>
+        </Card>
+      </section>
+
+      {submission && (
+        <section className="diagnostics-section" aria-labelledby="assignment-comments-heading">
+          <div className="diagnostics-section-head">
+            <h2 id="assignment-comments-heading">Переписка с проверяющим</h2>
+            <Badge tone="neutral">
+              <MessageSquare size={12} strokeWidth={1.75} aria-hidden="true" />
+              <span>{comments.length}</span>
+            </Badge>
+          </div>
+
+          <Card className="trial-hero-card" data-testid="assignment-comments-card">
+            {comments.length === 0 ? (
+              <p className="diagnostics-empty-copy">
+                Комментариев пока нет — вы можете задать вопрос преподавателю ГУАП по этой работе.
+              </p>
+            ) : (
+              <div className="assignment-comments-list" data-testid="assignment-comments-list">
+                {comments.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`assignment-comment-bubble ${
+                      msg.senderRole === 'STUDENT' ? 'assignment-comment-bubble--student' : ''
+                    }`}
+                  >
+                    <div className="assignment-comment-head">
+                      <strong>
+                        {msg.senderName} ·{' '}
+                        {msg.senderRole === 'STUDENT' ? 'Школьник' : 'Преподаватель'}
+                      </strong>
+                      <span>{formatShortDate(msg.createdAt)}</span>
+                    </div>
+                    <p className="assignment-comment-body">{msg.body}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="learning-search-row">
+              <input
+                type="text"
+                className="learning-search-input"
+                aria-label="Комментарий к работе"
+                data-testid="assignment-comment-input"
+                placeholder="Написать комментарий преподавателю..."
+                value={commentBody}
+                onChange={(event) => setCommentBody(event.target.value)}
+              />
+              <Button
+                variant="secondary"
+                disabled={commentBody.trim().length === 0 || commentMutation.isPending}
+                data-testid="assignment-send-comment-btn"
+                onClick={() => commentMutation.mutate()}
+              >
+                <Send size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>Отправить</span>
+              </Button>
+            </div>
+          </Card>
+        </section>
+      )}
+    </div>
+  );
+}

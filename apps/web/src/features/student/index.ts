@@ -1,4 +1,5 @@
 export { AchievementsPage, filterAchievements, type AchievementFilter } from './AchievementsPage';
+export { AssignmentPage, getCheckModeLabel, getSubmissionStatusMeta } from './AssignmentPage';
 export { CareerRoadmapPage, filterRoadmapSteps, type RoadmapFilter } from './CareerRoadmapPage';
 export { DiagnosticResultsPage } from './DiagnosticResultsPage';
 export { DiagnosticRunnerPage } from './DiagnosticRunnerPage';
