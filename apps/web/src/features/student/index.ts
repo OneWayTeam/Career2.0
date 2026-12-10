@@ -4,6 +4,7 @@ export { DiagnosticResultsPage } from './DiagnosticResultsPage';
 export { DiagnosticRunnerPage } from './DiagnosticRunnerPage';
 export { DiagnosticsHubPage } from './DiagnosticsHubPage';
 export { EDUCATION_HUB_TABS, EducationHubTabs, type EducationHubTabKey } from './EducationHubTabs';
+export { LessonPage, parseLessonMarkdown, type LessonMarkdownBlock } from './LessonPage';
 export { MorePage } from './MorePage';
 export { ProfileEditModal } from './ProfileEditModal';
 export { ProfilePage } from './ProfilePage';

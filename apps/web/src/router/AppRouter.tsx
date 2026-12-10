@@ -35,6 +35,7 @@ import {
   DiagnosticResultsPage,
   DiagnosticRunnerPage,
   DiagnosticsHubPage,
+  LessonPage,
   MorePage,
   ProfilePage,
   SkillsProfilePage,
@@ -336,6 +337,9 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     }
     if (/^\/student\/trials\/[^/]+$/.test(normalizedPath)) {
       return <TrialDetailPage />;
+    }
+    if (/^\/student\/trials\/[^/]+\/lessons\/[^/]+$/.test(normalizedPath)) {
+      return <LessonPage />;
     }
     if (normalizedPath === '/student/diagnostics') {
       return <DiagnosticsHubPage />;
