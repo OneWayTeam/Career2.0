@@ -251,7 +251,13 @@ function LessonContentView({
 
   const nextStepHref = useMemo(() => {
     if (lesson.assignmentId) {
-      return `/student/trials/${encodeURIComponent(trialDetail.trial.id)}/assignments/${encodeURIComponent(lesson.assignmentId)}?lessonId=${encodeURIComponent(lesson.id)}`;
+      const assignmentLesson = trialDetail.lessons.find(
+        (item) => item.type === 'ASSIGNMENT' && item.assignmentId === lesson.assignmentId,
+      );
+      const lessonQuery = assignmentLesson
+        ? `?lessonId=${encodeURIComponent(assignmentLesson.id)}`
+        : '';
+      return `/student/trials/${encodeURIComponent(trialDetail.trial.id)}/assignments/${encodeURIComponent(lesson.assignmentId)}${lessonQuery}`;
     }
     if (!nextLessonSummary) return null;
     if (nextLessonSummary.type === 'ASSIGNMENT' && nextLessonSummary.assignmentId) {

@@ -1504,6 +1504,7 @@ export const learningRepository = {
   ): Promise<AssignmentWorkspaceData> {
     const trialDetail = await this.getTrialDetail(trialId, signal);
     const matchingSummary =
+      trialDetail.lessons.find((l) => l.type === 'ASSIGNMENT' && l.assignmentId === assignmentId) ??
       (lessonIdHint ? trialDetail.lessons.find((l) => l.id === lessonIdHint) : undefined) ??
       trialDetail.lessons.find((l) => l.assignmentId === assignmentId) ??
       trialDetail.lessons.find((l) => l.type === 'ASSIGNMENT');
