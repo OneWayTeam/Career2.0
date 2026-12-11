@@ -24,8 +24,7 @@ import {
 } from '@/services/adminRepository';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
-import { Button, Card, ErrorState, Modal, Skeleton, useToast } from '@/ui';
-import collegeHero from '../../../../mobile/assets/images/hero-college.jpg';
+import { AerospaceBannerArt, Button, Card, ErrorState, Modal, Skeleton, useToast } from '@/ui';
 import { useAdminShell } from './AdminLayout';
 import {
   DEFAULT_OPERATOR_SESSION_MINUTES,
@@ -218,14 +217,7 @@ export function AdminOverviewPage() {
         <>
           <section className="admin-showcase" aria-label="Сводка и сессия оператора">
             <div className="admin-showcase-visual">
-              <img
-                className="admin-showcase-photo"
-                src={collegeHero}
-                alt=""
-                width={1372}
-                height={764}
-                decoding="async"
-              />
+              <AerospaceBannerArt variant="admin" />
               <div className="admin-showcase-visual-inner">
                 <div className="admin-showcase-top">
                   <span className="admin-showcase-eyebrow">

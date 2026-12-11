@@ -1,3 +1,4 @@
+export { AerospaceBannerArt } from './AerospaceBannerArt';
 export { AppLayout, type NavItem } from './AppLayout';
 export { BrandLogo, HeroBanner } from './brand';
 export { Button, FilterChips, Input, PasswordInput, Switch } from './controls';

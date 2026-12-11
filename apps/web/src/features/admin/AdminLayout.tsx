@@ -16,6 +16,7 @@ import { ThemeSelect } from '@/router/ThemeSelect';
 import { adminDemoData, adminQueryKeys, adminRepository } from '@/services/adminRepository';
 import { useAuthStore } from '@/store/authStore';
 import { AppLayout, Button, Modal, useToast } from '@/ui';
+import '@/ui/aerospace-shell.css';
 import { useOperatorSessionCountdown } from './operatorSessionTimer';
 import './admin.css';
 
@@ -126,9 +127,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <AdminShellContext.Provider value={contextValue}>
-      <div className="admin-shell">
+      <div className="admin-shell aero-shell">
         <AppLayout
           appName={env.appName}
+          roleLabel="Пульт оператора"
+          variant="topbar"
           navItems={navItems}
           actions={
             <div className="admin-header-actions">

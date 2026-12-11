@@ -27,8 +27,7 @@ import {
 } from '@/services/parentRepository';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
-import { Button, Card, ErrorState, Skeleton } from '@/ui';
-import collegeHero from '../../../../mobile/assets/images/hero-college.jpg';
+import { AerospaceBannerArt, Button, Card, ErrorState, Skeleton } from '@/ui';
 import { ChildSwitcherBar } from './ChildSwitcherBar';
 import { LinkChildModal } from './LinkChildModal';
 import {
@@ -221,7 +220,7 @@ export function ParentDashboardPage() {
           aria-labelledby="parent-empty-heading"
         >
           <div className="parent-showcase-visual" aria-hidden="true">
-            <img className="parent-showcase-photo" src={collegeHero} alt="" decoding="async" />
+            <AerospaceBannerArt variant="parent" />
             <div className="parent-showcase-visual-inner">
               <span className="parent-showcase-eyebrow">Колледж СПО ГУАП</span>
               <p className="parent-empty-quote">
@@ -270,14 +269,7 @@ export function ParentDashboardPage() {
 
             <section aria-label="Сводка по ребёнку" className="parent-showcase">
               <div className="parent-showcase-visual">
-                <img
-                  className="parent-showcase-photo"
-                  src={collegeHero}
-                  alt=""
-                  width={1372}
-                  height={764}
-                  decoding="async"
-                />
+                <AerospaceBannerArt variant="parent" />
                 <div className="parent-showcase-visual-inner">
                   <div className="parent-showcase-student">
                     <span className="parent-showcase-eyebrow">

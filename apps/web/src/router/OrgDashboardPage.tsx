@@ -1,10 +1,28 @@
 import { getVisibleWebNav, hasPermission } from '@career-nav/domain';
+import type { OrgSubRole } from '@career-nav/shared-types';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { demoDashboard, orgDashboardRepository } from '@/services/orgDashboardRepository';
 import { useAuthStore } from '@/store/authStore';
-import { Badge, Card, EmptyState, ErrorState, HeroBanner, Skeleton, StatTile } from '@/ui';
+import {
+  AerospaceBannerArt,
+  Badge,
+  Card,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  StatTile,
+} from '@/ui';
+import { subRoleNames } from './roles';
+
+const subRoleDescriptions: Record<OrgSubRole, string> = {
+  ORG_ADMIN: 'Управление организацией, сотрудниками, профпробами, заявками и аналитикой',
+  METHODIST: 'Конструктор курсов, практических заданий, критериев оценки и учебных групп',
+  TEACHER_REVIEWER: 'Проверка работ школьников, обратная связь по критериям и сопровождение групп',
+  CURATOR: 'Сопровождение учебных групп, контроль прогресса школьников и заметки куратора',
+  ADMISSIONS_CAREER: 'Справочник специальностей СПО, приём заявок на поступление и аналитика набора',
+};
 
 export function PendingVerification() {
   return (
@@ -52,18 +70,35 @@ export function OrgDashboardPage() {
       ].filter(({ count, allowed }) => allowed && count > 0)
     : [];
 
+  const subRoleTitle = activeOrgSubRole ? subRoleNames[activeOrgSubRole] : 'Кабинет организации';
+  const subRoleDescription = activeOrgSubRole
+    ? subRoleDescriptions[activeOrgSubRole]
+    : 'Единое рабочее пространство образовательной организации ГУАП';
+
   return (
     <div className="org-dashboard">
-      <HeroBanner
-        image="college"
-        heading="h1"
-        title={data?.organization.fullName ?? 'Кабинет организации'}
-      >
-        <div className="org-dashboard-hero-actions">
-          <Badge tone="success">Организация подтверждена</Badge>
-          {demo && <span>Демо-данные</span>}
+      <header className="org-showcase" data-subrole={activeOrgSubRole ?? 'pending'}>
+        <AerospaceBannerArt variant="org" subRole={activeOrgSubRole} />
+        <div className="org-showcase-inner">
+          <div className="org-showcase-top">
+            <span className="org-showcase-role">
+              <span className="org-showcase-role-dot" aria-hidden="true" />
+              <span>{subRoleTitle}</span>
+            </span>
+            <div className="org-dashboard-hero-actions">
+              <Badge tone="success">
+                <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
+                <span>Организация подтверждена</span>
+              </Badge>
+              {demo && <span className="org-showcase-demo-tag">Демо-данные</span>}
+            </div>
+          </div>
+          <div className="org-showcase-copy">
+            <h1>{data?.organization.fullName ?? 'Кабинет организации'}</h1>
+            <p>{subRoleDescription}</p>
+          </div>
         </div>
-      </HeroBanner>
+      </header>
       {(!orgId || query.isError) && !demo && (
         <ErrorState
           title="Сводка недоступна"

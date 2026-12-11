@@ -1,0 +1,384 @@
+/* ============================================================================
+ * Shared Aerospace 2D Daylight & Midnight Workspace Chrome
+ * Used by Parent, Organization (all 4 sub-roles), and Platform Admin shells
+ * to match the Student Dashboard, Auth, and Rocket Journey Landing aesthetic.
+ * ============================================================================ */
+
+.aero-shell {
+  --aero-bg: #f6f8fb;
+  --aero-surface: #ffffff;
+  --aero-surface-subtle: #f8fafd;
+  --aero-surface-tint: #eef4ff;
+  --aero-border: #e4e9f2;
+  --aero-border-strong: #cfd8e6;
+  --aero-ink: #0f172a;
+  --aero-ink-secondary: #526075;
+  --aero-ink-muted: #55647c;
+  --aero-accent: #2563eb;
+  --aero-accent-hover: #1d4ed8;
+  --aero-on-accent: #ffffff;
+  --aero-teal: #0d9488;
+  --aero-indigo: #4f46e5;
+  --aero-amber: #d97706;
+  --aero-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -16px rgba(15, 23, 42, 0.12);
+  --aero-container-max: 77.5rem;
+  --aero-font-display: 'Manrope', 'Inter', system-ui, sans-serif;
+  --aero-font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* Harmonize underlying UI primitives (--cn-*) inside every aerospace workspace */
+  --cn-background: var(--aero-bg);
+  --cn-surface: var(--aero-surface);
+  --cn-surface-subtle: var(--aero-surface-subtle);
+  --cn-surface-elevated: var(--aero-surface);
+  --cn-border: var(--aero-border);
+  --cn-border-strong: var(--aero-border-strong);
+  --cn-text-primary: var(--aero-ink);
+  --cn-text-secondary: var(--aero-ink-secondary);
+  --cn-text-link: var(--aero-accent);
+  --cn-primary: var(--aero-accent);
+  --cn-primary-hover: var(--aero-accent-hover);
+  --cn-primary-subtle: var(--aero-surface-tint);
+  --cn-secondary-hover: #f1f5fb;
+  --cn-radius-sm: 0.625rem;
+  --cn-radius-md: 1rem;
+  --cn-shadow-card: var(--aero-shadow-card);
+
+  min-block-size: 100dvh;
+  background: var(--aero-bg);
+  color: var(--aero-ink);
+  font-family: var(--aero-font-sans);
+}
+
+:root[data-theme='dark'] .aero-shell {
+  --aero-bg: #0b1120;
+  --aero-surface: #111827;
+  --aero-surface-subtle: #162033;
+  --aero-surface-tint: rgba(37, 99, 235, 0.16);
+  --aero-border: #1e2a40;
+  --aero-border-strong: #2d3e5e;
+  --aero-ink: #f1f5f9;
+  --aero-ink-secondary: #94a3b8;
+  --aero-ink-muted: #8c9eb8;
+  --aero-accent: #60a5fa;
+  --aero-accent-hover: #93c5fd;
+  --aero-teal: #2dd4bf;
+  --aero-indigo: #818cf8;
+  --aero-amber: #fbbf24;
+  --aero-shadow-card: 0 1px 2px rgba(2, 6, 23, 0.36), 0 8px 24px -16px rgba(2, 6, 23, 0.72);
+  --cn-secondary-hover: #1b2840;
+}
+
+/* ============================================================================
+ * Topbar Layout Variant (Matches StudentLayout .sd-header)
+ * ============================================================================ */
+
+.ui-layout[data-variant='topbar'] {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+  background: var(--aero-bg, var(--cn-background));
+}
+
+.ui-layout[data-variant='topbar'] .ui-topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  display: block;
+  min-block-size: 4.25rem;
+  padding: 0;
+  background: var(--aero-surface, var(--cn-surface));
+  border-block-end: 1px solid var(--aero-border, var(--cn-border));
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.02);
+}
+
+:root[data-theme='dark'] .ui-layout[data-variant='topbar'] .ui-topbar {
+  box-shadow: 0 1px 0 rgba(2, 6, 23, 0.45);
+}
+
+.ui-topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  inline-size: 100%;
+  max-inline-size: var(--aero-container-max, 77.5rem);
+  min-block-size: 4.25rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 2.5vw, 1.5rem);
+}
+
+.ui-topbar-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-inline-size: 0;
+  flex-shrink: 0;
+}
+
+.ui-layout[data-variant='topbar'] .ui-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--aero-ink, var(--cn-text-primary));
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.ui-brand-text-wrap {
+  display: grid;
+  gap: 1px;
+  min-inline-size: 0;
+}
+
+.ui-brand-role-tag {
+  font-family: var(--aero-font-sans, Inter, system-ui, sans-serif);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--aero-ink-secondary, var(--cn-text-secondary));
+  white-space: nowrap;
+}
+
+/* Mobile menu button — visible below 64rem, hidden on desktop */
+.ui-layout[data-variant='topbar'] .ui-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  min-block-size: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--aero-border, var(--cn-border));
+  border-radius: 0.625rem;
+  background: var(--aero-surface, var(--cn-surface));
+  color: var(--aero-ink, var(--cn-text-primary));
+}
+
+.ui-layout[data-variant='topbar'] .ui-menu-btn:hover {
+  background: var(--aero-surface-subtle, var(--cn-surface-subtle));
+  border-color: var(--aero-border-strong, var(--cn-border-strong));
+}
+
+/* Desktop horizontal navigation centered in topbar */
+.ui-topbar-nav {
+  display: none;
+  flex: 1 1 auto;
+  justify-content: center;
+  align-items: stretch;
+  align-self: stretch;
+  min-inline-size: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ui-topbar-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.ui-topbar-nav .ui-nav {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  min-inline-size: max-content;
+}
+
+.ui-topbar-nav .ui-nav a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 4.25rem;
+  padding: 0 0.85rem;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--aero-ink-secondary, var(--cn-text-secondary));
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.ui-topbar-nav .ui-nav a svg {
+  width: 1rem;
+  height: 1rem;
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.ui-topbar-nav .ui-nav a:hover {
+  background: transparent;
+  color: var(--aero-ink, var(--cn-text-primary));
+}
+
+.ui-topbar-nav .ui-nav a:hover svg {
+  opacity: 0.95;
+}
+
+.ui-topbar-nav .ui-nav a[aria-current] {
+  background: transparent;
+  box-shadow: none;
+  color: var(--aero-accent, var(--cn-primary));
+  font-weight: 600;
+}
+
+.ui-topbar-nav .ui-nav a[aria-current] svg {
+  opacity: 1;
+  color: var(--aero-accent, var(--cn-primary));
+}
+
+.ui-topbar-nav .ui-nav a[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0.5rem;
+  inset-block-end: 0;
+  block-size: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--aero-accent, var(--cn-primary));
+}
+
+.ui-topbar-nav .ui-nav .ui-nav-badge {
+  min-inline-size: 1.25rem;
+  padding: 2px 0.4rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ui-layout[data-variant='topbar'] .ui-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+/* Main workspace canvas */
+.ui-layout[data-variant='topbar'] .ui-main {
+  flex: 1 1 auto;
+  inline-size: 100%;
+  max-inline-size: var(--aero-container-max, 77.5rem);
+  margin-inline: auto;
+  padding: clamp(1.25rem, 2.5vw, 1.75rem) clamp(1rem, 2.5vw, 1.5rem) 2.5rem;
+}
+
+@media (min-width: 64rem) {
+  .ui-layout[data-variant='topbar'] .ui-menu-btn {
+    display: none;
+  }
+
+  .ui-layout[data-variant='topbar'] .ui-topbar-nav {
+    display: flex;
+    position: static;
+    inline-size: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+}
+
+/* ============================================================================
+ * Shared Aerospace Surfaces, Cards, Controls & 2D Banner Art
+ * ============================================================================ */
+
+.aero-shell .ui-card {
+  border-radius: 1rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+}
+
+.aero-shell .ui-button {
+  border-radius: 0.625rem;
+  font-weight: 600;
+}
+
+.aero-shell .ui-button[data-variant='primary'] {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.aero-shell .ui-button[data-variant='primary']:hover:not(:disabled) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.aero-shell .ui-button[data-variant='secondary'] {
+  background: var(--aero-surface);
+  border-color: var(--aero-border-strong);
+  color: var(--aero-ink);
+}
+
+.aero-shell .ui-button[data-variant='secondary']:hover:not(:disabled) {
+  background: var(--aero-surface-subtle);
+  border-color: var(--aero-accent);
+}
+
+.aero-shell .ui-theme-toggle,
+.aero-shell .session-bell-link {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  color: var(--aero-ink-secondary);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.aero-shell .ui-theme-toggle:hover,
+.aero-shell .session-bell-link:hover {
+  border-color: var(--aero-border-strong);
+  background: var(--aero-surface-subtle);
+  color: var(--aero-ink);
+}
+
+/* 2D Aerospace Vector Backdrop inside Role Showcase Banners */
+.aero-banner-art {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+@media (max-width: 47.99rem) {
+  .ui-topbar-inner {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+
+  .ui-layout[data-variant='topbar'] .ui-topbar-actions {
+    gap: 0.35rem;
+  }
+
+  .ui-layout[data-variant='topbar'] .ui-brand-text-wrap {
+    display: none;
+  }
+
+  .aero-shell .ui-theme-toggle,
+  .aero-shell .session-bell-link,
+  .ui-layout[data-variant='topbar'] .ui-menu-btn {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    min-block-size: 2.25rem;
+  }
+
+  .parent-header-logout-label {
+    display: none;
+  }
+
+  .parent-header-logout {
+    padding-inline: 0.625rem;
+    min-block-size: 2.25rem;
+  }
+}

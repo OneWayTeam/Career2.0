@@ -15,6 +15,7 @@ import { ThemeSelect } from '@/router/ThemeSelect';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
 import { AppLayout, Button, useToast } from '@/ui';
+import '@/ui/aerospace-shell.css';
 import './parent.css';
 
 const navIcons: Record<string, ReactNode> = {
@@ -48,9 +49,11 @@ export function ParentLayout({ children }: { children: ReactNode }) {
   }));
 
   return (
-    <div className="parent-shell">
+    <div className="parent-shell aero-shell">
       <AppLayout
         appName={env.appName}
+        roleLabel="Кабинет родителя"
+        variant="topbar"
         navItems={navItems}
         actions={
           <div className="parent-header-actions">
