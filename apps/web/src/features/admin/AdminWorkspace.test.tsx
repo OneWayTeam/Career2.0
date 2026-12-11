@@ -214,7 +214,8 @@ describe('AdminLayout shell, pending badge & header actions (3.3.1)', () => {
 
     const header = document.querySelector('.ui-topbar');
     if (!header) throw new Error('Ожидалась верхняя шапка .ui-topbar');
-    const settingsLink = within(header as HTMLElement).getByRole('link', { name: 'Настройки' });
+    await user.click(within(header as HTMLElement).getByRole('button', { name: /Меню аккаунта/ }));
+    const settingsLink = within(header as HTMLElement).getByRole('menuitem', { name: 'Настройки' });
     expect(settingsLink).toHaveAttribute('href', '/admin/settings');
 
     await user.click(settingsLink);
@@ -284,8 +285,8 @@ describe('AdminLayout shell, pending badge & header actions (3.3.1)', () => {
 
     const header = document.querySelector('.ui-topbar');
     if (!header) throw new Error('Ожидалась верхняя шапка .ui-topbar');
-    const logoutTrigger = within(header as HTMLElement).getByRole('button', { name: 'Выйти' });
-    await user.click(logoutTrigger);
+    await user.click(within(header as HTMLElement).getByRole('button', { name: /Меню аккаунта/ }));
+    await user.click(within(header as HTMLElement).getByRole('menuitem', { name: 'Выйти' }));
 
     const dialog = screen.getByRole('dialog');
     expect(
@@ -298,7 +299,8 @@ describe('AdminLayout shell, pending badge & header actions (3.3.1)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/admin/audit');
 
-    await user.click(logoutTrigger);
+    await user.click(within(header as HTMLElement).getByRole('button', { name: /Меню аккаунта/ }));
+    await user.click(within(header as HTMLElement).getByRole('menuitem', { name: 'Выйти' }));
     const confirmDialog = within(screen.getByRole('dialog'));
     await user.click(confirmDialog.getByRole('button', { name: 'Выйти из аккаунта' }));
 
@@ -1539,7 +1541,8 @@ describe('Admin prohibited legal wording regression guard (3.3.5)', () => {
 
     const header = document.querySelector('.ui-topbar');
     if (!header) throw new Error('Ожидалась верхняя шапка .ui-topbar');
-    await user.click(within(header as HTMLElement).getByRole('button', { name: 'Выйти' }));
+    await user.click(within(header as HTMLElement).getByRole('button', { name: /Меню аккаунта/ }));
+    await user.click(within(header as HTMLElement).getByRole('menuitem', { name: 'Выйти' }));
     expect(screen.getByRole('dialog')).toBeVisible();
     assertNoProhibitedCopy();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Отмена' }));

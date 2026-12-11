@@ -1,3 +1,4 @@
+export { AerospaceAccountMenu } from './AerospaceAccountMenu';
 export { AerospaceBannerArt } from './AerospaceBannerArt';
 export { AppLayout, type NavItem } from './AppLayout';
 export { BrandLogo, HeroBanner } from './brand';

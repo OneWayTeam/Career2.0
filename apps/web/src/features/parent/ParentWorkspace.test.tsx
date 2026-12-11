@@ -263,13 +263,15 @@ describe('ParentLayout routing & unread badge (3.1.1)', () => {
 
     renderParentShell('/parent');
 
-    const settingsLink = screen.getByRole('link', { name: 'Настройки аккаунта' });
+    await user.click(screen.getByRole('button', { name: /Меню аккаунта/ }));
+    const settingsLink = screen.getByRole('menuitem', { name: 'Настройки аккаунта' });
     expect(settingsLink).toHaveAttribute('href', '/parent/settings');
     await user.click(settingsLink);
     expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/parent/settings');
     expect(screen.getByText('Страница настроек аккаунта')).toBeVisible();
 
-    const logoutButton = screen.getByRole('button', { name: 'Выйти' });
+    await user.click(screen.getByRole('button', { name: /Меню аккаунта/ }));
+    const logoutButton = screen.getByRole('menuitem', { name: 'Выйти' });
     await user.click(logoutButton);
     expect(logoutSpy).toHaveBeenCalledTimes(1);
   });

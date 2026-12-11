@@ -15,10 +15,9 @@ import { Link, useLocation } from 'react-router-dom';
 import { env } from '@/config/env';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, useAuthStore } from '@/store/authStore';
-import { AppLayout, Badge, Button, useToast } from '@/ui';
+import { AerospaceAccountMenu, AppLayout, Badge, useToast } from '@/ui';
 import '@/ui/aerospace-shell.css';
 import { subRoleNames } from './roles';
-import { ThemeSelect } from './ThemeSelect';
 
 const navIcons: Record<string, ReactNode> = {
   LayoutDashboard: <LayoutDashboard size={20} strokeWidth={1.75} />,
@@ -95,7 +94,7 @@ export function OrgLayout({ children }: { children: ReactNode }) {
                   to="/org/notifications"
                   aria-label={`Уведомления, непрочитанных: ${unread}`}
                 >
-                  <Bell size={19} strokeWidth={1.75} aria-hidden="true" />
+                  <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
                   {unread > 0 && (
                     <span className="session-bell-badge" aria-hidden="true">
                       {unread}
@@ -104,19 +103,22 @@ export function OrgLayout({ children }: { children: ReactNode }) {
                 </Link>
               </>
             )}
-            <ThemeSelect />
-            <Button
-              variant="secondary"
-              className="org-header-logout"
-              disabled={isBusy}
-              onClick={() => {
+            <AerospaceAccountMenu
+              fullName={user?.fullName ?? 'Организация'}
+              email={user?.email}
+              avatarUrl={user?.avatarUrl}
+              roleCaption={activeOrgSubRole ? subRoleNames[activeOrgSubRole] : 'Организация'}
+              settingsHref="/org/profile"
+              settingsLabel="Настройки"
+              notificationsHref={approved ? '/org/notifications' : undefined}
+              unreadCount={unread}
+              isBusy={isBusy}
+              onLogout={() => {
                 void logout().catch(() =>
                   showToast({ tone: 'error', message: 'Не удалось выйти. Попробуйте ещё раз' }),
                 );
               }}
-            >
-              Выйти
-            </Button>
+            />
           </div>
         }
       >

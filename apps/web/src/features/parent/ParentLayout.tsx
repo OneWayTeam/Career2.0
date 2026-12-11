@@ -2,8 +2,6 @@ import { getVisibleWebNav } from '@career-nav/domain';
 import {
   Bell,
   LayoutDashboard,
-  LogOut,
-  Settings,
   ShieldCheck,
   SlidersHorizontal,
   TrendingUp,
@@ -11,10 +9,9 @@ import {
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { env } from '@/config/env';
-import { ThemeSelect } from '@/router/ThemeSelect';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
-import { AppLayout, Button, useToast } from '@/ui';
+import { AerospaceAccountMenu, AppLayout, useToast } from '@/ui';
 import '@/ui/aerospace-shell.css';
 import './parent.css';
 
@@ -35,7 +32,7 @@ function isNavItemCurrent(href: string, normalizedPath: string): 'page' | undefi
 }
 
 export function ParentLayout({ children }: { children: ReactNode }) {
-  const { logout, isBusy } = useAuthStore();
+  const { user, logout, isBusy } = useAuthStore();
   const { pathname } = useLocation();
   const unread = useAppStore((state) => state.unreadNotificationsCount);
   const { showToast } = useToast();
@@ -52,7 +49,6 @@ export function ParentLayout({ children }: { children: ReactNode }) {
     <div className="parent-shell aero-shell">
       <AppLayout
         appName={env.appName}
-        roleLabel="Кабинет родителя"
         variant="topbar"
         navItems={navItems}
         actions={
@@ -62,36 +58,29 @@ export function ParentLayout({ children }: { children: ReactNode }) {
               className="session-bell-link"
               aria-label={unread > 0 ? `Уведомления, непрочитанных: ${unread}` : 'Уведомления'}
             >
-              <Bell size={19} strokeWidth={1.75} aria-hidden="true" />
+              <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
               {unread > 0 && (
                 <span className="session-bell-badge" aria-hidden="true">
                   {unread}
                 </span>
               )}
             </Link>
-            <ThemeSelect />
-            <Link
-              to="/parent/settings"
-              className="ui-theme-toggle"
-              aria-label="Настройки аккаунта"
-              title="Настройки аккаунта"
-            >
-              <Settings size={18} strokeWidth={1.75} aria-hidden="true" />
-            </Link>
-            <Button
-              variant="secondary"
-              className="parent-header-logout"
-              aria-label="Выйти"
-              disabled={isBusy}
-              onClick={() => {
+            <AerospaceAccountMenu
+              fullName={user?.fullName ?? 'Родитель'}
+              email={user?.email}
+              avatarUrl={user?.avatarUrl}
+              roleCaption="Родитель"
+              settingsHref="/parent/settings"
+              settingsLabel="Настройки аккаунта"
+              notificationsHref="/parent/notifications"
+              unreadCount={unread}
+              isBusy={isBusy}
+              onLogout={() => {
                 void logout().catch(() =>
                   showToast({ tone: 'error', message: 'Не удалось выйти. Попробуйте ещё раз' }),
                 );
               }}
-            >
-              <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span className="parent-header-logout-label">Выйти</span>
-            </Button>
+            />
           </div>
         }
       >

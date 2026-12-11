@@ -6,16 +6,13 @@ import {
   ClipboardList,
   FileText,
   LayoutDashboard,
-  LogOut,
-  Settings,
 } from 'lucide-react';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { env } from '@/config/env';
-import { ThemeSelect } from '@/router/ThemeSelect';
 import { adminDemoData, adminQueryKeys, adminRepository } from '@/services/adminRepository';
 import { useAuthStore } from '@/store/authStore';
-import { AppLayout, Button, Modal, useToast } from '@/ui';
+import { AerospaceAccountMenu, AppLayout, Button, Modal, useToast } from '@/ui';
 import '@/ui/aerospace-shell.css';
 import { useOperatorSessionCountdown } from './operatorSessionTimer';
 import './admin.css';
@@ -57,7 +54,7 @@ function isNavItemCurrent(href: string, normalizedPath: string): 'page' | undefi
 }
 
 export function AdminLayout({ children }: { children: ReactNode }) {
-  const { session, sessionExpiresAt, logout, isBusy } = useAuthStore();
+  const { user, session, sessionExpiresAt, logout, isBusy } = useAuthStore();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -123,39 +120,25 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     }
   }
 
-  const isSettingsActive = normalizedPath === '/admin/settings';
-
   return (
     <AdminShellContext.Provider value={contextValue}>
       <div className="admin-shell aero-shell">
         <AppLayout
           appName={env.appName}
-          roleLabel="Пульт оператора"
           variant="topbar"
           navItems={navItems}
           actions={
             <div className="admin-header-actions">
-              <ThemeSelect />
-              <Link
-                to="/admin/settings"
-                className="admin-header-settings-link"
-                aria-label="Настройки"
-                aria-current={isSettingsActive ? 'page' : undefined}
-                title="Настройки аккаунта"
-              >
-                <Settings size={17} strokeWidth={1.75} aria-hidden="true" />
-                <span className="admin-header-action-label">Настройки</span>
-              </Link>
-              <Button
-                variant="secondary"
-                className="admin-header-logout"
-                aria-label="Выйти"
-                disabled={isBusy}
-                onClick={openLogoutModal}
-              >
-                <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span className="admin-header-logout-label">Выйти</span>
-              </Button>
+              <AerospaceAccountMenu
+                fullName={user?.fullName ?? 'Оператор'}
+                email={user?.email}
+                avatarUrl={user?.avatarUrl}
+                roleCaption="Оператор платформы"
+                settingsHref="/admin/settings"
+                settingsLabel="Настройки"
+                isBusy={isBusy}
+                onLogout={openLogoutModal}
+              />
             </div>
           }
         >
