@@ -725,6 +725,7 @@
 
 .rj-scene {
   position: relative;
+  contain: layout style;
 }
 
 /* World-space decorative flat 2D celestial layers */
@@ -1789,7 +1790,7 @@
 .rj-ascent-shell[data-ascent-mode='inverted'] .rj-station-zenith {
   block-size: 100svh;
   min-block-size: 740px;
-  padding-block: 0 clamp(14px, 2.6svh, 30px);
+  padding-block: 0 clamp(56px, 8svh, 96px);
   align-items: flex-end;
 }
 
@@ -1846,7 +1847,7 @@
 .rj-ascent-shell[data-ascent-mode='inverted'] .rj-admission-copy-wrap {
   block-size: 100%;
   align-items: flex-start;
-  padding-block-start: clamp(104px, 14svh, 152px);
+  padding-block-start: clamp(160px, 20svh, 212px);
   pointer-events: none;
 }
 
@@ -2373,6 +2374,15 @@
     align-items: flex-start;
   }
 
+  .rj-checkpoint[data-mobile-rail='right'] {
+    padding: 0 48px 0 0;
+  }
+
+  /* Extra breathing room for the mid-journey mobile rail cross-over (stage 05 -> 06) */
+  .rj-checkpoint:nth-child(5) {
+    margin-block-start: 36px;
+  }
+
   .rj-checkpoint[data-side='center'] .rj-checkpoint-panel {
     justify-items: start;
   }
@@ -2383,6 +2393,12 @@
     inset-block-start: 20px;
     inline-size: 36px;
     block-size: 36px;
+  }
+
+  .rj-checkpoint[data-mobile-rail='right'] .rj-node {
+    inset-inline-start: auto;
+    inset-inline-end: 12px;
+    transform: translate(50%, -50%);
   }
 
   .rj-node-core {
@@ -2398,7 +2414,7 @@
 
   .rj-ascent-shell[data-ascent-mode='inverted'] .rj-station-zenith {
     min-block-size: 680px;
-    padding-block: 0 20px;
+    padding-block: 0 44px;
     align-items: flex-end;
   }
 
@@ -2408,7 +2424,7 @@
 
   .rj-ascent-shell[data-ascent-mode='inverted'] .rj-admission-copy-wrap {
     inline-size: min(100% - 32px, 680px);
-    padding-block-start: 88px;
+    padding-block-start: 112px;
   }
 
   .story-site-header-inner {

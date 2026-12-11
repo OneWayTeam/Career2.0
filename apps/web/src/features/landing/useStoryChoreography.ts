@@ -172,7 +172,10 @@ function buildFlightGeometry(
   const zenithBottomY = zenithEl
     ? Math.max(0, zenithEl.getBoundingClientRect().bottom - rect.top)
     : Math.min(height, window.innerHeight || 900);
-  const exitPt: Point = inverted ? { x: dockPt.x, y: zenithBottomY + 28 } : dockPt;
+  const stationBaseY = stationWrap
+    ? Math.max(dockDeck.y + 12, stationWrap.getBoundingClientRect().bottom - rect.top - 10)
+    : zenithBottomY - 24;
+  const exitPt: Point = inverted ? { x: dockPt.x, y: stationBaseY } : dockPt;
 
   const obstacleAnchors = Array.from(
     worldEl.querySelectorAll<HTMLElement>('[data-flight-anchor^="problem-"]'),
@@ -224,19 +227,12 @@ function buildFlightGeometry(
     exitPt,
   ];
 
-  // Clamp horizontal coordinate cleanly and keep vertical direction strictly monotonic
+  // Clamp horizontal coordinate cleanly (preserving mobile left/right rail switches) and stay monotonic
   const ordered: Point[] = [];
   for (let i = 0; i < rawPoints.length; i += 1) {
     const pt = rawPoints[i];
     if (!pt) continue;
-    const isEndpoint = i <= 1 || i >= rawPoints.length - 2;
-    const isEarlyCompact = isCompact && inverted && i >= 2 && i <= 3;
-    const x =
-      isCompact && !isEndpoint
-        ? isEarlyCompact
-          ? pt.x
-          : 28
-        : clamp(pt.x, isCompact ? 7 : 56, width - (isCompact ? 7 : 56));
+    const x = clamp(pt.x, isCompact ? 7 : 56, width - (isCompact ? 7 : 56));
     const prev = ordered[ordered.length - 1];
     let y = pt.y;
     if (prev) {
@@ -244,12 +240,12 @@ function buildFlightGeometry(
     }
     ordered.push({ x, y });
   }
-  // Keep final flight-path anchor aligned with the ascent exit (or dock in static mode)
+  // Keep final flight-path anchor aligned with the station base (or dock in static mode)
   if (ordered.length > 0) {
     ordered[ordered.length - 1] = exitPt;
   }
 
-  const d = buildSmoothVerticalSpline(ordered, isCompact ? 0.24 : 0.28);
+  const d = buildSmoothVerticalSpline(ordered, isCompact ? 0.36 : 0.28);
   svgEl.setAttribute('viewBox', `0 0 ${Math.round(width)} ${Math.round(height)}`);
   measurePath.setAttribute('d', d);
   const totalLength = measurePath.getTotalLength();
@@ -318,6 +314,50 @@ function findArcLengthForAscendingY(geo: FlightGeometry, targetY: number): numbe
   const span = a.y - b.y;
   const frac = span > 0.001 ? clamp((a.y - targetY) / span, 0, 1) : 0;
   return lerp(a.len, b.len, frac);
+}
+
+/** O(log N) cached path position & tangent lookup avoiding costly per-frame SVG getPointAtLength(). */
+function samplePathAtLength(
+  samples: readonly PathSample[],
+  targetLen: number,
+): { x: number; y: number; dx: number; dy: number } {
+  const first = samples[0];
+  const last = samples[samples.length - 1];
+  if (!first || !last) return { x: 0, y: 0, dx: 0, dy: -1 };
+  if (targetLen <= first.len) {
+    const next = samples[1] ?? last;
+    return { x: first.x, y: first.y, dx: next.x - first.x, dy: next.y - first.y };
+  }
+  if (targetLen >= last.len) {
+    const prev = samples[samples.length - 2] ?? first;
+    return { x: last.x, y: last.y, dx: last.x - prev.x, dy: last.y - prev.y };
+  }
+
+  let lo = 0;
+  let hi = samples.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    const midSample = samples[mid];
+    if (midSample && midSample.len <= targetLen) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+
+  const a = samples[lo];
+  const b = samples[hi];
+  if (!a || !b) return { x: first.x, y: first.y, dx: 0, dy: -1 };
+  const span = b.len - a.len;
+  const frac = span > 0.0001 ? clamp((targetLen - a.len) / span, 0, 1) : 0;
+  const prev = samples[Math.max(0, lo - 1)] ?? a;
+  const next = samples[Math.min(samples.length - 1, hi + 1)] ?? b;
+  return {
+    x: lerp(a.x, b.x, frac),
+    y: lerp(a.y, b.y, frac),
+    dx: next.x - prev.x,
+    dy: next.y - prev.y,
+  };
 }
 
 interface UseStoryChoreographyOptions {
@@ -588,17 +628,16 @@ export function useStoryChoreography({
     let geo: FlightGeometry | null = null;
     let vh = window.innerHeight || 900;
     let worldMaxAscent = 1;
+    let cachedShellTop = 0;
     let problemEntryY = 0;
     let capEntryY = 0;
     let capExitY = 0;
     let routeEntryY = 0;
+    let axisBarBottomYs: number[] = [];
     let lastSmoothedScroll = 0;
     let admissionRevealed = false;
 
-    const readRawScroll = () => {
-      const shellTop = shellEl.getBoundingClientRect().top + window.scrollY;
-      return clamp(window.scrollY - shellTop, 0, worldMaxAscent);
-    };
+    const readRawScroll = () => clamp(window.scrollY - cachedShellTop, 0, worldMaxAscent);
 
     const renderAt = (scrollVal: number, velocityBoost: number) => {
       if (!geo || !rocketEl || geo.totalLength <= 0) return;
@@ -613,20 +652,20 @@ export function useStoryChoreography({
       const liftoffBand = isCompact ? 260 : 420;
       const liftEase = smoothstep(flightS / liftoffBand);
 
-      // Phase 1: Rocket keeps steady cruise past Stage 10, then accelerates strictly AFTER Stage 10
-      //          along the long open runway to exit off the top of the screen.
+      // Phase 1: Steady cruise past Stage 10, then gentle smooth climb AFTER Stage 10 along the long
+      //          trajectory line that connects directly to the station base before leaving the top edge.
       // Phase 2: While station is still above viewport, rocket switches offscreen to landed pose,
-      //          then station + landed rocket descend together to the bottom of the screen.
+      //          then station + landed rocket descend together into the lower viewport.
       const sweetOffset = vh * (isCompact ? 0.6 : 0.56);
       const stage10Y = geo.checkpointYs[geo.checkpointYs.length - 1] ?? geo.exitPt.y + 420;
-      const exitEnd = Math.max(120, worldMaxAscent - geo.zenithBottomY - 24);
+      const exitEnd = Math.max(120, worldMaxAscent - geo.exitPt.y - 36);
       const stage10PassedS = clamp(
-        worldMaxAscent - (stage10Y - sweetOffset) + 110,
+        worldMaxAscent - (stage10Y - sweetOffset) + 120,
         0,
-        Math.max(0, exitEnd - 140),
+        Math.max(0, exitEnd - 220),
       );
       const exitStart = stage10PassedS;
-      const exitT = smoothstep((flightS - exitStart) / Math.max(140, exitEnd - exitStart));
+      const exitT = smoothstep((flightS - exitStart) / Math.max(200, exitEnd - exitStart));
       const isLanded = flightS >= exitEnd;
       const stationDescentT = isLanded
         ? smoothstep((flightS - exitEnd) / Math.max(120, worldMaxAscent - exitEnd))
@@ -643,7 +682,7 @@ export function useStoryChoreography({
         }
       }
 
-      // Track rocket along upward spline, then surge cleanly off-screen top before switching to landed pose
+      // Track rocket along upward spline using cached O(log N) samples (zero SVG DOM reads)
       const visibleTopWorldY = -worldY;
       const sweetWorldY = visibleTopWorldY + sweetOffset;
       const cruiseY = lerp(geo.launchPt.y, sweetWorldY, liftEase);
@@ -659,12 +698,9 @@ export function useStoryChoreography({
       if (glowPath) glowPath.style.strokeDashoffset = offsetStr;
       if (corePath) corePath.style.strokeDashoffset = offsetStr;
 
-      const pt = activePath.getPointAtLength(arcLen);
-      const delta = 6;
-      const prevPt = activePath.getPointAtLength(Math.max(0, arcLen - delta));
-      const nextPt = activePath.getPointAtLength(Math.min(geo.totalLength, arcLen + delta));
+      const sample = samplePathAtLength(geo.samples, arcLen);
       // Ascending tangent (dy < 0 => angle stays centered around 0 deg, nose ALWAYS UP)
-      const rawAngle = (Math.atan2(nextPt.y - prevPt.y, nextPt.x - prevPt.x) * 180) / Math.PI + 90;
+      const rawAngle = (Math.atan2(sample.dy, sample.dx) * 180) / Math.PI + 90;
       const safeBank = clamp(rawAngle, -22, 22);
       const padLock = smoothstep(arcLen / 90);
       const exitLock = 1 - smoothstep((arcLen - (geo.totalLength - 120)) / 120);
@@ -672,18 +708,18 @@ export function useStoryChoreography({
 
       const scaleLift = lerp(geo.heroScale, geo.cruiseScale, smoothstep(flightS / 360));
       const scale = isLanded ? geo.dockScale : scaleLift;
-      const offscreenLiftY = isLanded ? 0 : -exitT * exitT * (vh * 0.62 + 220);
+      const gentleExitLift = isLanded ? 0 : -smoothstep((exitT - 0.52) / 0.48) * (vh * 0.26 + 130);
 
       gsap.set(rocketEl, {
-        x: (isLanded ? geo.dockPt.x : pt.x) - ROCKET_PIVOT_X,
-        y: (isLanded ? geo.dockPt.y : pt.y + offscreenLiftY) - ROCKET_PIVOT_Y,
+        x: (isLanded ? geo.dockPt.x : sample.x) - ROCKET_PIVOT_X,
+        y: (isLanded ? geo.dockPt.y : sample.y + gentleExitLift) - ROCKET_PIVOT_Y,
         rotation: angle,
         scale,
         opacity: 1,
         force3D: true,
       });
 
-      // Scroll-driven exhaust plume: strong surge on liftoff & offscreen departure; off once landed
+      // Scroll-driven exhaust plume: smooth surge on liftoff & gentle boost after stage 10; off once landed
       if (exhaustRef.current) {
         if (isLanded) {
           gsap.set(exhaustRef.current, {
@@ -695,11 +731,11 @@ export function useStoryChoreography({
         } else {
           const ignition = smoothstep(flightS / 48);
           const liftoffSurge = Math.sin(clamp(flightS / 460, 0, 1) * Math.PI) * 0.44;
-          const exitSurge = Math.sin(exitT * Math.PI) * 0.52;
+          const exitSurge = Math.sin(exitT * Math.PI) * 0.34;
           const plumeY = clamp(
             lerp(0.08, 0.78 + liftoffSurge + exitSurge + velocityBoost * 0.82, ignition),
             0,
-            1.68,
+            1.58,
           );
           const plumeX = lerp(0.86, 1.08, clamp(ignition + velocityBoost * 0.45, 0, 1));
           const plumeOp = clamp(lerp(0.18, 0.98, ignition), 0, 1);
@@ -823,12 +859,12 @@ export function useStoryChoreography({
         });
       }
 
-      // Scene 2 cosmic obstacles (rocket climbs UP so dist = oy - pt.y > 0 means obstacle passed below!)
+      // Scene 2 cosmic obstacles (rocket climbs UP so dist = oy - sample.y > 0 means obstacle passed below!)
       for (let i = 0; i < obstacleItems.length; i += 1) {
         const item = obstacleItems[i];
         const oy = geo.obstacleYs[i];
         if (!item || oy === undefined) continue;
-        const dist = oy - pt.y;
+        const dist = oy - sample.y;
         const nextState = dist < -150 ? 'upcoming' : dist <= 165 ? 'active' : 'cleared';
         if (item.dataset.obstacleState !== nextState) {
           item.dataset.obstacleState = nextState;
@@ -847,16 +883,19 @@ export function useStoryChoreography({
         }
       }
 
-      // Interest weight drafting bars expand smoothly as they enter the visible camera band
-      for (const bar of axisBars) {
-        const br = bar.getBoundingClientRect();
-        const barP = smoothstep((br.bottom - vh * 0.08) / (vh * 0.42));
+      // Interest weight drafting bars expand using cached world coordinates (zero per-frame layout reflow)
+      for (let i = 0; i < axisBars.length; i += 1) {
+        const bar = axisBars[i];
+        const barWorldBottom = axisBarBottomYs[i];
+        if (!bar || barWorldBottom === undefined) continue;
+        const barBottomViewportY = barWorldBottom + worldY;
+        const barP = smoothstep((barBottomViewportY - vh * 0.08) / (vh * 0.42));
         gsap.set(bar, { scaleX: clamp(barP, 0.05, 1), transformOrigin: 'left center' });
       }
 
       // Auto-sweep GPA calculator smoothly from 3.00 -> 5.00 as rocket traverses #capabilities
       if (autoGpaCbRef.current && capEntryY > capExitY) {
-        const rawCapP = clamp((capEntryY - pt.y) / Math.max(1, capEntryY - capExitY), 0, 1);
+        const rawCapP = clamp((capEntryY - sample.y) / Math.max(1, capEntryY - capExitY), 0, 1);
         const nextGpa = Number((3 + Math.round(smoothstep(rawCapP) * 40) * 0.05).toFixed(2));
         if (lastAutoGpaRef.current !== nextGpa) {
           lastAutoGpaRef.current = nextGpa;
@@ -868,7 +907,7 @@ export function useStoryChoreography({
       let activeIdx = 0;
       for (let i = 0; i < geo.checkpointYs.length; i += 1) {
         const cy = geo.checkpointYs[i];
-        if (cy !== undefined && pt.y <= cy + 96) {
+        if (cy !== undefined && sample.y <= cy + 96) {
           activeIdx = i;
         }
       }
@@ -890,9 +929,9 @@ export function useStoryChoreography({
       const stageId =
         flightS >= worldMaxAscent - 80
           ? 'product-cta'
-          : pt.y <= routeEntryY
+          : sample.y <= routeEntryY
             ? 'route-story'
-            : pt.y <= problemEntryY
+            : sample.y <= problemEntryY
               ? 'problem'
               : 'opening';
       if (lastStageRef.current !== stageId) {
@@ -914,6 +953,7 @@ export function useStoryChoreography({
       const worldHeight = Math.max(worldEl.offsetHeight, worldEl.scrollHeight, vh);
       worldMaxAscent = Math.max(1, worldHeight - vh);
       shellEl.style.height = `${Math.round(worldHeight)}px`;
+      cachedShellTop = shellEl.getBoundingClientRect().top + window.scrollY;
 
       geo = buildFlightGeometry(worldEl, svgEl, activePath, true);
       applyPathMarkup(geo, false);
@@ -930,6 +970,7 @@ export function useStoryChoreography({
       routeEntryY = routeSection
         ? routeSection.getBoundingClientRect().bottom - worldRect.top
         : geo.height * 0.56;
+      axisBarBottomYs = axisBars.map((bar) => bar.getBoundingClientRect().bottom - worldRect.top);
 
       for (const bar of axisBars) {
         bar.style.inlineSize = bar.dataset.axisFill ?? '80%';

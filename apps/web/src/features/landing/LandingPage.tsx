@@ -5,6 +5,7 @@ import { homeFor } from '@/router/roles';
 import { useAuthStore } from '@/store/authStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { BrandLogo } from '@/ui';
+import { CapabilitiesGpaDeck } from './CapabilitiesGpaDeck';
 import { FloatingAuthButton } from './FloatingAuthButton';
 import {
   JourneySkyDecor,
@@ -17,7 +18,7 @@ import { LaunchPadSceneSvg } from './illustrations/LaunchPadSceneSvg';
 import { ObstacleArt } from './illustrations/ObstacleArt';
 import { RocketVehicleSvg } from './illustrations/RocketVehicleSvg';
 import { SkyDepthLayer } from './illustrations/SkyDepthLayer';
-import { GpaArcGaugeSvg, StageArt } from './illustrations/StageArt';
+import { StageArt } from './illustrations/StageArt';
 import { UniversityStationSvg } from './illustrations/UniversityStationSvg';
 import { LandingSiteHeader } from './LandingSiteHeader';
 import { LegalDocumentsDialog } from './LegalDocumentsDialog';
@@ -26,42 +27,11 @@ import {
   INTEREST_WEIGHTS,
   OUTCOME_HIGHLIGHTS,
   PROBLEM_DILEMMAS,
-  SPO_PROGRAMS,
   STORY_CHECKPOINTS,
   type StoryCheckpoint,
 } from './storyData';
 import { useStoryChoreography } from './useStoryChoreography';
 import './landing.css';
-
-function describeChance(gpa: number): { label: string; detail: string } {
-  const coveredBudget = SPO_PROGRAMS.filter((program) => gpa >= Number(program.gpa));
-  if (coveredBudget.length === SPO_PROGRAMS.length) {
-    return {
-      label: 'Высокий шанс на бюджет СПО',
-      detail:
-        'Пример расчёта: балл покрывает ориентир всех 4 программ таблицы, включая 09.02.07 (от 4.68).',
-    };
-  }
-  if (coveredBudget.length > 0) {
-    const codes = coveredBudget.map((program) => program.code).join(', ');
-    return {
-      label: 'Уверенный конкурс',
-      detail: `Пример расчёта: покрывает ориентир ${coveredBudget.length} из ${SPO_PROGRAMS.length} бюджетных программ (${codes}); для 09.02.07 ориентир — от 4.68.`,
-    };
-  }
-  if (gpa >= 3.6) {
-    return {
-      label: 'Точка роста к зачислению',
-      detail:
-        'Пример расчёта: ориентир договорных мест — от 3.60; маршрут подскажет предметы и профпробы для усиления балла на бюджет.',
-    };
-  }
-  return {
-    label: 'Точка роста к зачислению',
-    detail:
-      'Пример расчёта: маршрут подскажет предметы и профпробы для укрепления среднего балла аттестата.',
-  };
-}
 
 function CheckpointDetail({ checkpoint }: { checkpoint: StoryCheckpoint }) {
   if (checkpoint.kind === 'art' && checkpoint.art) {
@@ -152,9 +122,8 @@ export function LandingPage() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [activeStage, setActiveStage] = useState('opening');
   const [inProductZone, setInProductZone] = useState(false);
-  const [previewGpa, setPreviewGpa] = useState(4.65);
   const [legalOpen, setLegalOpen] = useState(false);
-  const manualGpaLockScrollRef = useRef<number | null>(null);
+  const autoGpaHandlerRef = useRef<((nextGpa: number) => void) | null>(null);
 
   const handleCheckpointChange = useCallback((index: number) => {
     setActiveIndex(index);
@@ -169,13 +138,7 @@ export function LandingPage() {
   }, []);
 
   const handleAutoGpaChange = useCallback((nextGpa: number) => {
-    if (manualGpaLockScrollRef.current !== null && typeof window !== 'undefined') {
-      if (Math.abs(window.scrollY - manualGpaLockScrollRef.current) < 48) {
-        return;
-      }
-      manualGpaLockScrollRef.current = null;
-    }
-    setPreviewGpa(nextGpa);
+    autoGpaHandlerRef.current?.(nextGpa);
   }, []);
 
   const { scrollToSection } = useStoryChoreography({
@@ -204,7 +167,6 @@ export function LandingPage() {
     scrollToSection(id);
   };
 
-  const chanceVerdict = describeChance(previewGpa);
   const nextMode = resolvedMode === 'dark' ? 'light' : 'dark';
   const themeLabel =
     resolvedMode === 'dark' ? 'Переключить на светлую тему' : 'Переключить на тёмную тему';
@@ -441,71 +403,7 @@ export function LandingPage() {
                     </p>
                   </header>
 
-                  <div className="rj-capabilities-split">
-                    <div className="rj-programs-panel">
-                      <div className="rj-programs-ledger" aria-label="Направления Колледжа ГУАП">
-                        {SPO_PROGRAMS.map((program) => {
-                          const covered = previewGpa >= Number(program.gpa);
-                          return (
-                            <div
-                              key={program.code}
-                              className="rj-program-row"
-                              data-covered={covered ? 'true' : 'false'}
-                            >
-                              <span className="rj-program-code">{program.code}</span>
-                              <span className="rj-program-title">{program.title}</span>
-                              <span className="rj-program-gpa">от {program.gpa}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <p className="rj-gpa-note">
-                        Демонстрационный пример на основе ориентиров очного приёма СПО ГУАП на базе
-                        9 классов (конкурс предыдущей приёмной кампании).
-                      </p>
-                    </div>
-
-                    <div className="rj-cap-lane-spacer rj-cap-lane-mid" aria-hidden="true">
-                      <span className="rj-anchor" data-flight-anchor="cap-mid" />
-                    </div>
-
-                    <div className="rj-gpa-panel">
-                      <div className="rj-gpa-visual">
-                        <GpaArcGaugeSvg gpa={previewGpa} />
-                        <output className="rj-gpa-readout" htmlFor="story-gpa-slider">
-                          {previewGpa.toFixed(2)}
-                        </output>
-                      </div>
-
-                      <div className="rj-gpa-control">
-                        <div className="rj-gpa-label-row">
-                          <label htmlFor="story-gpa-slider">Средний балл аттестата</label>
-                          <span className="rj-gpa-range-hint">3.00 — 5.00</span>
-                        </div>
-                        <input
-                          id="story-gpa-slider"
-                          type="range"
-                          min={3}
-                          max={5}
-                          step={0.05}
-                          value={previewGpa}
-                          onChange={(event) => {
-                            if (typeof window !== 'undefined') {
-                              manualGpaLockScrollRef.current = window.scrollY;
-                            }
-                            setPreviewGpa(Number(event.currentTarget.value));
-                          }}
-                          className="rj-gpa-slider"
-                        />
-                      </div>
-
-                      <div className="rj-gpa-verdict">
-                        <strong>{chanceVerdict.label}</strong>
-                        <span>{chanceVerdict.detail}</span>
-                      </div>
-                    </div>
-                  </div>
+                  <CapabilitiesGpaDeck autoGpaHandlerRef={autoGpaHandlerRef} />
 
                   <div id="outcome-bridge" tabIndex={-1} className="rj-outcome-split">
                     <h3 className="rj-outcome-title">
@@ -557,6 +455,7 @@ export function LandingPage() {
                           key={checkpoint.key}
                           className="rj-checkpoint"
                           data-side={checkpoint.side}
+                          data-mobile-rail={idx < 5 ? 'right' : 'left'}
                           data-panel-style={checkpoint.panelStyle}
                           data-state={state}
                           style={{ '--rj-lane-x': `${checkpoint.trackX}%` } as CSSProperties}
