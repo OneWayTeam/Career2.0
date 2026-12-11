@@ -26,6 +26,8 @@ import {
   studentRepository,
 } from '@/services/studentRepository';
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
+import { RocketVehicleSvg } from '../landing/illustrations/RocketVehicleSvg';
+import { UniversityStationSvg } from '../landing/illustrations/UniversityStationSvg';
 import { filterRoadmapSteps, type RoadmapFilter, RoadmapHudHeader } from './RoadmapHudHeader';
 import { calculateRoadmapLayout, RoadmapMapSvg } from './RoadmapMapSvg';
 import './student.css';
@@ -298,7 +300,6 @@ export function CareerRoadmapPage() {
               const isBusy = busyStepId === step.id;
               const StageIcon = getStageIcon(step);
               const offsetX = nodeOffsets[index] ?? 0;
-              const calloutLabel = completedCount > 0 ? 'ПРОДОЛЖИТЬ' : 'НАЧАТЬ';
               const popoverWidth = Math.min(512, mapWidth);
               const popoverLeftEdge = (mapWidth - popoverWidth) / 2;
               const nodeCenterX = mapWidth / 2 + offsetX;
@@ -317,8 +318,9 @@ export function CareerRoadmapPage() {
                     >
                       {isPrimaryActive ? (
                         <div className="roadmap-callout-wrap" aria-hidden="true">
-                          <span className="roadmap-callout-bubble">{calloutLabel}</span>
-                          <span className="roadmap-callout-arrow" />
+                          <span className="roadmap-callout-bubble">
+                            {completedCount > 0 ? 'Текущий этап' : 'Старт полёта'}
+                          </span>
                         </div>
                       ) : (
                         <div className="roadmap-callout-spacer" aria-hidden="true" />
@@ -326,7 +328,9 @@ export function CareerRoadmapPage() {
 
                       <div className="roadmap-disc-frame">
                         {isPrimaryActive && (
-                          <span className="roadmap-pulse-halo" aria-hidden="true" />
+                          <div className="roadmap-rocket-companion" aria-hidden="true">
+                            <RocketVehicleSvg className="roadmap-rocket-svg" showExhaust />
+                          </div>
                         )}
 
                         <button
@@ -343,14 +347,13 @@ export function CareerRoadmapPage() {
                             setExpandedId((current) => (current === step.id ? null : step.id))
                           }
                         >
-                          <span className="roadmap-disc-lip" aria-hidden="true" />
                           <span className="roadmap-disc-top" aria-hidden="true">
                             {isDone ? (
-                              <Check size={24} strokeWidth={2.6} />
+                              <Check size={22} strokeWidth={2.2} />
                             ) : isLocked ? (
-                              <Lock size={22} strokeWidth={2} />
+                              <Lock size={20} strokeWidth={1.75} />
                             ) : (
-                              <StageIcon size={23} strokeWidth={2} />
+                              <StageIcon size={22} strokeWidth={1.75} />
                             )}
                           </span>
                           {isDone && (
@@ -463,24 +466,21 @@ export function CareerRoadmapPage() {
             })}
 
             <div className="roadmap-trophy-wrap" data-testid="roadmap-trophy-milestone">
-              <div
-                className={`roadmap-trophy-disc ${allCompleted ? 'roadmap-trophy-disc--done' : ''}`}
-                aria-hidden="true"
-              >
-                <span className="roadmap-disc-lip" />
-                <span className="roadmap-disc-top">
-                  <Trophy size={24} strokeWidth={2} />
-                </span>
+              <div className="roadmap-station-visual" aria-hidden="true">
+                <UniversityStationSvg />
               </div>
 
               <div className="roadmap-trophy-card">
-                <Badge tone={allCompleted ? 'success' : 'brand'}>
-                  {allCompleted ? 'Глава пройдена · +500 XP' : 'Бонус главы · +500 XP'}
-                </Badge>
+                <span className="roadmap-trophy-kicker">
+                  <Trophy size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <span>
+                    {allCompleted ? 'Орбита достигнута · +500 XP' : 'Финальная станция · +500 XP'}
+                  </span>
+                </span>
                 <p className="roadmap-trophy-title">Финал · Подача документов в Колледж ГУАП</p>
                 <Link to="/student/calculator" className="roadmap-trophy-link">
                   <span>Калькулятор аттестата и подача документов</span>
-                  <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
                 </Link>
               </div>
             </div>

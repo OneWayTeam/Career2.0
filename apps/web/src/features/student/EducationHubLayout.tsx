@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { EducationHubTabs, type EducationHubTabKey } from './EducationHubTabs';
 import './student.css';
 import './diagnostics.css';
+import './education-hub.css';
 
 interface EducationHubLayoutProps {
   activeTab?: EducationHubTabKey;
@@ -29,16 +30,16 @@ export function EducationHubLayout({ activeTab, children }: EducationHubLayoutPr
       className="student-workspace diagnostics-page edu-hub-layout"
       data-testid="education-hub-layout"
     >
-      <header className="student-page-head">
-        <div>
+      <header className="edu-hub-header">
+        <div className="edu-hub-header-copy">
           <h1>Обучение и профориентация</h1>
           <p className="student-page-subtitle">
-            Единый хаб профпроб, адаптивной диагностики и карты компетенций Колледжа ГУАП
+            Профпробы, адаптивная диагностика и карта компетенций Колледжа ГУАП
           </p>
         </div>
-      </header>
 
-      <EducationHubTabs activeTab={resolvedTab} />
+        <EducationHubTabs activeTab={resolvedTab} />
+      </header>
 
       <div key={resolvedTab} className="edu-hub-panel">
         {children ?? <Outlet />}

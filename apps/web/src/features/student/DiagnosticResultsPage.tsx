@@ -23,6 +23,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from 
 import { AxisDistributionChart, CompetenceRadarChart } from './DiagnosticCharts';
 import './student.css';
 import './diagnostics.css';
+import './education-hub.css';
 
 interface ResultsBundle {
   diagnosticId: string;
@@ -198,11 +199,11 @@ export function DiagnosticResultsPage() {
 
         <h2 className="results-summary-title">{result.summary}</h2>
 
-        <div className="diagnostics-chip-row">
+        <div className="edu-trial-tags">
           {result.skillProfile.dominantTracks.map((track) => (
-            <Badge key={track} tone="info">
+            <span key={track} className="edu-trial-tag">
               {track}
-            </Badge>
+            </span>
           ))}
         </div>
       </Card>
@@ -312,11 +313,11 @@ export function DiagnosticResultsPage() {
                 <p>{trial.shortDescription}</p>
               </div>
 
-              <div className="diagnostics-chip-row">
+              <div className="edu-trial-tags">
                 {trial.skillTags.slice(0, 3).map((tag) => (
-                  <Badge key={tag} tone="neutral">
+                  <span key={tag} className="edu-trial-tag">
                     {tag}
-                  </Badge>
+                  </span>
                 ))}
               </div>
 

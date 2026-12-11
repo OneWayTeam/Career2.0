@@ -1,0 +1,840 @@
+/* Aerospace Editorial Redesign for Education & Career Guidance Hub
+   Matches StudentDashboardPage (--sd-*) and Rocket Journey landing restraint:
+   - Calm graphite/slate neutral canvas, hairline borders, 4px spacing grid
+   - Manrope display headings (weight 600, tabular figures), Inter body
+   - Quiet inline metadata instead of badge/pill clutter
+   - Single GUAP aerospace blue accent (#2563eb / #60a5fa) + teal confirmation (#0d9488 / #2dd4bf)
+*/
+
+.edu-hub-layout.student-workspace,
+.edu-subpage.student-workspace {
+  display: grid;
+  gap: 20px;
+  inline-size: 100%;
+  max-inline-size: var(--sd-container-max, 77.5rem);
+  margin-inline: auto;
+  min-inline-size: 0;
+  color: var(--sd-ink, var(--cn-text-primary));
+  font-family: var(--sd-font-sans, 'Inter', system-ui, sans-serif);
+}
+
+/* Top Hub Header */
+.edu-hub-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--sd-border, var(--cn-border));
+}
+
+.edu-hub-header-copy {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.edu-hub-header h1,
+.edu-subpage .runner-top-bar h1 {
+  margin: 0;
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: clamp(1.5rem, 2.2vw, 1.875rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.edu-hub-header .student-page-subtitle,
+.edu-subpage .student-page-subtitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+}
+
+/* Unified Segmented Tabs inside Hub Header */
+.edu-hub-layout .edu-hub-tabs-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.edu-hub-layout .ui-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 12px;
+  background: var(--sd-surface-subtle, var(--cn-surface-subtle));
+}
+
+.edu-hub-layout .ui-segmented [role='tab'] {
+  min-block-size: 36px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+  font-family: var(--sd-font-sans, 'Inter', system-ui, sans-serif);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.edu-hub-layout .ui-segmented [role='tab']:hover {
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.edu-hub-layout .ui-segmented [role='tab'][aria-selected='true'] {
+  border-color: var(--sd-border, var(--cn-border));
+  background: var(--sd-surface, var(--cn-surface));
+  color: var(--sd-ink, var(--cn-text-primary));
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.edu-hub-panel {
+  display: grid;
+  gap: 20px;
+  animation: edu-hub-fade 140ms ease-out;
+}
+
+@keyframes edu-hub-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Shared Aerospace Card Polish inside Hub & Subpages */
+.edu-hub-layout .ui-card,
+.edu-subpage .ui-card {
+  padding: 20px 24px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 16px;
+  background: var(--sd-surface, var(--cn-surface));
+  box-shadow: var(--sd-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04));
+}
+
+.edu-hub-layout .ui-card[data-variant='goal'],
+.edu-subpage .ui-card[data-variant='goal'] {
+  background: var(--sd-surface, var(--cn-surface));
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 24%,
+    var(--sd-border, var(--cn-border))
+  );
+}
+
+.edu-hub-layout .ui-card[data-variant='subtle'],
+.edu-subpage .ui-card[data-variant='subtle'] {
+  background: var(--sd-surface-subtle, var(--cn-surface-subtle));
+  box-shadow: none;
+}
+
+.edu-hub-layout .ui-button,
+.edu-subpage .ui-button {
+  border-radius: 10px;
+  font-weight: 500;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.edu-hub-layout .diagnostics-section-head h2,
+.edu-subpage .diagnostics-section-head h2,
+.edu-subpage .runner-top-bar h2 {
+  margin: 0;
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+/* Quiet Inline Metadata (zero pill/box clutter) */
+.edu-hub-layout .ui-badge,
+.edu-subpage .ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.edu-hub-layout .ui-badge[data-tone='brand'],
+.edu-subpage .ui-badge[data-tone='brand'],
+.edu-hub-layout .ui-badge[data-tone='info'],
+.edu-subpage .ui-badge[data-tone='info'] {
+  color: var(--sd-accent, var(--cn-text-link));
+}
+
+.edu-hub-layout .ui-badge[data-tone='success'],
+.edu-subpage .ui-badge[data-tone='success'] {
+  color: var(--sd-teal-ink, #0f766e);
+}
+
+.edu-hub-layout .ui-badge[data-tone='warning'],
+.edu-subpage .ui-badge[data-tone='warning'] {
+  color: #b45309;
+}
+
+[data-theme='dark'] .edu-hub-layout .ui-badge[data-tone='warning'],
+[data-theme='dark'] .edu-subpage .ui-badge[data-tone='warning'] {
+  color: #fbbf24;
+}
+
+.edu-hub-layout .ui-badge-dot,
+.edu-subpage .ui-badge-dot {
+  display: none;
+}
+
+.edu-hub-layout .trial-card-badges,
+.edu-subpage .trial-card-badges,
+.edu-subpage .lesson-meta-row,
+.edu-hub-layout .diagnostics-chip-row,
+.edu-subpage .diagnostics-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.edu-hub-layout .trial-card-badges > * + *,
+.edu-subpage .trial-card-badges > * + *,
+.edu-subpage .lesson-meta-row > * + * {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--sd-border, var(--cn-border));
+}
+
+/* Filter Chips: crisp hairline controls */
+.edu-hub-layout .ui-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.edu-hub-layout .ui-filter-chips button {
+  min-block-size: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 8px;
+  background: var(--sd-surface, var(--cn-surface));
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.edu-hub-layout .ui-filter-chips button:hover {
+  border-color: var(--sd-border-strong, var(--cn-border-strong));
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.edu-hub-layout .ui-filter-chips button[aria-pressed='true'] {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 45%,
+    var(--sd-border, var(--cn-border))
+  );
+  background: var(--sd-surface-tint, var(--cn-primary-subtle));
+  color: var(--sd-accent, var(--cn-text-link));
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   TRIALS CATALOG (Профпробы)
+   ========================================================================== */
+.edu-toolbar-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 16px;
+  background: var(--sd-surface, var(--cn-surface));
+  box-shadow: var(--sd-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04));
+}
+
+.edu-toolbar-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.edu-hub-layout .learning-search-input-wrap {
+  flex: 1 1 18rem;
+  max-inline-size: 28rem;
+}
+
+.edu-hub-layout .learning-search-input {
+  min-block-size: 38px;
+  padding-inline: 36px 12px;
+  border: 1px solid var(--sd-border-strong, var(--cn-border-strong));
+  border-radius: 10px;
+  background: var(--sd-surface-subtle, var(--cn-surface-subtle));
+  color: var(--sd-ink, var(--cn-text-primary));
+  font-size: 0.875rem;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.edu-hub-layout .learning-search-input:focus {
+  background: var(--sd-surface, var(--cn-surface));
+  border-color: var(--sd-accent, var(--cn-primary));
+}
+
+.edu-toolbar-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--sd-border, var(--cn-border));
+}
+
+.edu-hub-layout .learning-count-caption {
+  color: var(--sd-ink-muted, var(--cn-text-secondary));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.edu-hub-layout .trials-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+  gap: 16px;
+}
+
+.edu-hub-layout .trial-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 24px;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.edu-hub-layout .trial-card:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 40%,
+    var(--sd-border, var(--cn-border))
+  );
+}
+
+.edu-hub-layout .trial-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.edu-trial-grade {
+  color: var(--sd-ink-muted, var(--cn-text-secondary));
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.edu-hub-layout .trial-card-body {
+  display: grid;
+  gap: 6px;
+}
+
+.edu-hub-layout .trial-card-body h3 {
+  margin: 0;
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.edu-hub-layout .trial-card-body p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.edu-trial-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 0.8125rem;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+  font-variant-numeric: tabular-nums;
+}
+
+.edu-trial-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.edu-trial-meta-item--accent {
+  color: var(--sd-teal-ink, #0f766e);
+  font-weight: 500;
+}
+
+.edu-trial-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.edu-trial-tag {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sd-ink-muted, var(--cn-text-secondary));
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.edu-trial-tag + .edu-trial-tag::before {
+  content: '·';
+  margin-inline-end: 10px;
+  color: var(--sd-border-strong, var(--cn-border-strong));
+}
+
+.edu-hub-layout .trial-card-actions {
+  margin-block-start: auto;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--sd-border, var(--cn-border));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.edu-trial-org-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  color: var(--sd-ink-muted, var(--cn-text-secondary));
+  font-size: 0.75rem;
+}
+
+.edu-trial-org-quiet span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   TRIAL DETAIL (2-column aerospace workspace)
+   ========================================================================== */
+.edu-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(18rem, 0.95fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.edu-detail-main,
+.edu-detail-side {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+.edu-subpage .trial-program-row {
+  padding: 14px 16px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 12px;
+  background: var(--sd-surface, var(--cn-surface));
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.edu-subpage .trial-program-row:not(.trial-program-row--locked):hover {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 38%,
+    var(--sd-border, var(--cn-border))
+  );
+  background: var(--sd-surface-subtle, var(--cn-surface-subtle));
+}
+
+/* ==========================================================================
+   DIAGNOSTICS HUB (2-column aerospace launchpad)
+   ========================================================================== */
+.edu-diag-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.edu-diag-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.edu-diag-card-copy {
+  display: grid;
+  gap: 8px;
+}
+
+.edu-diag-card-copy h2 {
+  margin: 0;
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.edu-diag-card-copy p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+}
+
+.edu-diag-specs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 12px;
+  background: var(--sd-surface-subtle, var(--cn-surface-subtle));
+}
+
+.edu-diag-specs li {
+  display: grid;
+  gap: 4px;
+}
+
+.edu-diag-spec-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--sd-ink-muted, var(--cn-text-secondary));
+}
+
+.edu-diag-spec-value {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--sd-ink, var(--cn-text-primary));
+  font-variant-numeric: tabular-nums;
+}
+
+.edu-diag-actions {
+  margin-block-start: auto;
+  display: grid;
+  gap: 10px;
+}
+
+.edu-diag-result-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.edu-diag-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.edu-diag-result-head h2 {
+  margin: 0;
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.edu-diag-confidence {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 12px;
+  background: var(--sd-surface-subtle, var(--cn-surface-subtle));
+}
+
+.edu-diag-confidence-value {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--sd-teal-ink, #0f766e);
+  font-variant-numeric: tabular-nums;
+}
+
+.edu-diag-confidence-meta {
+  display: grid;
+  gap: 2px;
+  font-size: 0.8125rem;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+}
+
+.edu-diag-result-footer {
+  margin-block-start: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--sd-border, var(--cn-border));
+}
+
+/* ==========================================================================
+   DIAGNOSTIC RESULTS & CHARTS
+   ========================================================================== */
+.edu-hub-layout .results-summary-title {
+  margin: 0;
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.edu-hub-layout .results-charts-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 16px;
+}
+
+.edu-hub-layout .results-chart-card h3 {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.edu-hub-layout .results-bar-track {
+  block-size: 8px;
+  background: var(--sd-track, #e6ebf3);
+}
+
+.edu-hub-layout .results-bar-fill {
+  background: var(--sd-accent-fill, #2563eb);
+}
+
+.edu-hub-layout .results-bar-fill--top {
+  background: var(--sd-teal, #0d9488);
+}
+
+.edu-hub-layout .results-specialty-title {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+/* ==========================================================================
+   SKILLS PROFILE (Навыки)
+   ========================================================================== */
+.edu-skills-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.edu-skills-kpi-card {
+  display: grid;
+  gap: 4px;
+  padding: 16px 20px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 16px;
+  background: var(--sd-surface, var(--cn-surface));
+  box-shadow: var(--sd-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04));
+}
+
+.edu-skills-kpi-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+}
+
+.edu-skills-kpi-value {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.875rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--sd-ink, var(--cn-text-primary));
+  font-variant-numeric: tabular-nums;
+}
+
+.edu-skills-kpi-value--accent {
+  color: var(--sd-accent, var(--cn-text-link));
+}
+
+.edu-skills-kpi-detail {
+  font-size: 0.75rem;
+  color: var(--sd-ink-muted, var(--cn-text-secondary));
+}
+
+.edu-skills-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 12px;
+  background: var(--sd-surface, var(--cn-surface));
+}
+
+.edu-hub-layout .skills-list-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+  gap: 16px;
+}
+
+.edu-hub-layout .skill-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px;
+  transition: border-color 140ms ease;
+}
+
+.edu-hub-layout .skill-card:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 38%,
+    var(--sd-border, var(--cn-border))
+  );
+}
+
+.edu-hub-layout .skill-card-title-col h3 {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.edu-hub-layout .skill-card-score {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--sd-ink, var(--cn-text-primary));
+  font-variant-numeric: tabular-nums;
+}
+
+.edu-hub-layout .skill-card-actions {
+  margin-block-start: auto;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--sd-border, var(--cn-border));
+}
+
+/* ==========================================================================
+   DIAGNOSTIC RUNNER (Focused Aerospace Assessment)
+   ========================================================================== */
+.edu-subpage .runner-option-btn {
+  border: 1px solid var(--sd-border-strong, var(--cn-border-strong));
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.edu-subpage .runner-option-btn:hover {
+  border-color: var(--sd-accent, var(--cn-primary));
+  background: var(--sd-surface-subtle, var(--cn-surface-subtle));
+}
+
+.edu-subpage .runner-option-btn[data-selected='true'] {
+  border-color: var(--sd-accent, var(--cn-primary));
+  background: var(--sd-surface-tint, var(--cn-primary-subtle));
+}
+
+.edu-subpage .runner-scale-btn {
+  border: 1px solid var(--sd-border-strong, var(--cn-border-strong));
+  border-radius: 10px;
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   RESPONSIVE
+   ========================================================================== */
+@media (max-width: 60rem) {
+  .edu-diag-grid,
+  .edu-detail-grid,
+  .edu-hub-layout .results-charts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 44rem) {
+  .edu-skills-kpi-strip,
+  .edu-diag-specs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .edu-hub-header {
+    align-items: stretch;
+  }
+
+  .edu-hub-layout .ui-card,
+  .edu-subpage .ui-card {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edu-hub-panel,
+  .edu-hub-layout .trial-card,
+  .edu-hub-layout .skill-card,
+  .edu-subpage .trial-program-row {
+    animation: none;
+    transition: none;
+  }
+}

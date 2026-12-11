@@ -2,7 +2,6 @@ import type { TrialEnrollmentStatus } from '@career-nav/shared-types';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
-  Award,
   BookOpen,
   CheckCircle2,
   Clock,
@@ -21,19 +20,11 @@ import {
   learningRepository,
   type TrialCatalogItem,
 } from '@/services/learningRepository';
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  HeroBanner,
-  ProgressBar,
-  Skeleton,
-} from '@/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, ProgressBar, Skeleton } from '@/ui';
 import './student.css';
 import './diagnostics.css';
 import './learning.css';
+import './education-hub.css';
 
 export type TrialFormatFilter = 'ALL' | 'ONLINE' | 'OFFLINE';
 export type TrialDirectionFilter = 'ALL' | 'PROG' | 'CYBERSEC' | 'EMBEDDED' | 'UX_PRODUCT';
@@ -161,15 +152,8 @@ export function TrialsListPage() {
 
   return (
     <div className="diagnostics-page" data-testid="trials-list-page">
-      <HeroBanner
-        image="trials"
-        heading="h2"
-        title="Профпробы Колледжа ГУАП"
-        description="Решайте реальные инженерные и IT-задачи дистанционно или в очных лабораториях кампуса."
-      />
-
-      <div className="learning-controls-stack">
-        <div className="learning-search-row">
+      <section className="edu-toolbar-card" aria-label="Поиск и фильтры профпроб">
+        <div className="edu-toolbar-top">
           <form
             className="learning-search-input-wrap"
             role="search"
@@ -177,7 +161,7 @@ export function TrialsListPage() {
           >
             <Search
               size={16}
-              strokeWidth={1.75}
+              strokeWidth={1.5}
               className="learning-search-icon"
               aria-hidden="true"
             />
@@ -186,7 +170,7 @@ export function TrialsListPage() {
               className="learning-search-input"
               aria-label="Поиск профпроб"
               data-testid="trials-search-input"
-              placeholder="Поиск по названию, навыку или лаборатории..."
+              placeholder="Поиск по названию, навыку или лаборатории"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
             />
@@ -207,7 +191,7 @@ export function TrialsListPage() {
           </div>
         </div>
 
-        <div className="learning-filters-bar">
+        <div className="edu-toolbar-bottom">
           <div role="group" aria-label="Фильтр по направлениям" className="ui-filter-chips">
             {DIRECTION_OPTIONS.map((option) => (
               <button
@@ -224,11 +208,11 @@ export function TrialsListPage() {
 
           {!trialsQuery.isPending && !trialsQuery.isError && (
             <p className="learning-count-caption" data-testid="trials-count">
-              Найдено программ: {filteredTrials.length}
+              Программ: {filteredTrials.length}
             </p>
           )}
         </div>
-      </div>
+      </section>
 
       {activeSkillLabel && (
         <Card variant="subtle" className="trials-filter-banner" data-testid="trials-active-filter">
@@ -241,7 +225,7 @@ export function TrialsListPage() {
             onClick={clearUrlSkillFilter}
             data-testid="trials-clear-filter-btn"
           >
-            <FilterX size={16} strokeWidth={1.75} aria-hidden="true" />
+            <FilterX size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Сбросить фильтр</span>
           </Button>
         </Card>
@@ -296,12 +280,12 @@ export function TrialsListPage() {
                       <Badge tone={trial.format === 'ONLINE' ? 'info' : 'warning'}>
                         {trial.format === 'ONLINE' ? (
                           <>
-                            <Monitor size={13} strokeWidth={1.75} aria-hidden="true" />
+                            <Monitor size={13} strokeWidth={1.5} aria-hidden="true" />
                             <span>Онлайн</span>
                           </>
                         ) : (
                           <>
-                            <MapPin size={13} strokeWidth={1.75} aria-hidden="true" />
+                            <MapPin size={13} strokeWidth={1.5} aria-hidden="true" />
                             <span>Офлайн · Кампус ГУАП</span>
                           </>
                         )}
@@ -311,7 +295,7 @@ export function TrialsListPage() {
                       <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
                     </span>
                   </div>
-                  <Badge tone="neutral">{trial.targetGradesLabel}</Badge>
+                  <span className="edu-trial-grade">{trial.targetGradesLabel}</span>
                 </div>
 
                 <div className="trial-card-body">
@@ -319,40 +303,29 @@ export function TrialsListPage() {
                   <p>{trial.shortDescription}</p>
                 </div>
 
-                <div className="trial-org-line">
-                  <GraduationCap size={15} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{trial.organizationName}</span>
-                </div>
-
-                <div className="trial-card-meta-row">
-                  <span className="trial-card-meta-item">
-                    <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
+                <div className="edu-trial-meta">
+                  <span className="edu-trial-meta-item">
+                    <Clock size={14} strokeWidth={1.5} aria-hidden="true" />
                     <span>{trial.durationHours} ч</span>
                   </span>
-                  <span className="trial-card-meta-item">
-                    <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="edu-trial-meta-item">
+                    <BookOpen size={14} strokeWidth={1.5} aria-hidden="true" />
                     <span>{trial.lessonsCount} ур.</span>
                   </span>
                   {trial.hasPractice && (
-                    <span className="trial-card-meta-item trial-card-meta-item--practice">
-                      <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                      <span>Практика с проверкой</span>
-                    </span>
-                  )}
-                  {trial.hasCertificate && (
-                    <span className="trial-card-meta-item">
-                      <Award size={14} strokeWidth={1.75} aria-hidden="true" />
-                      <span>Сертификат</span>
+                    <span className="edu-trial-meta-item edu-trial-meta-item--accent">
+                      <CheckCircle2 size={14} strokeWidth={1.5} aria-hidden="true" />
+                      <span>Практика</span>
                     </span>
                   )}
                 </div>
 
                 {trial.skillTags.length > 0 && (
-                  <div className="diagnostics-chip-row">
+                  <div className="edu-trial-tags">
                     {trial.skillTags.map((tag) => (
-                      <Badge key={tag} tone="neutral">
+                      <span key={tag} className="edu-trial-tag">
                         {tag}
-                      </Badge>
+                      </span>
                     ))}
                   </div>
                 )}
@@ -360,7 +333,7 @@ export function TrialsListPage() {
                 {isStarted && (
                   <div className="trial-progress-block" data-testid={`trial-progress-${trial.id}`}>
                     <div className="trial-progress-head">
-                      <span>Прогресс прохождения</span>
+                      <span>Прогресс</span>
                       <span>{trial.progressPercent}%</span>
                     </div>
                     <ProgressBar
@@ -372,6 +345,10 @@ export function TrialsListPage() {
                 )}
 
                 <div className="trial-card-actions">
+                  <div className="edu-trial-org-quiet" title={trial.organizationName}>
+                    <GraduationCap size={14} strokeWidth={1.5} aria-hidden="true" />
+                    <span>{trial.organizationName}</span>
+                  </div>
                   <Button
                     variant={isStarted ? 'primary' : 'secondary'}
                     data-testid={`open-trial-${trial.id}`}
@@ -379,12 +356,12 @@ export function TrialsListPage() {
                   >
                     <span>
                       {trial.studentStatus === 'COMPLETED'
-                        ? 'Открыть результаты'
+                        ? 'Результаты'
                         : trial.studentStatus === 'IN_PROGRESS'
                           ? 'Продолжить'
-                          : 'Открыть программу'}
+                          : 'Открыть'}
                     </span>
-                    <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <ArrowRight size={15} strokeWidth={1.5} aria-hidden="true" />
                   </Button>
                 </div>
               </Card>

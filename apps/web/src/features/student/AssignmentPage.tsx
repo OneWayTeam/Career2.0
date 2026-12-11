@@ -31,6 +31,7 @@ import { safeDecodeRouteParam } from './TrialDetailPage';
 import './student.css';
 import './diagnostics.css';
 import './learning.css';
+import './education-hub.css';
 
 export function getCheckModeLabel(mode: AssignmentCheckMode): string {
   switch (mode) {
@@ -393,7 +394,7 @@ function AssignmentWorkspaceView({
   );
 
   return (
-    <div className="student-workspace diagnostics-page" data-testid="assignment-page">
+    <div className="student-workspace diagnostics-page edu-subpage" data-testid="assignment-page">
       <div className="runner-top-bar">
         <div>
           <div className="trial-card-badges">
