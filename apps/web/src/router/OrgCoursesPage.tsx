@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { OrgPageBanner } from './OrgPageBanner';
 import { demoTrials, orgTrialsRepository, type OrgTrial } from '@/services/orgTrialsRepository';
 import { useAuthStore } from '@/store/authStore';
 import {
@@ -228,17 +229,23 @@ export function OrgCoursesPage() {
   }
 
   return (
-    <Card>
-      <div className="org-trial-toolbar">
-        <h1>Профпробы</h1>
-        {canEdit && (orgId || demo) && (
-          <Button disabled={pending} onClick={() => navigate('/org/courses/new')}>
-            <Plus aria-hidden="true" size={16} />
-            Создать профпробу
-          </Button>
-        )}
-      </div>
-      <div className="org-staff-controls">
+    <div className="org-courses-page">
+      <OrgPageBanner
+        art="trials"
+        kicker="Образовательные программы · Конструктор"
+        title="Профпробы"
+        description="Создание и публикация онлайн- и очных профпроб Колледжа ГУАП для школьников 8–11 классов"
+        actions={
+          canEdit && (orgId || demo) ? (
+            <Button disabled={pending} onClick={() => navigate('/org/courses/new')}>
+              <Plus aria-hidden="true" size={16} />
+              Создать профпробу
+            </Button>
+          ) : undefined
+        }
+      />
+      <Card>
+        <div className="org-staff-controls">
         <Input
           type="search"
           label="Поиск по названию или коду СПО"
@@ -255,6 +262,7 @@ export function OrgCoursesPage() {
           }))}
         />
       </div>
-    </Card>
+      </Card>
+    </div>
   );
 }

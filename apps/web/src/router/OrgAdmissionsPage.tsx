@@ -21,6 +21,7 @@ import {
   useToast,
 } from '@/ui';
 import { OrgApplicationsQueue } from './OrgApplicationsQueue';
+import { OrgPageBanner } from './OrgPageBanner';
 import './org-admissions.css';
 
 const number = new Intl.NumberFormat('ru-RU');
@@ -314,7 +315,12 @@ export function OrgAdmissionsPage() {
   const allowed = activeOrgSubRole === 'ORG_ADMIN' || activeOrgSubRole === 'ADMISSIONS_CAREER';
   return (
     <section className="org-admissions-stack org-admissions-page">
-      <h1>Поступление в колледж</h1>
+      <OrgPageBanner
+        art="analytics"
+        kicker="Приёмная кампания СПО · Колледж ГУАП"
+        title="Поступление в колледж"
+        description="Настройка проходных баллов, бюджетных и платных мест, а также обработка заявок абитуриентов"
+      />
       {allowed && orgId && session && session.source !== 'mock' ? (
         <>
           <SegmentedTabs

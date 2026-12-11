@@ -1,12 +1,18 @@
-.org-groups-stack,
-.org-groups-columns {
+/* ============================================================================
+ * Organization Groups & Students — Aerospace 2D Editorial Workspace
+ * ============================================================================ */
+
+.org-groups-stack {
   display: grid;
-  gap: var(--cn-space-12);
+  gap: 1.25rem;
   min-inline-size: 0;
 }
 
 .org-groups-columns {
+  display: grid;
+  gap: 1.5rem;
   align-items: start;
+  min-inline-size: 0;
 }
 
 .org-groups-page :is(h1, h2, h3, h4, p, ul) {
@@ -14,25 +20,40 @@
   overflow-wrap: anywhere;
 }
 
+.org-groups-page h3 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--aero-ink, var(--cn-text-primary));
+}
+
+.org-groups-page h4 {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--aero-ink-secondary, var(--cn-text-secondary));
+}
+
 .org-groups-page textarea {
   min-block-size: 5rem;
   resize: vertical;
-  padding: var(--cn-space-8);
-  border: 1px solid var(--cn-border-strong);
-  border-radius: var(--cn-radius-sm);
-  background: var(--cn-surface);
-  color: var(--cn-text-primary);
+  padding: 0.75rem;
+  border: 1px solid var(--aero-border-strong, var(--cn-border-strong));
+  border-radius: 0.5rem;
+  background: var(--aero-surface, var(--cn-surface));
+  color: var(--aero-ink, var(--cn-text-primary));
   font: inherit;
 }
 
 .org-groups-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--cn-space-8);
+  gap: 0.65rem;
 }
 
 @media (min-width: 62rem) {
   .org-groups-columns {
-    grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr);
+    grid-template-columns: minmax(17rem, 1fr) minmax(0, 2.2fr);
   }
 }

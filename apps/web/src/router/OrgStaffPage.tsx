@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { demoStaff, orgStaffRepository, type OrgStaffMember } from '@/services/orgStaffRepository';
 import { useAuthStore } from '@/store/authStore';
 import { Badge, Button, Card, EmptyState, ErrorState, FilterChips, Input, Skeleton } from '@/ui';
+import { OrgPageBanner } from './OrgPageBanner';
 import { OrgStaffDialog, type StaffAction } from './OrgStaffDialog';
 import { subRoleNames } from './roles';
 
@@ -149,17 +150,23 @@ export function OrgStaffPage() {
       action.member.user.email.toLowerCase() === session?.user.email.toLowerCase());
 
   return (
-    <div className="org-dashboard org-staff">
-      <Card>
-        <div className="org-staff-header">
-          <div>
-            <h1>Сотрудники</h1>
-            {demo && <p className="org-section-muted">Демо-данные</p>}
-          </div>
-          {orgId && (
+    <div className="org-dashboard org-staff org-staff-page">
+      <OrgPageBanner
+        art="org"
+        kicker="Команда организации · Права доступа"
+        title="Сотрудники"
+        description={
+          demo
+            ? 'Демо-данные · Управление подролями и приглашениями сотрудников организации'
+            : 'Управление подролями, приглашениями и доступом сотрудников к разделам кабинета'
+        }
+        actions={
+          orgId ? (
             <Button onClick={() => setAction({ kind: 'invite' })}>Пригласить сотрудника</Button>
-          )}
-        </div>
+          ) : undefined
+        }
+      />
+      <Card>
         <div className="org-staff-controls">
           <Input
             label="Поиск по имени или email"

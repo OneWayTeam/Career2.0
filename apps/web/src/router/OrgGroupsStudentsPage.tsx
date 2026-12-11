@@ -7,6 +7,7 @@ import {
 } from '@/services/orgGroupsRepository';
 import { useAuthStore } from '@/store/authStore';
 import { Badge, Button, Card, EmptyState, ErrorState, Input, Skeleton, useToast } from '@/ui';
+import { OrgPageBanner } from './OrgPageBanner';
 import './org-groups.css';
 
 const date = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
@@ -302,7 +303,12 @@ export function OrgGroupsStudentsPage() {
   const orgId = session?.user.organizationId;
   return (
     <section className="org-groups-stack org-groups-page">
-      <h1>Школьные классы-партнёры</h1>
+      <OrgPageBanner
+        art="trials"
+        kicker="Сопровождение школьников · Кураторство"
+        title="Школьные классы-партнёры"
+        description="Учебные группы, прогресс школьников по профпробам и индивидуальные заметки кураторов"
+      />
       {orgId && session && session.source !== 'mock' ? (
         <GroupsWorkspace
           key={`${orgId}:${session.user.id}`}

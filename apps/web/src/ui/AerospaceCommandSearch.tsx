@@ -114,6 +114,7 @@ export function AerospaceCommandSearch({
           value={query}
           placeholder={placeholder}
           aria-label={placeholder}
+          aria-hidden={!open}
           tabIndex={open ? 0 : -1}
           onChange={(event) => setQuery(event.currentTarget.value)}
           onKeyDown={handleInputKeyDown}

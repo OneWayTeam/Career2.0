@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { OrgPageBanner } from './OrgPageBanner';
 import {
   orgReviewsRepository,
   reviewQueueGroups,
@@ -125,13 +126,13 @@ export function OrgReviewsPage() {
   }
 
   return (
-    <section className="org-reviews-page" aria-labelledby="org-reviews-title">
-      <header className="org-reviews-heading">
-        <div>
-          <p className="org-reviews-eyebrow">Работа с учениками</p>
-          <h1 id="org-reviews-title">Проверка практических работ</h1>
-        </div>
-      </header>
+    <section className="org-reviews-page" aria-label="Проверка практических работ">
+      <OrgPageBanner
+        art="trials"
+        kicker="Работа с учениками · Проверка заданий"
+        title="Проверка практических работ"
+        description="Очередь сданных работ школьников, оценка по критериям и разбор апелляций"
+      />
 
       <div className="org-reviews-stats" aria-label="Сводка очереди">
         {query.isLoading ? (

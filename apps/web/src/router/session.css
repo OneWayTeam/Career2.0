@@ -1557,3 +1557,220 @@
   line-height: 1.45;
   color: var(--aero-ink-secondary);
 }
+
+
+/* ============================================================================
+ * Organization All Sub-Pages — Unified Aerospace Typography, Tabs & Cards
+ * Eliminates raw CRUD feel and oval pill clutter across Staff, Courses,
+ * Reviews, Groups, Admissions, and Analytics.
+ * ============================================================================ */
+
+/* Clean Underline SegmentedTabs inside Organization Shell (Matches Parent & Student) */
+.org-shell .ui-tabs-root {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.org-shell .ui-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem;
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  border-block-end: 1px solid var(--aero-border);
+}
+
+.org-shell .ui-tabs button {
+  min-block-size: 2.5rem;
+  padding: 0.5rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--aero-ink-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-block-end: -1px;
+  transition:
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.org-shell .ui-tabs button:hover {
+  background: transparent;
+  color: var(--aero-ink);
+}
+
+.org-shell .ui-tabs button[aria-selected='true'] {
+  background: transparent;
+  color: var(--org-accent, var(--aero-accent));
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--org-accent, var(--aero-accent));
+}
+
+/* Strip oval pill borders from generic Badges inside Organization sub-pages */
+.org-shell .ui-badge {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Elevated StatTile polish across Reviews, Admissions, Analytics */
+.org-shell .ui-stat {
+  gap: 0.35rem;
+}
+
+.org-shell .ui-stat dt {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--aero-ink-secondary);
+}
+
+.org-shell .ui-stat dd {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--aero-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Compact 2D Aerospace Section Header Banner for Org Sub-Pages */
+.org-page-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: clamp(1.35rem, 2.5vw, 1.85rem) clamp(1.4rem, 2.5vw, 2rem);
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: linear-gradient(145deg, #071226 0%, #0d2147 58%, #0a1936 100%);
+  color: #f8fafc;
+  box-shadow: var(--aero-shadow-card);
+}
+
+.org-page-banner-bg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: right center;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.org-page-banner-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    96deg,
+    rgba(6, 16, 36, 0.94) 0%,
+    rgba(7, 19, 43, 0.84) 50%,
+    rgba(8, 22, 49, 0.35) 82%,
+    rgba(8, 22, 49, 0.16) 100%
+  );
+}
+
+.org-page-banner-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.35rem;
+  max-inline-size: 40rem;
+}
+
+.org-page-banner-kicker {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #93c5fd;
+  letter-spacing: 0.02em;
+}
+
+.org-page-banner-copy h1 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+
+.org-page-banner-copy p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.org-page-banner-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+/* Staff, Courses & Reviews Spacing & Card Polish */
+.org-shell .org-staff-page,
+.org-shell .org-courses-page,
+.org-shell .org-reviews-page {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.org-shell .org-staff-row {
+  padding-block: 0.5rem;
+}
+
+.org-shell .org-staff-row dt {
+  font-size: 0.75rem;
+  font-weight: 500;
+  margin-block-end: 0.2rem;
+}
+
+.org-shell .org-staff-roles {
+  gap: 0.65rem;
+}
+
+.org-shell .org-review-row {
+  padding: 1.2rem 1.35rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+  transition:
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.org-shell .org-review-row:hover {
+  border-color: var(--org-accent, var(--aero-accent));
+  transform: translateY(-1px);
+}
+
+.org-shell .org-review-open {
+  border-radius: 0.5rem;
+  border-color: var(--aero-border-strong);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.org-shell .org-review-open:hover {
+  border-color: var(--org-accent, var(--aero-accent));
+  color: var(--org-accent, var(--aero-accent));
+}

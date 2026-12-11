@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { orgAnalyticsRepository, type AnalyticsPeriod } from '@/services/orgAnalyticsRepository';
 import { useAuthStore } from '@/store/authStore';
 import { Card, EmptyState, ErrorState, ProgressBar, SegmentedTabs, Skeleton, StatTile } from '@/ui';
+import { OrgPageBanner } from './OrgPageBanner';
 import './org-analytics.css';
 
 const periods = [
@@ -31,7 +32,12 @@ export function OrgAnalyticsPage() {
 
   return (
     <section className="org-analytics-stack">
-      <h1>Аналитика профориентации школьников</h1>
+      <OrgPageBanner
+        art="analytics"
+        kicker="Сводные показатели · Воронка профориентации"
+        title="Аналитика профориентации школьников"
+        description="Динамика прохождения профпроб, интерес к специальностям СПО и конверсия в заявки на поступление"
+      />
       {!enabled ? (
         <EmptyState
           title="Аналитика недоступна"

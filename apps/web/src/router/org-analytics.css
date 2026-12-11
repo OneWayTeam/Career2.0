@@ -1,8 +1,25 @@
-.org-analytics-stack,
-.org-analytics-kpi,
+/* ============================================================================
+ * Organization Analytics — Aerospace 2D Editorial Workspace
+ * ============================================================================ */
+
+.org-analytics-stack {
+  display: grid;
+  gap: 1.5rem;
+  min-inline-size: 0;
+}
+
+.org-analytics-kpi {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
 .org-analytics-bars {
   display: grid;
-  gap: var(--cn-space-12);
+  gap: 1rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
   min-inline-size: 0;
 }
 
@@ -11,15 +28,32 @@
   overflow-wrap: anywhere;
 }
 
-.org-analytics-bars {
-  padding: 0;
-  list-style: none;
+.org-analytics-range {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--aero-ink-secondary, var(--cn-text-secondary));
+  font-variant-numeric: tabular-nums;
 }
 
 .org-analytics-bars li {
   display: grid;
-  gap: var(--cn-space-4) var(--cn-space-12);
+  gap: 0.45rem 0.75rem;
   grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+
+.org-analytics-bars li > span {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--aero-ink, var(--cn-text-primary));
+}
+
+.org-analytics-bars li > strong {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--aero-accent, var(--cn-primary));
+  font-variant-numeric: tabular-nums;
 }
 
 .org-analytics-bars li > div {
@@ -28,6 +62,7 @@
 
 .org-analytics-bars progress {
   inline-size: 100%;
+  block-size: 6px;
 }
 
 .org-analytics-table {
@@ -39,14 +74,31 @@
   border-collapse: collapse;
 }
 
-.org-analytics-table :is(th, td) {
-  padding: var(--cn-space-8) var(--cn-space-12);
+.org-analytics-table thead th {
+  padding: 0.75rem 0.9rem;
   text-align: start;
-  border-block-end: 1px solid var(--cn-border);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--aero-ink-secondary, var(--cn-text-secondary));
+  border-block-end: 1px solid var(--aero-border, var(--cn-border));
+  white-space: nowrap;
 }
 
 .org-analytics-table tbody td {
+  padding: 0.9rem;
+  text-align: start;
+  font-size: 0.875rem;
+  color: var(--aero-ink, var(--cn-text-primary));
+  border-block-end: 1px solid var(--aero-border, var(--cn-border));
   font-variant-numeric: tabular-nums;
+}
+
+.org-analytics-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.org-analytics-table tbody tr:hover td {
+  background: var(--aero-surface-subtle, var(--cn-surface-subtle));
 }
 
 @media (min-width: 34rem) {
@@ -55,7 +107,7 @@
   }
 }
 
-@media (min-width: 76rem) {
+@media (min-width: 68rem) {
   .org-analytics-kpi {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
