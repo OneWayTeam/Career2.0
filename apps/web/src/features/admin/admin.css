@@ -2666,3 +2666,59 @@
   transform: translateY(-2px);
   box-shadow: 0 8px 24px -14px rgba(37, 99, 235, 0.26);
 }
+
+
+/* ============================================================================
+ * Anti-Slop Override: Strip All Oval Pill Badges & Icon Pillows in Admin
+ * ============================================================================ */
+
+.admin-shell .admin-twofa-pill {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #6ee7b7;
+}
+
+.admin-shell .admin-command-badge,
+.admin-shell .admin-command-badge[data-tone='warning'] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.admin-shell .ui-nav-badge {
+  min-inline-size: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--aero-accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.admin-shell .admin-role-pill,
+.admin-shell .admin-role-pill[data-tone='brand'],
+.admin-shell .admin-role-pill[data-tone='success'],
+.admin-shell .admin-role-pill[data-tone='warning'],
+.admin-shell .admin-role-pill[data-tone='neutral'],
+.admin-shell .admin-doc-version-pill,
+.admin-shell .admin-ai-model-pill,
+.admin-shell .ui-badge {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.admin-shell .admin-ai-provider-icon {
+  inline-size: auto;
+  block-size: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--aero-ink-secondary);
+}
