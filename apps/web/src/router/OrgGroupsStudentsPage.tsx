@@ -6,7 +6,7 @@ import {
   type SchoolGroup,
 } from '@/services/orgGroupsRepository';
 import { useAuthStore } from '@/store/authStore';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, Skeleton, useToast } from '@/ui';
+import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Input, Skeleton, useToast } from '@/ui';
 import { OrgPageBanner } from './OrgPageBanner';
 import './org-groups.css';
 
@@ -104,15 +104,20 @@ function StudentCard({
     },
   });
   return (
-    <Card className="org-groups-stack">
-      <h3>{student.fullName || student.email}</h3>
-      <p>
-        Последняя активность:{' '}
-        {student.lastActivityAt ? date.format(new Date(student.lastActivityAt)) : 'нет данных'}
-      </p>
+    <Card className="org-student-card">
+      <div className="org-student-head">
+        <Avatar name={student.fullName || student.email} size="sm" />
+        <div className="org-student-identity">
+          <h3>{student.fullName || student.email}</h3>
+          <p className="org-student-activity">
+            Последняя активность:{' '}
+            {student.lastActivityAt ? date.format(new Date(student.lastActivityAt)) : 'нет данных'}
+          </p>
+        </div>
+      </div>
       <h4>Профпробы</h4>
       {student.trials.length ? (
-        <ul>
+        <ul className="org-student-trials">
           {student.trials.map((trial) => (
             <li key={trial.id}>
               {trial.title}{' '}
@@ -285,8 +290,8 @@ function GroupsWorkspace({ orgId, userId }: { orgId: string; userId: string }) {
       </Card>
       {selected && (
         <section className="org-groups-stack">
-          <h2>{selected.name}</h2>
-          <div>
+          <div className="org-group-selected-bar">
+            <h2>{selected.name}</h2>
             <Button variant="secondary" onClick={() => setEditor(selected)}>
               Редактировать класс
             </Button>

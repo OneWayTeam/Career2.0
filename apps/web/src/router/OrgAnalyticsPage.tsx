@@ -45,15 +45,22 @@ export function OrgAnalyticsPage() {
         />
       ) : (
         <>
-          <SegmentedTabs
-            label="Период аналитики"
-            value={period}
-            tabs={periods}
-            onChange={(value) => {
-              const next = periods.find((item) => item.value === value);
-              if (next) setPeriod(next.value);
-            }}
-          />
+          <div className="org-analytics-toolbar">
+            <SegmentedTabs
+              label="Период аналитики"
+              value={period}
+              tabs={periods}
+              onChange={(value) => {
+                const next = periods.find((item) => item.value === value);
+                if (next) setPeriod(next.value);
+              }}
+            />
+            {data && (
+              <p className="org-analytics-range">
+                {date.format(new Date(data.range.from))} — {date.format(new Date(data.range.to))}
+              </p>
+            )}
+          </div>
           {query.isPending && (
             <div aria-busy="true" aria-label="Загрузка аналитики">
               <Skeleton variant="block" />
@@ -68,9 +75,6 @@ export function OrgAnalyticsPage() {
           )}
           {data && (
             <>
-              <p>
-                {date.format(new Date(data.range.from))} — {date.format(new Date(data.range.to))}
-              </p>
               <div className="org-analytics-kpi">
                 <StatTile
                   label="Школьники в профориентации"
@@ -89,41 +93,42 @@ export function OrgAnalyticsPage() {
                   value={data.kpi.totalStudents ? percent(data.kpi.conversionPercent) : '—'}
                 />
               </div>
-              <Card className="org-analytics-stack">
-                <h2>Интерес к специальностям СПО</h2>
-                {data.specialties.length ? (
-                  <ul className="org-analytics-bars">
-                    {data.specialties.map(({ id, code, title, count }) => (
-                      <li key={id}>
-                        <span>
-                          {code} · {title}
-                        </span>
-                        <strong>{number.format(count)}</strong>
-                        <div aria-hidden="true">
-                          <ProgressBar
-                            label={`${code} · ${title}`}
-                            max={maxInterest}
-                            value={count}
-                          />
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>Нет активных специальностей СПО.</p>
-                )}
-              </Card>
-              <Card className="org-analytics-stack">
-                <h2>Результаты профпроб</h2>
-                {data.trials.length ? (
-                  <div
-                    className="org-analytics-table"
-                    tabIndex={0}
-                    role="region"
-                    aria-label="Таблица результатов профпроб"
-                  >
-                    <table>
-                      <thead>
+              <div className="org-analytics-bento">
+                <Card className="org-analytics-panel">
+                  <h2>Интерес к специальностям СПО</h2>
+                  {data.specialties.length ? (
+                    <ul className="org-analytics-bars">
+                      {data.specialties.map(({ id, code, title, count }) => (
+                        <li key={id}>
+                          <span>
+                            {code} · {title}
+                          </span>
+                          <strong>{number.format(count)}</strong>
+                          <div aria-hidden="true">
+                            <ProgressBar
+                              label={`${code} · ${title}`}
+                              max={maxInterest}
+                              value={count}
+                            />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>Нет активных специальностей СПО.</p>
+                  )}
+                </Card>
+                <Card className="org-analytics-panel">
+                  <h2>Результаты профпроб</h2>
+                  {data.trials.length ? (
+                    <div
+                      className="org-analytics-table"
+                      tabIndex={0}
+                      role="region"
+                      aria-label="Таблица результатов профпроб"
+                    >
+                      <table>
+                        <thead>
                         <tr>
                           <th scope="col">Профпроба</th>
                           <th scope="col">Формат</th>
@@ -153,6 +158,7 @@ export function OrgAnalyticsPage() {
                   <p>Нет профпроб для отчёта.</p>
                 )}
               </Card>
+              </div>
             </>
           )}
         </>

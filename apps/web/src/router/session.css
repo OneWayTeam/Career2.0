@@ -1774,3 +1774,366 @@
   border-color: var(--org-accent, var(--aero-accent));
   color: var(--org-accent, var(--aero-accent));
 }
+
+
+/* ============================================================================
+ * Ergonomic Student-Style Organization Inner Pages
+ * Clean light/dark editorial headers + scannable rows & 2-column Bento grids
+ * ============================================================================ */
+
+.org-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding-block-end: 0.25rem;
+}
+
+.org-page-header-copy {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+
+.org-page-header-kicker {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--aero-ink-secondary);
+}
+
+.org-page-header-copy h1 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: clamp(1.55rem, 2.4vw, 2rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--aero-ink);
+}
+
+.org-page-header-copy p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--aero-ink-secondary);
+}
+
+.org-page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+/* Staff Directory — Compact Scannable Horizontal Rows */
+.org-shell .org-staff-list {
+  display: grid;
+  gap: 0;
+}
+
+.org-shell .org-staff-row {
+  display: grid;
+  gap: 0.85rem 1.25rem;
+  align-items: center;
+  padding: 1rem 0;
+}
+
+.org-shell .org-staff-row + .org-staff-row {
+  border-block-start: 1px solid var(--aero-border);
+  padding-block-start: 1rem;
+}
+
+@media (min-width: 64rem) {
+  .org-shell .org-staff-row {
+    grid-template-columns: minmax(15rem, 1.5fr) minmax(11rem, 1.1fr) minmax(8.5rem, 0.75fr) auto;
+  }
+}
+
+.org-staff-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.org-staff-person {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.org-staff-person strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--aero-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-staff-person span {
+  font-size: 0.78rem;
+  color: var(--aero-ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-staff-meta {
+  display: grid;
+  gap: 2px;
+  font-size: 0.78rem;
+  color: var(--aero-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-shell .org-staff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+/* Courses / Trials — 2-Column Aerospace Bento Card Grid */
+.org-trial-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));
+  gap: 1.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-trial-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.35rem 1.45rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+  transition:
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.org-trial-card:hover {
+  border-color: var(--org-accent, var(--aero-accent));
+  transform: translateY(-1px);
+}
+
+.org-trial-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.org-trial-format {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--aero-ink-secondary);
+}
+
+.org-trial-card-body {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.org-trial-card-body h2 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.075rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--aero-ink);
+}
+
+.org-trial-specialties {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--aero-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-trial-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.8rem 0.95rem;
+  border-radius: 0.5rem;
+  background: var(--aero-surface-subtle);
+  border: 1px solid var(--aero-border);
+}
+
+.org-trial-metrics dt {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--aero-ink-secondary);
+}
+
+.org-trial-metrics dd {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--aero-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-trial-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding-block-start: 0.25rem;
+}
+
+.org-trial-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--aero-ink-secondary);
+}
+
+/* Admissions — Compact Filter Toolbar + 2-Column Specialty Cards */
+.org-admissions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));
+  gap: 1.25rem;
+}
+
+.org-admission-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.35rem 1.45rem;
+}
+
+.org-admission-card-head {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.org-admission-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--aero-accent);
+}
+
+.org-admission-card-head h2 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--aero-ink);
+}
+
+.org-admission-card-foot {
+  padding-block-start: 0.25rem;
+}
+
+/* Analytics — Inline Period Bar + 2-Column Bento Grid */
+.org-analytics-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  border-block-end: 1px solid var(--aero-border);
+}
+
+.org-analytics-toolbar .ui-tabs {
+  border-block-end: 0;
+  inline-size: auto;
+}
+
+.org-analytics-bento {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .org-analytics-bento {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+}
+
+.org-analytics-panel {
+  display: grid;
+  gap: 1.15rem;
+  padding: 1.35rem 1.45rem;
+}
+
+.org-analytics-panel h2 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--aero-ink);
+}
+
+/* Groups & Students — Clean Student Cards */
+.org-group-selected-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.org-group-selected-bar h2 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--aero-ink);
+}
+
+.org-student-card {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.25rem 1.35rem;
+}
+
+.org-student-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.org-student-identity {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.org-student-activity {
+  font-size: 0.78rem;
+  color: var(--aero-ink-secondary);
+}
+
+.org-student-trials {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-student-trials li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.45rem;
+  background: var(--aero-surface-subtle);
+  border: 1px solid var(--aero-border);
+  font-size: 0.84rem;
+}

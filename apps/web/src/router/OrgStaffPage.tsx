@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { demoStaff, orgStaffRepository, type OrgStaffMember } from '@/services/orgStaffRepository';
 import { useAuthStore } from '@/store/authStore';
-import { Badge, Button, Card, EmptyState, ErrorState, FilterChips, Input, Skeleton } from '@/ui';
+import { Avatar, Badge, Button, Card, EmptyState, ErrorState, FilterChips, Input, Skeleton } from '@/ui';
 import { OrgPageBanner } from './OrgPageBanner';
 import { OrgStaffDialog, type StaffAction } from './OrgStaffDialog';
 import { subRoleNames } from './roles';
@@ -25,35 +25,25 @@ function StaffRow({
   const status = statuses[member.status];
   return (
     <li className="org-staff-row">
-      <dl>
-        <div>
-          <dt>Сотрудник</dt>
-          <dd>
-            <strong>{member.user.fullName}</strong>
-          </dd>
-          <dd>{member.user.email}</dd>
+      <div className="org-staff-identity">
+        <Avatar name={member.user.fullName} size="sm" />
+        <div className="org-staff-person">
+          <strong>{member.user.fullName}</strong>
+          <span>{member.user.email}</span>
         </div>
-        <div>
-          <dt>Подроли</dt>
-          <dd className="org-staff-roles">
-            {member.subRoles.length
-              ? member.subRoles.map((role) => <Badge key={role}>{subRoleNames[role]}</Badge>)
-              : 'Подроли не назначены'}
-          </dd>
-        </div>
-        <div>
-          <dt>Дата добавления</dt>
-          <dd>
-            <time dateTime={member.invitedAt}>{formatDate.format(new Date(member.invitedAt))}</time>
-          </dd>
-        </div>
-        <div>
-          <dt>Статус</dt>
-          <dd>
-            <Badge tone={status.tone}>{status.label}</Badge>
-          </dd>
-        </div>
-      </dl>
+      </div>
+
+      <div className="org-staff-roles" aria-label="Подроли">
+        {member.subRoles.length
+          ? member.subRoles.map((role) => <Badge key={role}>{subRoleNames[role]}</Badge>)
+          : 'Подроли не назначены'}
+      </div>
+
+      <div className="org-staff-meta">
+        <Badge tone={status.tone}>{status.label}</Badge>
+        <time dateTime={member.invitedAt}>{formatDate.format(new Date(member.invitedAt))}</time>
+      </div>
+
       {member.status !== 'DEACTIVATED' && (
         <div className="org-staff-actions">
           <Button variant="secondary" onClick={() => onAction({ kind: 'edit', member })}>

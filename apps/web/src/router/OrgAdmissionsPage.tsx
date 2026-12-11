@@ -262,27 +262,29 @@ function AdmissionWorkspace({ orgId, userId }: { orgId: string; userId: string }
         <StatTile label="Бюджетных мест" value={total('budget')} />
         <StatTile label="Платных мест" value={total('paid')} />
       </div>
-      {rows.map(({ specialty, budget, paid }) => (
-        <Card key={specialty.id} className="org-admissions-stack">
-          <header>
-            <p>{specialty.code}</p>
-            <h2>{specialty.title}</h2>
-          </header>
-          <div className="org-admissions-funding">
-            <Funding title="Бюджет" terms={budget} emptyLabel="Нет бюджета" />
-            <Funding title="Контракт" terms={paid} emptyLabel="Нет контракта" />
-          </div>
-          <div>
-            <Button
-              variant="secondary"
-              aria-label={`Редактировать параметры приёма: ${specialty.title}`}
-              onClick={() => setEditing(specialty)}
-            >
-              Редактировать параметры приёма
-            </Button>
-          </div>
-        </Card>
-      ))}
+      <div className="org-admissions-grid">
+        {rows.map(({ specialty, budget, paid }) => (
+          <Card key={specialty.id} className="org-admission-card">
+            <header className="org-admission-card-head">
+              <span className="org-admission-code">{specialty.code}</span>
+              <h2>{specialty.title}</h2>
+            </header>
+            <div className="org-admissions-funding">
+              <Funding title="Бюджет" terms={budget} emptyLabel="Нет бюджета" />
+              <Funding title="Контракт" terms={paid} emptyLabel="Нет контракта" />
+            </div>
+            <div className="org-admission-card-foot">
+              <Button
+                variant="secondary"
+                aria-label={`Редактировать параметры приёма: ${specialty.title}`}
+                onClick={() => setEditing(specialty)}
+              >
+                Редактировать параметры приёма
+              </Button>
+            </div>
+          </Card>
+        ))}
+      </div>
       {editing && (
         <AdmissionEditor
           specialty={editing}

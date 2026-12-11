@@ -1,13 +1,7 @@
 import type { ReactNode } from 'react';
 
-const BANNERS = {
-  org: '/assets/roles/org-aerospace-banner.jpg',
-  trials: '/assets/roles/org-trials-banner.jpg',
-  analytics: '/assets/roles/org-analytics-banner.jpg',
-} as const;
-
 interface OrgPageBannerProps {
-  art: keyof typeof BANNERS;
+  art?: 'org' | 'trials' | 'analytics';
   kicker: string;
   title: string;
   description: string;
@@ -15,27 +9,18 @@ interface OrgPageBannerProps {
 }
 
 /**
- * Cohesive 2D Aerospace Editorial section header banner for all Organization
- * workspace pages (Staff, Courses, Reviews, Groups, Admissions, Analytics).
+ * Clean Student-style editorial page header for Organization inner screens.
+ * Keeps the primary action immediately accessible without pushing content below the fold.
  */
-export function OrgPageBanner({ art, kicker, title, description, actions }: OrgPageBannerProps) {
+export function OrgPageBanner({ kicker, title, description, actions }: OrgPageBannerProps) {
   return (
-    <header className="org-page-banner">
-      <img
-        className="org-page-banner-bg"
-        src={BANNERS[art]}
-        alt=""
-        decoding="async"
-        loading="eager"
-        aria-hidden="true"
-      />
-      <div className="org-page-banner-scrim" aria-hidden="true" />
-      <div className="org-page-banner-copy">
-        <span className="org-page-banner-kicker">{kicker}</span>
+    <header className="org-page-header">
+      <div className="org-page-header-copy">
+        <span className="org-page-header-kicker">{kicker}</span>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
-      {actions && <div className="org-page-banner-actions">{actions}</div>}
+      {actions && <div className="org-page-header-actions">{actions}</div>}
     </header>
   );
 }

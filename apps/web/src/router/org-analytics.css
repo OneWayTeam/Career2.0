@@ -84,20 +84,26 @@
   white-space: nowrap;
 }
 
+.org-analytics-table tbody th,
 .org-analytics-table tbody td {
-  padding: 0.9rem;
+  padding: 0.85rem 0.75rem;
   text-align: start;
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   color: var(--aero-ink, var(--cn-text-primary));
   border-block-end: 1px solid var(--aero-border, var(--cn-border));
   font-variant-numeric: tabular-nums;
 }
 
-.org-analytics-table tbody tr:last-child td {
+.org-analytics-table tbody th {
+  font-weight: 600;
+  min-inline-size: 11.5rem;
+}
+
+.org-analytics-table tbody tr:last-child :is(th, td) {
   border-block-end: 0;
 }
 
-.org-analytics-table tbody tr:hover td {
+.org-analytics-table tbody tr:hover :is(th, td) {
   background: var(--aero-surface-subtle, var(--cn-surface-subtle));
 }
 
