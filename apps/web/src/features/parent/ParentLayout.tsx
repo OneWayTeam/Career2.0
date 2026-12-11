@@ -20,7 +20,7 @@ const PARENT_SEARCH_ITEMS = [
   { id: 'progress', title: 'Прогресс', description: 'Маршрут поступления, диагностика и профпробы', href: '/parent/progress' },
   { id: 'reports', title: 'Отчёты', description: 'Навыки и рекомендации по специальностям СПО', href: '/parent/reports' },
   { id: 'consents', title: 'Согласия', description: 'Подтверждение документов и доступов', href: '/parent/consents' },
-  { id: 'services', title: 'Сервисы', description: 'Профиль, привязка ребёнка и настройки', href: '/parent/more' },
+  { id: 'services', title: 'Сервисы', description: 'Профиль, добавление ребёнка и настройки', href: '/parent/more' },
   { id: 'notifications', title: 'Уведомления', description: 'События по этапам и профпробам', href: '/parent/notifications' },
   { id: 'settings', title: 'Настройки аккаунта', description: 'Безопасность, тема и параметры входа', href: '/parent/settings' },
 ] as const;

@@ -39,7 +39,7 @@ import {
 function formatErrorMessage(cause: unknown, fallback: string): string {
   if (cause instanceof ApiError) {
     if (cause.statusCode === 403 || cause.code === 'FORBIDDEN') {
-      return 'Доступ к профилю ученика ограничен. Проверьте привязку ребёнка в кабинете.';
+      return 'Доступ к профилю ученика ограничен. Проверьте подключение профиля ребёнка в кабинете.';
     }
     if (cause.statusCode === 404 || cause.code === 'NOT_FOUND') {
       return 'Профиль ученика не найден или связь с ним была отозвана.';
@@ -236,10 +236,10 @@ export function ParentDashboardPage() {
             </div>
           </div>
           <div className="parent-showcase-metrics parent-empty-body">
-            <h2 id="parent-empty-heading">Профиль ребёнка ещё не привязан</h2>
+            <h2 id="parent-empty-heading">Профиль ребёнка ещё не добавлен</h2>
             <p>
               Попросите ребёнка открыть свой профиль и продиктовать код доступа формата GUAP26.
-              После привязки здесь появятся средний балл аттестата, маршрут поступления в Колледж
+              После подключения здесь появятся средний балл аттестата, маршрут поступления в Колледж
               ГУАП и профпробы.
             </p>
             <ol className="parent-empty-ledger">
@@ -259,7 +259,7 @@ export function ParentDashboardPage() {
             <div className="parent-empty-actions">
               <Button onClick={() => setLinkModalOpen(true)}>
                 <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>Привязать профиль ребёнка</span>
+                <span>Добавить профиль ребёнка</span>
               </Button>
             </div>
           </div>

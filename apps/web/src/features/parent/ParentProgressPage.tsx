@@ -52,7 +52,7 @@ function formatLessonsCount(count: number): string {
 function formatErrorMessage(cause: unknown, fallback: string): string {
   if (cause instanceof ApiError) {
     if (cause.statusCode === 403 || cause.code === 'FORBIDDEN') {
-      return 'Доступ к профилю ученика ограничен. Проверьте привязку ребёнка в кабинете.';
+      return 'Доступ к профилю ученика ограничен. Проверьте подключение профиля ребёнка в кабинете.';
     }
     if (cause.statusCode === 404 || cause.code === 'NOT_FOUND') {
       return 'Профиль ученика не найден или связь с ним была отозвана.';
@@ -658,12 +658,12 @@ export function ParentProgressPage() {
       ) : childrenList.length === 0 ? (
         <Card>
           <EmptyState
-            title="Профиль ребёнка ещё не привязан"
+            title="Профиль ребёнка ещё не добавлен"
             description="Подключите профиль школьника по одноразовому коду, чтобы отслеживать его маршрут подготовки, диагностику и профпробы."
             action={
               <Button onClick={() => setLinkOpen(true)}>
                 <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>Привязать ребёнка</span>
+                <span>Добавить ребёнка</span>
               </Button>
             }
           />

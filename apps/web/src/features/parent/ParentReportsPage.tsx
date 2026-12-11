@@ -856,7 +856,7 @@ export function ParentReportsPage() {
             action={
               <Button onClick={() => setLinkOpen(true)}>
                 <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>Привязать ребёнка</span>
+                <span>Добавить ребёнка</span>
               </Button>
             }
           />
