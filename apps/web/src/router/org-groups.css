@@ -1,10 +1,10 @@
 /* ============================================================================
- * Organization Groups & Students — Aerospace 2D Editorial Workspace
+ * Organization Groups & Students — Rebuilt Aerospace Master–Detail Workspace
  * ============================================================================ */
 
 .org-groups-stack {
   display: grid;
-  gap: 1.25rem;
+  gap: 1.5rem;
   min-inline-size: 0;
 }
 
@@ -15,45 +15,178 @@
   min-inline-size: 0;
 }
 
+@media (min-width: 62rem) {
+  .org-groups-columns {
+    grid-template-columns: minmax(17.5rem, 19rem) minmax(0, 1fr);
+  }
+}
+
 .org-groups-page :is(h1, h2, h3, h4, p, ul) {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.org-groups-page h3 {
+/* Left Class Rail */
+.org-groups-rail {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.org-groups-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.org-groups-rail-head h2 {
   font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
   font-size: 1rem;
   font-weight: 700;
-  color: var(--aero-ink, var(--cn-text-primary));
+  color: var(--aero-ink);
+}
+
+.org-group-editor-form {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.9rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface-subtle);
+}
+
+.org-groups-rail-list {
+  display: grid;
+  gap: 0.35rem;
+  list-style: none;
+  padding: 0;
+}
+
+.org-group-rail-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--aero-ink-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.org-group-rail-btn:hover {
+  background: var(--aero-surface-subtle);
+  color: var(--aero-ink);
+}
+
+.org-group-rail-btn[data-active='true'] {
+  background: var(--aero-surface-subtle);
+  border-color: var(--aero-border-strong);
+  color: var(--aero-accent);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--aero-accent);
+}
+
+.org-group-rail-btn svg {
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+/* Right Workspace */
+.org-groups-main {
+  display: grid;
+  gap: 1.25rem;
+  min-inline-size: 0;
+}
+
+.org-students-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.org-student-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1.35rem;
+}
+
+.org-student-section {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.org-groups-page h3 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 0.975rem;
+  font-weight: 700;
+  color: var(--aero-ink);
 }
 
 .org-groups-page h4 {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--aero-ink-secondary, var(--cn-text-secondary));
+  color: var(--aero-ink-secondary);
+}
+
+.org-student-specialties {
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--aero-ink);
+}
+
+.org-student-empty {
+  font-size: 0.82rem;
+  color: var(--aero-ink-secondary);
+}
+
+.org-student-note-form {
+  display: grid;
+  gap: 0.65rem;
+  padding-block-start: 0.85rem;
+  border-block-start: 1px solid var(--aero-border);
+}
+
+.org-student-note-label {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--aero-ink-secondary);
 }
 
 .org-groups-page textarea {
-  min-block-size: 5rem;
+  min-block-size: 4.25rem;
   resize: vertical;
-  padding: 0.75rem;
-  border: 1px solid var(--aero-border-strong, var(--cn-border-strong));
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--aero-border-strong);
   border-radius: 0.5rem;
-  background: var(--aero-surface, var(--cn-surface));
-  color: var(--aero-ink, var(--cn-text-primary));
-  font: inherit;
+  background: var(--aero-surface-subtle);
+  color: var(--aero-ink);
+  font-size: 0.84rem;
+  font-family: inherit;
+}
+
+.org-student-note-foot {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .org-groups-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
-}
-
-@media (min-width: 62rem) {
-  .org-groups-columns {
-    grid-template-columns: minmax(17rem, 1fr) minmax(0, 2.2fr);
-  }
+  gap: 0.6rem;
 }

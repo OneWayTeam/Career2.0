@@ -1,5 +1,5 @@
 /* ============================================================================
- * Organization Analytics — Aerospace 2D Editorial Workspace
+ * Organization Analytics — Rebuilt Aerospace Bento & Funnel Workspace
  * ============================================================================ */
 
 .org-analytics-stack {
@@ -14,13 +14,16 @@
   min-inline-size: 0;
 }
 
-.org-analytics-bars {
-  display: grid;
-  gap: 1rem;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-  min-inline-size: 0;
+@media (min-width: 34rem) {
+  .org-analytics-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 68rem) {
+  .org-analytics-kpi {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .org-analytics-stack :is(h1, h2, p, ul) {
@@ -31,8 +34,102 @@
 .org-analytics-range {
   font-size: 0.8125rem;
   font-weight: 500;
-  color: var(--aero-ink-secondary, var(--cn-text-secondary));
+  color: var(--aero-ink-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+.org-analytics-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.org-analytics-panel-meta {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--aero-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visual 4-Step Conversion Funnel */
+.org-analytics-funnel-card {
+  display: grid;
+  gap: 1.15rem;
+  padding: 1.35rem 1.45rem;
+}
+
+.org-analytics-funnel-card h2 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--aero-ink);
+}
+
+.org-funnel-grid {
+  display: grid;
+  gap: 1rem 1.5rem;
+}
+
+@media (min-width: 48rem) {
+  .org-funnel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 72rem) {
+  .org-funnel-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.org-funnel-step {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.org-funnel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--aero-ink-secondary);
+}
+
+.org-funnel-head strong {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--aero-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Sleek 6px Aerospace Bars */
+.org-aero-bar-track {
+  inline-size: 100%;
+  block-size: 6px;
+  border-radius: 999px;
+  background: var(--aero-border);
+  overflow: hidden;
+}
+
+.org-aero-bar-fill {
+  block-size: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
+  transition: inline-size 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Specialties Ranked List */
+.org-analytics-bars {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  min-inline-size: 0;
 }
 
 .org-analytics-bars li {
@@ -42,17 +139,30 @@
   align-items: baseline;
 }
 
-.org-analytics-bars li > span {
-  font-size: 0.875rem;
+.org-analytics-spec-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  font-size: 0.84rem;
   font-weight: 500;
-  color: var(--aero-ink, var(--cn-text-primary));
+  line-height: 1.35;
+  color: var(--aero-ink);
+}
+
+.org-analytics-spec-code {
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--aero-accent);
 }
 
 .org-analytics-bars li > strong {
   font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  color: var(--aero-accent, var(--cn-primary));
+  color: var(--aero-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -60,11 +170,7 @@
   grid-column: 1 / -1;
 }
 
-.org-analytics-bars progress {
-  inline-size: 100%;
-  block-size: 6px;
-}
-
+/* Clean Left-Aligned Performance Table */
 .org-analytics-table {
   overflow-x: auto;
 }
@@ -75,12 +181,12 @@
 }
 
 .org-analytics-table thead th {
-  padding: 0.75rem 0.9rem;
+  padding: 0.65rem 0.75rem;
   text-align: start;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 600;
-  color: var(--aero-ink-secondary, var(--cn-text-secondary));
-  border-block-end: 1px solid var(--aero-border, var(--cn-border));
+  color: var(--aero-ink-secondary);
+  border-block-end: 1px solid var(--aero-border);
   white-space: nowrap;
 }
 
@@ -89,8 +195,8 @@
   padding: 0.85rem 0.75rem;
   text-align: start;
   font-size: 0.84rem;
-  color: var(--aero-ink, var(--cn-text-primary));
-  border-block-end: 1px solid var(--aero-border, var(--cn-border));
+  color: var(--aero-ink);
+  border-block-end: 1px solid var(--aero-border);
   font-variant-numeric: tabular-nums;
 }
 
@@ -104,17 +210,5 @@
 }
 
 .org-analytics-table tbody tr:hover :is(th, td) {
-  background: var(--aero-surface-subtle, var(--cn-surface-subtle));
-}
-
-@media (min-width: 34rem) {
-  .org-analytics-kpi {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 68rem) {
-  .org-analytics-kpi {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  background: var(--aero-surface-subtle);
 }

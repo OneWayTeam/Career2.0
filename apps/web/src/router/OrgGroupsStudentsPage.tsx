@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, Users } from 'lucide-react';
 import { useState } from 'react';
 import {
   orgGroupsRepository as repository,
@@ -6,7 +7,17 @@ import {
   type SchoolGroup,
 } from '@/services/orgGroupsRepository';
 import { useAuthStore } from '@/store/authStore';
-import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Input, Skeleton, useToast } from '@/ui';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Input,
+  Skeleton,
+  useToast,
+} from '@/ui';
 import { OrgPageBanner } from './OrgPageBanner';
 import './org-groups.css';
 
@@ -36,7 +47,7 @@ function GroupEditor({
   });
   return (
     <form
-      className="org-groups-stack"
+      className="org-group-editor-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (!save.isPending && name.trim().length >= 2) save.mutate();
@@ -103,62 +114,72 @@ function StudentCard({
       showToast({ tone: 'success', message: 'Заметка сохранена' });
     },
   });
+
+  const displayName = student.fullName || student.email;
+
   return (
     <Card className="org-student-card">
       <div className="org-student-head">
-        <Avatar name={student.fullName || student.email} size="sm" />
+        <Avatar name={displayName} size="sm" />
         <div className="org-student-identity">
-          <h3>{student.fullName || student.email}</h3>
+          <h3>{displayName}</h3>
           <p className="org-student-activity">
             Последняя активность:{' '}
             {student.lastActivityAt ? date.format(new Date(student.lastActivityAt)) : 'нет данных'}
           </p>
         </div>
       </div>
-      <h4>Профпробы</h4>
-      {student.trials.length ? (
-        <ul className="org-student-trials">
-          {student.trials.map((trial) => (
-            <li key={trial.id}>
-              {trial.title}{' '}
-              <Badge tone={trial.status === 'COMPLETED' ? 'success' : 'info'}>
-                {trial.status === 'COMPLETED' ? 'Пройдена' : 'В процессе'}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>Нет активных или пройденных профпроб.</p>
-      )}
-      <h4>Интерес к специальностям СПО</h4>
-      {student.specialties.length ? (
-        <ul>
-          {student.specialties.map((specialty) => (
-            <li key={specialty.id}>{specialty.title}</li>
-          ))}
-        </ul>
-      ) : (
-        <p>Нет выбранной специальности или рекомендаций.</p>
-      )}
+
+      <div className="org-student-section">
+        <h4>Профпробы</h4>
+        {student.trials.length ? (
+          <ul className="org-student-trials">
+            {student.trials.map((trial) => (
+              <li key={trial.id}>
+                <span>{trial.title}</span>
+                <Badge tone={trial.status === 'COMPLETED' ? 'success' : 'info'}>
+                  {trial.status === 'COMPLETED' ? 'Пройдена' : 'В процессе'}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="org-student-empty">Нет активных или пройденных профпроб.</p>
+        )}
+      </div>
+
+      <div className="org-student-section">
+        <h4>Интерес к специальностям СПО</h4>
+        {student.specialties.length ? (
+          <p className="org-student-specialties">
+            {student.specialties.map((specialty) => specialty.title).join(' · ')}
+          </p>
+        ) : (
+          <p className="org-student-empty">Нет выбранной специальности или рекомендаций.</p>
+        )}
+      </div>
+
       <form
-        className="org-groups-stack"
+        className="org-student-note-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (!save.isPending && content.trim().length >= 2) save.mutate();
         }}
       >
-        <label className="org-groups-stack">
-          Заметка куратора
+        <label className="org-student-note-label">
+          <span>Заметка куратора</span>
           <textarea
+            rows={2}
             value={content}
             maxLength={4000}
             minLength={2}
+            placeholder="Добавьте наблюдение по прогрессу школьника..."
             disabled={save.isPending}
             onChange={(event) => setDraft(event.currentTarget.value)}
           />
         </label>
         {save.isError && <p role="alert">Не удалось сохранить заметку. Попробуйте ещё раз.</p>}
-        <div>
+        <div className="org-student-note-foot">
           <Button
             type="submit"
             variant="secondary"
@@ -194,22 +215,26 @@ function GroupStudents({
     );
   if (query.isError)
     return (
-      <ErrorState
-        title="Не удалось загрузить список"
-        description="Попробуйте ещё раз."
-        onRetry={() => void query.refetch()}
-      />
+      <Card>
+        <ErrorState
+          title="Не удалось загрузить список"
+          description="Попробуйте ещё раз."
+          onRetry={() => void query.refetch()}
+        />
+      </Card>
     );
   const { students } = query.data;
   if (!students.length)
     return (
-      <EmptyState
-        title="В классе пока нет школьников"
-        description="Школьники появятся здесь после присоединения к классу."
-      />
+      <Card>
+        <EmptyState
+          title="В классе пока нет школьников"
+          description="Школьники появятся здесь после присоединения к классу."
+        />
+      </Card>
     );
   return (
-    <div className="org-groups-stack">
+    <div className="org-students-grid">
       {students.map((student) => (
         <StudentCard
           key={student.studentId}
@@ -238,9 +263,15 @@ function GroupsWorkspace({ orgId, userId }: { orgId: string; userId: string }) {
 
   return (
     <div className="org-groups-columns">
-      <Card className="org-groups-stack">
-        <h2>Классы</h2>
-        <Button onClick={() => setEditor('new')}>Создать класс</Button>
+      <Card className="org-groups-rail">
+        <div className="org-groups-rail-head">
+          <h2>Классы</h2>
+          <Button variant="secondary" onClick={() => setEditor('new')}>
+            <Plus size={15} strokeWidth={2} aria-hidden="true" />
+            <span>Создать класс</span>
+          </Button>
+        </div>
+
         {editor && (
           <GroupEditor
             key={editor === 'new' ? 'new' : editor.id}
@@ -261,6 +292,7 @@ function GroupsWorkspace({ orgId, userId }: { orgId: string; userId: string }) {
             }}
           />
         )}
+
         {query.isPending && (
           <div aria-busy="true">
             <Skeleton />
@@ -273,23 +305,36 @@ function GroupsWorkspace({ orgId, userId }: { orgId: string; userId: string }) {
             onRetry={() => void query.refetch()}
           />
         )}
-        {query.data?.length === 0 && <p>Создайте первый класс.</p>}
-        {query.data?.map((group) => (
-          <Button
-            key={group.id}
-            variant={selected?.id === group.id ? 'secondary' : 'quiet'}
-            aria-pressed={selected?.id === group.id}
-            onClick={() => {
-              setSelectedId(group.id);
-              setEditor(undefined);
-            }}
-          >
-            {group.name}
-          </Button>
-        ))}
+        {query.data?.length === 0 && <p className="org-student-empty">Создайте первый класс.</p>}
+
+        {query.data && query.data.length > 0 && (
+          <ul className="org-groups-rail-list">
+            {query.data.map((group) => {
+              const active = selected?.id === group.id;
+              return (
+                <li key={group.id}>
+                  <button
+                    type="button"
+                    className="org-group-rail-btn"
+                    data-active={active ? 'true' : undefined}
+                    aria-pressed={active}
+                    onClick={() => {
+                      setSelectedId(group.id);
+                      setEditor(undefined);
+                    }}
+                  >
+                    <Users size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{group.name}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Card>
+
       {selected && (
-        <section className="org-groups-stack">
+        <section className="org-groups-main">
           <div className="org-group-selected-bar">
             <h2>{selected.name}</h2>
             <Button variant="secondary" onClick={() => setEditor(selected)}>
@@ -309,7 +354,6 @@ export function OrgGroupsStudentsPage() {
   return (
     <section className="org-groups-stack org-groups-page">
       <OrgPageBanner
-        art="trials"
         kicker="Сопровождение школьников · Кураторство"
         title="Школьные классы-партнёры"
         description="Учебные группы, прогресс школьников по профпробам и индивидуальные заметки кураторов"
@@ -321,7 +365,12 @@ export function OrgGroupsStudentsPage() {
           userId={session.user.id}
         />
       ) : (
-        <EmptyState title="Классы недоступны" description="Войдите под аккаунтом организации." />
+        <Card>
+          <EmptyState
+            title="Классы недоступны"
+            description="Войдите под аккаунтом организации."
+          />
+        </Card>
       )}
     </section>
   );
