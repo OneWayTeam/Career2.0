@@ -290,7 +290,7 @@
 .parent-showcase {
   display: grid;
   overflow: hidden;
-  border-radius: 1rem;
+  border-radius: 0.625rem;
   border: 1px solid var(--parent-hairline);
   background: var(--cn-surface);
   box-shadow: var(--parent-surface-shadow);
@@ -2807,7 +2807,7 @@
 
 .parent-shell .parent-command-cell {
   border: 1px solid var(--aero-border);
-  border-radius: 1rem;
+  border-radius: 0.625rem;
   background: var(--aero-surface);
   box-shadow: var(--aero-shadow-card);
   padding: 1.15rem 1.25rem;
@@ -2831,7 +2831,7 @@
 
 .parent-shell .parent-ledger-col {
   padding: 1.25rem 1.35rem;
-  border-radius: 1rem;
+  border-radius: 0.625rem;
   border: 1px solid var(--aero-border);
   background: var(--aero-surface);
   box-shadow: var(--aero-shadow-card);

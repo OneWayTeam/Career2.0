@@ -160,7 +160,7 @@
 .admin-showcase {
   display: grid;
   overflow: hidden;
-  border-radius: 1rem;
+  border-radius: 0.625rem;
   border: 1px solid var(--admin-hairline);
   background: var(--cn-surface);
   box-shadow: var(--admin-surface-shadow);
@@ -2651,7 +2651,7 @@
 .admin-shell .admin-kpi-card,
 .admin-shell .admin-panel,
 .admin-shell .admin-quick-card {
-  border-radius: 1rem;
+  border-radius: 0.625rem;
   border: 1px solid var(--aero-border);
   background: var(--aero-surface);
   box-shadow: var(--aero-shadow-card);

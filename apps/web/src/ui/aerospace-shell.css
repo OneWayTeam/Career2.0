@@ -39,8 +39,8 @@
   --cn-primary-hover: var(--aero-accent-hover);
   --cn-primary-subtle: var(--aero-surface-tint);
   --cn-secondary-hover: #f1f5fb;
-  --cn-radius-sm: 0.625rem;
-  --cn-radius-md: 1rem;
+  --cn-radius-sm: 0.5rem;
+  --cn-radius-md: 0.625rem;
   --cn-shadow-card: var(--aero-shadow-card);
 
   min-block-size: 100dvh;
@@ -118,27 +118,21 @@
 .ui-layout[data-variant='topbar'] .ui-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: 0.65rem;
   color: var(--aero-ink, var(--cn-text-primary));
-  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
-  font-size: 0.875rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  text-decoration: none;
 }
 
-.ui-brand-text-wrap {
+.ui-brand-wordmark {
   display: grid;
   gap: 1px;
-  min-inline-size: 0;
-}
-
-.ui-brand-role-tag {
-  font-family: var(--aero-font-sans, Inter, system-ui, sans-serif);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--aero-ink-secondary, var(--cn-text-secondary));
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  color: var(--aero-ink, var(--cn-text-primary));
   white-space: nowrap;
 }
 
@@ -189,9 +183,9 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
   min-block-size: 4.25rem;
-  padding: 0 0.85rem;
+  padding: 0 0.9rem;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
@@ -204,11 +198,9 @@
   transition: color 160ms ease;
 }
 
-.ui-topbar-nav .ui-nav a svg {
-  width: 1rem;
-  height: 1rem;
-  opacity: 0.72;
-  flex-shrink: 0;
+/* Match StudentLayout: clean text-only horizontal links in desktop topbar */
+.ui-topbar-nav .ui-nav a > span[aria-hidden='true'] {
+  display: none;
 }
 
 .ui-topbar-nav .ui-nav a:hover {
@@ -287,14 +279,14 @@
  * ============================================================================ */
 
 .aero-shell .ui-card {
-  border-radius: 1rem;
+  border-radius: 0.625rem;
   border: 1px solid var(--aero-border);
   background: var(--aero-surface);
   box-shadow: var(--aero-shadow-card);
 }
 
 .aero-shell .ui-button {
-  border-radius: 0.625rem;
+  border-radius: 0.5rem;
   font-weight: 600;
 }
 
@@ -383,7 +375,7 @@
     gap: 0.35rem;
   }
 
-  .ui-layout[data-variant='topbar'] .ui-brand-text-wrap {
+  .ui-layout[data-variant='topbar'] .ui-brand-wordmark {
     display: none;
   }
 

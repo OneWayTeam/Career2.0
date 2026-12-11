@@ -36,7 +36,6 @@ export function AppLayout({
   actions,
   children,
   variant = 'sidebar',
-  roleLabel,
 }: AppLayoutProps) {
   const [navOpen, setNavOpen] = useState(false);
 
@@ -86,11 +85,11 @@ export function AppLayout({
               >
                 <Menu size={22} strokeWidth={1.75} aria-hidden="true" />
               </Button>
-              <LayoutLink href="/" className="ui-app-brand ui-brand">
-                <BrandLogo size={32} alt="" />
-                <span className="ui-brand-text-wrap">
-                  <span>{appName}</span>
-                  {roleLabel && <span className="ui-brand-role-tag">{roleLabel}</span>}
+              <LayoutLink href="/" className="ui-app-brand ui-brand" aria-label={appName}>
+                <BrandLogo size={36} alt="" />
+                <span className="ui-brand-wordmark" aria-hidden="true">
+                  <span>КАРЬЕРНЫЙ</span>
+                  <span>НАВИГАТОР ГУАП</span>
                 </span>
               </LayoutLink>
             </div>
