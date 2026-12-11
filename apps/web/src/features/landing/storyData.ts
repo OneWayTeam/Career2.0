@@ -219,7 +219,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
 
 export const ALTITUDE_WAYPOINTS = [
   { id: 'opening', label: 'Старт', km: 0 },
-  { id: 'problem', label: 'Барьеры', km: 45 },
-  { id: 'route-story', label: 'Маршрут', km: 140 },
-  { id: 'product-cta', label: 'Станция', km: 400 },
+  { id: 'problem', label: 'Барьеры', km: 55 },
+  { id: 'route-story', label: 'Маршрут', km: 160 },
+  { id: 'product-cta', label: 'Станция', km: 500 },
 ] as const;

@@ -42,7 +42,7 @@ const ROCKET_PIVOT_Y = 96;
 const ROCKET_SKID_OFFSET = 55;
 const SAMPLE_COUNT = 560;
 const COMPACT_BREAKPOINT = 900;
-const MAX_ALTITUDE_KM = 400;
+const MAX_ALTITUDE_KM = 500;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -916,9 +916,9 @@ export function useStoryChoreography({
         checkpointCbRef.current(activeIdx);
       }
 
-      // Altitude HUD direct DOM write (acceleration curve aligns ~100 km with Kármán Line)
+      // Altitude HUD direct DOM write (acceleration curve aligns ~100 km with Kármán Line, peaking at 500 km)
       if (altitudeValueRef.current) {
-        const km = Math.round(Math.pow(clamp(u, 0, 1), 1.38) * MAX_ALTITUDE_KM);
+        const km = Math.round(Math.pow(clamp(u, 0, 1), 1.58) * MAX_ALTITUDE_KM);
         altitudeValueRef.current.textContent = `${km} км`;
       }
       if (altitudeFillRef.current) {
