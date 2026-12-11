@@ -12,7 +12,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { env } from '@/config/env';
 import { adminDemoData, adminQueryKeys, adminRepository } from '@/services/adminRepository';
 import { useAuthStore } from '@/store/authStore';
-import { AerospaceAccountMenu, AppLayout, Button, Modal, useToast } from '@/ui';
+import {
+  AerospaceAccountMenu,
+  AerospaceCommandSearch,
+  AppLayout,
+  Button,
+  Modal,
+  useToast,
+} from '@/ui';
 import '@/ui/aerospace-shell.css';
 import { useOperatorSessionCountdown } from './operatorSessionTimer';
 import './admin.css';
@@ -129,6 +136,22 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           navItems={navItems}
           actions={
             <div className="admin-header-actions">
+              <AerospaceCommandSearch
+                items={[
+                  ...navItems.map((item) => ({
+                    id: item.href,
+                    title: item.label,
+                    description: `Раздел пульта оператора · ${item.label}`,
+                    href: item.href,
+                  })),
+                  {
+                    id: '/admin/settings',
+                    title: 'Настройки',
+                    description: 'Настройки аккаунта и безопасность оператора',
+                    href: '/admin/settings',
+                  },
+                ]}
+              />
               <AerospaceAccountMenu
                 fullName={user?.fullName ?? 'Оператор'}
                 email={user?.email}

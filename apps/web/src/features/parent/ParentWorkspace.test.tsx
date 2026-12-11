@@ -208,7 +208,7 @@ describe('ParentLayout routing & unread badge (3.1.1)', () => {
       'href',
       '/parent/consents',
     );
-    expect(sidebar.getByRole('link', { name: 'Ещё' })).toHaveAttribute('href', '/parent/more');
+    expect(sidebar.getByRole('link', { name: 'Сервисы' })).toHaveAttribute('href', '/parent/more');
 
     const bellLink = screen.getByRole('link', { name: 'Уведомления, непрочитанных: 3' });
     expect(bellLink).toHaveAttribute('href', '/parent/notifications');
@@ -240,7 +240,7 @@ describe('ParentLayout routing & unread badge (3.1.1)', () => {
     renderParentShell('/parent');
     const sidebar = getSidebarNav();
 
-    const moreLink = sidebar.getByRole('link', { name: 'Ещё' });
+    const moreLink = sidebar.getByRole('link', { name: 'Сервисы' });
     expect(moreLink).toHaveAttribute('href', '/parent/more');
     expect(moreLink).not.toHaveAttribute('href', '/parent/notifications');
 
@@ -251,7 +251,7 @@ describe('ParentLayout routing & unread badge (3.1.1)', () => {
     await user.click(screen.getByRole('link', { name: 'Уведомления, непрочитанных: 2' }));
     expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/parent/notifications');
 
-    await user.click(sidebar.getByRole('link', { name: 'Ещё' }));
+    await user.click(sidebar.getByRole('link', { name: 'Сервисы' }));
     expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/parent/more');
   });
 

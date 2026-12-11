@@ -11,9 +11,19 @@ import { Link, useLocation } from 'react-router-dom';
 import { env } from '@/config/env';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
-import { AerospaceAccountMenu, AppLayout, useToast } from '@/ui';
+import { AerospaceAccountMenu, AerospaceCommandSearch, AppLayout, useToast } from '@/ui';
 import '@/ui/aerospace-shell.css';
 import './parent.css';
+
+const PARENT_SEARCH_ITEMS = [
+  { id: 'overview', title: 'Главная', description: 'Сводка по ребёнку, балл аттестата и маршрут', href: '/parent' },
+  { id: 'progress', title: 'Прогресс', description: 'Маршрут поступления, диагностика и профпробы', href: '/parent/progress' },
+  { id: 'reports', title: 'Отчёты', description: 'Навыки и рекомендации по специальностям СПО', href: '/parent/reports' },
+  { id: 'consents', title: 'Согласия', description: 'Подтверждение документов и доступов', href: '/parent/consents' },
+  { id: 'services', title: 'Сервисы', description: 'Профиль, привязка ребёнка и настройки', href: '/parent/more' },
+  { id: 'notifications', title: 'Уведомления', description: 'События по этапам и профпробам', href: '/parent/notifications' },
+  { id: 'settings', title: 'Настройки аккаунта', description: 'Безопасность, тема и параметры входа', href: '/parent/settings' },
+] as const;
 
 const navIcons: Record<string, ReactNode> = {
   LayoutDashboard: <LayoutDashboard size={19} strokeWidth={1.75} aria-hidden="true" />,
@@ -40,7 +50,7 @@ export function ParentLayout({ children }: { children: ReactNode }) {
   const normalizedPath = pathname.replace(/\/$/, '') || '/';
   const navItems = getVisibleWebNav('PARENT').map(({ href, label, icon }) => ({
     href,
-    label,
+    label: label === 'Ещё' ? 'Сервисы' : label,
     icon: navIcons[icon],
     current: isNavItemCurrent(href, normalizedPath),
   }));
@@ -53,6 +63,7 @@ export function ParentLayout({ children }: { children: ReactNode }) {
         navItems={navItems}
         actions={
           <div className="parent-header-actions">
+            <AerospaceCommandSearch items={PARENT_SEARCH_ITEMS} />
             <Link
               to="/parent/notifications"
               className="session-bell-link"

@@ -32,7 +32,6 @@ import { ChildSwitcherBar } from './ChildSwitcherBar';
 import { LinkChildModal } from './LinkChildModal';
 import {
   ParentGpaScale,
-  ParentProgressRing,
   ParentProgressTrack,
   ParentStatusText,
 } from './ParentVisuals';
@@ -182,11 +181,19 @@ export function ParentDashboardPage() {
 
   return (
     <div className="parent-page">
-      <header className="parent-page-header">
+      <header className="parent-page-header parent-top-bar">
         <div>
           <span className="parent-masthead-kicker">Сопровождение абитуриента · Колледж ГУАП</span>
           <h1>Кабинет родителя</h1>
         </div>
+        {!isLoading && !isError && childrenList.length > 0 && (
+          <ChildSwitcherBar
+            childrenList={childrenList}
+            selectedStudentId={activeStudentId}
+            onSelectChild={handleSelectChild}
+            onOpenLinkModal={() => setLinkModalOpen(true)}
+          />
+        )}
       </header>
 
       {isOffline && (
@@ -260,13 +267,6 @@ export function ParentDashboardPage() {
       ) : (
         overview && (
           <>
-            <ChildSwitcherBar
-              childrenList={childrenList}
-              selectedStudentId={activeStudentId}
-              onSelectChild={handleSelectChild}
-              onOpenLinkModal={() => setLinkModalOpen(true)}
-            />
-
             <section aria-label="Сводка по ребёнку" className="parent-showcase">
               <div className="parent-showcase-visual">
                 <AerospaceBannerArt variant="parent" />
@@ -380,33 +380,71 @@ export function ParentDashboardPage() {
 
                 <div className="parent-hairline" />
 
-                <div className="parent-instrument-roadmap">
-                  <ParentProgressRing
-                    value={roadmapPercent}
-                    size={70}
-                    strokeWidth={5}
-                    label="Прогресс маршрута"
-                    tone={roadmapPercent >= 100 ? 'success' : 'brand'}
-                  />
-                  <div className="parent-instrument-roadmap-copy">
-                    <span className="parent-instrument-label">Прогресс маршрута</span>
-                    <strong>
-                      {totalSteps > 0
-                        ? `Выполнено ${completedSteps} из ${totalSteps} этапов`
-                        : 'Этапы сформируются после диагностики'}
-                    </strong>
-                    {roadmapSteps.length > 0 && (
-                      <div className="parent-step-strip" aria-hidden="true">
-                        {roadmapSteps.map((step) => (
-                          <span
-                            key={step.id}
-                            className="parent-step-seg"
-                            data-status={step.status}
-                          />
-                        ))}
-                      </div>
-                    )}
+                <div className="parent-flightpath">
+                  <div className="parent-flightpath-head">
+                    <div>
+                      <span className="parent-instrument-label">Маршрут поступления</span>
+                      <strong className="parent-flightpath-summary">
+                        {totalSteps > 0
+                          ? `Выполнено ${completedSteps} из ${totalSteps} этапов`
+                          : 'Этапы сформируются после диагностики'}
+                      </strong>
+                    </div>
+                    <span
+                      className="parent-flightpath-pct"
+                      role="progressbar"
+                      aria-label="Прогресс маршрута"
+                      aria-valuenow={roadmapPercent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      {roadmapPercent}%
+                    </span>
                   </div>
+
+                  {roadmapSteps.length > 0 && (
+                    <div className="parent-flightpath-track" aria-hidden="true">
+                      <div className="parent-flightpath-line">
+                        <div
+                          className="parent-flightpath-fill"
+                          style={{ inlineSize: `${roadmapPercent}%` }}
+                        />
+                      </div>
+                      <ol className="parent-flightpath-nodes">
+                        {roadmapSteps.map((step, index) => {
+                          const isCurrent = nextRoadmapStep?.id === step.id;
+                          const state =
+                            step.status === 'COMPLETED'
+                              ? 'completed'
+                              : isCurrent
+                                ? 'current'
+                                : 'upcoming';
+                          return (
+                            <li
+                              key={step.id}
+                              className="parent-flightpath-node"
+                              data-state={state}
+                              title={`${index + 1}. ${step.title}`}
+                            >
+                              <span>{index + 1}</span>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  )}
+
+                  {nextRoadmapStep && (
+                    <div className="parent-flightpath-foot">
+                      <span className="parent-flightpath-next">
+                        Текущий шаг: <strong>{nextRoadmapStep.title}</strong>
+                      </span>
+                      <Link to="/parent/progress" className="parent-flightpath-link">
+                        <span>Маршрут</span>
+                        <ArrowRight size={14} strokeWidth={1.8} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </div>
             </section>

@@ -87,7 +87,7 @@ export function ParentMorePage() {
       <header className="parent-page-head">
         <div>
           <span className="parent-masthead-kicker">Аккаунт и сервисы</span>
-          <h1>Ещё</h1>
+          <h1>Сервисы</h1>
         </div>
       </header>
 

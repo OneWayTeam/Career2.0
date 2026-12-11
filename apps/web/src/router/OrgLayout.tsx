@@ -15,7 +15,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { env } from '@/config/env';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, useAuthStore } from '@/store/authStore';
-import { AerospaceAccountMenu, AppLayout, Badge, useToast } from '@/ui';
+import { AerospaceAccountMenu, AerospaceCommandSearch, AppLayout, Badge, useToast } from '@/ui';
 import '@/ui/aerospace-shell.css';
 import { subRoleNames } from './roles';
 
@@ -65,6 +65,16 @@ export function OrgLayout({ children }: { children: ReactNode }) {
         }))}
         actions={
           <div className="org-layout-actions">
+            {approved && navItems.length > 0 && (
+              <AerospaceCommandSearch
+                items={navItems.map((item) => ({
+                  id: item.id,
+                  title: item.label,
+                  description: `Раздел кабинета организации · ${item.label}`,
+                  href: item.href,
+                }))}
+              />
+            )}
             {approved && activeOrgSubRole && (
               <>
                 {choices.length > 1 ? (
