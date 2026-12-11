@@ -883,8 +883,42 @@ async function seedCoursesAndAssignments(
       title: 'Как устроены каналы передачи телеметрии',
       type: 'THEORY' as const,
       durationMinutes: 20,
-      theoryMarkdown:
-        '# Бортовая телеметрия\n\nТелеметрия позволяет в реальном времени отслеживать состояние датчиков, траекторию и энергопотребление аппарата.',
+      description:
+        'Разбираем состав телеметрического пакета, проверку контрольной суммы CRC-16 и устройство лабораторных каналов передачи данных Колледжа (ФПТИ) ГУАП.',
+      imageUrls: ['asset://guap-robotics-practice', 'asset://guap-aerospace-lab'],
+      theoryMarkdown: [
+        '# Бортовая телеметрия',
+        '',
+        'Телеметрия позволяет в реальном времени отслеживать состояние датчиков, траекторию и энергопотребление аппарата.',
+        '',
+        '## Структура пакета данных',
+        '- `packet_id` — порядковый номер кадра для обнаружения потерь и дубликатов',
+        '- `timestamp_ms` — метка времени бортовых часов',
+        '- `crc16` — контрольная сумма полезной нагрузки',
+        '',
+        '> Совет наставника ГУАП: всегда проверяйте контрольную сумму и диапазон показаний датчика до записи кадра в буфер.',
+        '',
+        '```python',
+        'def is_valid_packet(pkt: dict) -> bool:',
+        '    return 0 <= pkt["battery_percent"] <= 100 and pkt["altitude_m"] >= 0',
+        '```',
+      ].join('\n'),
+      attachmentsJson: [
+        {
+          id: 'att-telemetry-guide',
+          name: 'Методичка по бортовой телеметрии ГУАП.txt',
+          url: '/materials/guap-telemetry-guide.txt',
+          mimeType: 'text/plain',
+          sizeBytes: 1887,
+          kind: 'FILE',
+        },
+        {
+          id: 'att-guap-fpti-link',
+          name: 'Факультет СПО (Колледж ГУАП) — направления подготовки',
+          url: 'https://guap.ru/fpti',
+          kind: 'LINK',
+        },
+      ],
     },
     {
       id: deterministicUuid('lesson:trial:2'),
@@ -894,8 +928,20 @@ async function seedCoursesAndAssignments(
       title: 'Видеоразбор стенда лаборатории ГУАП',
       type: 'VIDEO' as const,
       durationMinutes: 15,
+      description:
+        'Пошаговый разбор лабораторного генератора телеметрии и диагностики потерь кадров.',
       videoUrl: 'https://cdn.guap-demo.ru/videos/telemetry-lab-overview.mp4',
       videoTranscript: 'Обзор архитектуры стенда и протоколов обмена данными.',
+      attachmentsJson: [
+        {
+          id: 'att-telemetry-checklist',
+          name: 'Памятка по видеоразбору стенда ГУАП.txt',
+          url: '/materials/guap-telemetry-lab-checklist.txt',
+          mimeType: 'text/plain',
+          sizeBytes: 763,
+          kind: 'FILE',
+        },
+      ],
     },
     {
       id: deterministicUuid('lesson:trial:3'),
@@ -925,7 +971,24 @@ async function seedCoursesAndAssignments(
   for (const l of trialLessons) {
     await prisma.lesson.upsert({
       where: { id: l.id },
-      update: { title: l.title, moduleTitle: l.moduleTitle, moduleOrder: l.moduleOrder },
+      update: {
+        moduleOrder: l.moduleOrder,
+        moduleTitle: l.moduleTitle,
+        orderIndex: l.orderIndex,
+        title: l.title,
+        type: l.type,
+        durationMinutes: l.durationMinutes,
+        description: 'description' in l ? (l.description ?? null) : null,
+        theoryMarkdown: l.theoryMarkdown ?? null,
+        videoUrl: l.videoUrl ?? null,
+        videoTranscript: l.videoTranscript ?? null,
+        imageUrls: 'imageUrls' in l && l.imageUrls ? l.imageUrls : [],
+        attachmentsJson:
+          'attachmentsJson' in l && l.attachmentsJson
+            ? (l.attachmentsJson as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
+        checklistItems: l.checklistItems ?? Prisma.JsonNull,
+      },
       create: {
         id: l.id,
         courseId: trialCourseId,
@@ -935,9 +998,15 @@ async function seedCoursesAndAssignments(
         title: l.title,
         type: l.type,
         durationMinutes: l.durationMinutes,
+        description: 'description' in l ? (l.description ?? null) : null,
         theoryMarkdown: l.theoryMarkdown ?? null,
         videoUrl: l.videoUrl ?? null,
         videoTranscript: l.videoTranscript ?? null,
+        imageUrls: 'imageUrls' in l && l.imageUrls ? l.imageUrls : [],
+        attachmentsJson:
+          'attachmentsJson' in l && l.attachmentsJson
+            ? (l.attachmentsJson as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
         checklistItems: l.checklistItems ?? Prisma.JsonNull,
       },
     });

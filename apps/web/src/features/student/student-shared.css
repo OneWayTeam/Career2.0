@@ -1,0 +1,346 @@
+/* Shared Aerospace Surface Polish for MorePage & ProfilePage */
+
+.student-shared-page.student-workspace {
+  gap: 1.5rem;
+  max-inline-size: 66rem;
+}
+
+.student-shared-page .student-page-head {
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.student-shared-page .student-page-head h1 {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.student-shared-page .student-page-subtitle {
+  margin-block-start: 0.25rem;
+  font-size: 0.9375rem;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+}
+
+.student-shared-page .student-section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.student-shared-page .student-section-head h2 {
+  margin: 0;
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.student-shared-page .student-quick-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 0.75rem;
+  background: var(--sd-surface-tint, var(--cn-primary-subtle));
+  color: var(--sd-accent, var(--cn-text-link));
+}
+
+.student-shared-page .ui-avatar {
+  object-fit: cover;
+  object-position: center top;
+}
+
+/* MorePage */
+.student-shared-page .student-more-profile {
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 1rem;
+  background: var(--sd-surface, var(--cn-surface));
+  box-shadow: var(--sd-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04));
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.student-shared-page .student-more-profile:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 45%,
+    var(--sd-border, var(--cn-border))
+  );
+}
+
+.student-shared-page .student-more-profile-copy strong {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.student-shared-page .student-more-profile-chevron {
+  flex-shrink: 0;
+  color: var(--sd-ink-muted, var(--cn-text-secondary));
+  transition:
+    transform 150ms ease,
+    color 150ms ease;
+}
+
+.student-shared-page .student-more-profile:hover .student-more-profile-chevron {
+  color: var(--sd-accent, var(--cn-text-link));
+  transform: translateX(2px);
+}
+
+.student-shared-page .student-more-search {
+  max-inline-size: 28rem;
+}
+
+.student-shared-page .student-more-search .ui-field input {
+  border-color: var(--sd-border-strong, var(--cn-border-strong));
+  border-radius: 0.75rem;
+  background: var(--sd-surface, var(--cn-surface));
+}
+
+.student-shared-page .student-services-grid {
+  gap: 0.75rem;
+}
+
+.student-shared-page .student-service-card {
+  min-block-size: 5rem;
+  padding: 1rem;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 1rem;
+  background: var(--sd-surface, var(--cn-surface));
+  box-shadow: var(--sd-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04));
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    transform 150ms ease;
+}
+
+.student-shared-page .student-service-card:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 46%,
+    var(--sd-border, var(--cn-border))
+  );
+  background: var(--sd-surface, var(--cn-surface));
+  transform: translateY(-2px);
+}
+
+.student-shared-page .student-service-card:hover .student-service-trailing {
+  color: var(--sd-accent, var(--cn-text-link));
+}
+
+.student-shared-page .student-service-copy {
+  gap: 0.25rem;
+}
+
+.student-shared-page .student-service-copy strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.student-shared-page .student-service-copy span {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+}
+
+.student-shared-page .student-count-pill {
+  min-inline-size: auto;
+  block-size: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sd-ink-muted, var(--cn-text-secondary));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.student-shared-page .student-count-pill--alert {
+  background: transparent;
+  color: var(--sd-accent, var(--cn-text-link));
+  font-weight: 600;
+}
+
+.student-shared-page .student-more-footer {
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid var(--sd-border, var(--cn-border));
+}
+
+/* ProfilePage */
+.student-shared-page .student-profile-layout {
+  gap: 1.25rem;
+}
+
+.student-shared-page .student-profile-column {
+  gap: 1.25rem;
+}
+
+.student-shared-page .student-profile-identity-copy {
+  gap: 0.25rem;
+}
+
+.student-shared-page .student-profile-identity-copy h2 {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.student-shared-page .student-stat-card {
+  gap: 0.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 1rem;
+  background: var(--sd-surface, var(--cn-surface));
+  box-shadow: var(--sd-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04));
+}
+
+.student-shared-page .student-stat-label {
+  font-size: 0.8125rem;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+}
+
+.student-shared-page .student-stat-value {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.student-shared-page .student-stat-detail {
+  font-size: 0.75rem;
+  color: var(--sd-ink-muted, var(--cn-text-secondary));
+}
+
+.student-shared-page .student-card-heading {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+.student-shared-page .student-info-row {
+  padding-block: 0.75rem;
+}
+
+.student-shared-page .student-info-row + .student-info-row {
+  border-block-start-color: var(--sd-border, var(--cn-border));
+}
+
+.student-shared-page .student-interest-item {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.student-shared-page .student-code-card {
+  border: 1px solid
+    color-mix(in srgb, var(--sd-accent, var(--cn-primary)) 22%, var(--sd-border, var(--cn-border)));
+  background: var(--sd-surface, var(--cn-surface));
+}
+
+.student-shared-page .student-code-head h2 {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+.student-shared-page .student-code-head p {
+  line-height: 1.45;
+}
+
+.student-shared-page .student-code-box {
+  padding: 1rem;
+  border: 1px dashed
+    color-mix(
+      in srgb,
+      var(--sd-accent, var(--cn-primary)) 38%,
+      var(--sd-border-strong, var(--cn-border-strong))
+    );
+  border-radius: 0.75rem;
+  background: var(--sd-surface-tint, var(--cn-primary-subtle));
+}
+
+.student-shared-page .student-code-value {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.student-shared-page .student-code-actions .ui-button,
+.student-shared-page .student-page-head .ui-button,
+.student-shared-page .student-more-footer .ui-button {
+  border-radius: 0.75rem;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.student-shared-page .student-more-profile-badges {
+  gap: 0.75rem;
+  margin-block-start: 0.25rem;
+}
+
+.student-shared-page .ui-badge {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sd-ink-muted, var(--cn-text-secondary));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.student-shared-page .ui-badge[data-tone='brand'] {
+  color: var(--sd-accent, var(--cn-text-link));
+}
+
+.student-shared-page .ui-badge[data-tone='success'] {
+  color: var(--sd-teal-ink, var(--cn-text-link));
+}
+
+.student-shared-page .ui-badge + .ui-badge {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 1px solid var(--sd-border, var(--cn-border));
+}
+
+.student-shared-page .ui-badge-dot {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-shared-page .student-more-profile,
+  .student-shared-page .student-more-profile-chevron,
+  .student-shared-page .student-service-card {
+    transition: none;
+    transform: none;
+  }
+}

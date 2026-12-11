@@ -10,6 +10,26 @@
   align-items: center;
 }
 
+.edu-hub-panel {
+  animation: edu-hub-panel-enter 140ms ease-out;
+}
+
+@keyframes edu-hub-panel-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edu-hub-panel {
+    animation: none;
+  }
+}
+
 .diagnostics-hero-badges {
   display: flex;
   flex-wrap: wrap;
