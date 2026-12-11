@@ -1026,7 +1026,7 @@
 
 .org-shell .org-dashboard {
   display: grid;
-  gap: 1.25rem;
+  gap: 1.5rem;
   min-inline-size: 0;
 }
 

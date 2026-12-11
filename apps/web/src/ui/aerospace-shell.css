@@ -256,7 +256,7 @@
   inline-size: 100%;
   max-inline-size: var(--aero-container-max, 77.5rem);
   margin-inline: auto;
-  padding: clamp(1.25rem, 2.5vw, 1.75rem) clamp(1rem, 2.5vw, 1.5rem) 2.5rem;
+  padding: clamp(1.75rem, 3vw, 2.25rem) clamp(1rem, 2.5vw, 1.5rem) 3rem;
 }
 
 @media (min-width: 64rem) {

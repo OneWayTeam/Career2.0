@@ -2791,26 +2791,94 @@
 
 
 /* ============================================================================
- * Aerospace Bento Polish (Elevated Cards Matching Student Dashboard)
+ * Aerospace Bento Polish (Generous Breathing Room & Editorial Hierarchy)
  * ============================================================================ */
 
-.parent-shell .parent-command-grid {
+.parent-shell .parent-page,
+.parent-shell .parent-workspace {
+  gap: 1.75rem;
+  max-inline-size: var(--aero-container-max, 77.5rem);
+}
+
+.parent-shell .parent-showcase {
+  border-radius: 0.625rem;
+}
+
+.parent-shell .parent-showcase-visual-inner {
+  padding: clamp(1.75rem, 3vw, 2.25rem);
+  gap: 1.75rem;
+}
+
+.parent-shell .parent-showcase-goal {
+  max-inline-size: 25rem;
+}
+
+.parent-shell .parent-showcase-metrics {
+  padding: clamp(1.75rem, 3vw, 2.25rem);
+  gap: 1.5rem;
+}
+
+.parent-shell .parent-instrument-readout {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
+  gap: 0.4rem;
+}
+
+.parent-shell .parent-instrument-figure {
+  font-size: clamp(2.4rem, 3.2vw, 2.85rem);
+  font-weight: 800;
+}
+
+.parent-shell .parent-gpa-rail {
+  block-size: 6px;
+  border-radius: 999px;
+}
+
+.parent-shell .parent-gpa-fill {
+  border-radius: 999px;
+}
+
+.parent-shell .parent-gpa-pin {
+  inset-block: -5px;
+  inline-size: 2px;
+  border-radius: 2px;
+}
+
+.parent-shell .parent-instrument-roadmap {
+  padding: 1rem 1.15rem;
+  border-radius: 0.5rem;
+  background: var(--aero-surface-subtle);
+  border: 1px solid var(--aero-border);
+}
+
+.parent-shell .parent-step-strip {
+  max-inline-size: 100%;
+  gap: 5px;
+}
+
+.parent-shell .parent-step-seg {
+  block-size: 5px;
+  border-radius: 999px;
+}
+
+/* Fix 4-column command matrix: genuine spaced Aerospace Bento cards */
+.parent-shell .parent-command-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: 1rem;
   border: 0;
-  border-radius: 0;
   background: transparent;
-  box-shadow: none;
-  overflow: visible;
 }
 
 .parent-shell .parent-command-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 1.35rem 1.4rem;
   border: 1px solid var(--aero-border);
   border-radius: 0.625rem;
   background: var(--aero-surface);
   box-shadow: var(--aero-shadow-card);
-  padding: 1.15rem 1.25rem;
   transition:
     border-color 160ms ease,
     transform 160ms ease,
@@ -2829,10 +2897,83 @@
   box-shadow: 0 8px 24px -14px rgba(37, 99, 235, 0.24);
 }
 
+.parent-shell .parent-command-top {
+  margin-block-end: 0.35rem;
+}
+
+.parent-shell .parent-command-meta {
+  gap: 0.6rem;
+}
+
+.parent-shell .parent-command-meta svg {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--aero-surface-tint);
+  color: var(--aero-accent);
+}
+
+.parent-shell .parent-command-cell:nth-child(2) .parent-command-meta svg {
+  background: rgba(13, 148, 136, 0.1);
+  color: #0d9488;
+}
+
+.parent-shell .parent-command-cell:nth-child(3) .parent-command-meta svg {
+  background: rgba(79, 70, 229, 0.1);
+  color: #4f46e5;
+}
+
+.parent-shell .parent-command-cell:nth-child(4) .parent-command-meta svg {
+  background: rgba(217, 119, 6, 0.12);
+  color: #d97706;
+}
+
+:root[data-theme='dark'] .parent-shell .parent-command-cell:nth-child(2) .parent-command-meta svg {
+  background: rgba(45, 212, 191, 0.16);
+  color: #2dd4bf;
+}
+
+:root[data-theme='dark'] .parent-shell .parent-command-cell:nth-child(3) .parent-command-meta svg {
+  background: rgba(129, 140, 248, 0.16);
+  color: #a5b4fc;
+}
+
+:root[data-theme='dark'] .parent-shell .parent-command-cell:nth-child(4) .parent-command-meta svg {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fbbf24;
+}
+
+.parent-shell .parent-command-index {
+  display: none;
+}
+
+.parent-shell .parent-command-count {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--aero-surface-tint);
+  color: var(--aero-accent);
+  font-size: 0.75rem;
+}
+
+.parent-shell .parent-ledger-split {
+  gap: 1.25rem;
+}
+
 .parent-shell .parent-ledger-col {
-  padding: 1.25rem 1.35rem;
+  padding: 1.5rem 1.6rem;
+  gap: 1.15rem;
   border-radius: 0.625rem;
   border: 1px solid var(--aero-border);
   background: var(--aero-surface);
   box-shadow: var(--aero-shadow-card);
+}
+
+.parent-shell .parent-track {
+  block-size: 6px;
+  border-radius: 999px;
+}
+
+.parent-shell .parent-track-fill {
+  border-radius: 999px;
 }
