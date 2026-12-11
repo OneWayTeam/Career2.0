@@ -2642,3 +2642,27 @@
     transform: none;
   }
 }
+
+
+/* ============================================================================
+ * Aerospace Bento Polish (Student-Grade Cards & Hover Depth)
+ * ============================================================================ */
+
+.admin-shell .admin-kpi-card,
+.admin-shell .admin-panel,
+.admin-shell .admin-quick-card {
+  border-radius: 1rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.admin-shell .admin-quick-card:hover {
+  border-color: var(--aero-accent);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px -14px rgba(37, 99, 235, 0.26);
+}

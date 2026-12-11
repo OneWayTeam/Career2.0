@@ -2788,3 +2788,51 @@
     padding: var(--cn-space-16);
   }
 }
+
+
+/* ============================================================================
+ * Aerospace Bento Polish (Elevated Cards Matching Student Dashboard)
+ * ============================================================================ */
+
+.parent-shell .parent-command-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
+  gap: 1rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.parent-shell .parent-command-cell {
+  border: 1px solid var(--aero-border);
+  border-radius: 1rem;
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+  padding: 1.15rem 1.25rem;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.parent-shell .parent-command-cell:nth-child(2n),
+.parent-shell .parent-command-cell:nth-last-child(-n + 2) {
+  border: 1px solid var(--aero-border);
+}
+
+.parent-shell .parent-command-cell:hover {
+  background: var(--aero-surface);
+  border-color: var(--aero-accent);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px -14px rgba(37, 99, 235, 0.24);
+}
+
+.parent-shell .parent-ledger-col {
+  padding: 1.25rem 1.35rem;
+  border-radius: 1rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+}

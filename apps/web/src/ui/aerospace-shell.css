@@ -341,7 +341,7 @@
   color: var(--aero-ink);
 }
 
-/* 2D Aerospace Vector Backdrop inside Role Showcase Banners */
+/* 2D Aerospace Editorial Artwork Backdrop inside Role Showcase Banners */
 .aero-banner-art {
   position: absolute;
   inset: 0;
@@ -349,6 +349,28 @@
   block-size: 100%;
   pointer-events: none;
   z-index: 0;
+  overflow: hidden;
+}
+
+.aero-banner-img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: right center;
+}
+
+.aero-banner-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    96deg,
+    rgba(6, 16, 36, 0.94) 0%,
+    rgba(7, 19, 43, 0.82) 48%,
+    rgba(8, 22, 49, 0.34) 78%,
+    rgba(8, 22, 49, 0.14) 100%
+  );
 }
 
 @media (max-width: 47.99rem) {
