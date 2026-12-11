@@ -2137,3 +2137,93 @@
   border: 1px solid var(--aero-border);
   font-size: 0.84rem;
 }
+
+
+/* ============================================================================
+ * Org Applications Queue, Trial Editor & Invitation Aerospace Polish
+ * ============================================================================ */
+
+.org-app-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.35rem 1.45rem;
+}
+
+.org-app-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.org-app-card-head h3 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 0.975rem;
+  font-weight: 700;
+  color: var(--aero-ink);
+}
+
+.org-app-card-meta {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--aero-surface-subtle);
+  border: 1px solid var(--aero-border);
+  font-size: 0.82rem;
+  color: var(--aero-ink-secondary);
+}
+
+.org-app-card-meta strong {
+  color: var(--aero-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-app-comment {
+  padding-block-start: 0.4rem;
+  border-block-start: 1px solid var(--aero-border);
+  color: var(--aero-ink);
+}
+
+.org-app-card-foot {
+  padding-block-start: 0.25rem;
+}
+
+/* Trial Editor & Lessons Aerospace Form Polish */
+.org-shell .org-trial-editor {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.org-shell .org-trial-editor h1,
+.org-shell .org-trial-editor h2 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.org-shell .org-trial-editor textarea {
+  border-radius: 0.5rem;
+  border-color: var(--aero-border-strong);
+  background: var(--aero-surface);
+  color: var(--aero-ink);
+}
+
+.org-invitation-page.aero-shell .org-invitation-header {
+  max-inline-size: 77.5rem;
+  margin-inline: auto;
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.org-invitation-page.aero-shell .org-invitation-main {
+  max-inline-size: 32rem;
+  margin: 2rem auto;
+  padding-inline: 1rem;
+}
