@@ -3097,11 +3097,12 @@
 }
 
 .parent-shell .parent-command-count {
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-  background: var(--aero-surface-tint);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--aero-accent);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
 .parent-shell .parent-ledger-split {
@@ -3124,4 +3125,226 @@
 
 .parent-shell .parent-track-fill {
   border-radius: 999px;
+}
+
+
+/* ============================================================================
+ * Parent Services Page (Student-Identical Clean Bento Layout)
+ * ============================================================================ */
+
+.parent-shell .parent-more-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+}
+
+.parent-shell .parent-profile-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.35rem 1.5rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+}
+
+.parent-shell .parent-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.parent-shell .parent-profile-footer {
+  border-block-start: 0;
+  padding-block-start: 0;
+  margin-block-start: 0;
+}
+
+.parent-shell .parent-more-main {
+  display: grid;
+  gap: 1.75rem;
+}
+
+.parent-shell .parent-menu-group {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.parent-shell .parent-menu-group h2 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--aero-ink);
+  border: 0;
+  padding: 0;
+}
+
+.parent-shell .parent-menu-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  border: 0;
+  background: transparent;
+}
+
+.parent-shell .parent-menu-item {
+  border: 0;
+}
+
+.parent-shell .parent-menu-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  block-size: 100%;
+  padding: 1.2rem 1.25rem;
+  border: 1px solid var(--aero-border);
+  border-radius: 0.625rem;
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.parent-shell .parent-menu-link:hover {
+  border-color: var(--aero-accent);
+  background: var(--aero-surface);
+  transform: translateY(-1px);
+}
+
+.parent-shell .parent-menu-count {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: var(--aero-accent);
+  font-weight: 700;
+}
+
+/* ============================================================================
+ * Parent Progress Roadmap (Aerospace 2D Flightpath + Bento Stage Cards)
+ * ============================================================================ */
+
+.parent-shell .parent-roadmap-layout {
+  display: block;
+}
+
+.parent-roadmap-stage-wrap {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.parent-roadmap-hero {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.5rem 1.65rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+}
+
+@media (min-width: 60rem) {
+  .parent-roadmap-hero {
+    grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 1fr);
+    align-items: center;
+  }
+}
+
+.parent-roadmap-hero-main {
+  display: grid;
+  gap: 1.35rem;
+  min-inline-size: 0;
+}
+
+.parent-roadmap-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.parent-roadmap-hero-head h2 {
+  margin: 0.2rem 0 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--aero-ink);
+}
+
+.parent-roadmap-hero-sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.84rem;
+  color: var(--aero-ink-secondary);
+}
+
+.parent-roadmap-hero-telemetry {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 0.5rem;
+  background: var(--aero-surface-subtle);
+  border: 1px solid var(--aero-border);
+}
+
+.parent-roadmap-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.parent-roadmap-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 1.25rem 1.35rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+  overflow: hidden;
+}
+
+.parent-roadmap-card[data-visual='current'] {
+  border-color: var(--aero-accent);
+  box-shadow:
+    inset 0 2px 0 var(--aero-accent),
+    var(--aero-shadow-card);
+}
+
+.parent-roadmap-card[data-visual='upcoming'] {
+  opacity: 0.84;
+}
+
+.parent-roadmap-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.parent-roadmap-card h3 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 0.975rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--aero-ink);
+}
+
+.parent-roadmap-card p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--aero-ink-secondary);
 }
