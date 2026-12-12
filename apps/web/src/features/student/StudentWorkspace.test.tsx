@@ -721,7 +721,7 @@ describe('Task 1.1.2: MorePage (All Services)', () => {
       expect(screen.getAllByRole('link', { name: /Маршрут ГУАП/ })[0]).toBeVisible();
 
       // Explicit logout button with confirmation dialog
-      await user.click(screen.getByRole('button', { name: 'Выйти из аккаунта' }));
+      await user.click(screen.getByRole('button', { name: 'Выйти' }));
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).getByRole('heading', { name: 'Выйти из аккаунта' })).toBeVisible();
       await user.click(within(dialog).getByRole('button', { name: 'Выйти' }));

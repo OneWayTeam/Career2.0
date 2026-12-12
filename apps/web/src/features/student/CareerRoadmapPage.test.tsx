@@ -114,7 +114,7 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
     expect(within(map).getAllByTestId('roadmap-path-upcoming')).toHaveLength(4);
 
     // Callout bubble on active stage
-    expect(within(map).getByText('ПРОДОЛЖИТЬ')).toBeVisible();
+    expect(within(map).getByText('Текущий этап')).toBeVisible();
 
     // Final trophy pedestal linking to certificate calculator / admission
     const trophy = screen.getByTestId('roadmap-trophy-milestone');
@@ -213,7 +213,7 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
       ),
     ).toBeVisible();
 
-    // Reopen completed step 3 -> back to 250 XP, level 2, 33%; only one ПРОДОЛЖИТЬ callout even when step 3 & step 4 are both ACTIVE
+    // Reopen completed step 3 -> back to 250 XP, level 2, 33%; only one callout even when step 3 & step 4 are both ACTIVE
     await user.click(screen.getByTestId('roadmap-toggle-step-trial'));
 
     await waitFor(() => {
@@ -227,7 +227,7 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
       'ACTIVE',
     );
     expect(
-      within(screen.getByTestId('roadmap-winding-map')).getAllByText('ПРОДОЛЖИТЬ'),
+      within(screen.getByTestId('roadmap-winding-map')).getAllByText('Текущий этап'),
     ).toHaveLength(1);
     expect(
       await within(screen.getByRole('list', { name: 'Уведомления' })).findByText(

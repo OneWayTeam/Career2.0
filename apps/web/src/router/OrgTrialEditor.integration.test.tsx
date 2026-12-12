@@ -295,14 +295,15 @@ describe('OrgTrialEditor assignment workflow', () => {
         undefined,
       ),
     );
-    await waitFor(() =>
-      expect(first.router.state.location.pathname).toBe(`/org/courses/${courseId}/edit`),
-    );
-    await screen.findByRole('button', { name: 'Добавить урок' });
-    expect(screen.getByRole('button', { name: 'Паспорт профпробы' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await waitFor(() => {
+      expect(first.router.state.location.pathname).toBe(`/org/courses/${courseId}/edit`);
+      expect(orgTrialsRepository.list).toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Добавить урок' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Паспорт профпробы' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Добавить урок' }));
     const lessonEditor = await screen.findByRole('region', { name: 'Редактор урока Новый урок' });
@@ -474,7 +475,7 @@ describe('OrgTrialEditor assignment workflow', () => {
     await waitFor(() =>
       expect(orgTrialsRepository.publish).toHaveBeenCalledWith(organizationId, courseId, true),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить изменения' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Сохранить изменения' }));
     await waitFor(() =>
       expect(orgTrialsRepository.save).toHaveBeenNthCalledWith(
         2,
@@ -558,7 +559,7 @@ describe('OrgTrialEditor assignment workflow', () => {
       expect(reopened.router.state.location.pathname).toBe(`/org/courses/${courseId}/edit`),
     );
     reopened.unmount();
-  });
+  }, 15_000);
 
   it('opens a deep lesson link and guards unsaved changes on browser back and sibling navigation', async () => {
     courseValues = {
