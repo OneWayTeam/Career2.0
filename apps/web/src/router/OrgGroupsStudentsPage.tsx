@@ -1,6 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, Link as LinkIcon, Pencil, Plus, RefreshCw, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Link as LinkIcon,
+  MoreVertical,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   orgGroupsRepository as repository,
   type GroupStudent,
@@ -550,18 +563,17 @@ function GroupStudentsWorkspace({
         <Card className="org-groups-stack">
           <div className="org-groups-toolbar">
             <div className="org-groups-search-field">
-              <Search
-                size={16}
-                strokeWidth={1.75}
-                className="org-groups-search-icon"
-                aria-hidden="true"
-              />
               <Input
                 label="Поиск школьников"
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.currentTarget.value)}
                 placeholder="Имя или email школьника"
+                trailingAction={
+                  <span className="org-groups-search-icon" aria-hidden="true">
+                    <Search size={16} strokeWidth={1.75} />
+                  </span>
+                }
               />
             </div>
 
@@ -736,8 +748,23 @@ function GroupStudentsWorkspace({
 
 function GroupsWorkspace({ orgId, userId }: { orgId: string; userId: string }) {
   const [selectedId, setSelectedId] = useState<string>();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [editor, setEditor] = useState<'new' | SchoolGroup>();
   const [rotateTarget, setRotateTarget] = useState<SchoolGroup>();
+  const [deleteTarget, setDeleteTarget] = useState<SchoolGroup>();
+  const [menuState, setMenuState] = useState<{
+    groupId: string;
+    point?: { x: number; y: number };
+  }>();
+  const [menuPosition, setMenuPosition] = useState<{ left: number; top: number }>({
+    left: 0,
+    top: 0,
+  });
+  const sidebarId = useId();
+  const menuId = useId();
+  const menuEntryRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const client = useQueryClient();
   const { showToast } = useToast();
 
@@ -760,85 +787,338 @@ function GroupsWorkspace({ orgId, userId }: { orgId: string; userId: string }) {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (groupId: string) => repository.remove(orgId, groupId),
+    onSuccess: async (_result, groupId) => {
+      await client.cancelQueries({ queryKey: key });
+      let nextSelectedId: string | undefined;
+      client.setQueryData<SchoolGroup[]>(key, (data = []) => {
+        const remaining = data.filter((item) => item.id !== groupId);
+        nextSelectedId = remaining[0]?.id;
+        return remaining;
+      });
+      void client.invalidateQueries({ queryKey: key });
+      setSelectedId((current) => (current === groupId ? nextSelectedId : current));
+      setDeleteTarget(undefined);
+      showToast({ tone: 'success', message: 'Класс удалён' });
+    },
+  });
+
+  const closeMenu = (restoreFocus: boolean) => {
+    setMenuState(undefined);
+    const trigger = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (restoreFocus) {
+      requestAnimationFrame(() => trigger?.focus());
+    }
+  };
+
+  const openMenu = (
+    groupId: string,
+    trigger: HTMLElement | null,
+    point?: { x: number; y: number },
+  ) => {
+    returnFocusRef.current = trigger;
+    if (point) {
+      setMenuPosition({ left: point.x, top: point.y });
+    }
+    setMenuState({ groupId, point });
+  };
+
   const selected = query.data?.find(({ id }) => id === selectedId) ?? query.data?.[0];
+  const menuGroup = menuState ? query.data?.find(({ id }) => id === menuState.groupId) : undefined;
+
+  useLayoutEffect(() => {
+    if (!menuState || !menuGroup) return;
+    const menuEl = menuRef.current;
+    if (!menuEl) return;
+
+    const padding = 8;
+    const gap = 4;
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = document.documentElement.clientHeight;
+    const bubbleRect = menuEl.getBoundingClientRect();
+
+    let rawLeft: number;
+    let rawTop: number;
+
+    if (menuState.point) {
+      rawLeft = menuState.point.x;
+      const fitsBelow = menuState.point.y + bubbleRect.height <= viewportHeight - padding;
+      const aboveTop = menuState.point.y - bubbleRect.height;
+      const hasMoreSpaceAbove =
+        menuState.point.y - padding > viewportHeight - menuState.point.y - padding;
+      rawTop =
+        !fitsBelow && (aboveTop >= padding || hasMoreSpaceAbove) ? aboveTop : menuState.point.y;
+    } else {
+      const triggerRect = returnFocusRef.current?.getBoundingClientRect();
+      if (triggerRect) {
+        rawLeft = triggerRect.right - bubbleRect.width;
+        const belowTop = triggerRect.bottom + gap;
+        const aboveTop = triggerRect.top - gap - bubbleRect.height;
+        const fitsBelow = belowTop + bubbleRect.height <= viewportHeight - padding;
+        const hasMoreSpaceAbove =
+          triggerRect.top - padding > viewportHeight - triggerRect.bottom - padding;
+        rawTop = !fitsBelow && (aboveTop >= padding || hasMoreSpaceAbove) ? aboveTop : belowTop;
+      } else {
+        rawLeft = padding;
+        rawTop = padding;
+      }
+    }
+
+    const maxLeft = Math.max(padding, viewportWidth - bubbleRect.width - padding);
+    const maxTop = Math.max(padding, viewportHeight - bubbleRect.height - padding);
+    const left = Math.max(padding, Math.min(rawLeft, maxLeft));
+    const top = Math.max(padding, Math.min(rawTop, maxTop));
+
+    setMenuPosition((current) =>
+      current.left === left && current.top === top ? current : { left, top },
+    );
+  }, [menuGroup, menuState]);
+
+  useEffect(() => {
+    if (!menuState) return;
+    if (editor || rotateTarget || deleteTarget || !menuGroup) {
+      closeMenu(false);
+      return;
+    }
+    menuRef.current?.querySelector('button')?.focus();
+
+    const isInsideMenuOrTrigger = (target: EventTarget | null) =>
+      target instanceof Node &&
+      Boolean(menuRef.current?.contains(target) || menuEntryRef.current?.contains(target));
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (!isInsideMenuOrTrigger(event.target)) {
+        closeMenu(false);
+      }
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (!isInsideMenuOrTrigger(event.target)) {
+        closeMenu(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu(true);
+      }
+    };
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) {
+        return;
+      }
+      closeMenu(false);
+    };
+    const onResize = () => {
+      closeMenu(false);
+    };
+
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [deleteTarget, editor, menuGroup, menuState, rotateTarget]);
 
   return (
-    <div className="org-groups-columns">
-      <Card className="org-groups-stack org-groups-sidebar">
-        <div className="org-groups-sidebar-header">
-          <h2>Классы</h2>
-          <div className="org-groups-actions">
-            <Button type="button" onClick={() => setEditor('new')}>
-              <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span>Создать класс</span>
-            </Button>
-            <Button
+    <div className="org-groups-columns" data-sidebar-collapsed={!isSidebarOpen || undefined}>
+      <div className="org-groups-sidebar-heading">
+        <Button
+          type="button"
+          variant="secondary"
+          aria-label={isSidebarOpen ? 'Скрыть классы' : 'Показать классы'}
+          aria-expanded={isSidebarOpen}
+          aria-controls={sidebarId}
+          onClick={() => {
+            closeMenu(false);
+            setIsSidebarOpen((open) => !open);
+          }}
+        >
+          {isSidebarOpen ? (
+            <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
+          )}
+        </Button>
+        <h2>Классы</h2>
+      </div>
+
+      <aside id={sidebarId} className="org-groups-sidebar-wrap" hidden={!isSidebarOpen}>
+        <Card className="org-groups-stack org-groups-sidebar">
+          <div className="org-groups-sidebar-header">
+            <div className="org-groups-sidebar-actions">
+              <Button type="button" onClick={() => setEditor('new')}>
+                <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>Создать класс</span>
+              </Button>
+            </div>
+          </div>
+
+          {query.isPending && (
+            <div className="org-groups-stack" aria-busy="true">
+              <Skeleton />
+              <Skeleton />
+              <Skeleton />
+            </div>
+          )}
+
+          {query.isError && (
+            <ErrorState
+              title="Не удалось загрузить классы"
+              description="Попробуйте ещё раз."
+              onRetry={() => void query.refetch()}
+            />
+          )}
+
+          {query.data?.length === 0 && (
+            <EmptyState title="Классов пока нет" description="Создайте первый класс." />
+          )}
+
+          {query.data && query.data.length > 0 && (
+            <nav className="org-groups-nav" aria-label="Школьные классы">
+              {query.data.map((group) => {
+                const isSelected = selected?.id === group.id;
+                const isMenuOpen = menuState?.groupId === group.id;
+                const countLabel =
+                  typeof group.studentsCount === 'number' ? `${group.studentsCount} шк.` : EM_DASH;
+                const progressLabel = formatPercent(group.averageProgress);
+
+                return (
+                  <div
+                    key={group.id}
+                    ref={isMenuOpen ? menuEntryRef : undefined}
+                    className="org-groups-nav-entry"
+                  >
+                    <div className="org-groups-nav-row" data-selected={isSelected || undefined}>
+                      <button
+                        type="button"
+                        className="org-groups-nav-item"
+                        aria-current={isSelected ? 'true' : undefined}
+                        onClick={() => {
+                          closeMenu(false);
+                          setSelectedId(group.id);
+                        }}
+                        onContextMenu={(event) => {
+                          event.preventDefault();
+                          const hasPoint = event.clientX !== 0 || event.clientY !== 0;
+                          openMenu(
+                            group.id,
+                            event.currentTarget,
+                            hasPoint ? { x: event.clientX, y: event.clientY } : undefined,
+                          );
+                        }}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key === 'ContextMenu' ||
+                            (event.shiftKey && event.key === 'F10')
+                          ) {
+                            event.preventDefault();
+                            openMenu(group.id, event.currentTarget);
+                          }
+                        }}
+                      >
+                        <span className="org-groups-nav-title">{group.name}</span>
+                        <span className="org-groups-nav-meta">
+                          <span>Учеников: {countLabel}</span>
+                          <span>Маршрут: {progressLabel}</span>
+                        </span>
+                        {typeof group.averageProgress === 'number' &&
+                          Number.isFinite(group.averageProgress) && (
+                            <ProgressMeter
+                              value={group.averageProgress}
+                              label={`Среднее выполнение маршрута класса ${group.name}: ${progressLabel}`}
+                            />
+                          )}
+                      </button>
+                      <button
+                        type="button"
+                        className="org-groups-nav-more"
+                        aria-label={`Действия для класса ${group.name}`}
+                        aria-expanded={isMenuOpen}
+                        aria-controls={isMenuOpen ? menuId : undefined}
+                        style={{ alignSelf: 'start' }}
+                        onClick={(event) => {
+                          if (isMenuOpen) {
+                            closeMenu(false);
+                          } else {
+                            openMenu(group.id, event.currentTarget);
+                          }
+                        }}
+                        onContextMenu={(event) => {
+                          event.preventDefault();
+                          const hasPoint = event.clientX !== 0 || event.clientY !== 0;
+                          openMenu(
+                            group.id,
+                            event.currentTarget,
+                            hasPoint ? { x: event.clientX, y: event.clientY } : undefined,
+                          );
+                        }}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key === 'ContextMenu' ||
+                            (event.shiftKey && event.key === 'F10')
+                          ) {
+                            event.preventDefault();
+                            openMenu(group.id, event.currentTarget);
+                          }
+                        }}
+                      >
+                        <MoreVertical size={16} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </nav>
+          )}
+        </Card>
+      </aside>
+
+      {menuGroup &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            id={menuId}
+            ref={menuRef}
+            className="org-groups-nav-menu"
+            role="group"
+            aria-label={`Действия для класса ${menuGroup.name}`}
+            style={{ left: menuPosition.left, top: menuPosition.top }}
+          >
+            <button
               type="button"
-              variant="secondary"
-              disabled={!selected}
-              onClick={() => selected && setEditor(selected)}
+              className="org-groups-nav-menu-item"
+              onClick={() => {
+                closeMenu(false);
+                setEditor(menuGroup);
+              }}
             >
-              <Pencil size={16} strokeWidth={1.75} aria-hidden="true" />
+              <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
               <span>Редактировать класс</span>
-            </Button>
-          </div>
-        </div>
-
-        {query.isPending && (
-          <div className="org-groups-stack" aria-busy="true">
-            <Skeleton />
-            <Skeleton />
-            <Skeleton />
-          </div>
+            </button>
+            <button
+              type="button"
+              className="org-groups-nav-menu-item org-groups-nav-menu-item-danger"
+              onClick={() => {
+                closeMenu(false);
+                deleteMutation.reset();
+                setDeleteTarget(menuGroup);
+              }}
+            >
+              <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Удалить класс</span>
+            </button>
+          </div>,
+          document.body,
         )}
-
-        {query.isError && (
-          <ErrorState
-            title="Не удалось загрузить классы"
-            description="Попробуйте ещё раз."
-            onRetry={() => void query.refetch()}
-          />
-        )}
-
-        {query.data?.length === 0 && (
-          <EmptyState title="Классов пока нет" description="Создайте первый класс." />
-        )}
-
-        {query.data && query.data.length > 0 && (
-          <nav className="org-groups-nav" aria-label="Школьные классы">
-            {query.data.map((group) => {
-              const isSelected = selected?.id === group.id;
-              const countLabel =
-                typeof group.studentsCount === 'number' ? `${group.studentsCount} шк.` : EM_DASH;
-              const progressLabel = formatPercent(group.averageProgress);
-
-              return (
-                <button
-                  key={group.id}
-                  type="button"
-                  className="org-groups-nav-item"
-                  aria-current={isSelected ? 'true' : undefined}
-                  data-selected={isSelected || undefined}
-                  onClick={() => setSelectedId(group.id)}
-                >
-                  <span className="org-groups-nav-title">{group.name}</span>
-                  <span className="org-groups-nav-meta">
-                    <span>Учеников: {countLabel}</span>
-                    <span>Маршрут: {progressLabel}</span>
-                  </span>
-                  {typeof group.averageProgress === 'number' &&
-                    Number.isFinite(group.averageProgress) && (
-                      <ProgressMeter
-                        value={group.averageProgress}
-                        label={`Среднее выполнение маршрута класса ${group.name}: ${progressLabel}`}
-                      />
-                    )}
-                </button>
-              );
-            })}
-          </nav>
-        )}
-      </Card>
 
       <section className="org-groups-detail" aria-label="Детали выбранного класса">
         {selected ? (
@@ -921,6 +1201,45 @@ function GroupsWorkspace({ orgId, userId }: { orgId: string; userId: string }) {
                 variant="quiet"
                 disabled={rotateMutation.isPending}
                 onClick={() => setRotateTarget(undefined)}
+              >
+                Отмена
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleteMutation.isPending) setDeleteTarget(undefined);
+        }}
+        title="Удалить класс?"
+      >
+        {deleteTarget && (
+          <div className="org-groups-stack">
+            <p>
+              Класс «{deleteTarget.name}» будет удалён. Его код приглашения перестанет действовать,
+              подключиться по старому коду больше не получится.
+            </p>
+            {deleteMutation.isError && (
+              <p className="org-groups-error-text" role="alert">
+                Не удалось удалить класс. Попробуйте ещё раз.
+              </p>
+            )}
+            <div className="org-groups-actions">
+              <Button
+                type="button"
+                disabled={deleteMutation.isPending}
+                onClick={() => deleteMutation.mutate(deleteTarget.id)}
+              >
+                {deleteMutation.isPending ? 'Удаление...' : 'Удалить класс'}
+              </Button>
+              <Button
+                type="button"
+                variant="quiet"
+                disabled={deleteMutation.isPending}
+                onClick={() => setDeleteTarget(undefined)}
               >
                 Отмена
               </Button>

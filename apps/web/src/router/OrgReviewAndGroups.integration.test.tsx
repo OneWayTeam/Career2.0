@@ -1,6 +1,6 @@
 import type { User } from '@career-nav/shared-types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -363,6 +363,8 @@ test('куратор создаёт и редактирует класс в Moda
   );
   expect(await screen.findByRole('heading', { name: initialName })).toBeInTheDocument();
 
+  const classes = screen.getByRole('navigation', { name: 'Школьные классы' });
+  fireEvent.contextMenu(within(classes).getByRole('button', { name: /^ГБОУ СОШ № 321 · 9А/ }));
   await user.click(await screen.findByRole('button', { name: 'Редактировать класс' }));
   const editModal = await findOpenDialog();
   const editNameInput = within(editModal).getByRole('textbox', { name: 'Название класса' });
@@ -520,4 +522,36 @@ test('копирование кода и ссылки приглашения и 
   expect(`${rotatedJoinUrl.pathname}${rotatedJoinUrl.search}`).toBe(
     '/student/groups/join?code=JOIN2222',
   );
+});
+
+test('удаление класса из контекстного меню требует подтверждения', async () => {
+  const remove = vi.fn();
+  const name = 'Инженерный класс';
+  transport.mockImplementation(async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (path === `${root}/groups/${groupId}` && init?.method === 'DELETE') {
+      remove();
+      return reply({ id: groupId, deleted: true });
+    }
+    if (path === `${root}/groups`) return reply(remove.mock.calls.length ? [] : [makeGroup(name)]);
+    expect(path).toBe(`${root}/groups/${groupId}/students`);
+    return reply({ students: [] });
+  });
+
+  const user = open(<OrgGroupsStudentsPage />, 'CURATOR');
+  const classes = await screen.findByRole('navigation', { name: 'Школьные классы' });
+  const groupButton = within(classes).getByRole('button', { name: /^Инженерный класс/ });
+  fireEvent.contextMenu(groupButton);
+  await user.click(await screen.findByRole('button', { name: 'Удалить класс' }));
+  const dialog = await findOpenDialog();
+  expect(remove).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+  expect(remove).not.toHaveBeenCalled();
+
+  fireEvent.contextMenu(groupButton);
+  await user.click(await screen.findByRole('button', { name: 'Удалить класс' }));
+  const confirm = await findOpenDialog();
+  await user.click(within(confirm).getByRole('button', { name: /^Удалить(?: класс)?$/ }));
+  await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(groupButton).not.toBeInTheDocument());
 });

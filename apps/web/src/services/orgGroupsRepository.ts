@@ -53,6 +53,12 @@ export const orgGroupsRepository = {
     apiClient.request(`${groups(orgId)}/${encodeURIComponent(groupId)}/invite-code`, group, {
       method: 'POST',
     }),
+  remove: (orgId: string, groupId: string) =>
+    apiClient.request(
+      `${groups(orgId)}/${encodeURIComponent(groupId)}`,
+      z.object({ id: z.string().uuid(), deleted: z.literal(true) }),
+      { method: 'DELETE' },
+    ),
   students: (orgId: string, groupId: string, signal: AbortSignal) =>
     apiClient.request(
       `${groups(orgId)}/${encodeURIComponent(groupId)}/students`,

@@ -1,10 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { demoStaff, orgStaffRepository, type OrgStaffMember } from '@/services/orgStaffRepository';
 import { useAuthStore } from '@/store/authStore';
 import { Badge, Button, Card, EmptyState, ErrorState, FilterChips, Input, Skeleton } from '@/ui';
 import { OrgStaffDialog, type StaffAction } from './OrgStaffDialog';
 import { subRoleNames } from './roles';
+import './org-staff-page.css';
 
 const filters = Object.entries(subRoleNames).map(([value, label]) => ({ value, label }));
 const statuses = {
@@ -23,30 +25,32 @@ function StaffRow({
 }) {
   const status = statuses[member.status];
   return (
-    <li className="org-staff-row">
-      <dl>
-        <div>
+    <li className="org-team-row">
+      <dl className="org-team-row-fields">
+        <div className="org-team-person">
           <dt>Сотрудник</dt>
-          <dd>
+          <dd className="org-team-name">
             <strong>{member.user.fullName}</strong>
           </dd>
-          <dd>{member.user.email}</dd>
+          <dd className="org-team-email">{member.user.email}</dd>
         </div>
         <div>
           <dt>Подроли</dt>
-          <dd className="org-staff-roles">
-            {member.subRoles.length
-              ? member.subRoles.map((role) => <Badge key={role}>{subRoleNames[role]}</Badge>)
-              : 'Подроли не назначены'}
+          <dd className="org-team-roles">
+            {member.subRoles.length ? (
+              member.subRoles.map((role) => <Badge key={role}>{subRoleNames[role]}</Badge>)
+            ) : (
+              <span className="org-team-empty-roles">Подроли не назначены</span>
+            )}
           </dd>
         </div>
-        <div>
+        <div className="org-team-date">
           <dt>Дата добавления</dt>
           <dd>
             <time dateTime={member.invitedAt}>{formatDate.format(new Date(member.invitedAt))}</time>
           </dd>
         </div>
-        <div>
+        <div className="org-team-status">
           <dt>Статус</dt>
           <dd>
             <Badge tone={status.tone}>{status.label}</Badge>
@@ -54,7 +58,7 @@ function StaffRow({
         </div>
       </dl>
       {member.status !== 'DEACTIVATED' && (
-        <div className="org-staff-actions">
+        <div className="org-team-actions">
           <Button variant="secondary" onClick={() => onAction({ kind: 'edit', member })}>
             Изменить подроли
           </Button>
@@ -77,7 +81,7 @@ export function OrgStaffPage() {
   const [search, setSearch] = useState('');
   const [roles, setRoles] = useState<string[]>([]);
 
-  const queryKey = ['org-staff', session?.user.id, orgId];
+  const queryKey = ['org-team', session?.user.id, orgId];
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => {
@@ -149,30 +153,47 @@ export function OrgStaffPage() {
       action.member.user.email.toLowerCase() === session?.user.email.toLowerCase());
 
   return (
-    <div className="org-dashboard org-staff">
-      <Card>
-        <div className="org-staff-header">
-          <div>
-            <h1>Сотрудники</h1>
-            {demo && <p className="org-section-muted">Демо-данные</p>}
-          </div>
-          {orgId && (
-            <Button onClick={() => setAction({ kind: 'invite' })}>Пригласить сотрудника</Button>
-          )}
+    <div className="org-team">
+      <header className="org-team-header">
+        <div className="org-team-heading">
+          <h1>Сотрудники</h1>
+          {demo && <p className="org-team-demo-note">Демо-данные</p>}
         </div>
-        <div className="org-staff-controls">
-          <Input
-            label="Поиск по имени или email"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.currentTarget.value)}
-          />
-          <FilterChips
-            label="Подроли сотрудников"
-            options={filters}
-            value={roles}
-            onChange={setRoles}
-          />
+        {orgId && (
+          <div className="org-team-header-cta">
+            <Button onClick={() => setAction({ kind: 'invite' })}>Пригласить сотрудника</Button>
+          </div>
+        )}
+      </header>
+
+      <Card>
+        <div className="org-team-controls">
+          <div className="org-team-search-field">
+            <Input
+              label="Поиск по имени или email"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+              leadingIcon={
+                <span className="org-team-search-icon">
+                  <Search size={16} aria-hidden="true" />
+                </span>
+              }
+            />
+          </div>
+          <div className="org-team-filter-group">
+            <span className="org-team-filter-label" aria-hidden="true">
+              Подроли
+            </span>
+            <div className="org-team-filters">
+              <FilterChips
+                label="Подроли сотрудников"
+                options={filters}
+                value={roles}
+                onChange={setRoles}
+              />
+            </div>
+          </div>
         </div>
       </Card>
 
@@ -189,11 +210,26 @@ export function OrgStaffPage() {
       {results && (
         <Card>
           {results.length ? (
-            <ul aria-label="Реестр сотрудников" className="org-staff-list">
-              {results.map((member) => (
-                <StaffRow key={member.id} member={member} onAction={setAction} />
-              ))}
-            </ul>
+            <div className="org-team-directory">
+              <div className="org-team-directory-head">
+                <h2 className="org-team-directory-title">Реестр сотрудников</h2>
+                <span className="org-team-directory-count">{results.length}</span>
+              </div>
+              <div className="org-team-table">
+                <div className="org-team-columns-head" aria-hidden="true">
+                  <span>Сотрудник</span>
+                  <span>Подроли</span>
+                  <span>Дата добавления</span>
+                  <span>Статус</span>
+                  <span className="org-team-columns-actions">Действия</span>
+                </div>
+                <ul aria-label="Реестр сотрудников" className="org-team-list">
+                  {results.map((member) => (
+                    <StaffRow key={member.id} member={member} onAction={setAction} />
+                  ))}
+                </ul>
+              </div>
+            </div>
           ) : normalized || roles.length > 0 ? (
             <EmptyState
               title="Сотрудники не найдены"
