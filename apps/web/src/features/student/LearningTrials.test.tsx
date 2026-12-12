@@ -231,12 +231,12 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
       '/student/trials/trial-cyber-polygon/lessons/les-cyb-1',
     );
 
-    // Completed trial displays certificate block
+    // Completed trial displays completed status, 100% progress, and review CTA
     cleanup();
     renderLearningApp('/student/trials/trial-robotics-lab');
-    expect(await screen.findByTestId('trial-certificate-card')).toHaveTextContent(
-      'GUAP-SPO-2026-0142',
-    );
+    expect(await screen.findByTestId('trial-detail-status')).toHaveTextContent('Завершена');
+    expect(screen.getByTestId('trial-detail-progress-value')).toHaveTextContent('100%');
+    expect(screen.getByTestId('trial-continue-btn')).toHaveTextContent('Повторить материалы');
   });
 
   it('renders LessonPage rich materials (description, gallery lightbox, markdown, video, attachments, checklist), legacy lessons, and completion', async () => {

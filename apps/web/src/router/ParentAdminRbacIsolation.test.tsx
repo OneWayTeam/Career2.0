@@ -587,7 +587,7 @@ describe('3. Unlinked child 403 / 404 error handling without data leakage', () =
       rawServerMessage:
         'Forbidden: student unlinked-student-secret-403 belongs to another guardian',
       expectedDescription:
-        'Доступ к профилю ученика ограничен. Проверьте привязку ребёнка в кабинете.',
+        'Доступ к профилю ученика ограничен. Проверьте подключение профиля ребёнка в кабинете.',
       expectedReportDescription: 'Недостаточно прав для выполнения этого действия.',
     },
     {

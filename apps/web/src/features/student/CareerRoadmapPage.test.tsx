@@ -101,8 +101,8 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
     expect(screen.getByTestId('roadmap-level-value')).toHaveTextContent('Уровень 2');
 
     // Chapter progress card
-    expect(screen.getByText('Глава 1 · Поступление в Колледж ГУАП')).toBeVisible();
-    expect(screen.getByText('Выполнено 2 из 6')).toBeVisible();
+    expect(screen.getByText('Этап 1 · Траектория поступления в Колледж ГУАП')).toBeVisible();
+    expect(screen.getByText('Пройдено этапов: 2 из 6')).toBeVisible();
     expect(screen.getByTestId('roadmap-percent-value')).toHaveTextContent('33%');
 
     // 6 roadmap stage buttons and SVG Bezier paths
@@ -202,7 +202,7 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
       expect(screen.getByTestId('roadmap-level-value')).toHaveTextContent('Уровень 3');
       expect(screen.getByTestId('roadmap-percent-value')).toHaveTextContent('50%');
     });
-    expect(screen.getByText('Выполнено 3 из 6')).toBeVisible();
+    expect(screen.getByText('Пройдено этапов: 3 из 6')).toBeVisible();
     expect(screen.getByTestId('roadmap-stage-step-specialties')).toHaveAttribute(
       'data-status',
       'ACTIVE',

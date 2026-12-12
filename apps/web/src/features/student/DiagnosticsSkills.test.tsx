@@ -165,7 +165,7 @@ describe('Subgroup 1.3: EducationHubTabs, Adaptive Diagnostics & Skills Profile'
     resetMockDiagnosticsState({ withInitialResult: false });
     renderStudentEducationApp('/student/diagnostics');
     expect(await screen.findByTestId('diagnostics-hub-page')).toBeVisible();
-    expect(document.querySelector('[data-image="diagnostics"]')).toBeInTheDocument();
+    expect(screen.getByTestId('diagnostic-status-card')).toBeVisible();
     expect(screen.getByTestId('diagnostic-status-badge')).toHaveTextContent('Не пройдена');
     expect(screen.getByTestId('diagnostic-start-btn')).toBeVisible();
     expect(screen.getByTestId('diagnostic-no-result-card')).toBeVisible();
