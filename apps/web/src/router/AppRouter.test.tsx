@@ -596,12 +596,13 @@ test('/admin/settings открывает SettingsPage внутри AdminLayout �
     const header = document.querySelector('.ui-topbar');
     if (!header) throw new Error('Ожидалась верхняя шапка AdminLayout');
     const headerScope = within(header as HTMLElement);
-    expect(headerScope.getByRole('link', { name: 'Настройки' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    fireEvent.click(headerScope.getByRole('button', { name: /Меню аккаунта/ }));
+    expect(headerScope.getByRole('menuitem', { name: 'Настройки' })).toHaveAttribute(
+      'href',
+      '/admin/settings',
     );
 
-    fireEvent.click(headerScope.getByRole('button', { name: 'Выйти' }));
+    fireEvent.click(headerScope.getByRole('menuitem', { name: 'Выйти' }));
     const dialog = screen.getByRole('dialog');
     expect(
       within(dialog).getByRole('heading', { name: 'Выход из пульта оператора' }),

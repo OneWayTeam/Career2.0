@@ -27,21 +27,15 @@ import {
 } from '@/services/parentRepository';
 import { useAppStore } from '@/store/appStore';
 import { useAuthStore } from '@/store/authStore';
-import { Button, Card, ErrorState, Skeleton } from '@/ui';
-import collegeHero from '../../../../mobile/assets/images/hero-college.jpg';
+import { AerospaceBannerArt, Button, Card, ErrorState, Skeleton } from '@/ui';
 import { ChildSwitcherBar } from './ChildSwitcherBar';
 import { LinkChildModal } from './LinkChildModal';
-import {
-  ParentGpaScale,
-  ParentProgressRing,
-  ParentProgressTrack,
-  ParentStatusText,
-} from './ParentVisuals';
+import { ParentGpaScale, ParentProgressTrack, ParentStatusText } from './ParentVisuals';
 
 function formatErrorMessage(cause: unknown, fallback: string): string {
   if (cause instanceof ApiError) {
     if (cause.statusCode === 403 || cause.code === 'FORBIDDEN') {
-      return 'Доступ к профилю ученика ограничен. Проверьте привязку ребёнка в кабинете.';
+      return 'Доступ к профилю ученика ограничен. Проверьте подключение профиля ребёнка в кабинете.';
     }
     if (cause.statusCode === 404 || cause.code === 'NOT_FOUND') {
       return 'Профиль ученика не найден или связь с ним была отозвана.';
@@ -183,11 +177,19 @@ export function ParentDashboardPage() {
 
   return (
     <div className="parent-page">
-      <header className="parent-page-header">
+      <header className="parent-page-header parent-top-bar">
         <div>
           <span className="parent-masthead-kicker">Сопровождение абитуриента · Колледж ГУАП</span>
           <h1>Кабинет родителя</h1>
         </div>
+        {!isLoading && !isError && childrenList.length > 0 && (
+          <ChildSwitcherBar
+            childrenList={childrenList}
+            selectedStudentId={activeStudentId}
+            onSelectChild={handleSelectChild}
+            onOpenLinkModal={() => setLinkModalOpen(true)}
+          />
+        )}
       </header>
 
       {isOffline && (
@@ -221,7 +223,7 @@ export function ParentDashboardPage() {
           aria-labelledby="parent-empty-heading"
         >
           <div className="parent-showcase-visual" aria-hidden="true">
-            <img className="parent-showcase-photo" src={collegeHero} alt="" decoding="async" />
+            <AerospaceBannerArt variant="parent" />
             <div className="parent-showcase-visual-inner">
               <span className="parent-showcase-eyebrow">Колледж СПО ГУАП</span>
               <p className="parent-empty-quote">
@@ -230,10 +232,10 @@ export function ParentDashboardPage() {
             </div>
           </div>
           <div className="parent-showcase-metrics parent-empty-body">
-            <h2 id="parent-empty-heading">Профиль ребёнка ещё не привязан</h2>
+            <h2 id="parent-empty-heading">Профиль ребёнка ещё не добавлен</h2>
             <p>
               Попросите ребёнка открыть свой профиль и продиктовать код доступа формата GUAP26.
-              После привязки здесь появятся средний балл аттестата, маршрут поступления в Колледж
+              После подключения здесь появятся средний балл аттестата, маршрут поступления в Колледж
               ГУАП и профпробы.
             </p>
             <ol className="parent-empty-ledger">
@@ -253,7 +255,7 @@ export function ParentDashboardPage() {
             <div className="parent-empty-actions">
               <Button onClick={() => setLinkModalOpen(true)}>
                 <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>Привязать профиль ребёнка</span>
+                <span>Добавить профиль ребёнка</span>
               </Button>
             </div>
           </div>
@@ -261,23 +263,9 @@ export function ParentDashboardPage() {
       ) : (
         overview && (
           <>
-            <ChildSwitcherBar
-              childrenList={childrenList}
-              selectedStudentId={activeStudentId}
-              onSelectChild={handleSelectChild}
-              onOpenLinkModal={() => setLinkModalOpen(true)}
-            />
-
             <section aria-label="Сводка по ребёнку" className="parent-showcase">
               <div className="parent-showcase-visual">
-                <img
-                  className="parent-showcase-photo"
-                  src={collegeHero}
-                  alt=""
-                  width={1372}
-                  height={764}
-                  decoding="async"
-                />
+                <AerospaceBannerArt variant="parent" />
                 <div className="parent-showcase-visual-inner">
                   <div className="parent-showcase-student">
                     <span className="parent-showcase-eyebrow">
@@ -388,33 +376,71 @@ export function ParentDashboardPage() {
 
                 <div className="parent-hairline" />
 
-                <div className="parent-instrument-roadmap">
-                  <ParentProgressRing
-                    value={roadmapPercent}
-                    size={70}
-                    strokeWidth={5}
-                    label="Прогресс маршрута"
-                    tone={roadmapPercent >= 100 ? 'success' : 'brand'}
-                  />
-                  <div className="parent-instrument-roadmap-copy">
-                    <span className="parent-instrument-label">Прогресс маршрута</span>
-                    <strong>
-                      {totalSteps > 0
-                        ? `Выполнено ${completedSteps} из ${totalSteps} этапов`
-                        : 'Этапы сформируются после диагностики'}
-                    </strong>
-                    {roadmapSteps.length > 0 && (
-                      <div className="parent-step-strip" aria-hidden="true">
-                        {roadmapSteps.map((step) => (
-                          <span
-                            key={step.id}
-                            className="parent-step-seg"
-                            data-status={step.status}
-                          />
-                        ))}
-                      </div>
-                    )}
+                <div className="parent-flightpath">
+                  <div className="parent-flightpath-head">
+                    <div>
+                      <span className="parent-instrument-label">Маршрут поступления</span>
+                      <strong className="parent-flightpath-summary">
+                        {totalSteps > 0
+                          ? `Выполнено ${completedSteps} из ${totalSteps} этапов`
+                          : 'Этапы сформируются после диагностики'}
+                      </strong>
+                    </div>
+                    <span
+                      className="parent-flightpath-pct"
+                      role="progressbar"
+                      aria-label="Прогресс маршрута"
+                      aria-valuenow={roadmapPercent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      {roadmapPercent}%
+                    </span>
                   </div>
+
+                  {roadmapSteps.length > 0 && (
+                    <div className="parent-flightpath-track" aria-hidden="true">
+                      <div className="parent-flightpath-line">
+                        <div
+                          className="parent-flightpath-fill"
+                          style={{ inlineSize: `${roadmapPercent}%` }}
+                        />
+                      </div>
+                      <ol className="parent-flightpath-nodes">
+                        {roadmapSteps.map((step, index) => {
+                          const isCurrent = nextRoadmapStep?.id === step.id;
+                          const state =
+                            step.status === 'COMPLETED'
+                              ? 'completed'
+                              : isCurrent
+                                ? 'current'
+                                : 'upcoming';
+                          return (
+                            <li
+                              key={step.id}
+                              className="parent-flightpath-node"
+                              data-state={state}
+                              title={`${index + 1}. ${step.title}`}
+                            >
+                              <span>{index + 1}</span>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  )}
+
+                  {nextRoadmapStep && (
+                    <div className="parent-flightpath-foot">
+                      <span className="parent-flightpath-next">
+                        Текущий шаг: <strong>{nextRoadmapStep.title}</strong>
+                      </span>
+                      <Link to="/parent/progress" className="parent-flightpath-link">
+                        <span>Маршрут</span>
+                        <ArrowRight size={14} strokeWidth={1.8} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </div>
             </section>

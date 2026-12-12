@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { OrgPageBanner } from './OrgPageBanner';
 import { demoTrials, orgTrialsRepository, type OrgTrial } from '@/services/orgTrialsRepository';
 import { useAuthStore } from '@/store/authStore';
 import {
@@ -147,28 +148,29 @@ export function OrgCoursesPage() {
         />
       );
     return (
-      <ul className="org-trial-list">
+      <ul className="org-trial-grid">
         {trials.map((trial) => {
           const badge = statuses[trial.status];
           return (
-            <li key={trial.id}>
-              <h2>{trial.title}</h2>
-              <dl className="org-trial-fields">
-                <div>
-                  <dt>Коды СПО</dt>
-                  <dd>{trial.specialties.map(({ code }) => code).join(', ') || 'Не указаны'}</dd>
-                </div>
+            <li key={trial.id} className="org-trial-card">
+              <div className="org-trial-card-top">
+                <Badge tone={badge.tone}>{badge.label}</Badge>
+                <span className="org-trial-format">
+                  {trial.deliveryFormat === 'ONLINE' ? 'Онлайн' : 'Офлайн · Кампус ГУАП'}
+                </span>
+              </div>
+
+              <div className="org-trial-card-body">
+                <h2>{trial.title}</h2>
+                <p className="org-trial-specialties">
+                  Коды СПО: {trial.specialties.map(({ code }) => code).join(', ') || 'Не указаны'}
+                </p>
+              </div>
+
+              <dl className="org-trial-metrics">
                 <div>
                   <dt>Классы</dt>
                   <dd>{classes[trial.level] ?? 'Не указаны'}</dd>
-                </div>
-                <div>
-                  <dt>Формат</dt>
-                  <dd>
-                    <Badge>
-                      {trial.deliveryFormat === 'ONLINE' ? 'Онлайн' : 'Офлайн · Кампус ГУАП'}
-                    </Badge>
-                  </dd>
                 </div>
                 <div>
                   <dt>Уроки</dt>
@@ -179,19 +181,14 @@ export function OrgCoursesPage() {
                   <dd>{hours.format(trial.durationHours)}</dd>
                 </div>
                 <div>
-                  <dt>Статус</dt>
-                  <dd>
-                    <Badge tone={badge.tone}>{badge.label}</Badge>
-                  </dd>
-                </div>
-                <div>
                   <dt>Обновлена</dt>
                   <dd>
                     <time dateTime={trial.updatedAt}>{date.format(new Date(trial.updatedAt))}</time>
                   </dd>
                 </div>
               </dl>
-              <div className="org-staff-actions">
+
+              <div className="org-trial-card-actions">
                 {canEdit && (
                   <Button
                     variant="secondary"
@@ -217,7 +214,7 @@ export function OrgCoursesPage() {
                       Опубликовать
                     </Button>
                   ) : (
-                    <p>Добавьте хотя бы один урок для публикации</p>
+                    <p className="org-trial-hint">Добавьте хотя бы один урок для публикации</p>
                   ))}
               </div>
             </li>
@@ -228,33 +225,40 @@ export function OrgCoursesPage() {
   }
 
   return (
-    <Card>
-      <div className="org-trial-toolbar">
-        <h1>Профпробы</h1>
-        {canEdit && (orgId || demo) && (
-          <Button disabled={pending} onClick={() => navigate('/org/courses/new')}>
-            <Plus aria-hidden="true" size={16} />
-            Создать профпробу
-          </Button>
-        )}
-      </div>
-      <div className="org-staff-controls">
-        <Input
-          type="search"
-          label="Поиск по названию или коду СПО"
-          value={search}
-          onChange={(event) => setSearch(event.currentTarget.value)}
-        />
-        <SegmentedTabs
-          label="Статус профпробы"
-          value={filter}
-          onChange={setFilter}
-          tabs={filters.map((tab) => ({
-            ...tab,
-            content: tab.value === filter ? results(tab.value) : null,
-          }))}
-        />
-      </div>
-    </Card>
+    <div className="org-courses-page">
+      <OrgPageBanner
+        art="trials"
+        kicker="Образовательные программы · Конструктор"
+        title="Профпробы"
+        description="Создание и публикация онлайн- и очных профпроб Колледжа ГУАП для школьников 8–11 классов"
+        actions={
+          canEdit && (orgId || demo) ? (
+            <Button disabled={pending} onClick={() => navigate('/org/courses/new')}>
+              <Plus aria-hidden="true" size={16} />
+              Создать профпробу
+            </Button>
+          ) : undefined
+        }
+      />
+      <Card>
+        <div className="org-staff-controls">
+          <Input
+            type="search"
+            label="Поиск по названию или коду СПО"
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
+          <SegmentedTabs
+            label="Статус профпробы"
+            value={filter}
+            onChange={setFilter}
+            tabs={filters.map((tab) => ({
+              ...tab,
+              content: tab.value === filter ? results(tab.value) : null,
+            }))}
+          />
+        </div>
+      </Card>
+    </div>
   );
 }

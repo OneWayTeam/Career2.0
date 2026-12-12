@@ -97,7 +97,7 @@ function getEmptyFilterCopy(filter: ConsentFilter): { title: string; description
     case 'PENDING':
       return {
         title: 'Нет ожидающих согласий',
-        description: 'Все актуальные согласия для привязанных профилей детей уже обработаны.',
+        description: 'Все актуальные согласия для подключённых профилей детей уже обработаны.',
       };
     case 'SIGNED':
       return {

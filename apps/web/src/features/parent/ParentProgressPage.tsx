@@ -1,6 +1,6 @@
 import { ApiError } from '@career-nav/api-contracts';
 import { useQuery } from '@tanstack/react-query';
-import { Award, BookOpen, Calendar, Check, Clock, Lock, UserPlus } from 'lucide-react';
+import { Award, BookOpen, Calendar, Clock, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -20,12 +20,7 @@ import { useAuthStore } from '@/store/authStore';
 import { Button, Card, EmptyState, ErrorState, FilterChips, SegmentedTabs, Skeleton } from '@/ui';
 import { ChildSwitcherBar } from './ChildSwitcherBar';
 import { LinkChildModal } from './LinkChildModal';
-import {
-  ParentGpaScale,
-  ParentProgressRing,
-  ParentProgressTrack,
-  ParentStatusText,
-} from './ParentVisuals';
+import { ParentGpaScale, ParentProgressTrack, ParentStatusText } from './ParentVisuals';
 import './parent.css';
 
 type ProgressTab = 'roadmap' | 'diagnostics' | 'trials';
@@ -53,7 +48,7 @@ function formatLessonsCount(count: number): string {
 function formatErrorMessage(cause: unknown, fallback: string): string {
   if (cause instanceof ApiError) {
     if (cause.statusCode === 403 || cause.code === 'FORBIDDEN') {
-      return 'Доступ к профилю ученика ограничен. Проверьте привязку ребёнка в кабинете.';
+      return 'Доступ к профилю ученика ограничен. Проверьте подключение профиля ребёнка в кабинете.';
     }
     if (cause.statusCode === 404 || cause.code === 'NOT_FOUND') {
       return 'Профиль ученика не найден или связь с ним была отозвана.';
@@ -63,16 +58,6 @@ function formatErrorMessage(cause: unknown, fallback: string): string {
     }
   }
   return fallback;
-}
-
-function StepStatusIcon({ status }: { status: ParentRoadmapStep['status'] }) {
-  if (status === 'COMPLETED') {
-    return <Check size={13} strokeWidth={2.4} aria-hidden="true" />;
-  }
-  if (status === 'ACTIVE') {
-    return <Clock size={13} strokeWidth={2} aria-hidden="true" />;
-  }
-  return <Lock size={12} strokeWidth={1.85} aria-hidden="true" />;
 }
 
 function StepStatusLabel({ status }: { status: ParentRoadmapStep['status'] }) {
@@ -137,91 +122,135 @@ function RoadmapTabPanel({ overview }: { overview: ParentChildOverview }) {
             />
           </Card>
         ) : (
-          <ol className="parent-timeline">
-            {roadmap.steps.map((step) => (
-              <li key={step.id} className="parent-timeline-item" data-status={step.status}>
-                <div className="parent-timeline-rail" aria-hidden="true">
-                  <span className="parent-timeline-node" data-status={step.status}>
-                    <StepStatusIcon status={step.status} />
+          <div className="parent-roadmap-stage-wrap">
+            <section className="parent-roadmap-hero" aria-label="Сводка маршрута">
+              <div className="parent-roadmap-hero-main">
+                <div className="parent-roadmap-hero-head">
+                  <div>
+                    <span className="parent-instrument-label">Траектория поступления</span>
+                    <h2>{roadmap.currentGoalTitle}</h2>
+                    <p className="parent-roadmap-hero-sub">
+                      Выполнено {completedSteps} из {totalSteps} этапов
+                    </p>
+                  </div>
+                  <span
+                    className="parent-flightpath-pct"
+                    role="progressbar"
+                    aria-label={`Выполнение маршрута: ${roadmap.completionPercent}%`}
+                    aria-valuenow={roadmap.completionPercent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    {roadmap.completionPercent}%
                   </span>
-                  <span className="parent-timeline-line" data-status={step.status} />
                 </div>
-                <div className="parent-timeline-card" data-status={step.status}>
-                  <div className="parent-timeline-head">
-                    <span className="parent-roadmap-step-order">Этап {step.order}</span>
-                    <StepStatusLabel status={step.status} />
+
+                <div className="parent-flightpath-track" aria-hidden="true">
+                  <div className="parent-flightpath-line">
+                    <div
+                      className="parent-flightpath-fill"
+                      style={{ inlineSize: `${roadmap.completionPercent}%` }}
+                    />
                   </div>
-                  <h3>{step.title}</h3>
-                  {step.description && <p>{step.description}</p>}
-                  <div className="parent-step-meta">
-                    <span className="parent-xp-text">+{step.xpReward} XP</span>
-                    {step.completedAt && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>Завершено {formatParentDate(step.completedAt)}</span>
-                      </>
-                    )}
-                  </div>
+                  <ol className="parent-flightpath-nodes">
+                    {roadmap.steps.map((step, index) => {
+                      const firstActiveId = roadmap.steps.find((s) => s.status === 'ACTIVE')?.id;
+                      const state =
+                        step.status === 'COMPLETED'
+                          ? 'completed'
+                          : step.id === firstActiveId
+                            ? 'current'
+                            : 'upcoming';
+                      return (
+                        <li
+                          key={step.id}
+                          className="parent-flightpath-node"
+                          data-state={state}
+                          title={`${index + 1}. ${step.title}`}
+                        >
+                          <span>{index + 1}</span>
+                        </li>
+                      );
+                    })}
+                  </ol>
                 </div>
-              </li>
-            ))}
-          </ol>
+              </div>
+
+              <div className="parent-roadmap-hero-telemetry">
+                <div className="parent-roadmap-kpi-row">
+                  <span>Накоплено опыта</span>
+                  <strong>
+                    <Award size={14} strokeWidth={1.65} aria-hidden="true" />
+                    <span>Набрано {earnedXp} XP</span>
+                  </strong>
+                </div>
+                {overview.goalSpecialty && (
+                  <div className="parent-roadmap-kpi-row">
+                    <span>Ориентир СПО</span>
+                    <strong className="parent-mono">{overview.goalSpecialty.code}</strong>
+                  </div>
+                )}
+                {overview.student.gpa !== null && (
+                  <div className="parent-roadmap-gpa">
+                    <div className="parent-instrument-head">
+                      <span className="parent-instrument-label">Средний балл аттестата</span>
+                      <strong className="parent-skill-score">
+                        {overview.student.gpa.toFixed(2)}
+                      </strong>
+                    </div>
+                    <ParentGpaScale
+                      gpa={overview.student.gpa}
+                      passingGpa={overview.goalSpecialty?.passingGpa ?? null}
+                    />
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <ol className="parent-roadmap-cards">
+              {roadmap.steps.map((step) => {
+                const firstActiveId = roadmap.steps.find((s) => s.status === 'ACTIVE')?.id;
+                const visualState =
+                  step.status === 'COMPLETED'
+                    ? 'completed'
+                    : step.id === firstActiveId
+                      ? 'current'
+                      : 'upcoming';
+                return (
+                  <li
+                    key={step.id}
+                    className="parent-roadmap-card"
+                    data-status={step.status}
+                    data-visual={visualState}
+                  >
+                    <div className="parent-roadmap-card-head">
+                      <span className="parent-roadmap-step-order">Этап {step.order}</span>
+                      <StepStatusLabel
+                        status={
+                          visualState === 'upcoming' && step.status === 'ACTIVE'
+                            ? 'LOCKED'
+                            : step.status
+                        }
+                      />
+                    </div>
+                    <h3>{step.title}</h3>
+                    {step.description && <p>{step.description}</p>}
+                    <div className="parent-step-meta">
+                      <span className="parent-xp-text">+{step.xpReward} XP</span>
+                      {step.completedAt && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>Завершено {formatParentDate(step.completedAt)}</span>
+                        </>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
         )}
       </div>
-
-      <aside className="parent-roadmap-aside">
-        <div className="parent-summary-panel">
-          <div className="parent-roadmap-summary-top">
-            <ParentProgressRing
-              value={roadmap.completionPercent}
-              size={72}
-              strokeWidth={5}
-              label={`Выполнение маршрута: ${roadmap.completionPercent}%`}
-              tone={roadmap.completionPercent >= 100 ? 'success' : 'brand'}
-            />
-            <div className="parent-roadmap-summary-copy">
-              <h2>{roadmap.currentGoalTitle}</h2>
-              <span>
-                Выполнено {completedSteps} из {totalSteps} этапов
-              </span>
-            </div>
-          </div>
-
-          <div className="parent-hairline" />
-
-          <div className="parent-roadmap-kpi-list">
-            <div className="parent-roadmap-kpi-row">
-              <span>Накоплено опыта</span>
-              <strong>
-                <Award size={14} strokeWidth={1.65} aria-hidden="true" />
-                <span>Набрано {earnedXp} XP</span>
-              </strong>
-            </div>
-            {overview.goalSpecialty && (
-              <div className="parent-roadmap-kpi-row">
-                <span>Ориентир СПО</span>
-                <strong className="parent-mono">{overview.goalSpecialty.code}</strong>
-              </div>
-            )}
-          </div>
-
-          {overview.student.gpa !== null && (
-            <>
-              <div className="parent-hairline" />
-              <div className="parent-roadmap-gpa">
-                <div className="parent-instrument-head">
-                  <span className="parent-instrument-label">Средний балл аттестата</span>
-                  <strong className="parent-skill-score">{overview.student.gpa.toFixed(2)}</strong>
-                </div>
-                <ParentGpaScale
-                  gpa={overview.student.gpa}
-                  passingGpa={overview.goalSpecialty?.passingGpa ?? null}
-                />
-              </div>
-            </>
-          )}
-        </div>
-      </aside>
     </div>
   );
 }
@@ -590,11 +619,19 @@ export function ParentProgressPage() {
 
   return (
     <div className="parent-workspace">
-      <header className="parent-page-head">
+      <header className="parent-page-head parent-top-bar">
         <div>
           <span className="parent-masthead-kicker">Подготовка к СПО ГУАП</span>
           <h1>Прогресс ребёнка</h1>
         </div>
+        {!childrenQuery.isPending && !childrenQuery.isError && childrenList.length > 0 && (
+          <ChildSwitcherBar
+            childrenList={childrenList}
+            selectedStudentId={activeStudentId}
+            onSelectChild={handleSelectChild}
+            onOpenLinkModal={() => setLinkOpen(true)}
+          />
+        )}
       </header>
 
       {childrenQuery.isPending ? (
@@ -617,25 +654,18 @@ export function ParentProgressPage() {
       ) : childrenList.length === 0 ? (
         <Card>
           <EmptyState
-            title="Профиль ребёнка ещё не привязан"
+            title="Профиль ребёнка ещё не добавлен"
             description="Подключите профиль школьника по одноразовому коду, чтобы отслеживать его маршрут подготовки, диагностику и профпробы."
             action={
               <Button onClick={() => setLinkOpen(true)}>
                 <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>Привязать ребёнка</span>
+                <span>Добавить ребёнка</span>
               </Button>
             }
           />
         </Card>
       ) : (
         <>
-          <ChildSwitcherBar
-            childrenList={childrenList}
-            selectedStudentId={activeStudentId}
-            onSelectChild={handleSelectChild}
-            onOpenLinkModal={() => setLinkOpen(true)}
-          />
-
           {overviewQuery.isPending ? (
             <div className="parent-skeleton-stack" aria-busy="true">
               <Skeleton />

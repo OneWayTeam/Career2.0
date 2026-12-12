@@ -312,14 +312,18 @@ test('full-stack E2E: реальный apps/web + apps/api + PostgreSQL для �
   });
 
   await test.step('8. Настройки /admin/settings и выход через реальный POST /api/v1/auth/logout', async () => {
-    await page.getByRole('link', { name: 'Настройки', exact: true }).click();
+    const accountMenuTrigger = page.getByRole('button', { name: /^Меню аккаунта:/ });
+    await accountMenuTrigger.click();
+    await page.getByRole('menuitem', { name: 'Настройки', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/settings$/);
+    const mainContent = page.getByRole('main');
     await expect(
-      page.getByRole('heading', { name: 'Настройки аккаунта', exact: true }),
+      mainContent.getByRole('heading', { name: 'Настройки аккаунта', exact: true }),
     ).toBeVisible();
-    await expect(page.getByText(ADMIN_EMAIL, { exact: true })).toBeVisible();
+    await expect(mainContent.getByText(ADMIN_EMAIL, { exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+    await accountMenuTrigger.click();
+    await page.getByRole('menuitem', { name: 'Выйти', exact: true }).click();
     const logoutModal = page.getByRole('dialog', { name: 'Выход из пульта оператора' });
     await expect(logoutModal).toBeVisible();
     await logoutModal.getByRole('button', { name: 'Выйти из аккаунта', exact: true }).click();

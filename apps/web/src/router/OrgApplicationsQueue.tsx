@@ -9,6 +9,7 @@ import {
   type OrgApplication,
 } from '@/services/orgApplicationsRepository';
 import {
+  Avatar,
   Badge,
   Button,
   Card,
@@ -252,44 +253,55 @@ export function OrgApplicationsQueue({ orgId, userId }: { orgId: string; userId:
           description="Измените фильтры или поисковый запрос."
         />
       )}
-      {query.data?.items.map((item) => (
-        <Card key={item.id} className="org-admissions-stack">
-          <header className="org-admissions-actions">
-            <h3>{item.fullName ?? 'Имя не указано'}</h3>
-            <Badge tone={statuses[item.status].tone}>{statuses[item.status].label}</Badge>
-          </header>
-          <p>
-            {item.specialty.code} · {item.specialty.title} ·{' '}
-            {item.fundingType === 'BUDGET' ? 'Бюджет' : 'Контракт'}
-          </p>
-          <p>
-            {item.certificateGpa === null ? 'Балл заявки' : 'Средний балл аттестата'}:{' '}
-            {gpa.format(item.certificateGpa ?? item.gpa)}
-          </p>
-          <p>
-            Пройденные профпробы:{' '}
-            {item.completedTrials.length
-              ? item.completedTrials.map(({ title }) => title).join(', ')
-              : 'Нет завершённых проб'}
-          </p>
-          {item.reviewerComment && item.status !== 'PENDING' && (
-            <p>Комментарий: {item.reviewerComment}</p>
-          )}
-          {item.status !== 'CONFIRMED' && (
-            <div>
-              <Button
-                variant="secondary"
-                aria-label={`Изменить статус заявки: ${item.fullName ?? 'абитуриент'}`}
-                onClick={() => {
-                  if (item.status !== 'CONFIRMED') setEditing({ ...item, status: item.status });
-                }}
-              >
-                Изменить статус
-              </Button>
+      <div className="org-admissions-grid">
+        {query.data?.items.map((item) => (
+          <Card key={item.id} className="org-app-card">
+            <header className="org-app-card-head">
+              <div className="org-staff-identity">
+                <Avatar name={item.fullName ?? 'Абитуриент'} size="sm" />
+                <div className="org-staff-person">
+                  <h3>{item.fullName ?? 'Имя не указано'}</h3>
+                  <span>
+                    {item.specialty.code} · {item.specialty.title} ·{' '}
+                    {item.fundingType === 'BUDGET' ? 'Бюджет' : 'Контракт'}
+                  </span>
+                </div>
+              </div>
+              <Badge tone={statuses[item.status].tone}>{statuses[item.status].label}</Badge>
+            </header>
+
+            <div className="org-app-card-meta">
+              <p>
+                {item.certificateGpa === null ? 'Балл заявки' : 'Средний балл аттестата'}:{' '}
+                <strong>{gpa.format(item.certificateGpa ?? item.gpa)}</strong>
+              </p>
+              <p>
+                Пройденные профпробы:{' '}
+                {item.completedTrials.length
+                  ? item.completedTrials.map(({ title }) => title).join(', ')
+                  : 'Нет завершённых проб'}
+              </p>
+              {item.reviewerComment && item.status !== 'PENDING' && (
+                <p className="org-app-comment">Комментарий: {item.reviewerComment}</p>
+              )}
             </div>
-          )}
-        </Card>
-      ))}
+
+            {item.status !== 'CONFIRMED' && (
+              <div className="org-app-card-foot">
+                <Button
+                  variant="secondary"
+                  aria-label={`Изменить статус заявки: ${item.fullName ?? 'абитуриент'}`}
+                  onClick={() => {
+                    if (item.status !== 'CONFIRMED') setEditing({ ...item, status: item.status });
+                  }}
+                >
+                  Изменить статус
+                </Button>
+              </div>
+            )}
+          </Card>
+        ))}
+      </div>
       {query.isSuccess && pages > 1 && (
         <nav className="org-admissions-actions" aria-label="Страницы заявок">
           <Button

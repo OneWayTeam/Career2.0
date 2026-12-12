@@ -208,7 +208,7 @@ describe('ParentLayout routing & unread badge (3.1.1)', () => {
       'href',
       '/parent/consents',
     );
-    expect(sidebar.getByRole('link', { name: 'Ещё' })).toHaveAttribute('href', '/parent/more');
+    expect(sidebar.getByRole('link', { name: 'Сервисы' })).toHaveAttribute('href', '/parent/more');
 
     const bellLink = screen.getByRole('link', { name: 'Уведомления, непрочитанных: 3' });
     expect(bellLink).toHaveAttribute('href', '/parent/notifications');
@@ -240,7 +240,7 @@ describe('ParentLayout routing & unread badge (3.1.1)', () => {
     renderParentShell('/parent');
     const sidebar = getSidebarNav();
 
-    const moreLink = sidebar.getByRole('link', { name: 'Ещё' });
+    const moreLink = sidebar.getByRole('link', { name: 'Сервисы' });
     expect(moreLink).toHaveAttribute('href', '/parent/more');
     expect(moreLink).not.toHaveAttribute('href', '/parent/notifications');
 
@@ -251,7 +251,7 @@ describe('ParentLayout routing & unread badge (3.1.1)', () => {
     await user.click(screen.getByRole('link', { name: 'Уведомления, непрочитанных: 2' }));
     expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/parent/notifications');
 
-    await user.click(sidebar.getByRole('link', { name: 'Ещё' }));
+    await user.click(sidebar.getByRole('link', { name: 'Сервисы' }));
     expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/parent/more');
   });
 
@@ -263,13 +263,15 @@ describe('ParentLayout routing & unread badge (3.1.1)', () => {
 
     renderParentShell('/parent');
 
-    const settingsLink = screen.getByRole('link', { name: 'Настройки аккаунта' });
+    await user.click(screen.getByRole('button', { name: /Меню аккаунта/ }));
+    const settingsLink = screen.getByRole('menuitem', { name: 'Настройки аккаунта' });
     expect(settingsLink).toHaveAttribute('href', '/parent/settings');
     await user.click(settingsLink);
     expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/parent/settings');
     expect(screen.getByText('Страница настроек аккаунта')).toBeVisible();
 
-    const logoutButton = screen.getByRole('button', { name: 'Выйти' });
+    await user.click(screen.getByRole('button', { name: /Меню аккаунта/ }));
+    const logoutButton = screen.getByRole('menuitem', { name: 'Выйти' });
     await user.click(logoutButton);
     expect(logoutSpy).toHaveBeenCalledTimes(1);
   });
@@ -284,19 +286,17 @@ describe('ParentDashboardPage empty state, LinkChildModal & child switching (3.1
     renderWithProviders(<ParentDashboardPage />);
 
     expect(
-      await screen.findByRole('heading', { name: 'Профиль ребёнка ещё не привязан' }),
+      await screen.findByRole('heading', { name: 'Профиль ребёнка ещё не добавлен' }),
     ).toBeVisible();
     expect(screen.getByText(/GUAP26/)).toBeVisible();
     expect(document.body.textContent ?? '').not.toMatch(/152-ФЗ/i);
 
-    const ctaButton = screen.getByRole('button', { name: 'Привязать профиль ребёнка' });
+    const ctaButton = screen.getByRole('button', { name: 'Добавить профиль ребёнка' });
     await user.click(ctaButton);
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toBeVisible();
-    expect(
-      within(dialog).getByRole('heading', { name: 'Привязать профиль ребёнка' }),
-    ).toBeVisible();
+    expect(within(dialog).getByRole('heading', { name: 'Добавить профиль ребёнка' })).toBeVisible();
     expect(document.body.textContent ?? '').not.toMatch(/152-ФЗ/i);
   });
 
@@ -310,7 +310,7 @@ describe('ParentDashboardPage empty state, LinkChildModal & child switching (3.1
 
     const dialog = within(screen.getByRole('dialog'));
     const input = dialog.getByLabelText('Код доступа из профиля ученика');
-    const submit = dialog.getByRole('button', { name: 'Привязать профиль' });
+    const submit = dialog.getByRole('button', { name: 'Добавить профиль' });
 
     await user.type(input, 'AB!1');
     await user.click(submit);
@@ -347,7 +347,7 @@ describe('ParentDashboardPage empty state, LinkChildModal & child switching (3.1
     await user.type(input, 'guap26');
     expect(input).toHaveValue('GUAP26');
 
-    await user.click(dialog.getByRole('button', { name: 'Привязать профиль' }));
+    await user.click(dialog.getByRole('button', { name: 'Добавить профиль' }));
 
     await waitFor(() => {
       expect(linkSpy).toHaveBeenCalledWith('GUAP26');
@@ -356,13 +356,13 @@ describe('ParentDashboardPage empty state, LinkChildModal & child switching (3.1
     expect(onLinked).toHaveBeenCalledWith(maria);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(
-      screen.getAllByText(`Профиль привязан: ${maria.student.fullName}`).length,
+      screen.getAllByText(`Профиль добавлен: ${maria.student.fullName}`).length,
     ).toBeGreaterThan(0);
   });
 
   it.each([
     [404, 'NOT_FOUND', 'Код доступа не найден. Проверьте код в профиле школьника'],
-    [409, 'CONFLICT', 'Код уже использован или профиль ребёнка уже привязан к вашему аккаунту'],
+    [409, 'CONFLICT', 'Код уже использован или профиль ребёнка уже добавлен в ваш кабинет'],
     [
       400,
       'VALIDATION_ERROR',
@@ -386,7 +386,7 @@ describe('ParentDashboardPage empty state, LinkChildModal & child switching (3.1
 
       const dialog = within(screen.getByRole('dialog'));
       await user.type(dialog.getByLabelText('Код доступа из профиля ученика'), 'guap26');
-      await user.click(dialog.getByRole('button', { name: 'Привязать профиль' }));
+      await user.click(dialog.getByRole('button', { name: 'Добавить профиль' }));
 
       await waitFor(() => {
         expect(dialog.getByRole('alert')).toHaveTextContent(expectedMessage);
@@ -602,7 +602,7 @@ describe('ParentMorePage unread sync, logout confirmation & zero 152-ФЗ (3.1.4
     expect(screen.getByText('Анна Соколова')).toBeVisible();
     expect(screen.getByText('parent@guap.ru')).toBeVisible();
     expect(screen.getByText('Родитель')).toBeVisible();
-    expect(await screen.findByText('Привязано профилей: 2')).toBeVisible();
+    expect(await screen.findByText('Подключено профилей: 2')).toBeVisible();
 
     await waitFor(() => {
       expect(unreadSpy).toHaveBeenCalledTimes(1);
@@ -615,11 +615,10 @@ describe('ParentMorePage unread sync, logout confirmation & zero 152-ФЗ (3.1.4
       'href',
       '/parent/reports',
     );
-    expect(screen.getByRole('link', { name: /Профили детей и привязка по коду/ })).toHaveAttribute(
-      'href',
-      '/parent',
-    );
-    expect(screen.getByRole('button', { name: 'Привязать ребёнка' })).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /Профили детей и подключение по коду/ }),
+    ).toHaveAttribute('href', '/parent');
+    expect(screen.getByRole('button', { name: 'Добавить ребёнка' })).toBeVisible();
     expect(screen.getByRole('link', { name: /Согласия родителей/ })).toHaveAttribute(
       'href',
       '/parent/consents',
@@ -702,10 +701,10 @@ describe('ParentMorePage unread sync, logout confirmation & zero 152-ФЗ (3.1.4
 
     const emptyView = renderWithProviders(<ParentDashboardPage />);
     expect(
-      await screen.findByRole('heading', { name: 'Профиль ребёнка ещё не привязан' }),
+      await screen.findByRole('heading', { name: 'Профиль ребёнка ещё не добавлен' }),
     ).toBeVisible();
     expect(document.body.textContent ?? '').not.toMatch(/152-ФЗ/i);
-    await user.click(screen.getByRole('button', { name: 'Привязать профиль ребёнка' }));
+    await user.click(screen.getByRole('button', { name: 'Добавить профиль ребёнка' }));
     expect(screen.getByRole('dialog')).toBeVisible();
     expect(document.body.textContent ?? '').not.toMatch(/152-ФЗ/i);
     emptyView.unmount();
@@ -730,7 +729,7 @@ describe('ParentMorePage unread sync, logout confirmation & zero 152-ФЗ (3.1.4
     const moreView = renderWithProviders(<ParentMorePage />, {
       initialEntries: ['/parent/more'],
     });
-    expect(await screen.findByText('Привязано профилей: 2')).toBeVisible();
+    expect(await screen.findByText('Подключено профилей: 2')).toBeVisible();
     expect(overviewSpy).toHaveBeenCalled();
     expect(document.body.textContent ?? '').not.toMatch(/152-ФЗ/i);
     moreView.unmount();
@@ -767,11 +766,11 @@ describe('Review regression checks: slow listChildren cache sync, demo errors & 
     expect(useAppStore.getState().selectedChildId).toBe(alexey.studentId);
 
     const switcher = within(screen.getByRole('region', { name: 'Выбор ребёнка' }));
-    await user.click(switcher.getByRole('button', { name: 'Привязать ребёнка' }));
+    await user.click(switcher.getByRole('button', { name: 'Добавить ребёнка' }));
 
     const dialog = within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText('Код доступа из профиля ученика'), 'guap26');
-    await user.click(dialog.getByRole('button', { name: 'Привязать профиль' }));
+    await user.click(dialog.getByRole('button', { name: 'Добавить профиль' }));
 
     await waitFor(() => {
       expect(useAppStore.getState().selectedChildId).toBe(maria.studentId);
@@ -803,7 +802,7 @@ describe('Review regression checks: slow listChildren cache sync, demo errors & 
     const firstModal = renderWithProviders(<LinkChildModal open onClose={onClose} demo />);
     const dialog = within(screen.getByRole('dialog'));
     const input = dialog.getByLabelText('Код доступа из профиля ученика');
-    const submit = dialog.getByRole('button', { name: 'Привязать профиль' });
+    const submit = dialog.getByRole('button', { name: 'Добавить профиль' });
 
     await user.type(input, 'WRONG1');
     await user.click(submit);
@@ -826,10 +825,10 @@ describe('Review regression checks: slow listChildren cache sync, demo errors & 
     renderWithProviders(<LinkChildModal open onClose={onCloseSecond} demo />);
     const secondDialog = within(screen.getByRole('dialog'));
     await user.type(secondDialog.getByLabelText('Код доступа из профиля ученика'), 'GUAP26');
-    await user.click(secondDialog.getByRole('button', { name: 'Привязать профиль' }));
+    await user.click(secondDialog.getByRole('button', { name: 'Добавить профиль' }));
 
     expect(await secondDialog.findByRole('alert')).toHaveTextContent(
-      'Код уже использован или профиль ребёнка уже привязан к вашему аккаунту',
+      'Код уже использован или профиль ребёнка уже добавлен в ваш кабинет',
     );
     expect(onCloseSecond).not.toHaveBeenCalled();
   });

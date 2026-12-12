@@ -7,6 +7,7 @@ import { env } from '@/config/env';
 import { orgStaffRepository, type OrgInvitePreview } from '@/services/orgStaffRepository';
 import { isDemoMode, useAuthStore } from '@/store/authStore';
 import { Badge, BrandLogo, Button, Card, Input, PasswordInput } from '@/ui';
+import '@/ui/aerospace-shell.css';
 import { subRoleNames } from './roles';
 import { ThemeSelect } from './ThemeSelect';
 
@@ -132,11 +133,14 @@ export function OrgInvitationPage() {
   }
 
   return (
-    <div className="org-invitation-page">
+    <div className="org-invitation-page org-shell aero-shell">
       <header className="org-invitation-header">
-        <Link to="/" className="ui-app-brand">
-          <BrandLogo alt="" />
-          <span>{env.appName}</span>
+        <Link to="/" className="ui-app-brand ui-brand" aria-label={env.appName}>
+          <BrandLogo size={36} alt="" />
+          <span className="ui-brand-wordmark" aria-hidden="true">
+            <span>КАРЬЕРНЫЙ</span>
+            <span>НАВИГАТОР ГУАП</span>
+          </span>
         </Link>
         <ThemeSelect />
       </header>

@@ -36,7 +36,7 @@ const PARENT_SCREENS: readonly ScreenTarget[] = [
     path: '/parent/consents',
     heading: 'Согласия родителей',
   },
-  { id: 'P5', label: 'Parent · Ещё', path: '/parent/more', heading: 'Ещё' },
+  { id: 'P5', label: 'Parent · Сервисы', path: '/parent/more', heading: 'Сервисы' },
 ];
 
 const ADMIN_SCREENS: readonly ScreenTarget[] = [

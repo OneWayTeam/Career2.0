@@ -1,10 +1,79 @@
 import { getVisibleWebNav, hasPermission } from '@career-nav/domain';
+import type { OrgSubRole } from '@career-nav/shared-types';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  ChartNoAxesColumn,
+  CheckCircle2,
+  ClipboardCheck,
+  GraduationCap,
+  ShieldCheck,
+  UserCog,
+  Users,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { demoDashboard, orgDashboardRepository } from '@/services/orgDashboardRepository';
 import { useAuthStore } from '@/store/authStore';
-import { Badge, Card, EmptyState, ErrorState, HeroBanner, Skeleton, StatTile } from '@/ui';
+import { AerospaceBannerArt, Badge, Card, EmptyState, ErrorState, Skeleton } from '@/ui';
+import { subRoleNames } from './roles';
+
+const subRoleDescriptions: Record<OrgSubRole, string> = {
+  ORG_ADMIN: 'Управление организацией, сотрудниками, профпробами, заявками и аналитикой',
+  METHODIST: 'Конструктор курсов, практических заданий, критериев оценки и учебных групп',
+  TEACHER_REVIEWER: 'Проверка работ школьников, обратная связь по критериям и сопровождение групп',
+  CURATOR: 'Сопровождение учебных групп, контроль прогресса школьников и заметки куратора',
+  ADMISSIONS_CAREER:
+    'Справочник специальностей СПО, приём заявок на поступление и аналитика набора',
+};
+
+const subRolePrimaryCta: Record<OrgSubRole, { href: string; label: string }> = {
+  ORG_ADMIN: { href: '/org/analytics', label: 'Открыть аналитику' },
+  METHODIST: { href: '/org/courses', label: 'Открыть профпробы' },
+  TEACHER_REVIEWER: { href: '/org/reviews', label: 'Перейти к проверке' },
+  CURATOR: { href: '/org/groups', label: 'Открыть учебные группы' },
+  ADMISSIONS_CAREER: { href: '/org/admissions', label: 'Заявки на поступление' },
+};
+
+const moduleMeta: Record<string, { description: string; icon: ReactNode; tone: string }> = {
+  team: {
+    description: 'Роли сотрудников, приглашения и права доступа в кабинете',
+    icon: <UserCog size={20} strokeWidth={1.75} aria-hidden="true" />,
+    tone: 'blue',
+  },
+  staff: {
+    description: 'Роли сотрудников, приглашения и права доступа в кабинете',
+    icon: <UserCog size={20} strokeWidth={1.75} aria-hidden="true" />,
+    tone: 'blue',
+  },
+  courses: {
+    description: 'Конструктор профпроб, уроки, практические задания и критерии',
+    icon: <BookOpen size={20} strokeWidth={1.75} aria-hidden="true" />,
+    tone: 'teal',
+  },
+  reviews: {
+    description: 'Очередь работ школьников, проверка по рубрикам и апелляции',
+    icon: <ClipboardCheck size={20} strokeWidth={1.75} aria-hidden="true" />,
+    tone: 'indigo',
+  },
+  groups: {
+    description: 'Учебные классы, успеваемость школьников и заметки кураторов',
+    icon: <Users size={20} strokeWidth={1.75} aria-hidden="true" />,
+    tone: 'sky',
+  },
+  admissions: {
+    description: 'Специальности СПО, конкурсные заявки и решения приёмной комиссии',
+    icon: <GraduationCap size={20} strokeWidth={1.75} aria-hidden="true" />,
+    tone: 'amber',
+  },
+  analytics: {
+    description: 'Воронка профпроб, активность школьников и динамика набора',
+    icon: <ChartNoAxesColumn size={20} strokeWidth={1.75} aria-hidden="true" />,
+    tone: 'blue',
+  },
+};
 
 export function PendingVerification() {
   return (
@@ -40,30 +109,136 @@ export function OrgDashboardPage() {
         {
           href: '/org/reviews',
           label: 'Проверить работы',
+          hint: 'Ожидают оценки по критериям',
           count: data.pendingReviews,
+          tone: 'indigo' as const,
+          icon: <ClipboardCheck size={18} strokeWidth={1.8} aria-hidden="true" />,
           allowed: hasPermission('ORGANIZATION', activeOrgSubRole, 'org:review_submissions'),
         },
         {
           href: '/org/admissions',
           label: 'Рассмотреть заявки на поступление',
+          hint: 'Новые обращения абитуриентов СПО',
           count: data.admissionApplications,
+          tone: 'amber' as const,
+          icon: <GraduationCap size={18} strokeWidth={1.8} aria-hidden="true" />,
           allowed: hasPermission('ORGANIZATION', activeOrgSubRole, 'org:manage_admissions'),
         },
       ].filter(({ count, allowed }) => allowed && count > 0)
     : [];
 
+  const subRoleTitle = activeOrgSubRole ? subRoleNames[activeOrgSubRole] : 'Кабинет организации';
+  const subRoleDescription = activeOrgSubRole
+    ? subRoleDescriptions[activeOrgSubRole]
+    : 'Единое рабочее пространство образовательной организации ГУАП';
+  const primaryCta = activeOrgSubRole ? subRolePrimaryCta[activeOrgSubRole] : null;
+  const totalPriorityCount = priorities.reduce((sum, item) => sum + item.count, 0);
+
+  function getModuleBadge(id: string): string | null {
+    if (!data) return null;
+    if (id === 'reviews' && data.pendingReviews > 0) return `${data.pendingReviews} в очереди`;
+    if (id === 'courses' && data.publishedTrials > 0) return `${data.publishedTrials} активны`;
+    if (id === 'admissions' && data.admissionApplications > 0)
+      return `${data.admissionApplications} заявок`;
+    if (id === 'groups' && data.activeStudents > 0) return `${data.activeStudents} уч.`;
+    return null;
+  }
+
   return (
     <div className="org-dashboard">
-      <HeroBanner
-        image="college"
-        heading="h1"
-        title={data?.organization.fullName ?? 'Кабинет организации'}
-      >
-        <div className="org-dashboard-hero-actions">
-          <Badge tone="success">Организация подтверждена</Badge>
-          {demo && <span>Демо-данные</span>}
-        </div>
-      </HeroBanner>
+      <div className="org-bento-hero">
+        <header className="org-showcase" data-subrole={activeOrgSubRole ?? 'pending'}>
+          <AerospaceBannerArt variant="org" subRole={activeOrgSubRole} />
+          <div className="org-showcase-inner">
+            <div className="org-showcase-top">
+              <span className="org-showcase-role">
+                <span className="org-showcase-role-dot" aria-hidden="true" />
+                <span>{subRoleTitle}</span>
+              </span>
+              <div className="org-dashboard-hero-actions">
+                <Badge tone="success">
+                  <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
+                  <span>Организация подтверждена</span>
+                </Badge>
+                {demo && <span className="org-showcase-demo-tag">Демо-данные</span>}
+              </div>
+            </div>
+
+            <div className="org-showcase-copy">
+              <h1>{data?.organization.fullName ?? 'Кабинет организации'}</h1>
+              <p>{subRoleDescription}</p>
+            </div>
+
+            <div className="org-showcase-cta-row">
+              {primaryCta && (
+                <Link to={primaryCta.href} className="org-showcase-primary-btn">
+                  <span>{primaryCta.label}</span>
+                  <ArrowUpRight size={17} strokeWidth={2} aria-hidden="true" />
+                </Link>
+              )}
+              <Link to="/org/profile" className="org-showcase-ghost-btn">
+                <span>Настройки кабинета</span>
+                <ArrowRight size={15} strokeWidth={1.8} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        {data && (
+          <aside className="org-priority-wing" aria-label="Приоритетные действия">
+            <div className="org-priority-head">
+              <h2 className="org-section-title">Приоритетные действия</h2>
+              <span
+                className="org-priority-pill"
+                data-empty={totalPriorityCount === 0 ? 'true' : undefined}
+              >
+                {totalPriorityCount > 0 ? `${totalPriorityCount} в работе` : 'Всё разобрано'}
+              </span>
+            </div>
+
+            {priorities.length ? (
+              <ul className="org-priority-list">
+                {priorities.map(({ href, label, hint, count, tone, icon }) => (
+                  <li key={href}>
+                    <Link to={href} className="org-priority-item" data-tone={tone}>
+                      <span className="org-priority-icon">{icon}</span>
+                      <span className="org-priority-copy">
+                        <strong>
+                          {label} · {count}
+                        </strong>
+                        <span>{hint}</span>
+                      </span>
+                      <ArrowRight
+                        size={16}
+                        strokeWidth={1.8}
+                        className="org-priority-arrow"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="org-priority-empty">
+                <CheckCircle2 size={22} strokeWidth={1.75} aria-hidden="true" />
+                <p className="org-section-muted">Для вашей подроли сейчас нет срочных действий</p>
+              </div>
+            )}
+
+            <div className="org-priority-footer">
+              <div>
+                <span>Активные школьники</span>
+                <strong>{data.activeStudents}</strong>
+              </div>
+              <div>
+                <span>Профпроб открыто</span>
+                <strong>{data.publishedTrials}</strong>
+              </div>
+            </div>
+          </aside>
+        )}
+      </div>
+
       {(!orgId || query.isError) && !demo && (
         <ErrorState
           title="Сводка недоступна"
@@ -76,52 +251,114 @@ export function OrgDashboardPage() {
         />
       )}
       {!demo && orgId && query.isPending && !query.isError && <Skeleton />}
+
       {data && (
         <section aria-label="Показатели организации" className="org-dashboard-kpi">
-          <StatTile label="Активные школьники в профпробах" value={data.activeStudents} />
-          <StatTile label="Работы на проверке" value={data.pendingReviews} />
-          <StatTile label="Опубликованные профпробы" value={data.publishedTrials} />
-          <StatTile
-            label="Заявки на поступление"
-            value={data.admissionApplications}
-            detail="Ожидают решения"
-          />
+          <article className="org-kpi-card" data-tone="blue">
+            <div className="org-kpi-top">
+              <span className="org-kpi-icon">
+                <Users size={18} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span className="org-kpi-tag">Активность</span>
+            </div>
+            <dl className="org-kpi-dl">
+              <dd className="org-kpi-value">{data.activeStudents}</dd>
+              <dt className="org-kpi-label">Активные школьники в профпробах</dt>
+              <dd className="org-kpi-detail">Проходят задания на платформе</dd>
+            </dl>
+          </article>
+
+          <article className="org-kpi-card" data-tone="indigo">
+            <div className="org-kpi-top">
+              <span className="org-kpi-icon">
+                <ClipboardCheck size={18} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span className="org-kpi-tag">Проверка</span>
+            </div>
+            <dl className="org-kpi-dl">
+              <dd className="org-kpi-value">{data.pendingReviews}</dd>
+              <dt className="org-kpi-label">Работы на проверке</dt>
+              <dd className="org-kpi-detail">
+                {data.pendingReviews > 0 ? 'Ожидают оценки преподавателя' : 'Все работы проверены'}
+              </dd>
+            </dl>
+          </article>
+
+          <article className="org-kpi-card" data-tone="teal">
+            <div className="org-kpi-top">
+              <span className="org-kpi-icon">
+                <BookOpen size={18} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span className="org-kpi-tag">Каталог</span>
+            </div>
+            <dl className="org-kpi-dl">
+              <dd className="org-kpi-value">{data.publishedTrials}</dd>
+              <dt className="org-kpi-label">Опубликованные профпробы</dt>
+              <dd className="org-kpi-detail">Доступны школьникам 8–11 классов</dd>
+            </dl>
+          </article>
+
+          <article className="org-kpi-card" data-tone="amber">
+            <div className="org-kpi-top">
+              <span className="org-kpi-icon">
+                <GraduationCap size={18} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span className="org-kpi-tag">Приём 2026</span>
+            </div>
+            <dl className="org-kpi-dl">
+              <dd className="org-kpi-value">{data.admissionApplications}</dd>
+              <dt className="org-kpi-label">Заявки на поступление</dt>
+              <dd className="org-kpi-detail">Ожидают решения</dd>
+            </dl>
+          </article>
         </section>
       )}
-      <Card>
-        <h2 className="org-section-title">Быстрые переходы</h2>
-        <ul className="org-dashboard-links">
-          {nav.map(({ href, label }) => (
-            <li key={href}>
-              <Link to={href}>
-                <span>{label}</span>
-                <ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
+
+      <section className="org-modules-section" aria-labelledby="org-modules-heading">
+        <div className="org-modules-head">
+          <div>
+            <h2 id="org-modules-heading" className="org-section-title">
+              Быстрые переходы
+            </h2>
+            <p className="org-modules-subtitle">Разделы, доступные для роли «{subRoleTitle}»</p>
+          </div>
+          <span className="org-modules-count">{nav.length} разделов</span>
+        </div>
+
+        <ul className="org-modules-grid">
+          {nav.map(({ id, href, label }) => {
+            const meta = moduleMeta[id] ?? {
+              description: 'Перейти в рабочий раздел организации',
+              icon: <ArrowRight size={20} strokeWidth={1.75} aria-hidden="true" />,
+              tone: 'blue',
+            };
+            const liveBadge = getModuleBadge(id);
+            return (
+              <li key={href}>
+                <Link to={href} className="org-module-card" data-tone={meta.tone}>
+                  <div className="org-module-top">
+                    <span className="org-module-icon">{meta.icon}</span>
+                    {liveBadge ? (
+                      <span className="org-module-badge">{liveBadge}</span>
+                    ) : (
+                      <ArrowUpRight
+                        size={17}
+                        strokeWidth={1.8}
+                        className="org-module-arrow"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </div>
+                  <div className="org-module-body">
+                    <strong>{label}</strong>
+                    <p>{meta.description}</p>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
-      </Card>
-      {data && (
-        <Card>
-          <h2 className="org-section-title">Приоритетные действия</h2>
-          {priorities.length ? (
-            <ul className="org-dashboard-links">
-              {priorities.map(({ href, label, count }) => (
-                <li key={href}>
-                  <Link to={href}>
-                    <span>
-                      {label} · {count}
-                    </span>
-                    <ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="org-section-muted">Для вашей подроли сейчас нет срочных действий</p>
-          )}
-        </Card>
-      )}
+      </section>
     </div>
   );
 }

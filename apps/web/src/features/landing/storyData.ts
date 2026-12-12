@@ -1,45 +1,48 @@
-import editorialAerospaceLab from '../../../assets/landing/editorial-aerospace-lab.jpg';
-import editorialCampusHall from '../../../assets/landing/editorial-campus-hall.jpg';
-import editorialStudents from '../../../assets/landing/editorial-students.jpg';
-import storyGuapAdmission from '../../../assets/story/story-guap-admission.jpg';
-import storyOpeningCampus from '../../../assets/story/story-opening-campus.jpg';
-import storyRoboticsPractice from '../../../assets/story/story-robotics-practice.jpg';
-import storyStudentFocus from '../../../assets/story/story-student-focus.jpg';
-import heroCampus from '../../../../mobile/assets/images/hero-campus.jpg';
-import heroCollege from '../../../../mobile/assets/images/hero-college.jpg';
-import heroDiagnostics from '../../../../mobile/assets/images/hero-diagnostics.jpg';
-import heroTrials from '../../../../mobile/assets/images/hero-trials.jpg';
+import type { ObstacleKind } from './illustrations/ObstacleArt';
+import type { StageArtKind } from './illustrations/StageArt';
 
-export const STORY_ASSETS = {
-  openingCampus: storyOpeningCampus,
-  studentFocus: storyStudentFocus,
-  roboticsPractice: storyRoboticsPractice,
-  guapAdmission: storyGuapAdmission,
-  aerospaceLab: editorialAerospaceLab,
-  campusHall: editorialCampusHall,
-  editorialStudents,
-  heroCampus,
-  heroCollege,
-  heroDiagnostics,
-  heroTrials,
-} as const;
+export interface ProblemObstacle {
+  key: ObstacleKind;
+  title: string;
+  detail: string;
+  side: 'left' | 'right';
+}
 
-export const PROBLEM_DILEMMAS = [
+export const PROBLEM_DILEMMAS: readonly ProblemObstacle[] = [
   {
-    title: 'Не знаешь, какую профессию выбрать',
-    detail: 'Названий специальностей десятки, а чем на самом деле занимаются специалисты — неясно.',
+    key: 'destination',
+    title: 'Не знаешь, куда поступать',
+    detail:
+      'Десятки кодов СПО, корпусов и условий приёма после 9 и 11 класса сливаются в один непонятный список.',
+    side: 'left',
   },
   {
-    title: 'Не понимаешь, какие направления тебе подходят',
-    detail: 'Сложно оценить без практики, где больше программирования, инженерии или анализа.',
+    key: 'profession',
+    title: 'Не можешь выбрать профессию',
+    detail:
+      'Громкие названия специальностей мало говорят о том, чем специалисты действительно занимаются каждый день.',
+    side: 'right',
   },
   {
-    title: 'Не ясно, куда поступать после 9 или 11 класса',
-    detail: 'Разрозненные списки программ СПО и меняющиеся проходные баллы запутывают ещё до лета.',
+    key: 'preparation',
+    title: 'Не понимаешь, как подготовиться',
+    detail:
+      'Без понятного плана и практики сложно решить, какие предметы и навыки усиливать в первую очередь.',
+    side: 'left',
   },
   {
-    title: 'Нет уверенности в своих шансах на зачисление',
-    detail: 'Непонятно, достаточно ли текущего среднего балла аттестата для бюджета и договора.',
+    key: 'mistake',
+    title: 'Боишься ошибиться',
+    detail:
+      'Тревожно потратить годы на направление, которое разочарует уже на первом семестре или окажется вне конкурса.',
+    side: 'right',
+  },
+  {
+    key: 'start',
+    title: 'Не знаешь, с чего начать',
+    detail:
+      'Советы противоречат друг другу, поэтому решение постоянно откладывается до последнего месяца лета.',
+    side: 'left',
   },
 ] as const;
 
@@ -64,135 +67,159 @@ export const OUTCOME_HIGHLIGHTS = [
 
 export interface StoryCheckpoint {
   index: number;
+  stepNumber: string;
   key: string;
   title: string;
   narrative: string;
   emphasis: string;
-  align: 'center' | 'left' | 'right';
-  kind:
-    | 'origin'
-    | 'photo-arch'
-    | 'axes'
-    | 'photo-diagonal'
-    | 'programs'
-    | 'statement'
-    | 'gpa'
-    | 'photo-window'
-    | 'readiness'
-    | 'culmination';
-  image?: string;
-  imageAlt?: string;
+  /** Subtle, flowing horizontal lane near the center axis (46–54%) to avoid harsh jumps. */
+  trackX: number;
+  side: 'left' | 'right' | 'center';
+  panelStyle: 'minimal' | 'framed' | 'wide' | 'quote';
+  kind: 'origin' | 'art' | 'axes' | 'statement' | 'gpa' | 'readiness' | 'culmination';
+  art?: StageArtKind;
 }
 
 export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
   {
     index: 0,
+    stepNumber: '01',
     key: 'intro',
     title: 'Знакомство с карьерным навигатором',
     narrative:
       'Школьник 8–11 класса открывает единое пространство без разрозненных таблиц и рекламного шума.',
     emphasis: 'Первый шаг от сомнений к ясному плану',
-    align: 'right',
+    trackX: 47,
+    side: 'right',
+    panelStyle: 'minimal',
     kind: 'origin',
   },
   {
     index: 1,
+    stepNumber: '02',
     key: 'diagnostic',
     title: 'Прохождение профориентационной диагностики',
     narrative:
       'Вопросы подстраиваются под ответы в реальном времени — без шаблонных анкет на сотню пунктов.',
     emphasis: 'Живой диалог вместо формального теста',
-    align: 'left',
-    kind: 'photo-arch',
-    image: storyStudentFocus,
-    imageAlt: 'Ученик изучает инженерные схемы за столом в современной библиотеке',
+    trackX: 53,
+    side: 'left',
+    panelStyle: 'wide',
+    kind: 'art',
+    art: 'diagnostic',
   },
   {
     index: 2,
+    stepNumber: '03',
     key: 'interests',
     title: 'Определение интересов и сильных сторон',
     narrative:
       'Алгоритм выделяет реальные склонности к коду, конструированию, электронике или системной аналитике.',
     emphasis: 'Точный профиль с опорой на сильные стороны',
-    align: 'right',
+    trackX: 46,
+    side: 'right',
+    panelStyle: 'framed',
     kind: 'axes',
   },
   {
     index: 3,
+    stepNumber: '04',
     key: 'trials',
     title: 'Участие в онлайн-профессиональных пробах',
     narrative:
       'Практические задания от методистов Колледжа ГУАП позволяют испытать будущую специальность руками.',
     emphasis: 'Онлайн-модули и оценка преподавателя',
-    align: 'left',
-    kind: 'photo-diagonal',
-    image: heroTrials,
-    imageAlt: 'Рабочий стенд лабораторной профпробы по электронике и робототехнике',
+    trackX: 54,
+    side: 'left',
+    panelStyle: 'wide',
+    kind: 'art',
+    art: 'trials',
   },
   {
     index: 4,
+    stepNumber: '05',
     key: 'specialties',
     title: 'Знакомство со специальностями колледжа ГУАП',
     narrative:
       'Открываются реальные программы СПО после 9-го и 11-го классов со сроками обучения и проходными баллами.',
     emphasis: 'Актуальные направления Колледжа ГУАП',
-    align: 'right',
-    kind: 'programs',
-    image: heroCollege,
-    imageAlt: 'Современный учебный корпус Колледжа СПО ГУАП в вечернем освещении',
+    trackX: 46,
+    side: 'right',
+    panelStyle: 'wide',
+    kind: 'art',
+    art: 'specialties',
   },
   {
     index: 5,
+    stepNumber: '06',
     key: 'direction',
     title: 'Определение подходящего направления',
     narrative:
       'После практики список сужается до двух-трёх осознанных специальностей, где совпадают интерес и результат.',
     emphasis: 'Уверенный фокус вместо спешки летом',
-    align: 'left',
+    trackX: 54,
+    side: 'left',
+    panelStyle: 'quote',
     kind: 'statement',
   },
   {
     index: 6,
+    stepNumber: '07',
     key: 'chances',
     title: 'Оценка шансов поступления',
     narrative:
       'Расчёт по среднему баллу аттестата показывает реальную картину на бюджет и договорные места.',
     emphasis: 'Честный прогноз на основе вашего аттестата',
-    align: 'right',
+    trackX: 47,
+    side: 'right',
+    panelStyle: 'framed',
     kind: 'gpa',
   },
   {
     index: 7,
+    stepNumber: '08',
     key: 'roadmap',
     title: 'Формирование персонального образовательного маршрута',
     narrative:
       'Учёба в школе, профпробы и целевой средний балл складываются в последовательную дорожную карту.',
     emphasis: 'Единый маршрут до самого зачисления',
-    align: 'left',
-    kind: 'photo-window',
-    image: editorialStudents,
-    imageAlt: 'Командная работа студентов над инженерным прототипом дрона в студии',
+    trackX: 53,
+    side: 'left',
+    panelStyle: 'wide',
+    kind: 'art',
+    art: 'roadmap',
   },
   {
     index: 8,
+    stepNumber: '09',
     key: 'preparation',
     title: 'Подготовка к поступлению',
     narrative:
       'Удобный ритм подготовки виден и ученику, и родителю по безопасному коду доступа — без авралов перед приёмной комиссией.',
     emphasis: 'Собранное портфолио и целевой балл аттестата',
-    align: 'right',
+    trackX: 48,
+    side: 'right',
+    panelStyle: 'minimal',
     kind: 'readiness',
   },
   {
     index: 9,
+    stepNumber: '10',
     key: 'admission',
     title: 'Поступление в колледж ГУАП',
     narrative:
       'Линия маршрута приводит к заветной цели — уверенному зачислению на выбранную специальность СПО ГУАП.',
     emphasis: 'Кульминация пути: начало инженерной и ИТ-карьеры',
-    align: 'center',
+    trackX: 50,
+    side: 'center',
+    panelStyle: 'framed',
     kind: 'culmination',
-    image: storyGuapAdmission,
-    imageAlt: 'Залитый утренним солнцем атриум университета, куда приходят будущие студенты',
   },
-];
+] as const;
+
+export const ALTITUDE_WAYPOINTS = [
+  { id: 'opening', label: 'Старт', km: 0 },
+  { id: 'problem', label: 'Барьеры', km: 55 },
+  { id: 'route-story', label: 'Маршрут', km: 160 },
+  { id: 'product-cta', label: 'Станция', km: 500 },
+] as const;

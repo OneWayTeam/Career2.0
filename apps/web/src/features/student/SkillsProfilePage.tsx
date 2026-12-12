@@ -9,9 +9,10 @@ import {
   type StudentSkillItem,
 } from '@/services/diagnosticsRepository';
 import { formatShortDate } from '@/services/studentRepository';
-import { Badge, Button, Card, EmptyState, ErrorState, ProgressBar, Skeleton, StatTile } from '@/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, ProgressBar, Skeleton } from '@/ui';
 import './student.css';
 import './diagnostics.css';
+import './education-hub.css';
 
 export type SkillKindFilter = 'all' | 'hard' | 'soft';
 
@@ -123,46 +124,37 @@ export function SkillsProfilePage() {
 
   return (
     <div className="diagnostics-page" data-testid="skills-profile-page">
-      <Card variant="goal" className="skills-index-card" data-testid="skills-index-card">
-        <div className="diagnostics-last-result-top">
-          <Badge tone="brand">Индекс компетенций</Badge>
-          {data.updatedAt && (
-            <span className="diagnostics-date-label">
-              Обновлено {formatShortDate(data.updatedAt)}
-            </span>
-          )}
+      <div className="edu-skills-kpi-strip" data-testid="skills-index-card">
+        <div className="edu-skills-kpi-card">
+          <span className="edu-skills-kpi-label">Общий индекс навыков</span>
+          <span
+            className="edu-skills-kpi-value edu-skills-kpi-value--accent"
+            data-testid="skills-overall-index"
+          >
+            {overallIndex}%
+          </span>
+          <span className="edu-skills-kpi-detail">
+            {allSkills.length} компетенций
+            {data.updatedAt ? ` · ${formatShortDate(data.updatedAt)}` : ''}
+          </span>
         </div>
-
-        <div className="skills-index-grid">
-          <StatTile
-            label="Общий индекс навыков"
-            value={<span data-testid="skills-overall-index">{overallIndex}%</span>}
-            detail={`${allSkills.length} компетенций в профиле`}
-          />
-          <StatTile
-            label="Технические (Hard)"
-            value={<span data-testid="skills-hard-index">{hardIndex}%</span>}
-            detail={`${hardSkills.length} инженерных направлений`}
-          />
-          <StatTile
-            label="Гибкие (Soft)"
-            value={<span data-testid="skills-soft-index">{softIndex}%</span>}
-            detail={`${softSkills.length} личных компетенций`}
-          />
+        <div className="edu-skills-kpi-card">
+          <span className="edu-skills-kpi-label">Технические (Hard)</span>
+          <span className="edu-skills-kpi-value" data-testid="skills-hard-index">
+            {hardIndex}%
+          </span>
+          <span className="edu-skills-kpi-detail">{hardSkills.length} инженерных направлений</span>
         </div>
+        <div className="edu-skills-kpi-card">
+          <span className="edu-skills-kpi-label">Гибкие (Soft)</span>
+          <span className="edu-skills-kpi-value" data-testid="skills-soft-index">
+            {softIndex}%
+          </span>
+          <span className="edu-skills-kpi-detail">{softSkills.length} личных компетенций</span>
+        </div>
+      </div>
 
-        {data.dominantTracks.length > 0 && (
-          <div className="diagnostics-chip-row">
-            {data.dominantTracks.map((track) => (
-              <Badge key={track} tone="info">
-                {track}
-              </Badge>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      <div className="skills-filter-row">
+      <div className="edu-skills-meta-bar">
         <div role="group" aria-label="Фильтр навыков по типу" className="ui-filter-chips">
           {filterOptions.map((option) => (
             <button
@@ -181,7 +173,7 @@ export function SkillsProfilePage() {
           onClick={() => navigate('/student/diagnostics/run')}
           data-testid="skills-retake-btn"
         >
-          <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
+          <RefreshCw size={15} strokeWidth={1.5} aria-hidden="true" />
           <span>Обновить в диагностике</span>
         </Button>
       </div>
@@ -210,14 +202,11 @@ export function SkillsProfilePage() {
               <div className="skill-card-head">
                 <div className="skill-card-title-col">
                   <h3>{skill.name}</h3>
-                  <span className="skill-card-category">{skill.category}</span>
+                  <span className="skill-card-category">
+                    {skill.kind === 'HARD' ? 'Hard' : 'Soft'} · {skill.category}
+                  </span>
                 </div>
-                <div className="skill-card-badges">
-                  <Badge tone={skill.kind === 'HARD' ? 'info' : 'neutral'}>
-                    {skill.kind === 'HARD' ? 'Hard' : 'Soft'}
-                  </Badge>
-                  <Badge tone={levelBadgeTone(skill.levelLabel)}>{skill.levelLabel}</Badge>
-                </div>
+                <Badge tone={levelBadgeTone(skill.levelLabel)}>{skill.levelLabel}</Badge>
               </div>
 
               {skill.description && <p className="skill-card-desc">{skill.description}</p>}
@@ -235,11 +224,11 @@ export function SkillsProfilePage() {
               </div>
 
               {skill.specialtyTags.length > 0 && (
-                <div className="skill-card-tags" aria-label="Связанные специальности СПО ГУАП">
+                <div className="edu-trial-tags" aria-label="Связанные специальности СПО ГУАП">
                   {skill.specialtyTags.map((tag) => (
-                    <Badge key={`${skill.id}-${tag.code}`} tone="brand">
+                    <span key={`${skill.id}-${tag.code}`} className="edu-trial-tag">
                       {tag.code} · {tag.title}
-                    </Badge>
+                    </span>
                   ))}
                 </div>
               )}
@@ -257,7 +246,7 @@ export function SkillsProfilePage() {
                   }}
                 >
                   <span>Развить на профпробе</span>
-                  <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <ArrowUpRight size={15} strokeWidth={1.5} aria-hidden="true" />
                 </Button>
               </div>
             </Card>

@@ -24,7 +24,7 @@ function mapLinkError(error: unknown): string {
       return 'Код доступа не найден. Проверьте код в профиле школьника';
     }
     if (error.statusCode === 409) {
-      return 'Код уже использован или профиль ребёнка уже привязан к вашему аккаунту';
+      return 'Код уже использован или профиль ребёнка уже добавлен в ваш кабинет';
     }
     if (error.statusCode === 400) {
       return 'Срок действия кода истёк или формат неверен. Попросите ребёнка выпустить новый код';
@@ -36,7 +36,7 @@ function mapLinkError(error: unknown): string {
   if (error instanceof Error && error.message.trim().length > 0) {
     return error.message;
   }
-  return 'Не удалось привязать профиль ребёнка. Попробуйте ещё раз';
+  return 'Не удалось добавить профиль ребёнка. Попробуйте ещё раз';
 }
 
 export function LinkChildModal({ open, onClose, demo, onLinked }: LinkChildModalProps) {
@@ -83,7 +83,7 @@ export function LinkChildModal({ open, onClose, demo, onLinked }: LinkChildModal
       void queryClient.invalidateQueries({ queryKey: parentQueryKeys.overviewAll });
       void queryClient.invalidateQueries({ queryKey: parentQueryKeys.moreSummary });
       onLinked?.(linked);
-      showToast({ tone: 'success', message: `Профиль привязан: ${linked.student.fullName}` });
+      showToast({ tone: 'success', message: `Профиль добавлен: ${linked.student.fullName}` });
       setCode('');
       setError(null);
       onClose();
@@ -95,7 +95,7 @@ export function LinkChildModal({ open, onClose, demo, onLinked }: LinkChildModal
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="Привязать профиль ребёнка">
+    <Modal open={open} onClose={handleClose} title="Добавить профиль ребёнка">
       <form className="parent-link-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
         <p className="parent-link-flow">
           Профиль ученика → Код 6–8 символов → Мгновенная сводка поступления
@@ -130,7 +130,7 @@ export function LinkChildModal({ open, onClose, demo, onLinked }: LinkChildModal
             Отмена
           </Button>
           <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Привязка…' : 'Привязать профиль'}
+            {isSubmitting ? 'Подключение…' : 'Добавить профиль'}
           </Button>
         </div>
       </form>

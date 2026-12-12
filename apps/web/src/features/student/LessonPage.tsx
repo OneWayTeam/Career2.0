@@ -1,7 +1,6 @@
 import type { LessonAttachment } from '@career-nav/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
@@ -39,6 +38,7 @@ import { getLessonTypeLabel, safeDecodeRouteParam } from './TrialDetailPage';
 import './student.css';
 import './diagnostics.css';
 import './learning.css';
+import './education-hub.css';
 
 const ASSET_IMAGE_MAP: Record<string, string> = {
   'asset://guap-campus': campusImg,
@@ -201,6 +201,15 @@ export function parseLessonMarkdown(markdown: string): LessonMarkdownBlock[] {
 
 function isDirectVideoFile(url: string): boolean {
   return /\.(mp4|webm|ogg)(\?.*)?$/i.test(url.trim());
+}
+
+function isPlaceholderVideoUrl(url: string): boolean {
+  try {
+    const { hostname } = new URL(url, window.location.origin);
+    return hostname === 'cdn.guap-demo.ru' || hostname === 'video.guap.ru';
+  } catch {
+    return false;
+  }
 }
 
 function formatAttachmentSize(sizeBytes?: number): string | null {
@@ -438,7 +447,7 @@ function LessonContentView({
   const activeLightboxSrc = lightboxIndex !== null ? resolvedImages[lightboxIndex] : undefined;
 
   return (
-    <div className="student-workspace diagnostics-page" data-testid="lesson-page">
+    <div className="student-workspace diagnostics-page edu-subpage" data-testid="lesson-page">
       <div className="runner-top-bar">
         <div>
           <div className="trial-card-badges">
@@ -515,7 +524,9 @@ function LessonContentView({
 
       {safeVideoUrl && (
         <Card variant="subtle" className="lesson-video-card" data-testid="lesson-video-card">
-          {isDirectVideoFile(safeVideoUrl) && !videoFailed ? (
+          {isDirectVideoFile(safeVideoUrl) &&
+          !isPlaceholderVideoUrl(safeVideoUrl) &&
+          !videoFailed ? (
             <video
               className="lesson-video-player"
               controls
@@ -524,23 +535,27 @@ function LessonContentView({
             >
               <track kind="captions" />
             </video>
+          ) : isPlaceholderVideoUrl(safeVideoUrl) ? (
+            <div className="lesson-video-link-row">
+              <div className="lesson-video-link-meta">
+                <PlayCircle size={20} strokeWidth={1.5} aria-hidden="true" />
+                <div>
+                  <strong>Видеоразбор урока</strong>
+                  <div className="diagnostics-date-label">
+                    Видеозапись готовится к публикации — ниже доступен текстовый конспект урока.
+                  </div>
+                </div>
+              </div>
+            </div>
           ) : (
             <div className="lesson-video-link-row">
               <div className="lesson-video-link-meta">
-                {videoFailed ? (
-                  <AlertTriangle size={22} strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <PlayCircle size={22} strokeWidth={1.75} aria-hidden="true" />
-                )}
+                <PlayCircle size={20} strokeWidth={1.5} aria-hidden="true" />
                 <div>
-                  <strong>
-                    {videoFailed
-                      ? 'Видеофайл временно недоступен в браузере'
-                      : 'Видеоразбор урока ГУАП'}
-                  </strong>
+                  <strong>Видеоразбор урока ГУАП</strong>
                   <div className="diagnostics-date-label">
                     {videoFailed
-                      ? 'Изучите текстовый конспект ниже или откройте ссылку на видео отдельно.'
+                      ? 'Откройте видео в отдельной вкладке или изучите конспект ниже.'
                       : safeVideoUrl}
                   </div>
                 </div>
@@ -552,8 +567,8 @@ function LessonContentView({
                 className="ui-button"
                 data-variant="secondary"
               >
-                <span>{videoFailed ? 'Открыть ссылку' : 'Смотреть видео'}</span>
-                <ExternalLink size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>Смотреть видео</span>
+                <ExternalLink size={15} strokeWidth={1.5} aria-hidden="true" />
               </a>
             </div>
           )}

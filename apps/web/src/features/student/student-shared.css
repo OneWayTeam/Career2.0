@@ -1,22 +1,322 @@
 /* Shared Aerospace Surface Polish for MorePage & ProfilePage */
 
 .student-shared-page.student-workspace {
-  gap: 1.5rem;
-  max-inline-size: 66rem;
+  gap: 20px;
+  max-inline-size: var(--sd-container-max, 77.5rem);
+}
+
+.student-services-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--sd-border, var(--cn-border));
+}
+
+.student-services-header-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.student-services-header h1,
+.student-shared-page .student-page-head h1 {
+  margin: 0;
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: clamp(1.5rem, 2.2vw, 1.875rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.student-services-search {
+  flex: 1 1 16rem;
+  max-inline-size: 22rem;
+}
+
+.student-services-search .ui-field label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.student-services-search .ui-field input {
+  min-block-size: 38px;
+  border-color: var(--sd-border-strong, var(--cn-border-strong));
+  border-radius: 10px;
+  background: var(--sd-surface, var(--cn-surface));
+  font-size: 0.875rem;
+}
+
+.student-profile-meta-text {
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+  font-size: 0.8125rem;
+}
+
+.student-account-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 16px;
+  background: var(--sd-surface, var(--cn-surface));
+  box-shadow: var(--sd-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04));
+}
+
+.student-account-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-inline-size: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.student-account-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.student-account-profile-btn,
+.student-account-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 10px;
+  background: var(--sd-surface-subtle, var(--cn-surface-subtle));
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.student-account-profile-btn:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 40%,
+    var(--sd-border, var(--cn-border))
+  );
+  color: var(--sd-accent, var(--cn-text-link));
+}
+
+.student-account-logout-btn:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-danger, #b91c1c) 38%,
+    var(--sd-border, var(--cn-border))
+  );
+  background: var(--sd-danger-hover, rgba(185, 28, 28, 0.08));
+  color: var(--sd-danger, #b91c1c);
+}
+
+/* Quick Launch Featured Row */
+.student-services-featured {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.student-featured-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 16px;
+  background: var(--sd-surface, var(--cn-surface));
+  box-shadow: var(--sd-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04));
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.student-featured-tile--primary {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 32%,
+    var(--sd-border, var(--cn-border))
+  );
+  background: linear-gradient(
+    135deg,
+    var(--sd-surface, var(--cn-surface)) 0%,
+    var(--sd-surface-tint, var(--cn-primary-subtle)) 100%
+  );
+}
+
+.student-featured-tile:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 48%,
+    var(--sd-border, var(--cn-border))
+  );
+}
+
+.student-featured-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.student-featured-tile-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.student-featured-tile-copy strong {
+  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.student-featured-tile-copy span {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+}
+
+/* Categorized Service Tiles */
+.student-services-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  gap: 12px;
+}
+
+.student-service-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 14px;
+  background: var(--sd-surface, var(--cn-surface));
+  box-shadow: var(--sd-shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04));
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.student-service-tile:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 42%,
+    var(--sd-border, var(--cn-border))
+  );
+  background: var(--sd-surface-subtle, var(--cn-surface-subtle));
+}
+
+.student-tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  inline-size: 38px;
+  block-size: 38px;
+  border: 1px solid var(--sd-border, var(--cn-border));
+  border-radius: 10px;
+  background: var(--sd-surface-subtle, var(--cn-surface-subtle));
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+  transition:
+    color 140ms ease,
+    border-color 140ms ease;
+}
+
+.student-service-tile:hover .student-tile-icon,
+.student-featured-tile:hover .student-tile-icon {
+  border-color: color-mix(
+    in srgb,
+    var(--sd-accent, var(--cn-primary)) 36%,
+    var(--sd-border, var(--cn-border))
+  );
+  color: var(--sd-accent, var(--cn-text-link));
+}
+
+.student-tile-chevron {
+  flex-shrink: 0;
+  color: var(--sd-ink-muted, var(--cn-text-secondary));
+  transition:
+    transform 140ms ease,
+    color 140ms ease;
+}
+
+.student-service-tile:hover .student-tile-chevron,
+.student-featured-tile:hover .student-tile-chevron {
+  color: var(--sd-accent, var(--cn-text-link));
+  transform: translateX(2px);
+}
+
+.student-service-tile .student-service-copy {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+  flex: 1;
+}
+
+.student-service-tile .student-service-copy strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--sd-ink, var(--cn-text-primary));
+}
+
+.student-service-tile .student-service-copy span {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--sd-ink-secondary, var(--cn-text-secondary));
+}
+
+.student-service-tile .student-service-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 56rem) {
+  .student-services-featured {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 42rem) {
+  .student-services-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .student-services-search {
+    max-inline-size: none;
+  }
 }
 
 .student-shared-page .student-page-head {
   align-items: flex-end;
   gap: 1rem;
-}
-
-.student-shared-page .student-page-head h1 {
-  font-family: var(--sd-font-display, 'Manrope', system-ui, sans-serif);
-  font-size: clamp(1.5rem, 2.5vw, 2rem);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  color: var(--sd-ink, var(--cn-text-primary));
 }
 
 .student-shared-page .student-page-subtitle {
@@ -327,6 +627,7 @@
   color: var(--sd-teal-ink, var(--cn-text-link));
 }
 
+.student-shared-page .student-more-profile-badges > * + *,
 .student-shared-page .ui-badge + .ui-badge {
   padding-inline-start: 0.75rem;
   border-inline-start: 1px solid var(--sd-border, var(--cn-border));

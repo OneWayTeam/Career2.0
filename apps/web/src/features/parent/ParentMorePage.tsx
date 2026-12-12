@@ -87,7 +87,7 @@ export function ParentMorePage() {
       <header className="parent-page-head">
         <div>
           <span className="parent-masthead-kicker">Аккаунт и сервисы</span>
-          <h1>Ещё</h1>
+          <h1>Сервисы</h1>
         </div>
       </header>
 
@@ -107,7 +107,7 @@ export function ParentMorePage() {
               {summaryQuery.isPending ? (
                 <Skeleton className="parent-profile-count-skeleton" />
               ) : (
-                <span className="parent-profile-count">Привязано профилей: {childrenCount}</span>
+                <span className="parent-profile-count">Подключено профилей: {childrenCount}</span>
               )}
             </div>
 
@@ -118,7 +118,7 @@ export function ParentMorePage() {
                 onClick={() => setLinkOpen(true)}
               >
                 <UserPlus size={16} strokeWidth={1.65} aria-hidden="true" />
-                <span>Привязать ребёнка</span>
+                <span>Добавить ребёнка</span>
               </Button>
             </div>
 
@@ -169,7 +169,7 @@ export function ParentMorePage() {
                     aria-hidden="true"
                   />
                   <span className="parent-menu-link-copy">
-                    <strong>Профили детей и привязка по коду</strong>
+                    <strong>Профили детей и подключение по коду</strong>
                     <span>Переключение между детьми и управление подключением</span>
                   </span>
                   <ChevronRight

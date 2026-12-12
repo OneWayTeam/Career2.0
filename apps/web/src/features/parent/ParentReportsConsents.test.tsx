@@ -280,7 +280,7 @@ describe('ParentReportsPage', () => {
     renderReportsPage();
 
     expect(await screen.findByText('Отчёты пока недоступны')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Привязать ребёнка' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Добавить ребёнка' })).toBeInTheDocument();
   });
 
   it('demo reports contain zero prohibited legal references', async () => {

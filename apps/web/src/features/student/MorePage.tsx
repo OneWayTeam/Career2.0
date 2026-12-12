@@ -49,6 +49,8 @@ interface ServiceItem {
   badgeAlert?: boolean;
 }
 
+const FEATURED_SERVICE_IDS = new Set(['roadmap', 'navi', 'calculator']);
+
 interface ServiceCategory {
   id: string;
   title: string;
@@ -245,6 +247,14 @@ export function MorePage() {
       .filter((category) => category.items.length > 0);
   }, [categories, searchQuery]);
 
+  const featuredItems = useMemo(
+    () =>
+      categories
+        .flatMap((category) => category.items)
+        .filter((item) => FEATURED_SERVICE_IDS.has(item.id)),
+    [categories],
+  );
+
   async function handleConfirmLogout() {
     try {
       await logout();
@@ -283,22 +293,35 @@ export function MorePage() {
   const avatarSrc = profileQuery.data?.user.avatarUrl || user?.avatarUrl;
   const roleLabel = roleNames.STUDENT;
 
+  const showFeatured = searchQuery.trim().length === 0;
+
   return (
-    <div className="student-workspace student-shared-page">
-      <header className="student-page-head">
-        <div>
+    <div className="student-workspace student-shared-page student-services-page">
+      <header className="student-services-header">
+        <div className="student-services-header-copy">
           <h1>Все сервисы</h1>
-          <p className="student-page-subtitle">Каталог возможностей Колледжа СПО ГУАП</p>
+          <p className="student-page-subtitle">Быстрый доступ к разделам Колледжа СПО ГУАП</p>
+        </div>
+
+        <div className="student-services-search">
+          <Input
+            type="search"
+            label="Поиск сервисов"
+            placeholder="Поиск по разделам"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            leadingIcon={<Search size={16} strokeWidth={1.5} />}
+          />
         </div>
       </header>
 
-      <Link to="/student/profile" className="student-more-profile" aria-label="Открыть профиль">
-        <div className="student-more-profile-left">
-          <Avatar name={displayName} src={avatarSrc} size="lg" />
+      <div className="student-account-strip">
+        <Link to="/student/profile" className="student-account-link" aria-label="Открыть профиль">
+          <Avatar name={displayName} src={avatarSrc} size="md" />
           <div className="student-more-profile-copy">
             <strong>{displayName}</strong>
-            {displayEmail && <span>{displayEmail}</span>}
             <div className="student-more-profile-badges">
+              {displayEmail && <span className="student-profile-meta-text">{displayEmail}</span>}
               <Badge tone="brand">{roleLabel}</Badge>
               {activeCode && (
                 <Badge tone="success">
@@ -307,25 +330,54 @@ export function MorePage() {
               )}
             </div>
           </div>
-        </div>
-        <ChevronRight
-          size={20}
-          strokeWidth={1.75}
-          className="student-more-profile-chevron"
-          aria-hidden="true"
-        />
-      </Link>
+        </Link>
 
-      <div className="student-more-search">
-        <Input
-          type="search"
-          label="Поиск сервисов"
-          placeholder="Поиск сервисов и разделов"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          leadingIcon={<Search size={16} strokeWidth={1.75} />}
-        />
+        <div className="student-account-actions">
+          <Link to="/student/profile" className="student-account-profile-btn">
+            <span>Профиль</span>
+            <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
+          </Link>
+          <button
+            type="button"
+            className="student-account-logout-btn"
+            disabled={isBusy}
+            onClick={() => setLogoutOpen(true)}
+          >
+            <LogOut size={15} strokeWidth={1.5} aria-hidden="true" />
+            <span>Выйти</span>
+          </button>
+        </div>
       </div>
+
+      {showFeatured && (
+        <section className="student-section" aria-label="Быстрый старт">
+          <div className="student-services-featured">
+            {featuredItems.map(({ id, label, description, href, Icon }) => (
+              <Link
+                key={id}
+                to={href}
+                className={`student-featured-tile ${id === 'roadmap' ? 'student-featured-tile--primary' : ''}`}
+              >
+                <div className="student-featured-tile-top">
+                  <span className="student-tile-icon" aria-hidden="true">
+                    <Icon size={18} strokeWidth={1.5} />
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    strokeWidth={1.5}
+                    className="student-tile-chevron"
+                    aria-hidden="true"
+                  />
+                </div>
+                <div className="student-featured-tile-copy">
+                  <strong>{label}</strong>
+                  <span>{description}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {filteredCategories.length === 0 ? (
         <Card>
@@ -350,11 +402,11 @@ export function MorePage() {
               <h2 id={`student-services-${category.id}`}>{category.title}</h2>
             </div>
 
-            <div className="student-services-grid">
+            <div className="student-services-tiles">
               {category.items.map(({ id, label, description, href, Icon, badge, badgeAlert }) => (
-                <Link key={id} to={href} className="student-service-card">
-                  <span className="student-quick-icon" aria-hidden="true">
-                    <Icon size={20} strokeWidth={1.75} />
+                <Link key={id} to={href} className="student-service-tile">
+                  <span className="student-tile-icon" aria-hidden="true">
+                    <Icon size={18} strokeWidth={1.5} />
                   </span>
                   <span className="student-service-copy">
                     <strong>{label}</strong>
@@ -368,7 +420,12 @@ export function MorePage() {
                         {badge}
                       </span>
                     )}
-                    <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <ChevronRight
+                      size={15}
+                      strokeWidth={1.5}
+                      className="student-tile-chevron"
+                      aria-hidden="true"
+                    />
                   </span>
                 </Link>
               ))}
@@ -376,13 +433,6 @@ export function MorePage() {
           </section>
         ))
       )}
-
-      <footer className="student-more-footer">
-        <Button variant="danger" disabled={isBusy} onClick={() => setLogoutOpen(true)}>
-          <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>Выйти из аккаунта</span>
-        </Button>
-      </footer>
 
       <Modal
         open={logoutOpen}

@@ -1,9 +1,9 @@
 import type { User } from '@career-nav/shared-types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { useAuthStore } from '@/store/authStore';
 import { ToastProvider } from '@/ui';
 import { OrgGroupsStudentsPage } from './OrgGroupsStudentsPage';
@@ -22,6 +22,7 @@ const courseId = '12345678-1000-4000-8000-000000000003';
 const criterionId = '12345678-1000-4000-8000-000000000004';
 const secondCriterionId = '12345678-1000-4000-8000-000000000008';
 const studentId = '12345678-1000-4000-8000-000000000005';
+const secondStudentId = '12345678-1000-4000-8000-000000000009';
 const groupId = '12345678-1000-4000-8000-000000000006';
 const noteId = '12345678-1000-4000-8000-000000000007';
 const root = `/api/v1/org/${orgId}`;
@@ -36,6 +37,35 @@ function Path() {
   const { pathname } = useLocation();
   return <output aria-label="Текущий маршрут">{pathname}</output>;
 }
+
+function installNativeDialogMethods() {
+  const panel = HTMLDialogElement.prototype;
+  const show = Object.getOwnPropertyDescriptor(panel, 'showModal');
+  const close = Object.getOwnPropertyDescriptor(panel, 'close');
+  Object.defineProperties(panel, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    },
+  });
+  return () => {
+    cleanup();
+    if (show) Object.defineProperty(panel, 'showModal', show);
+    else Reflect.deleteProperty(panel, 'showModal');
+    if (close) Object.defineProperty(panel, 'close', close);
+    else Reflect.deleteProperty(panel, 'close');
+  };
+}
+
+let restoreDialog: (() => void) | undefined;
 
 function open(node: React.ReactNode, subRole: 'CURATOR' | 'TEACHER_REVIEWER') {
   const user: User = {
@@ -71,8 +101,13 @@ function open(node: React.ReactNode, subRole: 'CURATOR' | 'TEACHER_REVIEWER') {
   return userEvent.setup();
 }
 
+beforeEach(() => {
+  restoreDialog = installNativeDialogMethods();
+});
+
 afterEach(() => {
-  cleanup();
+  restoreDialog?.();
+  restoreDialog = undefined;
   transport.mockReset();
   useAuthStore.setState(useAuthStore.getInitialState());
 });
@@ -222,55 +257,136 @@ test('возврат на доработку требует комментари
   );
 });
 
-test('куратор создаёт класс и редактирует заметку о школьнике', async () => {
+async function findOpenDialog() {
+  let active: HTMLElement | undefined;
+  await waitFor(() => {
+    active = screen.getAllByRole('dialog').find((el) => el.hasAttribute('open'));
+    expect(active).toBeDefined();
+  });
+  return active!;
+}
+
+function makeStudent(
+  overrides?: Partial<{
+    studentId: string;
+    fullName: string;
+    email: string;
+    hasCompletedDiagnostics: boolean;
+    hasApplied: boolean;
+    curatorNote: { id: string; content: string } | null;
+  }>,
+) {
+  return {
+    studentId: overrides?.studentId ?? studentId,
+    fullName: overrides?.fullName ?? 'Анна Орлова',
+    email: overrides?.email ?? 'pupil@example.test',
+    educationStage: 'SCHOOL_9',
+    hasCompletedDiagnostics: overrides?.hasCompletedDiagnostics ?? true,
+    hasApplied: overrides?.hasApplied ?? false,
+    trials: [
+      { ...course, status: 'COMPLETED' },
+      { id: workId, title: 'Программирование датчиков', status: 'IN_PROGRESS' },
+    ],
+    goalSpecialty: { id: courseId, title: 'Автоматизация технологических процессов' },
+    specialties: [{ id: courseId, title: 'Автоматизация технологических процессов' }],
+    lastActivityAt: timestamp,
+    curatorNote:
+      overrides?.curatorNote === undefined
+        ? { id: noteId, content: 'Обсудить профпробу' }
+        : overrides.curatorNote,
+  };
+}
+
+function makeGroup(name: string, code = 'JOIN1111', averageProgress = 64) {
+  return {
+    id: groupId,
+    name,
+    inviteCode: code,
+    joinCode: code,
+    code,
+    averageProgress,
+  };
+}
+
+test('куратор создаёт и редактирует класс в Modal и открывает историю, цель и заметку ученика в Drawer', async () => {
   const create = vi.fn();
+  const edit = vi.fn();
   const updateNote = vi.fn();
-  const name = 'ГБОУ СОШ № 321 · 9А';
+  let groupName = '';
   let created = false;
+  const initialName = 'ГБОУ СОШ № 321 · 9А';
+  const updatedName = 'ГБОУ СОШ № 321 · 9Б';
+
   transport.mockImplementation(async (input, init) => {
     const path = new URL(String(input)).pathname;
     if (path === `${root}/groups` && init?.method === 'POST') {
-      create(JSON.parse(String(init.body)));
+      const body = JSON.parse(String(init.body));
+      create(body);
+      groupName = body.name;
       created = true;
-      return reply({ id: groupId, name });
+      return reply(makeGroup(groupName));
     }
-    if (path === `${root}/groups`) return reply(created ? [{ id: groupId, name }] : []);
-    if (path === `${root}/groups/${groupId}/students`)
-      return reply({
-        students: [
-          {
-            studentId,
-            fullName: 'Анна Орлова',
-            email: 'pupil@example.test',
-            educationStage: 'SCHOOL_9',
-            trials: [
-              { ...course, status: 'COMPLETED' },
-              { id: workId, title: 'Программирование датчиков', status: 'IN_PROGRESS' },
-            ],
-            specialties: [{ id: courseId, title: 'Автоматизация технологических процессов' }],
-            lastActivityAt: timestamp,
-            curatorNote: { id: noteId, content: 'Обсудить профпробу' },
-          },
-        ],
-      });
+    if (
+      path === `${root}/groups/${groupId}` &&
+      (init?.method === 'PATCH' || init?.method === 'PUT')
+    ) {
+      const body = JSON.parse(String(init.body));
+      edit(body);
+      groupName = body.name;
+      return reply(makeGroup(groupName));
+    }
+    if (path === `${root}/groups`) {
+      return reply(created ? [makeGroup(groupName)] : []);
+    }
+    if (path === `${root}/groups/${groupId}/students`) {
+      return reply({ students: [makeStudent()] });
+    }
     expect(path).toBe(`${root}/students/${studentId}/note`);
     expect(init?.method).toBe('PATCH');
     const body = JSON.parse(String(init?.body));
     updateNote(body);
     return reply({ id: noteId, content: body.content });
   });
+
   const user = open(<OrgGroupsStudentsPage />, 'CURATOR');
+
   await user.click(await screen.findByRole('button', { name: 'Создать класс' }));
-  await user.type(screen.getByRole('textbox', { name: 'Название класса' }), name);
-  await user.click(screen.getByRole('button', { name: 'Сохранить класс' }));
-  expect(await screen.findByRole('heading', { name: 'Анна Орлова' })).toBeInTheDocument();
-  expect(create).toHaveBeenCalledExactlyOnceWith({ name });
-  expect(screen.getByText('Пройдена')).toBeInTheDocument();
-  expect(screen.getByText('В процессе')).toBeInTheDocument();
-  expect(screen.getByText('Автоматизация технологических процессов')).toBeInTheDocument();
+  const createModal = await findOpenDialog();
+  await user.type(
+    within(createModal).getByRole('textbox', { name: 'Название класса' }),
+    initialName,
+  );
+  await user.click(within(createModal).getByRole('button', { name: 'Сохранить класс' }));
+  await waitFor(() => expect(create).toHaveBeenCalledExactlyOnceWith({ name: initialName }));
+  await waitFor(() =>
+    expect(createModal.isConnected && createModal.hasAttribute('open')).toBe(false),
+  );
+  expect(await screen.findByRole('heading', { name: initialName })).toBeInTheDocument();
+
+  const classes = screen.getByRole('navigation', { name: 'Школьные классы' });
+  fireEvent.contextMenu(within(classes).getByRole('button', { name: /^ГБОУ СОШ № 321 · 9А/ }));
+  await user.click(await screen.findByRole('button', { name: 'Редактировать класс' }));
+  const editModal = await findOpenDialog();
+  const editNameInput = within(editModal).getByRole('textbox', { name: 'Название класса' });
+  expect(editNameInput).toHaveValue(initialName);
+  await user.clear(editNameInput);
+  await user.type(editNameInput, updatedName);
+  await user.click(within(editModal).getByRole('button', { name: 'Сохранить класс' }));
+  await waitFor(() => expect(edit).toHaveBeenCalledExactlyOnceWith({ name: updatedName }));
+  await waitFor(() => expect(editModal.isConnected && editModal.hasAttribute('open')).toBe(false));
+  expect(await screen.findByRole('heading', { name: updatedName })).toBeInTheDocument();
+
+  await user.click(await screen.findByRole('button', { name: /Анна/i }));
+  const drawer = within(await screen.findByRole('dialog', { name: 'Анна Орлова' }));
+  const history = within(drawer.getByRole('region', { name: 'История профпроб' }));
+  expect(history.getByText('Пройдена')).toBeInTheDocument();
+  expect(history.getByText('В процессе')).toBeInTheDocument();
+  expect(drawer.getByRole('region', { name: 'Текущая цель' })).toHaveTextContent(
+    'Автоматизация технологических процессов',
+  );
   expect(screen.getByText(/Последняя активность:/)).not.toHaveTextContent('нет данных');
   expect(screen.queryByText(/готовност/i)).not.toBeInTheDocument();
-  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+
   const note = screen.getByRole('textbox', { name: 'Заметка куратора' });
   expect(note).toHaveValue('Обсудить профпробу');
   await user.clear(note);
@@ -284,4 +400,158 @@ test('куратор создаёт класс и редактирует зам�
     noteId,
     content: 'Пригласить на следующую профпробу',
   });
+});
+
+test('поиск по email находит нужного школьника в классе', async () => {
+  const students = [
+    makeStudent({
+      studentId,
+      fullName: 'Анна Орлова',
+      email: 'anna.orlova@example.test',
+      hasCompletedDiagnostics: true,
+      hasApplied: false,
+    }),
+    makeStudent({
+      studentId: secondStudentId,
+      fullName: 'Илья Серов',
+      email: 'ilya.serov@example.test',
+      hasCompletedDiagnostics: false,
+      hasApplied: true,
+      curatorNote: null,
+    }),
+  ];
+
+  transport.mockImplementation(async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname === `${root}/groups`) {
+      return reply([makeGroup('ГБОУ СОШ № 321 · 9А', 'JOIN1111', 72)]);
+    }
+    expect(url.pathname).toBe(`${root}/groups/${groupId}/students`);
+    const search = url.searchParams.get('search')?.trim().toLowerCase();
+    const filtered = search
+      ? students.filter(
+          (item) =>
+            item.fullName.toLowerCase().includes(search) ||
+            item.email.toLowerCase().includes(search),
+        )
+      : students;
+    return reply({ students: filtered });
+  });
+
+  const user = open(<OrgGroupsStudentsPage />, 'CURATOR');
+  expect(await screen.findByRole('button', { name: /Анна/i })).toBeInTheDocument();
+  expect(screen.getByText(/Илья Серов/)).toBeInTheDocument();
+
+  const searchbox = screen.getByRole('searchbox', { name: /поиск/i });
+  await user.type(searchbox, 'ilya.serov@example.test');
+
+  await waitFor(() => {
+    expect(screen.getByText(/Илья Серов/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Анна/i })).not.toBeInTheDocument();
+  });
+
+  await user.clear(searchbox);
+  expect(await screen.findByRole('button', { name: /Анна/i })).toBeInTheDocument();
+});
+
+test('копирование кода и ссылки приглашения и ротация кода только после подтверждения', async () => {
+  const rotate = vi.fn();
+  const groupName = 'ГБОУ СОШ № 321 · 9А';
+  let inviteCode = 'JOIN1111';
+
+  transport.mockImplementation(async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (
+      (init?.method === 'POST' || init?.method === 'PATCH') &&
+      path.startsWith(`${root}/groups/${groupId}/`) &&
+      /(code|invite|rotate)/i.test(path)
+    ) {
+      rotate(path);
+      inviteCode = 'JOIN2222';
+      return reply(makeGroup(groupName, inviteCode, 64));
+    }
+    if (path === `${root}/groups`) {
+      return reply([makeGroup(groupName, inviteCode, 64)]);
+    }
+    expect(path).toBe(`${root}/groups/${groupId}/students`);
+    return reply({ students: [makeStudent()] });
+  });
+
+  const user = open(<OrgGroupsStudentsPage />, 'CURATOR');
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+
+  expect(await screen.findByText(/JOIN1111/)).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: /копировать.*код/i }));
+  await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('JOIN1111'));
+  expect(await navigator.clipboard.readText()).toBe('JOIN1111');
+
+  await user.click(screen.getByRole('button', { name: /копировать.*ссылк/i }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+  const initialLink = String(writeText.mock.lastCall?.[0] ?? '');
+  const initialJoinUrl = new URL(initialLink, window.location.origin);
+  expect(`${initialJoinUrl.pathname}${initialJoinUrl.search}`).toBe(
+    '/student/groups/join?code=JOIN1111',
+  );
+  expect(await navigator.clipboard.readText()).toBe(initialLink);
+
+  await user.click(
+    screen.getByRole('button', {
+      name: /обновить.*код|сменить.*код|перевыпустить.*код|новый код/i,
+    }),
+  );
+  const confirmModal = await findOpenDialog();
+  expect(rotate).not.toHaveBeenCalled();
+  expect(screen.getByText(/JOIN1111/)).toBeInTheDocument();
+
+  await user.click(
+    within(confirmModal).getByRole('button', {
+      name: /подтверд|обновить|сменить|перевыпустить|выпустить|продолж/i,
+    }),
+  );
+  await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
+  await waitFor(() =>
+    expect(confirmModal.isConnected && confirmModal.hasAttribute('open')).toBe(false),
+  );
+  expect(await screen.findByText(/JOIN2222/)).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: /копировать.*ссылк/i }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledTimes(3));
+  const rotatedLink = String(writeText.mock.lastCall?.[0] ?? '');
+  const rotatedJoinUrl = new URL(rotatedLink, window.location.origin);
+  expect(`${rotatedJoinUrl.pathname}${rotatedJoinUrl.search}`).toBe(
+    '/student/groups/join?code=JOIN2222',
+  );
+});
+
+test('удаление класса из контекстного меню требует подтверждения', async () => {
+  const remove = vi.fn();
+  const name = 'Инженерный класс';
+  transport.mockImplementation(async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (path === `${root}/groups/${groupId}` && init?.method === 'DELETE') {
+      remove();
+      return reply({ id: groupId, deleted: true });
+    }
+    if (path === `${root}/groups`) return reply(remove.mock.calls.length ? [] : [makeGroup(name)]);
+    expect(path).toBe(`${root}/groups/${groupId}/students`);
+    return reply({ students: [] });
+  });
+
+  const user = open(<OrgGroupsStudentsPage />, 'CURATOR');
+  const classes = await screen.findByRole('navigation', { name: 'Школьные классы' });
+  const groupButton = within(classes).getByRole('button', { name: /^Инженерный класс/ });
+  fireEvent.contextMenu(groupButton);
+  await user.click(await screen.findByRole('button', { name: 'Удалить класс' }));
+  const dialog = await findOpenDialog();
+  expect(remove).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+  expect(remove).not.toHaveBeenCalled();
+
+  fireEvent.contextMenu(groupButton);
+  await user.click(await screen.findByRole('button', { name: 'Удалить класс' }));
+  const confirm = await findOpenDialog();
+  await user.click(within(confirm).getByRole('button', { name: /^Удалить(?: класс)?$/ }));
+  await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(groupButton).not.toBeInTheDocument());
 });

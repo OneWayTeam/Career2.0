@@ -27,6 +27,7 @@ import { studentQueryKeys } from '@/services/studentRepository';
 import { Badge, Button, Card, ErrorState, Modal, ProgressBar, Skeleton, useToast } from '@/ui';
 import './student.css';
 import './diagnostics.css';
+import './education-hub.css';
 
 interface RunnerBootstrapData {
   diagnosticId: string;
@@ -405,7 +406,10 @@ function AdaptiveRunnerSession({ data, onExit, onCompleted }: AdaptiveRunnerSess
   const scaleValues = Array.from({ length: scaleMax - scaleMin + 1 }, (_, idx) => scaleMin + idx);
 
   return (
-    <div className="student-workspace diagnostics-page" data-testid="diagnostic-runner-page">
+    <div
+      className="student-workspace diagnostics-page edu-subpage"
+      data-testid="diagnostic-runner-page"
+    >
       <div className="runner-top-bar">
         <div>
           <h1>Адаптивная диагностика</h1>

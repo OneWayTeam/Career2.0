@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { AlertCircle, ArrowRight, CheckCircle2, Clock } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   orgReviewsRepository,
@@ -8,6 +9,7 @@ import {
 } from '@/services/orgReviewsRepository';
 import { useAuthStore } from '@/store/authStore';
 import {
+  Avatar,
   Badge,
   Button,
   Card,
@@ -16,8 +18,8 @@ import {
   Input,
   SegmentedTabs,
   Skeleton,
-  StatTile,
 } from '@/ui';
+import { OrgPageBanner } from './OrgPageBanner';
 
 const PAGE_SIZE = 20;
 const tabs: { value: ReviewQueueGroup; label: string }[] = [
@@ -104,36 +106,49 @@ export function OrgReviewsPage() {
   if (demo) {
     return (
       <section className="org-reviews-page">
-        <h1>Проверка работ</h1>
-        <EmptyState
-          title="Очередь недоступна в демо-режиме"
-          description="Войдите под аккаунтом организации, чтобы увидеть отправленные работы."
+        <OrgPageBanner
+          kicker="Работа с учениками · Проверка заданий"
+          title="Проверка работ"
+          description="Очередь сданных практических заданий школьников и разбор апелляций"
         />
+        <Card>
+          <EmptyState
+            title="Очередь недоступна в демо-режиме"
+            description="Войдите под аккаунтом организации, чтобы увидеть отправленные работы."
+          />
+        </Card>
       </section>
     );
   }
   if (!orgId) {
     return (
       <section className="org-reviews-page">
-        <h1>Проверка работ</h1>
-        <ErrorState
-          title="Не выбрана организация"
-          description="В активной сессии отсутствует организация."
+        <OrgPageBanner
+          kicker="Работа с учениками · Проверка заданий"
+          title="Проверка работ"
+          description="Очередь сданных практических заданий школьников и разбор апелляций"
         />
+        <Card>
+          <ErrorState
+            title="Не выбрана организация"
+            description="Обратитесь к администратору организации."
+          />
+        </Card>
       </section>
     );
   }
 
-  return (
-    <section className="org-reviews-page" aria-labelledby="org-reviews-title">
-      <header className="org-reviews-heading">
-        <div>
-          <p className="org-reviews-eyebrow">Работа с учениками</p>
-          <h1 id="org-reviews-title">Проверка практических работ</h1>
-        </div>
-      </header>
+  const stats = query.data?.stats;
 
-      <div className="org-reviews-stats" aria-label="Сводка очереди">
+  return (
+    <section className="org-reviews-page" aria-label="Проверка практических работ">
+      <OrgPageBanner
+        kicker="Работа с учениками · Проверка заданий"
+        title="Проверка практических работ"
+        description="Очередь сданных работ школьников, предварительная оценка AI и разбор апелляций"
+      />
+
+      <div className="org-reviews-kpi-strip" aria-label="Сводка очереди">
         {query.isLoading ? (
           <>
             {[1, 2, 3].map((item) => (
@@ -142,72 +157,101 @@ export function OrgReviewsPage() {
           </>
         ) : (
           <>
-            <div className="org-reviews-stat">
-              <StatTile label="Ожидают проверки" value={query.data?.stats.manualPending ?? 0} />
-            </div>
-            <div
+            <article className="org-kpi-card">
+              <div className="org-kpi-top">
+                <span className="org-kpi-icon">
+                  <Clock size={18} strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <span className="org-kpi-tag">Очередь</span>
+              </div>
+              <dl className="org-kpi-dl">
+                <dd className="org-kpi-value">{stats?.manualPending ?? 0}</dd>
+                <dt className="org-kpi-label">Ожидают проверки</dt>
+                <dd className="org-kpi-detail">Требуют оценки преподавателя</dd>
+              </dl>
+            </article>
+
+            <article
               className={
-                (query.data?.stats.appeals ?? 0) > 0
-                  ? 'org-reviews-stat org-reviews-stat--appeal'
-                  : 'org-reviews-stat'
+                (stats?.appeals ?? 0) > 0 ? 'org-kpi-card org-kpi-card--appeal' : 'org-kpi-card'
               }
             >
-              <StatTile
-                label="Апелляции"
-                value={query.data?.stats.appeals ?? 0}
-                detail="Приоритетная проверка"
-              />
-            </div>
-            <div className="org-reviews-stat">
-              <StatTile label="Проверено сегодня" value={query.data?.stats.checkedToday ?? 0} />
-            </div>
+              <div className="org-kpi-top">
+                <span className="org-kpi-icon">
+                  <AlertCircle size={18} strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <span className="org-kpi-tag">Приоритет</span>
+              </div>
+              <dl className="org-kpi-dl">
+                <dd className="org-kpi-value">{stats?.appeals ?? 0}</dd>
+                <dt className="org-kpi-label">Апелляции</dt>
+                <dd className="org-kpi-detail">Приоритетная проверка</dd>
+              </dl>
+            </article>
+
+            <article className="org-kpi-card">
+              <div className="org-kpi-top">
+                <span className="org-kpi-icon">
+                  <CheckCircle2 size={18} strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <span className="org-kpi-tag">Сегодня</span>
+              </div>
+              <dl className="org-kpi-dl">
+                <dd className="org-kpi-value">{stats?.checkedToday ?? 0}</dd>
+                <dt className="org-kpi-label">Проверено сегодня</dt>
+                <dd className="org-kpi-detail">Завершённые проверки за день</dd>
+              </dl>
+            </article>
           </>
         )}
       </div>
 
-      <Card className="org-reviews-filters">
-        <div className="org-reviews-tabs">
-          <SegmentedTabs
-            label="Фильтр по статусу"
-            tabs={tabs}
-            value={group}
-            onChange={(value) => {
-              if (reviewQueueGroups.includes(value as ReviewQueueGroup)) {
-                setGroup(value as ReviewQueueGroup);
-                setPage(1);
-              }
-            }}
-          />
-        </div>
-        <div className="org-reviews-filter-fields">
-          <Input
-            label="Поиск ученика"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.currentTarget.value)}
-            placeholder="Имя или электронная почта"
-          />
-          <label className="org-reviews-course-label" htmlFor="org-reviews-course">
-            Профпроба
-          </label>
-          <select
-            id="org-reviews-course"
-            className="org-reviews-course-select"
-            value={courseId}
-            onChange={(event) => {
-              setCourseId(event.currentTarget.value);
+      <div className="org-reviews-controls">
+        <SegmentedTabs
+          label="Фильтр по статусу"
+          tabs={tabs}
+          value={group}
+          onChange={(value) => {
+            if (reviewQueueGroups.includes(value as ReviewQueueGroup)) {
+              setGroup(value as ReviewQueueGroup);
               setPage(1);
-            }}
-          >
-            <option value="">Все профпробы в очереди</option>
-            {courses.map((course) => (
-              <option key={course.id} value={course.id}>
-                {course.title}
-              </option>
-            ))}
-          </select>
+            }
+          }}
+        />
+
+        <div className="org-reviews-searchbar">
+          <div className="org-reviews-search-field">
+            <Input
+              label="Поиск ученика"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+              placeholder="Имя или электронная почта"
+            />
+          </div>
+          <div className="org-reviews-course-field">
+            <label className="org-reviews-course-label" htmlFor="org-reviews-course">
+              Профпроба
+            </label>
+            <select
+              id="org-reviews-course"
+              className="org-reviews-course-select"
+              value={courseId}
+              onChange={(event) => {
+                setCourseId(event.currentTarget.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Все профпробы в очереди</option>
+              {courses.map((course) => (
+                <option key={course.id} value={course.id}>
+                  {course.title}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-      </Card>
+      </div>
 
       {query.isLoading ? (
         <div className="org-reviews-list" aria-label="Загрузка очереди" aria-busy="true">
@@ -216,91 +260,103 @@ export function OrgReviewsPage() {
           ))}
         </div>
       ) : query.isError ? (
-        <ErrorState
-          title="Не удалось загрузить очередь"
-          description="Проверьте соединение и попробуйте ещё раз."
-          onRetry={() => void query.refetch()}
-        />
+        <Card>
+          <ErrorState
+            title="Не удалось загрузить очередь"
+            description="Проверьте соединение и попробуйте ещё раз."
+            onRetry={() => void query.refetch()}
+          />
+        </Card>
       ) : !query.data?.items.length ? (
-        <EmptyState
-          title={
-            group === 'all' && !courseId && !debouncedSearch
-              ? 'Очередь пока пуста'
-              : 'Работы не найдены'
-          }
-          description={
-            group === 'all' && !courseId && !debouncedSearch
-              ? 'Когда ученики отправят практические работы, они появятся здесь.'
-              : 'Измените фильтры или поисковый запрос.'
-          }
-          action={
-            group !== 'all' || courseId || debouncedSearch ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setGroup('all');
-                  setCourseId('');
-                  setSearch('');
-                  setDebouncedSearch('');
-                  setPage(1);
-                }}
-              >
-                Сбросить фильтры
-              </Button>
-            ) : undefined
-          }
-        />
+        <Card>
+          <EmptyState
+            title={
+              group === 'all' && !courseId && !debouncedSearch
+                ? 'Очередь пока пуста'
+                : 'Работы не найдены'
+            }
+            description={
+              group === 'all' && !courseId && !debouncedSearch
+                ? 'Когда ученики отправят практические работы, они появятся здесь.'
+                : 'Измените фильтры или поисковый запрос.'
+            }
+            action={
+              group !== 'all' || courseId || debouncedSearch ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setGroup('all');
+                    setCourseId('');
+                    setSearch('');
+                    setDebouncedSearch('');
+                    setPage(1);
+                  }}
+                >
+                  Сбросить фильтры
+                </Button>
+              ) : undefined
+            }
+          />
+        </Card>
       ) : (
         <>
-          <div className="org-reviews-list">
-            {query.data.items.map((item) => {
-              const appeal = item.isAppeal;
-              const state = statusDetails[item.status] ?? {
-                label: item.status,
-                tone: 'neutral' as const,
-              };
-              const name = item.student.user.fullName?.trim() || item.student.user.email;
-              return (
-                <Card
-                  key={item.id}
-                  className={appeal ? 'org-review-row org-review-row--appeal' : 'org-review-row'}
-                >
-                  <div className="org-review-primary">
-                    <div className="org-review-badges">
+          <Card className="org-reviews-table-card">
+            <ul className="org-reviews-rows">
+              {query.data.items.map((item) => {
+                const appeal = item.isAppeal;
+                const state = statusDetails[item.status] ?? {
+                  label: item.status,
+                  tone: 'neutral' as const,
+                };
+                const name = item.student.user.fullName?.trim() || item.student.user.email;
+                return (
+                  <li
+                    key={item.id}
+                    className={
+                      appeal ? 'org-review-item org-review-item--appeal' : 'org-review-item'
+                    }
+                  >
+                    <div className="org-review-student">
+                      <Avatar name={name} size="sm" />
+                      <div className="org-review-student-copy">
+                        <strong>{name}</strong>
+                        {item.student.user.fullName && <span>{item.student.user.email}</span>}
+                      </div>
+                    </div>
+
+                    <div className="org-review-work">
+                      <strong>{item.assignment.title}</strong>
+                      <span>{item.assignment.course.title}</span>
+                    </div>
+
+                    <div className="org-review-status">
                       {appeal ? (
                         <Badge tone="raspberry">Апелляция · приоритет</Badge>
                       ) : (
                         <Badge tone={state.tone}>{state.label}</Badge>
                       )}
-                      <span className="org-review-trial">{item.assignment.course.title}</span>
+                      <span className="org-review-date">{safeDate(item.submittedAt)}</span>
                     </div>
-                    <h2>{name}</h2>
-                    {item.student.user.fullName && (
-                      <p className="org-review-email">{item.student.user.email}</p>
-                    )}
-                    <p className="org-review-assignment">{item.assignment.title}</p>
-                  </div>
-                  <dl className="org-review-meta">
-                    <div>
-                      <dt>Отправлено</dt>
-                      <dd>{safeDate(item.submittedAt)}</dd>
+
+                    <div className="org-review-score">
+                      <span className="org-review-score-label">AI-оценка</span>
+                      <strong>{scoreLabel(item.preliminaryAiScore)}</strong>
                     </div>
-                    <div>
-                      <dt>Предварительная оценка AI</dt>
-                      <dd>{scoreLabel(item.preliminaryAiScore)}</dd>
-                    </div>
-                  </dl>
-                  <Link
-                    className="org-review-open"
-                    to={`/org/reviews/${encodeURIComponent(item.id)}`}
-                    aria-label={`Открыть работу: ${name}`}
-                  >
-                    Открыть работу
-                  </Link>
-                </Card>
-              );
-            })}
-          </div>
+
+                    <Link
+                      className="org-review-action"
+                      to={`/org/reviews/${encodeURIComponent(item.id)}`}
+                      aria-label={`Открыть работу: ${name}`}
+                    >
+                      <span>Открыть работу</span>
+                      <ArrowRight size={15} strokeWidth={1.8} aria-hidden="true" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+
           {query.data.total > PAGE_SIZE && (
             <nav className="org-reviews-pagination" aria-label="Страницы очереди">
               <Button

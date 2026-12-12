@@ -859,3 +859,1516 @@
     font: var(--cn-type-body-small-font);
   }
 }
+
+/* ============================================================================
+ * Organization Workspace — Aerospace 2D Daylight & Midnight Theme
+ * Harmonizes all 4 sub-roles (ORG_ADMIN, METHODIST, TEACHER, ADMISSIONS)
+ * ============================================================================ */
+
+.org-shell {
+  --org-accent: var(--aero-accent, #2563eb);
+}
+
+.org-shell[data-org-subrole='METHODIST'] {
+  --org-accent: var(--aero-teal, #0d9488);
+}
+
+.org-shell[data-org-subrole='TEACHER_REVIEWER'] {
+  --org-accent: var(--aero-indigo, #4f46e5);
+}
+
+.org-shell[data-org-subrole='CURATOR'] {
+  --org-accent: #0284c7;
+}
+
+.org-shell[data-org-subrole='ADMISSIONS_CAREER'] {
+  --org-accent: var(--aero-amber, #d97706);
+}
+
+.org-shell .ui-topbar-inner {
+  max-inline-size: 86rem;
+  gap: 0.75rem;
+}
+
+.org-shell .ui-topbar-nav .ui-nav {
+  gap: 0.125rem;
+}
+
+.org-shell .ui-topbar-nav .ui-nav a {
+  padding: 0 0.55rem;
+  font-size: 0.8125rem;
+}
+
+/* Match StudentLayout clean text-only topbar nav so all 8 ORG_ADMIN items fit cleanly */
+.org-shell .ui-topbar-nav .ui-nav a > span[aria-hidden='true'] {
+  display: none;
+}
+
+.org-shell .org-subrole-badge {
+  display: none;
+}
+
+.org-shell .ui-topbar-nav .ui-nav a[aria-current] {
+  color: var(--org-accent);
+}
+
+.org-shell .ui-topbar-nav .ui-nav a[aria-current] svg {
+  color: var(--org-accent);
+}
+
+.org-shell .ui-topbar-nav .ui-nav a[aria-current]::after {
+  background: var(--org-accent);
+}
+
+.org-shell .org-layout-actions {
+  gap: 0.5rem;
+}
+
+.org-shell .org-subrole-select {
+  min-block-size: 2.5rem;
+  max-inline-size: 13.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--aero-border-strong);
+  border-radius: 0.625rem;
+  background: var(--aero-surface);
+  color: var(--aero-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.org-shell .org-subrole-select:focus {
+  border-color: var(--org-accent);
+}
+
+.org-shell .org-header-logout {
+  white-space: nowrap;
+  border-radius: 0.625rem;
+}
+
+/* Aerospace 2D Hero Showcase for Organization Dashboard */
+.org-showcase {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: linear-gradient(145deg, #071226 0%, #0d2147 55%, #0a1936 100%);
+  color: #f8fafc;
+  box-shadow: var(--aero-shadow-card);
+}
+
+.org-showcase-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 1.5rem;
+  padding: clamp(1.35rem, 2.5vw, 2rem);
+}
+
+.org-showcase-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.org-showcase-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.org-showcase-role-dot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 999px;
+  background: var(--org-accent, #60a5fa);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--org-accent, #60a5fa) 28%, transparent);
+}
+
+.org-showcase-demo-tag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+}
+
+.org-shell .org-dashboard-hero-actions .ui-badge {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #6ee7b7;
+}
+
+.org-showcase-copy {
+  display: grid;
+  gap: 0.5rem;
+  max-inline-size: 46rem;
+}
+
+.org-showcase-copy h1 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: clamp(1.45rem, 2.4vw, 2rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+
+.org-showcase-copy p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.org-shell .org-dashboard {
+  display: grid;
+  gap: 1.5rem;
+  min-inline-size: 0;
+}
+
+.org-shell .org-dashboard-kpi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+}
+
+.org-shell .org-dashboard-kpi .ui-card {
+  padding: 1.15rem 1.25rem;
+}
+
+.org-shell .org-section-title {
+  margin: 0 0 0.85rem;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--aero-ink);
+}
+
+.org-shell .org-dashboard-links a {
+  border-radius: 0.75rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface-subtle);
+  color: var(--aero-ink);
+  font-weight: 600;
+}
+
+.org-shell .org-dashboard-links a:hover {
+  border-color: var(--org-accent);
+  background: var(--aero-surface-tint);
+  color: var(--org-accent);
+}
+
+/* Harmonize Org sub-pages (Courses, Trials, Reviews, Groups, Admissions, Analytics, Staff) */
+.org-shell
+  :is(
+    .org-courses-page,
+    .org-reviews-page,
+    .org-groups-page,
+    .org-admissions-page,
+    .org-analytics-stack,
+    .org-staff-page,
+    .review-detail
+  )
+  h1 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.org-shell :is(input, select, textarea) {
+  border-radius: 0.625rem;
+}
+
+@media (max-width: 47.99rem) {
+  .org-shell .org-subrole-select {
+    max-inline-size: 7.75rem;
+    min-block-size: 2.25rem;
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  .org-shell .org-header-logout {
+    min-block-size: 2.25rem;
+    padding-inline: 0.65rem;
+    font-size: 0.8125rem;
+  }
+}
+
+/* ============================================================================
+ * Organization Aerospace Bento Command Center (Student-Dashboard Designer Grade)
+ * ============================================================================ */
+
+.org-bento-hero {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+@media (min-width: 64rem) {
+  .org-bento-hero {
+    grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
+    align-items: stretch;
+  }
+}
+
+.org-showcase {
+  display: grid;
+  min-block-size: 16.5rem;
+}
+
+.org-showcase-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: clamp(1.35rem, 2.5vw, 2rem);
+}
+
+.org-showcase-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.org-showcase-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.65rem;
+  padding: 0 1.15rem;
+  border-radius: 0.75rem;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(2, 6, 23, 0.25);
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.org-showcase-primary-btn:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.org-showcase-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 2.65rem;
+  padding: 0 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.42);
+  color: #f1f5f9;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.org-showcase-ghost-btn:hover {
+  background: rgba(30, 41, 59, 0.72);
+  border-color: rgba(147, 197, 253, 0.55);
+}
+
+/* Right Priority Wing (Telemetry & Action Queue) */
+.org-priority-wing {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.35rem 1.4rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+  min-inline-size: 0;
+}
+
+.org-priority-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.org-priority-head .org-section-title {
+  margin: 0;
+}
+
+.org-priority-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--aero-accent);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.org-priority-pill[data-empty='true'] {
+  background: transparent;
+  color: #059669;
+}
+
+:root[data-theme='dark'] .org-priority-pill[data-empty='true'] {
+  color: #34d399;
+}
+
+.org-priority-list {
+  display: grid;
+  gap: 0.65rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-priority-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface-subtle);
+  color: var(--aero-ink);
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.org-priority-item:hover {
+  border-color: var(--org-accent, var(--aero-accent));
+  background: var(--aero-surface);
+  transform: translateY(-1px);
+}
+
+.org-priority-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--org-accent, var(--aero-accent));
+}
+
+.org-priority-item[data-tone='amber'] .org-priority-icon {
+  color: #d97706;
+}
+
+:root[data-theme='dark'] .org-priority-item[data-tone='amber'] .org-priority-icon {
+  color: #fbbf24;
+}
+
+.org-priority-copy {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.org-priority-copy strong {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--aero-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-priority-copy span {
+  font-size: 0.75rem;
+  color: var(--aero-ink-secondary);
+}
+
+.org-priority-arrow {
+  flex-shrink: 0;
+  color: var(--aero-ink-secondary);
+  transition:
+    transform 160ms ease,
+    color 160ms ease;
+}
+
+.org-priority-item:hover .org-priority-arrow {
+  color: var(--org-accent, var(--aero-accent));
+  transform: translateX(2px);
+}
+
+.org-priority-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 0.85rem;
+  background: var(--aero-surface-subtle);
+  border: 1px dashed var(--aero-border-strong);
+  color: #059669;
+}
+
+:root[data-theme='dark'] .org-priority-empty {
+  color: #34d399;
+}
+
+.org-priority-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding-block-start: 0.85rem;
+  border-block-start: 1px solid var(--aero-border);
+}
+
+.org-priority-footer > div {
+  display: grid;
+  gap: 2px;
+}
+
+.org-priority-footer span {
+  font-size: 0.72rem;
+  color: var(--aero-ink-secondary);
+}
+
+.org-priority-footer strong {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--aero-ink);
+}
+
+/* 4 Designer KPI Bento Cards */
+.org-kpi-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1.2rem 1.25rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+  min-inline-size: 0;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.org-kpi-card:hover {
+  border-color: var(--aero-border-strong);
+  transform: translateY(-1px);
+}
+
+.org-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.45rem;
+}
+
+.org-kpi-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--aero-ink-secondary);
+  transition: color 160ms ease;
+}
+
+.org-kpi-card:hover .org-kpi-icon {
+  color: var(--aero-accent);
+}
+
+.org-kpi-tag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--aero-ink-secondary);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+}
+
+.org-kpi-dl {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+.org-kpi-dl dd,
+.org-kpi-dl dt {
+  margin: 0;
+}
+
+.org-kpi-value {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 2.15rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--aero-ink);
+}
+
+.org-kpi-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--aero-ink);
+  line-height: 1.3;
+}
+
+.org-kpi-detail {
+  font-size: 0.75rem;
+  color: var(--aero-ink-secondary);
+}
+
+/* Rich Workspace Modules Grid */
+.org-modules-section {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.org-modules-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.org-modules-head .org-section-title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.org-modules-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.84rem;
+  color: var(--aero-ink-secondary);
+}
+
+.org-modules-count {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--aero-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-modules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr));
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-module-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.1rem;
+  block-size: 100%;
+  padding: 1.25rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+  color: var(--aero-ink);
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.org-module-card:hover {
+  border-color: var(--org-accent, var(--aero-accent));
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px -14px rgba(37, 99, 235, 0.28);
+}
+
+.org-module-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.org-module-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--aero-ink-secondary);
+  transition: color 160ms ease;
+}
+
+.org-module-card:hover .org-module-icon {
+  color: var(--org-accent, var(--aero-accent));
+}
+
+.org-module-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--org-accent, var(--aero-accent));
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.org-module-arrow {
+  color: var(--aero-ink-secondary);
+  transition:
+    transform 160ms ease,
+    color 160ms ease;
+}
+
+.org-module-card:hover .org-module-arrow {
+  color: var(--org-accent, var(--aero-accent));
+  transform: translate(2px, -2px);
+}
+
+.org-module-body {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.org-module-body strong {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--aero-ink);
+}
+
+.org-module-body p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--aero-ink-secondary);
+}
+
+/* ============================================================================
+ * Organization All Sub-Pages — Unified Aerospace Typography, Tabs & Cards
+ * Eliminates raw CRUD feel and oval pill clutter across Staff, Courses,
+ * Reviews, Groups, Admissions, and Analytics.
+ * ============================================================================ */
+
+/* Clean Underline SegmentedTabs inside Organization Shell (Matches Parent & Student) */
+.org-shell .ui-tabs-root {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.org-shell .ui-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem;
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  border-block-end: 1px solid var(--aero-border);
+}
+
+.org-shell .ui-tabs button {
+  min-block-size: 2.5rem;
+  padding: 0.5rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--aero-ink-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-block-end: -1px;
+  transition:
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.org-shell .ui-tabs button:hover {
+  background: transparent;
+  color: var(--aero-ink);
+}
+
+.org-shell .ui-tabs button[aria-selected='true'] {
+  background: transparent;
+  color: var(--org-accent, var(--aero-accent));
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--org-accent, var(--aero-accent));
+}
+
+/* Strip oval pill borders from generic Badges inside Organization sub-pages */
+.org-shell .ui-badge {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Elevated StatTile polish across Reviews, Admissions, Analytics */
+.org-shell .ui-stat {
+  gap: 0.35rem;
+}
+
+.org-shell .ui-stat dt {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--aero-ink-secondary);
+}
+
+.org-shell .ui-stat dd {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--aero-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Compact 2D Aerospace Section Header Banner for Org Sub-Pages */
+.org-page-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: clamp(1.35rem, 2.5vw, 1.85rem) clamp(1.4rem, 2.5vw, 2rem);
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: linear-gradient(145deg, #071226 0%, #0d2147 58%, #0a1936 100%);
+  color: #f8fafc;
+  box-shadow: var(--aero-shadow-card);
+}
+
+.org-page-banner-bg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: right center;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.org-page-banner-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    96deg,
+    rgba(6, 16, 36, 0.94) 0%,
+    rgba(7, 19, 43, 0.84) 50%,
+    rgba(8, 22, 49, 0.35) 82%,
+    rgba(8, 22, 49, 0.16) 100%
+  );
+}
+
+.org-page-banner-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.35rem;
+  max-inline-size: 40rem;
+}
+
+.org-page-banner-kicker {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #93c5fd;
+  letter-spacing: 0.02em;
+}
+
+.org-page-banner-copy h1 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+
+.org-page-banner-copy p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.org-page-banner-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+/* Staff, Courses & Reviews Spacing & Card Polish */
+.org-shell .org-staff-page,
+.org-shell .org-courses-page,
+.org-shell .org-reviews-page {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.org-shell .org-staff-row {
+  padding-block: 0.5rem;
+}
+
+.org-shell .org-staff-row dt {
+  font-size: 0.75rem;
+  font-weight: 500;
+  margin-block-end: 0.2rem;
+}
+
+.org-shell .org-staff-roles {
+  gap: 0.65rem;
+}
+
+.org-shell .org-review-row {
+  padding: 1.2rem 1.35rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+  transition:
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.org-shell .org-review-row:hover {
+  border-color: var(--org-accent, var(--aero-accent));
+  transform: translateY(-1px);
+}
+
+.org-shell .org-review-open {
+  border-radius: 0.5rem;
+  border-color: var(--aero-border-strong);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.org-shell .org-review-open:hover {
+  border-color: var(--org-accent, var(--aero-accent));
+  color: var(--org-accent, var(--aero-accent));
+}
+
+/* ============================================================================
+ * Ergonomic Student-Style Organization Inner Pages
+ * Clean light/dark editorial headers + scannable rows & 2-column Bento grids
+ * ============================================================================ */
+
+.org-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding-block-end: 0.25rem;
+}
+
+.org-page-header-copy {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+
+.org-page-header-kicker {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--aero-ink-secondary);
+}
+
+.org-page-header-copy h1 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: clamp(1.55rem, 2.4vw, 2rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--aero-ink);
+}
+
+.org-page-header-copy p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--aero-ink-secondary);
+}
+
+.org-page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+/* Staff Directory — Compact Scannable Horizontal Rows */
+.org-shell .org-staff-list {
+  display: grid;
+  gap: 0;
+}
+
+.org-shell .org-staff-row {
+  display: grid;
+  gap: 0.85rem 1.25rem;
+  align-items: center;
+  padding: 1rem 0;
+}
+
+.org-shell .org-staff-row + .org-staff-row {
+  border-block-start: 1px solid var(--aero-border);
+  padding-block-start: 1rem;
+}
+
+@media (min-width: 64rem) {
+  .org-shell .org-staff-row {
+    grid-template-columns: minmax(15rem, 1.5fr) minmax(11rem, 1.1fr) minmax(8.5rem, 0.75fr) auto;
+  }
+}
+
+.org-staff-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.org-staff-person {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.org-staff-person strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--aero-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-staff-person span {
+  font-size: 0.78rem;
+  color: var(--aero-ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-staff-meta {
+  display: grid;
+  gap: 2px;
+  font-size: 0.78rem;
+  color: var(--aero-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-shell .org-staff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+/* Courses / Trials — 2-Column Aerospace Bento Card Grid */
+.org-trial-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));
+  gap: 1.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-trial-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.35rem 1.45rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--aero-border);
+  background: var(--aero-surface);
+  box-shadow: var(--aero-shadow-card);
+  transition:
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.org-trial-card:hover {
+  border-color: var(--org-accent, var(--aero-accent));
+  transform: translateY(-1px);
+}
+
+.org-trial-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.org-trial-format {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--aero-ink-secondary);
+}
+
+.org-trial-card-body {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.org-trial-card-body h2 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.075rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--aero-ink);
+}
+
+.org-trial-specialties {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--aero-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-trial-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.8rem 0.95rem;
+  border-radius: 0.5rem;
+  background: var(--aero-surface-subtle);
+  border: 1px solid var(--aero-border);
+}
+
+.org-trial-metrics dt {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--aero-ink-secondary);
+}
+
+.org-trial-metrics dd {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--aero-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-trial-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding-block-start: 0.25rem;
+}
+
+.org-trial-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--aero-ink-secondary);
+}
+
+/* Admissions — Compact Filter Toolbar + 2-Column Specialty Cards */
+.org-admissions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));
+  gap: 1.25rem;
+}
+
+.org-admission-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.35rem 1.45rem;
+}
+
+.org-admission-card-head {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.org-admission-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--aero-accent);
+}
+
+.org-admission-card-head h2 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--aero-ink);
+}
+
+.org-admission-card-foot {
+  padding-block-start: 0.25rem;
+}
+
+/* Analytics — Inline Period Bar + 2-Column Bento Grid */
+.org-analytics-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  border-block-end: 1px solid var(--aero-border);
+}
+
+.org-analytics-toolbar .ui-tabs {
+  border-block-end: 0;
+  inline-size: auto;
+}
+
+.org-analytics-bento {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .org-analytics-bento {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+}
+
+.org-analytics-panel {
+  display: grid;
+  gap: 1.15rem;
+  padding: 1.35rem 1.45rem;
+}
+
+.org-analytics-panel h2 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--aero-ink);
+}
+
+/* Groups & Students — Clean Student Cards */
+.org-group-selected-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.org-group-selected-bar h2 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--aero-ink);
+}
+
+.org-student-card {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.25rem 1.35rem;
+}
+
+.org-student-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.org-student-identity {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.org-student-activity {
+  font-size: 0.78rem;
+  color: var(--aero-ink-secondary);
+}
+
+.org-student-trials {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-student-trials li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.45rem;
+  background: var(--aero-surface-subtle);
+  border: 1px solid var(--aero-border);
+  font-size: 0.84rem;
+}
+
+/* ============================================================================
+ * Org Applications Queue, Trial Editor & Invitation Aerospace Polish
+ * ============================================================================ */
+
+.org-app-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.35rem 1.45rem;
+}
+
+.org-app-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.org-app-card-head h3 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 0.975rem;
+  font-weight: 700;
+  color: var(--aero-ink);
+}
+
+.org-app-card-meta {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--aero-surface-subtle);
+  border: 1px solid var(--aero-border);
+  font-size: 0.82rem;
+  color: var(--aero-ink-secondary);
+}
+
+.org-app-card-meta strong {
+  color: var(--aero-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.org-app-comment {
+  padding-block-start: 0.4rem;
+  border-block-start: 1px solid var(--aero-border);
+  color: var(--aero-ink);
+}
+
+.org-app-card-foot {
+  padding-block-start: 0.25rem;
+}
+
+/* Trial Editor & Lessons Aerospace Form Polish */
+.org-shell .org-trial-editor {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.org-shell .org-trial-editor h1,
+.org-shell .org-trial-editor h2 {
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.org-shell .org-trial-editor textarea {
+  border-radius: 0.5rem;
+  border-color: var(--aero-border-strong);
+  background: var(--aero-surface);
+  color: var(--aero-ink);
+}
+
+.org-invitation-page.aero-shell .org-invitation-header {
+  max-inline-size: 77.5rem;
+  margin-inline: auto;
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.org-invitation-page.aero-shell .org-invitation-main {
+  max-inline-size: 32rem;
+  margin: 2rem auto;
+  padding-inline: 1rem;
+}
+
+/* ============================================================================
+ * Organization Reviews Queue — Rebuilt Student-Bento Table & Filter Toolbar
+ * ============================================================================ */
+
+.org-reviews-kpi-strip {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.org-kpi-card--appeal {
+  border-color: color-mix(in srgb, var(--cn-brand-raspberry) 48%, var(--aero-border));
+  box-shadow:
+    inset 0 2px 0 var(--cn-brand-raspberry),
+    var(--aero-shadow-card);
+}
+
+.org-reviews-controls {
+  display: grid;
+  gap: 1rem;
+}
+
+.org-reviews-searchbar {
+  display: grid;
+  gap: 1rem;
+  align-items: end;
+}
+
+@media (min-width: 48rem) {
+  .org-reviews-searchbar {
+    grid-template-columns: minmax(0, 1.6fr) minmax(14rem, 1fr);
+  }
+}
+
+.org-reviews-course-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.org-reviews-table-card {
+  padding: 0.35rem 1.25rem;
+}
+
+.org-reviews-rows {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-review-item {
+  display: grid;
+  gap: 0.85rem 1.25rem;
+  align-items: center;
+  padding: 1rem 0;
+}
+
+.org-review-item + .org-review-item {
+  border-block-start: 1px solid var(--aero-border);
+}
+
+.org-review-item--appeal {
+  padding-inline-start: 0.85rem;
+  box-shadow: inset 3px 0 0 var(--cn-brand-raspberry);
+}
+
+@media (min-width: 64rem) {
+  .org-review-item {
+    grid-template-columns:
+      minmax(13rem, 1.3fr) minmax(13rem, 1.4fr) minmax(10rem, 1fr) minmax(6.5rem, 0.7fr)
+      auto;
+  }
+}
+
+.org-review-student {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.org-review-student-copy,
+.org-review-work,
+.org-review-status,
+.org-review-score {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.org-review-student-copy strong,
+.org-review-work strong,
+.org-review-score strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--aero-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-review-student-copy span,
+.org-review-work span,
+.org-review-date,
+.org-review-score-label {
+  font-size: 0.76rem;
+  color: var(--aero-ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.org-review-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-block-size: 2.35rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--aero-border-strong);
+  border-radius: 0.5rem;
+  background: var(--aero-surface);
+  color: var(--aero-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.org-review-action:hover {
+  border-color: var(--org-accent, var(--aero-accent));
+  color: var(--org-accent, var(--aero-accent));
+  background: var(--aero-surface-subtle);
+}

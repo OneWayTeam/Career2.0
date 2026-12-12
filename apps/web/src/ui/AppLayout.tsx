@@ -18,6 +18,8 @@ interface AppLayoutProps {
   navItems: readonly NavItem[];
   actions?: ReactNode;
   children: ReactNode;
+  variant?: 'sidebar' | 'topbar';
+  roleLabel?: string;
 }
 
 function LayoutLink({ href, ...props }: ComponentPropsWithoutRef<'a'> & { href: string }) {
@@ -28,18 +30,26 @@ function LayoutLink({ href, ...props }: ComponentPropsWithoutRef<'a'> & { href: 
   return <a href={href} {...props} />;
 }
 
-export function AppLayout({ appName, navItems, actions, children }: AppLayoutProps) {
+export function AppLayout({
+  appName,
+  navItems,
+  actions,
+  children,
+  variant = 'sidebar',
+}: AppLayoutProps) {
   const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
     if (!navOpen) return;
-    const desktop = window.matchMedia('(min-width: 56rem)');
+    const desktop = window.matchMedia(
+      variant === 'topbar' ? '(min-width: 64rem)' : '(min-width: 56rem)',
+    );
     const onResize = () => {
       if (desktop.matches) setNavOpen(false);
     };
     desktop.addEventListener('change', onResize);
     return () => desktop.removeEventListener('change', onResize);
-  }, [navOpen]);
+  }, [navOpen, variant]);
 
   const navigation = (
     <nav aria-label="Основная навигация" className="ui-nav">
@@ -54,6 +64,48 @@ export function AppLayout({ appName, navItems, actions, children }: AppLayoutPro
       ))}
     </nav>
   );
+
+  if (variant === 'topbar') {
+    return (
+      <div className="ui-layout" data-variant="topbar">
+        <a className="ui-skip-link" href="#main-content">
+          К содержанию
+        </a>
+        <header className="ui-topbar">
+          <div className="ui-topbar-inner">
+            <div className="ui-topbar-brand-group">
+              <Button
+                className="ui-menu-btn"
+                variant="quiet"
+                iconOnly
+                aria-label="Открыть меню"
+                aria-haspopup="dialog"
+                aria-expanded={navOpen}
+                onClick={() => setNavOpen(true)}
+              >
+                <Menu size={22} strokeWidth={1.75} aria-hidden="true" />
+              </Button>
+              <LayoutLink href="/" className="ui-app-brand ui-brand" aria-label={appName}>
+                <BrandLogo size={36} alt="" />
+                <span className="ui-brand-wordmark" aria-hidden="true">
+                  <span>КАРЬЕРНЫЙ</span>
+                  <span>НАВИГАТОР ГУАП</span>
+                </span>
+              </LayoutLink>
+            </div>
+            <div className="ui-topbar-nav ui-sidebar">{navigation}</div>
+            {actions && <div className="ui-topbar-actions">{actions}</div>}
+          </div>
+        </header>
+        <Drawer title="Разделы" open={navOpen} onClose={() => setNavOpen(false)} side="start">
+          {navigation}
+        </Drawer>
+        <main className="ui-main" id="main-content" tabIndex={-1}>
+          {children}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="ui-layout">
