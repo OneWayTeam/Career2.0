@@ -296,9 +296,7 @@ describe('ParentDashboardPage empty state, LinkChildModal & child switching (3.1
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toBeVisible();
-    expect(
-      within(dialog).getByRole('heading', { name: 'Добавить профиль ребёнка' }),
-    ).toBeVisible();
+    expect(within(dialog).getByRole('heading', { name: 'Добавить профиль ребёнка' })).toBeVisible();
     expect(document.body.textContent ?? '').not.toMatch(/152-ФЗ/i);
   });
 
@@ -617,10 +615,9 @@ describe('ParentMorePage unread sync, logout confirmation & zero 152-ФЗ (3.1.4
       'href',
       '/parent/reports',
     );
-    expect(screen.getByRole('link', { name: /Профили детей и подключение по коду/ })).toHaveAttribute(
-      'href',
-      '/parent',
-    );
+    expect(
+      screen.getByRole('link', { name: /Профили детей и подключение по коду/ }),
+    ).toHaveAttribute('href', '/parent');
     expect(screen.getByRole('button', { name: 'Добавить ребёнка' })).toBeVisible();
     expect(screen.getByRole('link', { name: /Согласия родителей/ })).toHaveAttribute(
       'href',

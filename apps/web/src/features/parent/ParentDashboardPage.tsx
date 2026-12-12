@@ -30,11 +30,7 @@ import { useAuthStore } from '@/store/authStore';
 import { AerospaceBannerArt, Button, Card, ErrorState, Skeleton } from '@/ui';
 import { ChildSwitcherBar } from './ChildSwitcherBar';
 import { LinkChildModal } from './LinkChildModal';
-import {
-  ParentGpaScale,
-  ParentProgressTrack,
-  ParentStatusText,
-} from './ParentVisuals';
+import { ParentGpaScale, ParentProgressTrack, ParentStatusText } from './ParentVisuals';
 
 function formatErrorMessage(cause: unknown, fallback: string): string {
   if (cause instanceof ApiError) {

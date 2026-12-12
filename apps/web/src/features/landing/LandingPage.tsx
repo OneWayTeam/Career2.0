@@ -22,6 +22,7 @@ import { StageArt } from './illustrations/StageArt';
 import { UniversityStationSvg } from './illustrations/UniversityStationSvg';
 import { LandingSiteHeader } from './LandingSiteHeader';
 import { LegalDocumentsDialog } from './LegalDocumentsDialog';
+import { ScrollDownCue } from './ScrollDownCue';
 import {
   ALTITUDE_WAYPOINTS,
   INTEREST_WEIGHTS,
@@ -178,6 +179,7 @@ export function LandingPage() {
       </a>
 
       <FloatingAuthButton suppressed={inProductZone} />
+      <ScrollDownCue />
       <LandingSiteHeader
         visible={inProductZone}
         onNavigateSection={scrollToSection}

@@ -242,22 +242,22 @@ export function OrgCoursesPage() {
       />
       <Card>
         <div className="org-staff-controls">
-        <Input
-          type="search"
-          label="Поиск по названию или коду СПО"
-          value={search}
-          onChange={(event) => setSearch(event.currentTarget.value)}
-        />
-        <SegmentedTabs
-          label="Статус профпробы"
-          value={filter}
-          onChange={setFilter}
-          tabs={filters.map((tab) => ({
-            ...tab,
-            content: tab.value === filter ? results(tab.value) : null,
-          }))}
-        />
-      </div>
+          <Input
+            type="search"
+            label="Поиск по названию или коду СПО"
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
+          <SegmentedTabs
+            label="Статус профпробы"
+            value={filter}
+            onChange={setFilter}
+            tabs={filters.map((tab) => ({
+              ...tab,
+              content: tab.value === filter ? results(tab.value) : null,
+            }))}
+          />
+        </div>
       </Card>
     </div>
   );

@@ -1,11 +1,5 @@
 import { getVisibleWebNav } from '@career-nav/domain';
-import {
-  Bell,
-  LayoutDashboard,
-  ShieldCheck,
-  SlidersHorizontal,
-  TrendingUp,
-} from 'lucide-react';
+import { Bell, LayoutDashboard, ShieldCheck, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { env } from '@/config/env';
@@ -16,13 +10,48 @@ import '@/ui/aerospace-shell.css';
 import './parent.css';
 
 const PARENT_SEARCH_ITEMS = [
-  { id: 'overview', title: 'Главная', description: 'Сводка по ребёнку, балл аттестата и маршрут', href: '/parent' },
-  { id: 'progress', title: 'Прогресс', description: 'Маршрут поступления, диагностика и профпробы', href: '/parent/progress' },
-  { id: 'reports', title: 'Отчёты', description: 'Навыки и рекомендации по специальностям СПО', href: '/parent/reports' },
-  { id: 'consents', title: 'Согласия', description: 'Подтверждение документов и доступов', href: '/parent/consents' },
-  { id: 'services', title: 'Сервисы', description: 'Профиль, добавление ребёнка и настройки', href: '/parent/more' },
-  { id: 'notifications', title: 'Уведомления', description: 'События по этапам и профпробам', href: '/parent/notifications' },
-  { id: 'settings', title: 'Настройки аккаунта', description: 'Безопасность, тема и параметры входа', href: '/parent/settings' },
+  {
+    id: 'overview',
+    title: 'Главная',
+    description: 'Сводка по ребёнку, балл аттестата и маршрут',
+    href: '/parent',
+  },
+  {
+    id: 'progress',
+    title: 'Прогресс',
+    description: 'Маршрут поступления, диагностика и профпробы',
+    href: '/parent/progress',
+  },
+  {
+    id: 'reports',
+    title: 'Отчёты',
+    description: 'Навыки и рекомендации по специальностям СПО',
+    href: '/parent/reports',
+  },
+  {
+    id: 'consents',
+    title: 'Согласия',
+    description: 'Подтверждение документов и доступов',
+    href: '/parent/consents',
+  },
+  {
+    id: 'services',
+    title: 'Сервисы',
+    description: 'Профиль, добавление ребёнка и настройки',
+    href: '/parent/more',
+  },
+  {
+    id: 'notifications',
+    title: 'Уведомления',
+    description: 'События по этапам и профпробам',
+    href: '/parent/notifications',
+  },
+  {
+    id: 'settings',
+    title: 'Настройки аккаунта',
+    description: 'Безопасность, тема и параметры входа',
+    href: '/parent/settings',
+  },
 ] as const;
 
 const navIcons: Record<string, ReactNode> = {

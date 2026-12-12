@@ -20,11 +20,7 @@ import { useAuthStore } from '@/store/authStore';
 import { Button, Card, EmptyState, ErrorState, FilterChips, SegmentedTabs, Skeleton } from '@/ui';
 import { ChildSwitcherBar } from './ChildSwitcherBar';
 import { LinkChildModal } from './LinkChildModal';
-import {
-  ParentGpaScale,
-  ParentProgressTrack,
-  ParentStatusText,
-} from './ParentVisuals';
+import { ParentGpaScale, ParentProgressTrack, ParentStatusText } from './ParentVisuals';
 import './parent.css';
 
 type ProgressTab = 'roadmap' | 'diagnostics' | 'trials';

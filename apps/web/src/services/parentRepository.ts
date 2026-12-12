@@ -1014,7 +1014,8 @@ const DEMO_OVERVIEWS: Record<string, ParentChildOverview> = {
           id: 'step-4',
           order: 4,
           title: 'Посетить очную лабораторию телеметрии ГУАП',
-          description: 'Пройти очную практику в кампусе Колледжа ГУАП и получить разбор преподавателя.',
+          description:
+            'Пройти очную практику в кампусе Колледжа ГУАП и получить разбор преподавателя.',
           status: 'LOCKED',
           xpReward: 150,
           completedAt: null,
@@ -1147,7 +1148,8 @@ const DEMO_OVERVIEWS: Record<string, ParentChildOverview> = {
           id: 'm-step-2',
           order: 2,
           title: 'Завершить профпробу по анализу сетевого трафика',
-          description: 'Успешно выполнена практическая работа и получена оценка преподавателя ГУАП.',
+          description:
+            'Успешно выполнена практическая работа и получена оценка преподавателя ГУАП.',
           status: 'COMPLETED',
           xpReward: 150,
           completedAt: '2026-09-10T15:40:00.000Z',

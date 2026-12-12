@@ -25,7 +25,8 @@ const subRoleDescriptions: Record<OrgSubRole, string> = {
   METHODIST: 'Конструктор курсов, практических заданий, критериев оценки и учебных групп',
   TEACHER_REVIEWER: 'Проверка работ школьников, обратная связь по критериям и сопровождение групп',
   CURATOR: 'Сопровождение учебных групп, контроль прогресса школьников и заметки куратора',
-  ADMISSIONS_CAREER: 'Справочник специальностей СПО, приём заявок на поступление и аналитика набора',
+  ADMISSIONS_CAREER:
+    'Справочник специальностей СПО, приём заявок на поступление и аналитика набора',
 };
 
 const subRolePrimaryCta: Record<OrgSubRole, { href: string; label: string }> = {
@@ -319,9 +320,7 @@ export function OrgDashboardPage() {
             <h2 id="org-modules-heading" className="org-section-title">
               Быстрые переходы
             </h2>
-            <p className="org-modules-subtitle">
-              Разделы, доступные для роли «{subRoleTitle}»
-            </p>
+            <p className="org-modules-subtitle">Разделы, доступные для роли «{subRoleTitle}»</p>
           </div>
           <span className="org-modules-count">{nav.length} разделов</span>
         </div>

@@ -177,10 +177,7 @@ export function OrgAnalyticsPage() {
                         <strong>{step.value}</strong>
                       </div>
                       <div className="org-aero-bar-track" aria-hidden="true">
-                        <div
-                          className="org-aero-bar-fill"
-                          style={{ inlineSize: `${step.pct}%` }}
-                        />
+                        <div className="org-aero-bar-fill" style={{ inlineSize: `${step.pct}%` }} />
                       </div>
                     </div>
                   ))}
@@ -224,9 +221,7 @@ export function OrgAnalyticsPage() {
                 <Card className="org-analytics-panel">
                   <div className="org-analytics-panel-head">
                     <h2>Результаты профпроб</h2>
-                    <span className="org-analytics-panel-meta">
-                      {data.trials.length} программ
-                    </span>
+                    <span className="org-analytics-panel-meta">{data.trials.length} программ</span>
                   </div>
                   {data.trials.length ? (
                     <div

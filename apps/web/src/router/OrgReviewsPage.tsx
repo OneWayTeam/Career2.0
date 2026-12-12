@@ -173,9 +173,7 @@ export function OrgReviewsPage() {
 
             <article
               className={
-                (stats?.appeals ?? 0) > 0
-                  ? 'org-kpi-card org-kpi-card--appeal'
-                  : 'org-kpi-card'
+                (stats?.appeals ?? 0) > 0 ? 'org-kpi-card org-kpi-card--appeal' : 'org-kpi-card'
               }
             >
               <div className="org-kpi-top">
@@ -315,9 +313,7 @@ export function OrgReviewsPage() {
                   <li
                     key={item.id}
                     className={
-                      appeal
-                        ? 'org-review-item org-review-item--appeal'
-                        : 'org-review-item'
+                      appeal ? 'org-review-item org-review-item--appeal' : 'org-review-item'
                     }
                   >
                     <div className="org-review-student">

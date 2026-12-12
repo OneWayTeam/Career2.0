@@ -2643,7 +2643,6 @@
   }
 }
 
-
 /* ============================================================================
  * Aerospace Bento Polish (Student-Grade Cards & Hover Depth)
  * ============================================================================ */
@@ -2666,7 +2665,6 @@
   transform: translateY(-2px);
   box-shadow: 0 8px 24px -14px rgba(37, 99, 235, 0.26);
 }
-
 
 /* ============================================================================
  * Anti-Slop Override: Strip All Oval Pill Badges & Icon Pillows in Admin

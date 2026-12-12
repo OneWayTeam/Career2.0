@@ -1,12 +1,6 @@
 import { getVisibleWebNav } from '@career-nav/domain';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Bot,
-  Building2,
-  ClipboardList,
-  FileText,
-  LayoutDashboard,
-} from 'lucide-react';
+import { Bot, Building2, ClipboardList, FileText, LayoutDashboard } from 'lucide-react';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { env } from '@/config/env';

@@ -252,3 +252,89 @@ test('авторизованный пользователь на главной 
   renderLanding();
   expect(screen.getByRole('link', { name: 'Войти в кабинет' })).toHaveAttribute('href', '/student');
 });
+
+test('индикатор «Скрольте вниз» виден в начале, скрывается при скролле, возвращается после паузы и не появляется внизу страницы', () => {
+  vi.useFakeTimers();
+
+  const originalScrollHeight = Object.getOwnPropertyDescriptor(
+    document.documentElement,
+    'scrollHeight',
+  );
+  const originalInnerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+  const originalScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY');
+
+  let mockScrollY = 0;
+  Object.defineProperty(document.documentElement, 'scrollHeight', {
+    configurable: true,
+    get: () => 3000,
+  });
+  Object.defineProperty(window, 'innerHeight', {
+    configurable: true,
+    get: () => 900,
+  });
+  Object.defineProperty(window, 'scrollY', {
+    configurable: true,
+    get: () => mockScrollY,
+  });
+
+  try {
+    renderLanding();
+
+    const cue = screen.getByTestId('scroll-down-cue');
+    expect(cue).toHaveTextContent('Скрольте вниз');
+    expect(cue).toHaveAttribute('data-scroll-visible', 'true');
+
+    // Scroll mid-page -> hides immediately, stays hidden before 2s, reappears after 2s pause
+    act(() => {
+      mockScrollY = 600;
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(cue).toHaveAttribute('data-scroll-visible', 'false');
+
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(cue).toHaveAttribute('data-scroll-visible', 'false');
+
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(cue).toHaveAttribute('data-scroll-visible', 'true');
+
+    // Scroll to the very bottom (scrollHeight - innerHeight = 2100) -> never reappears even after pause
+    act(() => {
+      mockScrollY = 2100;
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(cue).toHaveAttribute('data-scroll-visible', 'false');
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(cue).toHaveAttribute('data-scroll-visible', 'false');
+
+    // Scroll back up away from the bottom -> reappears after 2s pause
+    act(() => {
+      mockScrollY = 1200;
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(cue).toHaveAttribute('data-scroll-visible', 'false');
+
+    act(() => {
+      vi.advanceTimersByTime(2100);
+    });
+    expect(cue).toHaveAttribute('data-scroll-visible', 'true');
+  } finally {
+    if (originalScrollHeight) {
+      Object.defineProperty(document.documentElement, 'scrollHeight', originalScrollHeight);
+    } else {
+      delete (document.documentElement as unknown as Record<string, unknown>).scrollHeight;
+    }
+    if (originalInnerHeight) {
+      Object.defineProperty(window, 'innerHeight', originalInnerHeight);
+    }
+    if (originalScrollY) {
+      Object.defineProperty(window, 'scrollY', originalScrollY);
+    }
+  }
+});

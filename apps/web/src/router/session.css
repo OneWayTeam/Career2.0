@@ -860,7 +860,6 @@
   }
 }
 
-
 /* ============================================================================
  * Organization Workspace — Aerospace 2D Daylight & Midnight Theme
  * Harmonizes all 4 sub-roles (ORG_ADMIN, METHODIST, TEACHER, ADMISSIONS)
@@ -1072,7 +1071,17 @@
 }
 
 /* Harmonize Org sub-pages (Courses, Trials, Reviews, Groups, Admissions, Analytics, Staff) */
-.org-shell :is(.org-courses-page, .org-reviews-page, .org-groups-page, .org-admissions-page, .org-analytics-stack, .org-staff-page, .review-detail) h1 {
+.org-shell
+  :is(
+    .org-courses-page,
+    .org-reviews-page,
+    .org-groups-page,
+    .org-admissions-page,
+    .org-analytics-stack,
+    .org-staff-page,
+    .review-detail
+  )
+  h1 {
   font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
   font-weight: 800;
   letter-spacing: -0.025em;
@@ -1096,7 +1105,6 @@
     font-size: 0.8125rem;
   }
 }
-
 
 /* ============================================================================
  * Organization Aerospace Bento Command Center (Student-Dashboard Designer Grade)
@@ -1558,7 +1566,6 @@
   color: var(--aero-ink-secondary);
 }
 
-
 /* ============================================================================
  * Organization All Sub-Pages — Unified Aerospace Typography, Tabs & Cards
  * Eliminates raw CRUD feel and oval pill clutter across Staff, Courses,
@@ -1774,7 +1781,6 @@
   border-color: var(--org-accent, var(--aero-accent));
   color: var(--org-accent, var(--aero-accent));
 }
-
 
 /* ============================================================================
  * Ergonomic Student-Style Organization Inner Pages
@@ -2138,7 +2144,6 @@
   font-size: 0.84rem;
 }
 
-
 /* ============================================================================
  * Org Applications Queue, Trial Editor & Invitation Aerospace Polish
  * ============================================================================ */
@@ -2228,7 +2233,6 @@
   padding-inline: 1rem;
 }
 
-
 /* ============================================================================
  * Organization Reviews Queue — Rebuilt Student-Bento Table & Filter Toolbar
  * ============================================================================ */
@@ -2297,7 +2301,9 @@
 
 @media (min-width: 64rem) {
   .org-review-item {
-    grid-template-columns: minmax(13rem, 1.3fr) minmax(13rem, 1.4fr) minmax(10rem, 1fr) minmax(6.5rem, 0.7fr) auto;
+    grid-template-columns:
+      minmax(13rem, 1.3fr) minmax(13rem, 1.4fr) minmax(10rem, 1fr) minmax(6.5rem, 0.7fr)
+      auto;
   }
 }
 
