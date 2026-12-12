@@ -46,6 +46,7 @@ import {
   TrialDetailPage,
   TrialsListPage,
 } from '@/features/student';
+import { StudentGroupJoinPage } from '@/features/student/StudentGroupJoinPage';
 import { useAppStore } from '@/store/appStore';
 import { isDemoMode, roleNames, useAuthStore } from '@/store/authStore';
 import { SessionEffects } from '@/store/SessionEffects';
@@ -314,6 +315,9 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     }
     if (normalizedPath === '/student') {
       return <StudentDashboardPage />;
+    }
+    if (normalizedPath === '/student/groups/join') {
+      return <StudentGroupJoinPage />;
     }
     if (normalizedPath === '/student/more') {
       return <MorePage />;

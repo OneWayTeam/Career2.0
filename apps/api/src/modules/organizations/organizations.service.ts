@@ -839,20 +839,43 @@ export class OrganizationsService {
             curatorNotes: true,
           },
         },
+        memberships: {
+          where: { student: { educationStage: { in: ['SCHOOL_9', 'SCHOOL_10_11'] } } },
+          select: {
+            student: {
+              select: {
+                careerRoadmap: {
+                  select: { completionPercent: true },
+                },
+              },
+            },
+          },
+        },
       },
     });
 
-    return groups.map((g) => ({
-      id: g.id,
-      organizationId: g.organizationId,
-      curatorUserId: g.curatorUserId,
-      name: g.name,
-      inviteCode: g.inviteCode,
-      studentsCount: g._count.memberships,
-      notesCount: g._count.curatorNotes,
-      createdAt: g.createdAt,
-      updatedAt: g.updatedAt,
-    }));
+    return groups.map((g) => {
+      const averageProgress = g.memberships.length
+        ? Math.round(
+            g.memberships.reduce(
+              (sum, m) => sum + (m.student?.careerRoadmap?.completionPercent ?? 0),
+              0,
+            ) / g.memberships.length,
+          )
+        : 0;
+      return {
+        id: g.id,
+        organizationId: g.organizationId,
+        curatorUserId: g.curatorUserId,
+        name: g.name,
+        inviteCode: g.inviteCode,
+        studentsCount: g._count.memberships,
+        averageProgress,
+        notesCount: g._count.curatorNotes,
+        createdAt: g.createdAt,
+        updatedAt: g.updatedAt,
+      };
+    });
   }
 
   async getGroupById(orgId: string, groupId: string) {
@@ -1022,6 +1045,9 @@ export class OrganizationsService {
               select: {
                 courseEnrollments: true,
                 certificates: true,
+                enrollmentRequests: {
+                  where: { organizationId: orgId },
+                },
               },
             },
           },
@@ -1067,13 +1093,13 @@ export class OrganizationsService {
       group,
       students: memberships.map((m) => {
         const specialty = m.student.careerRoadmap?.currentGoalSpecialty;
+        const goalSpecialty =
+          specialty?.organizationId === orgId && specialty.level === 'SPO' && !specialty.deletedAt
+            ? { id: specialty.id, title: specialty.title }
+            : null;
         const interests = new Map<string, { id: string; title: string }>();
-        if (
-          specialty?.organizationId === orgId &&
-          specialty.level === 'SPO' &&
-          !specialty.deletedAt
-        ) {
-          interests.set(specialty.id, { id: specialty.id, title: specialty.title });
+        if (goalSpecialty) {
+          interests.set(goalSpecialty.id, goalSpecialty);
         }
         for (const id of recommendations.get(m.studentId) ?? []) {
           const recommendation = byId.get(id);
@@ -1097,6 +1123,9 @@ export class OrganizationsService {
           level: m.student.level,
           streakDays: m.student.streak?.currentStreakDays ?? 0,
           roadmapCompletionPercent: m.student.careerRoadmap?.completionPercent ?? 0,
+          hasCompletedDiagnostics: recommendations.has(m.studentId),
+          hasApplied: (m.student._count?.enrollmentRequests ?? 0) > 0,
+          goalSpecialty,
           currentGoalTitle: m.student.careerRoadmap?.currentGoalTitle ?? null,
           coursesEnrolledCount: m.student._count.courseEnrollments,
           certificatesCount: m.student._count.certificates,
