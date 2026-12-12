@@ -90,12 +90,12 @@ test('full-stack E2E: реальный apps/web + apps/api + PostgreSQL для �
 
   await test.step('2. Привязка второго ребёнка по реальному коду GUAP26 -> POST /api/v1/parent/children/link', async () => {
     const switcher = page.getByRole('region', { name: 'Выбор ребёнка' });
-    await switcher.getByRole('button', { name: 'Привязать ребёнка' }).click();
+    await switcher.getByRole('button', { name: 'Добавить ребёнка' }).click();
 
-    const modal = page.getByRole('dialog', { name: 'Привязать профиль ребёнка' });
+    const modal = page.getByRole('dialog', { name: 'Добавить профиль ребёнка' });
     await expect(modal).toBeVisible();
     await modal.getByLabel('Код доступа из профиля ученика').fill(ACCESS_CODE);
-    await modal.getByRole('button', { name: 'Привязать профиль' }).click();
+    await modal.getByRole('button', { name: 'Добавить профиль' }).click();
 
     await expect(modal).toBeHidden();
     await expect(toasts.getByText(/Мария Соколова/)).toBeVisible();
@@ -302,16 +302,16 @@ test('full-stack E2E: реальный apps/web + apps/api + PostgreSQL для �
     ).toBe(true);
   });
 
-  await test.step('8. Раздел «Ещё» (/parent/more) и выход через реальный POST /api/v1/auth/logout', async () => {
-    await mainNav.getByRole('link', { name: 'Ещё', exact: true }).click();
+  await test.step('8. Раздел «Сервисы» (/parent/more) и выход через реальный POST /api/v1/auth/logout', async () => {
+    await mainNav.getByRole('link', { name: 'Сервисы', exact: true }).click();
     await expect(page).toHaveURL(/\/parent\/more$/);
     expect(new URL(page.url()).pathname).not.toBe('/parent/notifications');
 
     const mainContent = page.getByRole('main');
-    await expect(mainContent.getByRole('heading', { name: 'Ещё', exact: true })).toBeVisible();
+    await expect(mainContent.getByRole('heading', { name: 'Сервисы', exact: true })).toBeVisible();
     await expect(mainContent.getByText(PARENT_NAME, { exact: true })).toBeVisible();
     await expect(mainContent.getByText(PARENT_EMAIL, { exact: true })).toBeVisible();
-    await expect(mainContent.getByText('Привязано профилей: 2')).toBeVisible();
+    await expect(mainContent.getByText('Подключено профилей: 2')).toBeVisible();
     await expect(mainContent.getByRole('link', { name: /Настройки/ })).toHaveAttribute(
       'href',
       '/parent/settings',
