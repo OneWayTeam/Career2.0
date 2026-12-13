@@ -10,6 +10,7 @@ import { Prisma, SubmissionStatus } from '@prisma/client';
 import { AuthenticatedUser, buildPaginationMeta, parsePagination } from '../../common';
 import { StorageService } from '../../storage/storage.service';
 import { PrismaService } from '../../database/prisma.service';
+import { QueueService } from '../../queue/queue.service';
 import { AuditService } from '../audit/audit.service';
 import { GamificationService } from '../gamification/gamification.service';
 import type {
@@ -166,6 +167,7 @@ export class LearningService {
     private readonly auditService: AuditService,
     private readonly gamificationService: GamificationService,
     private readonly storage?: StorageService,
+    private readonly queue?: QueueService,
   ) {}
 
   // ===========================================================================
@@ -451,6 +453,15 @@ export class LearningService {
       });
 
       if (existing) {
+        if (existing.status === 'NOT_STARTED') {
+          return tx.courseEnrollment.update({
+            where: { id: existing.id },
+            data: {
+              status: 'IN_PROGRESS',
+              startedAt: new Date(),
+            },
+          });
+        }
         return existing;
       }
 
@@ -815,6 +826,8 @@ export class LearningService {
     const maxScore = Number(assignment.maxScore);
     const passingScore = Number(assignment.passingScore);
     const now = new Date();
+    const activeRubric =
+      assignment.evaluationMode === 'AI_RUBRIC' ? assignment.rubrics[0] : undefined;
 
     let initialStatus: SubmissionStatus;
     let totalScoreDecimal: Prisma.Decimal | null = null;
@@ -839,7 +852,7 @@ export class LearningService {
       if (!dto.textAnswer && dto.attachmentFileIds.length === 0) {
         throw new BadRequestException('textAnswer or attachmentFileIds required');
       }
-      initialStatus = 'AI_PENDING';
+      initialStatus = activeRubric && this.queue ? 'AI_PENDING' : 'MANUAL_PENDING';
     } else {
       if (!dto.textAnswer && dto.attachmentFileIds.length === 0) {
         throw new BadRequestException('textAnswer or attachmentFileIds required');
@@ -847,7 +860,7 @@ export class LearningService {
       initialStatus = 'MANUAL_PENDING';
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       await tx.studentProfile.upsert({
         where: { userId: studentUserId },
         update: {},
@@ -876,8 +889,17 @@ export class LearningService {
           studentId: studentUserId,
         },
         orderBy: { attemptNumber: 'desc' },
-        select: { attemptNumber: true },
+        select: { attemptNumber: true, status: true },
       });
+
+      if (
+        latestAttempt?.status === 'AI_PENDING' ||
+        latestAttempt?.status === 'MANUAL_PENDING' ||
+        latestAttempt?.status === 'SUBMITTED' ||
+        latestAttempt?.status === 'APPEALED'
+      ) {
+        throw new ConflictException('Предыдущая попытка ещё на проверке');
+      }
 
       const nextAttemptNumber = (latestAttempt?.attemptNumber ?? 0) + 1;
 
@@ -902,19 +924,16 @@ export class LearningService {
         },
       });
 
-      if (assignment.evaluationMode === 'AI_RUBRIC') {
-        const activeRubric = assignment.rubrics[0];
-        if (activeRubric) {
-          await tx.aiGradingJob.create({
-            data: {
-              submissionId: submission.id,
-              rubricId: activeRubric.id,
-              provider: process.env.LLM_PROVIDER ?? 'mock',
-              model: process.env.OPENAI_MODEL ?? 'gpt-4o-mini',
-              status: 'QUEUED',
-            },
-          });
-        }
+      if (initialStatus === 'AI_PENDING' && activeRubric) {
+        await tx.aiGradingJob.create({
+          data: {
+            submissionId: submission.id,
+            rubricId: activeRubric.id,
+            provider: process.env.LLM_PROVIDER ?? 'mock',
+            model: process.env.OPENAI_MODEL ?? 'gpt-4o-mini',
+            status: 'QUEUED',
+          },
+        });
       }
 
       let certificate = null;
@@ -959,6 +978,34 @@ export class LearningService {
         certificate,
       };
     });
+
+    if (created.status !== 'AI_PENDING' || !activeRubric || !this.queue) return created;
+
+    const dispatch = await this.queue.enqueueAiGrading({
+      submissionId: created.id,
+      assignmentId: assignment.id,
+      rubricId: activeRubric.id,
+      studentId: studentUserId,
+      attemptNumber: created.attemptNumber,
+    });
+    if (dispatch.dispatchedToRedis || dispatch.deduplicated) return created;
+
+    const manualReviewMessage = 'Автопроверка недоступна. Работа передана преподавателю.';
+    await this.prisma.$transaction(async (tx) => {
+      await tx.assignmentSubmission.update({
+        where: { id: created.id },
+        data: { status: 'MANUAL_PENDING', feedbackComment: manualReviewMessage },
+      });
+      await tx.aiGradingJob.update({
+        where: { submissionId: created.id },
+        data: { status: 'FAILED', errorMessage: 'AI grading queue unavailable' },
+      });
+    });
+    return {
+      ...created,
+      status: 'MANUAL_PENDING' as const,
+      feedbackComment: manualReviewMessage,
+    };
   }
 
   async getSubmissionForUser(user: AuthenticatedUser, submissionId: string) {
@@ -1506,12 +1553,33 @@ export class LearningService {
       throw new NotFoundException('Course not found in this organization');
     }
 
+    const existingOrderConflict = await this.prisma.lesson.findFirst({
+      where: {
+        courseId: course.id,
+        orderIndex: dto.orderIndex,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+
+    let safeOrderIndex = dto.orderIndex;
+    if (existingOrderConflict) {
+      const highest = await this.prisma.lesson.aggregate({
+        where: {
+          courseId: course.id,
+          deletedAt: null,
+        },
+        _max: { orderIndex: true },
+      });
+      safeOrderIndex = Math.max(dto.orderIndex, (highest._max.orderIndex ?? 0) + 1);
+    }
+
     const created = await this.prisma.lesson.create({
       data: {
         courseId: course.id,
         moduleOrder: dto.moduleOrder,
         moduleTitle: dto.moduleTitle ?? null,
-        orderIndex: dto.orderIndex,
+        orderIndex: safeOrderIndex,
         title: dto.title,
         type: dto.type,
         durationMinutes: dto.durationMinutes,
@@ -1550,38 +1618,79 @@ export class LearningService {
       throw new NotFoundException('Lesson not found in this organization');
     }
 
-    const updated = await this.prisma.lesson.update({
-      where: { id: lesson.id },
-      data: {
-        ...(dto.moduleOrder !== undefined ? { moduleOrder: dto.moduleOrder } : {}),
-        ...(dto.moduleTitle !== undefined ? { moduleTitle: dto.moduleTitle } : {}),
-        ...(dto.orderIndex !== undefined ? { orderIndex: dto.orderIndex } : {}),
-        ...(dto.title !== undefined ? { title: dto.title } : {}),
-        ...(dto.type !== undefined ? { type: dto.type } : {}),
-        ...(dto.durationMinutes !== undefined ? { durationMinutes: dto.durationMinutes } : {}),
-        ...(dto.description !== undefined ? { description: dto.description } : {}),
-        ...(dto.theoryMarkdown !== undefined ? { theoryMarkdown: dto.theoryMarkdown } : {}),
-        ...(dto.videoUrl !== undefined ? { videoUrl: dto.videoUrl } : {}),
-        ...(dto.videoTranscript !== undefined ? { videoTranscript: dto.videoTranscript } : {}),
-        ...(dto.checklistItems !== undefined
-          ? {
-              checklistItems:
-                dto.checklistItems === null
-                  ? Prisma.JsonNull
-                  : (dto.checklistItems as Prisma.InputJsonValue),
+    const updateData = {
+      ...(dto.moduleOrder !== undefined ? { moduleOrder: dto.moduleOrder } : {}),
+      ...(dto.moduleTitle !== undefined ? { moduleTitle: dto.moduleTitle } : {}),
+      ...(dto.orderIndex !== undefined ? { orderIndex: dto.orderIndex } : {}),
+      ...(dto.title !== undefined ? { title: dto.title } : {}),
+      ...(dto.type !== undefined ? { type: dto.type } : {}),
+      ...(dto.durationMinutes !== undefined ? { durationMinutes: dto.durationMinutes } : {}),
+      ...(dto.description !== undefined ? { description: dto.description } : {}),
+      ...(dto.theoryMarkdown !== undefined ? { theoryMarkdown: dto.theoryMarkdown } : {}),
+      ...(dto.videoUrl !== undefined ? { videoUrl: dto.videoUrl } : {}),
+      ...(dto.videoTranscript !== undefined ? { videoTranscript: dto.videoTranscript } : {}),
+      ...(dto.checklistItems !== undefined
+        ? {
+            checklistItems:
+              dto.checklistItems === null
+                ? Prisma.JsonNull
+                : (dto.checklistItems as Prisma.InputJsonValue),
+          }
+        : {}),
+      ...(dto.imageUrls !== undefined ? { imageUrls: dto.imageUrls } : {}),
+      ...(dto.attachments !== undefined
+        ? {
+            attachmentsJson:
+              dto.attachments === null
+                ? Prisma.JsonNull
+                : (dto.attachments as Prisma.InputJsonValue),
+          }
+        : {}),
+    };
+
+    const updated =
+      dto.orderIndex !== undefined && dto.orderIndex !== lesson.orderIndex
+        ? await this.prisma.$transaction(async (tx) => {
+            const occupant = await tx.lesson.findFirst({
+              where: {
+                courseId: lesson.courseId,
+                orderIndex: dto.orderIndex,
+                deletedAt: null,
+                id: { not: lesson.id },
+              },
+              select: { id: true },
+            });
+
+            if (occupant) {
+              const highest = await tx.lesson.aggregate({
+                where: { courseId: lesson.courseId, deletedAt: null },
+                _max: { orderIndex: true },
+              });
+              const tempOrder = (highest._max.orderIndex ?? 0) + 1;
+              await tx.lesson.update({
+                where: { id: occupant.id },
+                data: { orderIndex: tempOrder },
+              });
+              const moved = await tx.lesson.update({
+                where: { id: lesson.id },
+                data: updateData,
+              });
+              await tx.lesson.update({
+                where: { id: occupant.id },
+                data: { orderIndex: lesson.orderIndex },
+              });
+              return moved;
             }
-          : {}),
-        ...(dto.imageUrls !== undefined ? { imageUrls: dto.imageUrls } : {}),
-        ...(dto.attachments !== undefined
-          ? {
-              attachmentsJson:
-                dto.attachments === null
-                  ? Prisma.JsonNull
-                  : (dto.attachments as Prisma.InputJsonValue),
-            }
-          : {}),
-      },
-    });
+
+            return tx.lesson.update({
+              where: { id: lesson.id },
+              data: updateData,
+            });
+          })
+        : await this.prisma.lesson.update({
+            where: { id: lesson.id },
+            data: updateData,
+          });
 
     return {
       ...updated,

@@ -68,6 +68,15 @@ export function getSubmissionStatusMeta(status: SubmissionStatus): {
   }
 }
 
+function isAwaitingReview(status?: SubmissionStatus): boolean {
+  return (
+    status === 'AI_PENDING' ||
+    status === 'MANUAL_PENDING' ||
+    status === 'SUBMITTED' ||
+    status === 'APPEALED'
+  );
+}
+
 function AssignmentSkeleton() {
   return (
     <div className="student-workspace student-skeleton-stack" aria-busy="true">
@@ -96,13 +105,15 @@ export function AssignmentPage() {
       learningRepository.getAssignmentWorkspace(trialId, assignmentId, lessonIdHint, signal),
     enabled: trialId.length > 0 && assignmentId.length > 0,
     retry: false,
+    refetchInterval: (query) =>
+      isAwaitingReview(query.state.data?.latestSubmission?.status) ? 5_000 : false,
   });
 
   if (workspaceQuery.isPending) {
     return <AssignmentSkeleton />;
   }
 
-  if (workspaceQuery.isError || !workspaceQuery.data) {
+  if (!workspaceQuery.data) {
     return (
       <div className="student-workspace diagnostics-page">
         <Card>
@@ -160,6 +171,7 @@ function AssignmentWorkspaceView({
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const submitting = useRef(false);
 
   const { trial, assignment, latestSubmission: submission, comments } = data;
 
@@ -179,13 +191,10 @@ function AssignmentWorkspaceView({
 
   const effectiveStatus: SubmissionStatus = submission?.status ?? 'DRAFT';
   const statusMeta = getSubmissionStatusMeta(effectiveStatus);
-  const isPendingReview =
-    submission !== null &&
-    (submission.status === 'AI_PENDING' ||
-      submission.status === 'MANUAL_PENDING' ||
-      submission.status === 'SUBMITTED');
+  const isPendingReview = isAwaitingReview(submission?.status);
 
   const submitMutation = useMutation({
+    onMutate: () => queryClient.cancelQueries({ queryKey: workspaceQueryKey }),
     mutationFn: () =>
       learningRepository.submitAssignment(trial.id, assignment, {
         textAnswer: assignment.checkMode === 'AUTO_TEST' ? undefined : textAnswer.trim(),
@@ -209,13 +218,15 @@ function AssignmentWorkspaceView({
       void queryClient.invalidateQueries({ queryKey: studentQueryKeys.dashboard });
       void queryClient.invalidateQueries({ queryKey: studentQueryKeys.achievements });
       showToast({
-        tone: 'success',
+        tone: created.status === 'REVISION_REQUIRED' ? 'info' : 'success',
         message:
           created.status === 'ACCEPTED'
             ? `Задание зачтено: ${created.totalScore ?? assignment.maxScore} из ${assignment.maxScore} б.`
             : created.status === 'AI_SCORED'
               ? `AI-проверка завершена: ${created.totalScore ?? 0} из ${assignment.maxScore} б.`
-              : 'Работа отправлена на проверку',
+              : created.status === 'REVISION_REQUIRED'
+                ? 'Проверка завершена. Работу нужно доработать.'
+                : 'Работа отправлена на проверку',
       });
     },
     onError: (error) => {
@@ -223,6 +234,9 @@ function AssignmentWorkspaceView({
         tone: 'error',
         message: formatLearningError(error, 'Не удалось отправить работу. Попробуйте ещё раз.'),
       });
+    },
+    onSettled: () => {
+      submitting.current = false;
     },
   });
 
@@ -371,6 +385,7 @@ function AssignmentWorkspaceView({
 
   const canSubmit =
     (assignment.checkMode === 'AUTO_TEST' ? canSubmitAutoTest : canSubmitWritten) &&
+    !isPendingReview &&
     !submitMutation.isPending &&
     uploadProgress === null;
 
@@ -818,15 +833,21 @@ function AssignmentWorkspaceView({
             <Button
               disabled={!canSubmit}
               data-testid="assignment-submit-btn"
-              onClick={() => submitMutation.mutate()}
+              onClick={() => {
+                if (!canSubmit || submitting.current) return;
+                submitting.current = true;
+                submitMutation.mutate();
+              }}
             >
               <Send size={16} strokeWidth={1.75} aria-hidden="true" />
               <span>
                 {submitMutation.isPending
                   ? 'Отправка…'
-                  : assignment.checkMode === 'AUTO_TEST'
-                    ? 'Проверить ответы'
-                    : 'Отправить на проверку'}
+                  : isPendingReview
+                    ? 'Ожидает проверки'
+                    : assignment.checkMode === 'AUTO_TEST'
+                      ? 'Проверить ответы'
+                      : 'Отправить на проверку'}
               </span>
             </Button>
           </div>

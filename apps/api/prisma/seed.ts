@@ -1273,7 +1273,7 @@ async function seedRoadmapGamificationLegalAiAndMarket(
       unitOrder: 1,
       unitTitle: 'Этап 1. Самопознание',
       orderIndex: 2,
-      title: 'Пройти диагностику ГУАП (104 вопроса)',
+      title: 'Пройти диагностику',
       description: 'Получить карту hard и soft компетенций.',
       category: 'DIAGNOSTIC' as const,
       status: 'ACTIVE' as const,

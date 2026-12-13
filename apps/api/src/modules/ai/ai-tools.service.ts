@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { LlmToolDefinition } from '../../integrations/llm';
+import { searchPlatformKnowledge } from './platform-knowledge';
 
 export interface AiActionCard {
   type:
@@ -31,13 +32,19 @@ const ALLOWED_APP_ROUTES: ReadonlyMap<string, string> = new Map([
   ['/diagnostics', 'Центр диагностики'],
   ['/diagnostics/results', 'Результаты диагностики'],
   ['/trials', 'Каталог профпроб'],
+  ['/skills', 'Профиль навыков'],
   ['/specialties', 'Специальности ГУАП'],
-  ['/admission/calculator', 'Калькулятор поступления'],
+  ['/matching', 'Подбор специальностей по интересам'],
+  ['/admission/calculator', 'Калькулятор аттестата'],
+  ['/admission/analytics', 'Аналитика приёма'],
   ['/admission/enrollment', 'Заявка на поступление'],
-  ['/roadmap', 'Карьерная траектория'],
+  ['/roadmap', 'Карьерный маршрут'],
   ['/career/market', 'Аналитика рынка труда'],
-  ['/profile', 'Профиль студента'],
+  ['/profile', 'Профиль и код доступа для родителя'],
   ['/achievements', 'Достижения и сертификаты'],
+  ['/notifications', 'Уведомления'],
+  ['/settings', 'Настройки'],
+  ['/more', 'Все сервисы'],
   ['/ai', 'Чат с Нави'],
 ]);
 
@@ -150,6 +157,22 @@ export const AI_TOOL_DEFINITIONS: LlmToolDefinition[] = [
       properties: {},
     },
   },
+  {
+    name: 'search_platform_help',
+    description:
+      'Найти точную проверенную инструкцию по функциям платформы «Карьерный навигатор ГУАП»: как подключить родителя по коду, где калькулятор аттестата, профпробы, документы, настройки, учебная группа.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description:
+            'Вопрос или тема по работе с платформой, например «подключить родителя» или «документы»',
+        },
+      },
+      required: ['query'],
+    },
+  },
 ];
 
 @Injectable()
@@ -194,6 +217,9 @@ export class AiToolsService {
           break;
         case 'get_learning_progress':
           result = await this.handleGetLearningProgress(params.studentId);
+          break;
+        case 'search_platform_help':
+          result = this.handleSearchPlatformHelp(params.args);
           break;
         default:
           result = {
@@ -690,6 +716,34 @@ export class AiToolsService {
           payload: data,
         },
       ],
+    };
+  }
+
+  private handleSearchPlatformHelp(
+    args: Record<string, unknown>,
+  ): Omit<ToolExecutionResult, 'durationMs'> {
+    const query = typeof args.query === 'string' ? args.query.trim() : '';
+    const matches = searchPlatformKnowledge(query);
+    return {
+      toolName: 'search_platform_help',
+      ok: true,
+      data: {
+        query,
+        found: matches.length,
+        articles: matches.map((entry) => ({
+          id: entry.id,
+          title: entry.title,
+          route: entry.route,
+          steps: entry.steps,
+          notes: entry.notes ?? null,
+        })),
+      },
+      actions: matches.slice(0, 2).map((entry) => ({
+        type: 'NAVIGATE' as const,
+        title: ALLOWED_APP_ROUTES.get(entry.route) ?? entry.title,
+        route: entry.route,
+        payload: { route: entry.route, helpId: entry.id },
+      })),
     };
   }
 }

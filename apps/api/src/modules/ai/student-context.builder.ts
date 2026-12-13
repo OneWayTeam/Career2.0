@@ -318,14 +318,20 @@ export class StudentContextBuilder {
       xp: context.xp,
       level: context.level,
       interests: context.interests,
-      diagnostic: context.diagnostic,
+      diagnostic: context.diagnostic
+        ? {
+            summary: context.diagnostic.summary.slice(0, 320),
+            dominantTracks: context.diagnostic.dominantTracks,
+            recommendedSpecialtyIds: context.diagnostic.recommendedSpecialtyIds.slice(0, 4),
+          }
+        : null,
       skills: context.skills,
-      admissionSnapshots: context.admissionSnapshots,
-      trials: context.trials,
-      recentEvaluations: context.recentEvaluations,
+      admissionSnapshots: context.admissionSnapshots.slice(0, 3),
+      trials: context.trials.slice(0, 5),
+      recentEvaluations: context.recentEvaluations.slice(0, 3),
       roadmap: context.roadmap,
       laborMarketSummary: context.laborMarketSummary,
-      memoryFacts: context.memoryFacts,
+      memoryFacts: context.memoryFacts.slice(0, 8),
     };
     return `КОНТЕКСТ ПРОФИЛЯ СТУДЕНТА (БЕЗ ПЕРСОНАЛЬНЫХ ДАННЫХ):\n${JSON.stringify(payload)}`;
   }

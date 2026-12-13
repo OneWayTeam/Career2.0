@@ -116,12 +116,13 @@ describe('Subgroup 1.2: CareerRoadmapPage', () => {
     // Callout bubble on active stage
     expect(within(map).getByText('Текущий этап')).toBeVisible();
 
-    // Final trophy pedestal linking to certificate calculator / admission
+    // Final orbital station linking to certificate calculator / admission
     const trophy = screen.getByTestId('roadmap-trophy-milestone');
-    expect(within(trophy).getByText('Финал · Подача документов в Колледж ГУАП')).toBeVisible();
-    expect(
-      within(trophy).getByRole('link', { name: /Калькулятор аттестата и подача документов/ }),
-    ).toHaveAttribute('href', '/student/calculator');
+    expect(within(trophy).getByText('Поступление в колледж')).toBeVisible();
+    expect(within(trophy).getByRole('link', { name: /Калькулятор аттестата/ })).toHaveAttribute(
+      'href',
+      '/student/calculator',
+    );
 
     // Strict check: zero internship / vacancy wording anywhere on the roadmap page
     const pageText = document.body.textContent ?? '';

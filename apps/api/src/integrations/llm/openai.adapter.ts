@@ -109,6 +109,10 @@ export class OpenAiAdapter implements LlmProvider {
       body.response_format = { type: 'json_object' };
     }
 
+    if (process.env.OPENAI_DISABLE_REASONING?.trim().toLowerCase() === 'true') {
+      body.reasoning = { enabled: false };
+    }
+
     if (request.tools && request.tools.length > 0) {
       body.tools = request.tools.map((tool) => ({
         type: 'function',

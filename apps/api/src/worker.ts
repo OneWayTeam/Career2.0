@@ -5,6 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { Job, Worker } from 'bullmq';
 import { CacheModule } from './cache/cache.module';
 import { PrismaModule } from './database/prisma.module';
+import { PrismaService } from './database/prisma.service';
 import { AuditModule } from './modules/audit/audit.module';
 import {
   ALL_QUEUE_NAMES,
@@ -71,6 +72,42 @@ function withJobTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string
         reject(error);
       });
   });
+}
+
+async function restoreQueuedAiGrading(prisma: PrismaService, queue: QueueService) {
+  const startedAt = new Date();
+  let lastId: string | undefined;
+  for (;;) {
+    const jobs = await prisma.aiGradingJob.findMany({
+      where: {
+        status: 'QUEUED',
+        createdAt: { lt: startedAt },
+        submission: { status: 'AI_PENDING' },
+        id: lastId ? { gt: lastId } : undefined,
+      },
+      orderBy: { id: 'asc' },
+      take: 100,
+      select: {
+        id: true,
+        submissionId: true,
+        rubricId: true,
+        submission: { select: { assignmentId: true, studentId: true, attemptNumber: true } },
+      },
+    });
+    const lastJob = jobs.at(-1);
+    if (!lastJob) return;
+    for (const job of jobs) {
+      const result = await queue.enqueueAiGrading({
+        submissionId: job.submissionId,
+        rubricId: job.rubricId,
+        ...job.submission,
+      });
+      if (!result.dispatchedToRedis && !result.deduplicated) {
+        throw new Error('Redis unavailable while restoring queued AI grading');
+      }
+    }
+    lastId = lastJob.id;
+  }
 }
 
 export async function bootstrapWorkers(): Promise<void> {
@@ -207,6 +244,10 @@ export async function bootstrapWorkers(): Promise<void> {
 
   process.once('SIGINT', () => void shutdown('SIGINT'));
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
+
+  void restoreQueuedAiGrading(appContext.get(PrismaService), queueService).catch((error: unknown) =>
+    logger.error('Failed to restore queued AI grading', error),
+  );
 }
 
 if (require.main === module) {

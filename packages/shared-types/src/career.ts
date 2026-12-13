@@ -12,6 +12,7 @@ export interface Specialty {
   instituteName: string;
   durationYears: number;
   budgetPlaces: number;
+  paidSeats?: number;
   cutoffScoreLastYear: number;
   cutoffPaidGpa?: number;
   admissionScale?: 'COLLEGE_GPA' | 'EGE';

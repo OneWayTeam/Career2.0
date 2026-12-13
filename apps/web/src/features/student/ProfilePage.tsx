@@ -44,6 +44,7 @@ export function ProfilePage() {
   });
 
   const updateMutation = useMutation({
+    onMutate: () => queryClient.cancelQueries({ queryKey: studentQueryKeys.profile }),
     mutationFn: (payload: UpdateStudentProfilePayload) => studentRepository.updateProfile(payload),
     onSuccess: (updated) => {
       queryClient.setQueryData<StudentProfileFull>(studentQueryKeys.profile, (current) =>

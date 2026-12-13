@@ -15,6 +15,7 @@ import {
   Monitor,
   PlayCircle,
 } from 'lucide-react';
+import { useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   formatLearningError,
@@ -88,6 +89,7 @@ export function TrialDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const enrolling = useRef(false);
 
   const pathMatch = pathname.match(/^\/student\/trials\/([^/]+)\/?$/);
   const trialId = params.trialId ?? safeDecodeRouteParam(pathMatch?.[1]);
@@ -100,7 +102,17 @@ export function TrialDetailPage() {
   });
 
   const enrollMutation = useMutation({
-    mutationFn: () => learningRepository.enrollInTrial(trialId),
+    mutationFn: async () => {
+      const updated = await learningRepository.enrollInTrial(trialId);
+      if (
+        updated.trial.studentStatus !== 'IN_PROGRESS' &&
+        updated.trial.studentStatus !== 'COMPLETED'
+      ) {
+        throw new Error('Запись на профпробу не подтверждена. Попробуйте ещё раз.');
+      }
+      return updated;
+    },
+    onMutate: () => queryClient.cancelQueries({ queryKey: learningQueryKeys.trialDetail(trialId) }),
     onSuccess: (updated) => {
       queryClient.setQueryData<TrialDetailData>(learningQueryKeys.trialDetail(trialId), updated);
       void queryClient.invalidateQueries({ queryKey: ['student', 'learning', 'trials'] });
@@ -117,6 +129,9 @@ export function TrialDetailPage() {
           'Не удалось записаться на профпробу. Попробуйте ещё раз.',
         ),
       });
+    },
+    onSettled: () => {
+      enrolling.current = false;
     },
   });
 
@@ -247,7 +262,11 @@ export function TrialDetailPage() {
                 <Button
                   disabled={enrollMutation.isPending}
                   data-testid="trial-enroll-btn"
-                  onClick={() => enrollMutation.mutate()}
+                  onClick={() => {
+                    if (enrolling.current) return;
+                    enrolling.current = true;
+                    enrollMutation.mutate();
+                  }}
                 >
                   <span>
                     {enrollMutation.isPending ? 'Записываем…' : 'Записаться на профпробу'}

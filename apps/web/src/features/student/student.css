@@ -409,10 +409,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
-  border-radius: var(--cn-radius-sm);
-  background: var(--cn-primary-subtle);
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 0;
+  background: transparent;
   color: var(--cn-primary);
 }
 
@@ -1011,15 +1011,16 @@ a.student-stat-card:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  border-radius: var(--cn-radius-sm);
-  background: var(--cn-surface-subtle);
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  margin-block-start: 0.1rem;
+  border-radius: 0;
+  background: transparent;
   color: var(--cn-text-secondary);
 }
 
 .student-achievement-icon--unlocked {
-  background: color-mix(in srgb, var(--cn-success) 14%, transparent);
+  background: transparent;
   color: var(--cn-success);
 }
 

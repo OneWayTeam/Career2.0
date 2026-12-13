@@ -1623,12 +1623,27 @@ export const learningRepository = {
       return this.getTrialDetail(trialId);
     }
 
-    await apiClient.request(
+    const enrollment = await apiClient.request(
       `/trials/${encodeURIComponent(trialId)}/enroll`,
       apiEnrollResponseSchema,
       { method: 'POST', body: {} },
     );
-    return this.getTrialDetail(trialId);
+    const detail = await this.getTrialDetail(trialId);
+    if (
+      detail.trial.studentStatus === 'COMPLETED' ||
+      detail.trial.studentStatus === 'IN_PROGRESS'
+    ) {
+      return detail;
+    }
+
+    return {
+      ...detail,
+      trial: {
+        ...detail.trial,
+        studentStatus: mapEnrollmentStatus(enrollment.status),
+        progressPercent: enrollment.progressPercent ?? detail.trial.progressPercent,
+      },
+    };
   },
 
   async getLessonDetail(

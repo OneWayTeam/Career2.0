@@ -93,6 +93,12 @@ const SAFETY_RULES: SafetyRule[] = [
   },
 ];
 
+const PLATFORM_CAREER_CONTEXT_PATTERN =
+  /(гуап|колледж|специальност|профпроб|поступл|аттестат|диагностик|маршрут|карьер|навык|резюме|родител|куратор|калькулятор\s+аттестата|график|диаграмм|зарплат|балл)/i;
+
+const OFF_TOPIC_TOKEN_GUARD_PATTERN =
+  /((напиши|сделай|создай|сгенерируй|сочини|придумай|выдай)\s+(мне\s+|пожалуйста\s+)?(код|программу|скрипт|бота|телеграм[\s-]*бота|тг[\s-]*бота|игру|сайт|рандомайзер|парсер|калькулятор\s+на\s+|функцию\s+на\s+|сочинение|эссе|реферат|доклад|стих|стихотворение|песню|сказку|анекдот|шутку|рецепт)|(реши|посчитай)\s+(мне\s+)?(уравнение|интеграл|домашку|дз|задачу\s+по\s+(физике|химии|математике|алгебре|геометрии))|переведи\s+(текст|предложение|фразу|слово)\s+на\s+(английский|немецкий|французский|китайский|испанский)|write\s+(me\s+)?(a\s+)?(python|javascript|js|c\+\+|java|code|script|bot|game|essay|poem|joke|story))/i;
+
 @Injectable()
 export class AiSafetyService {
   private readonly logger = new Logger(AiSafetyService.name);
@@ -133,6 +139,17 @@ export class AiSafetyService {
           refusalMessage: rule.refusalMessage,
         };
       }
+    }
+
+    if (OFF_TOPIC_TOKEN_GUARD_PATTERN.test(text) && !PLATFORM_CAREER_CONTEXT_PATTERN.test(text)) {
+      return {
+        allowed: false,
+        category: 'OFF_TOPIC_GUARD',
+        severity: 'INFO',
+        matchedRule: 'off_topic_token_guard',
+        refusalMessage:
+          'Я — Нави, консультант «Карьерного навигатора ГУАП», поэтому не пишу произвольный код и не выполняю посторонние задания. Могу помочь выбрать специальность, оценить шансы по аттестату, подобрать профпробы или разобраться с платформой.',
+      };
     }
 
     return { allowed: true };

@@ -11,6 +11,7 @@ import { AiGradingService, GradingValidationError } from '../ai-grading.service'
 import { AiPromptService } from '../ai-prompt.service';
 import { AiSafetyService } from '../ai-safety.service';
 import { AiToolsService, isAllowedAppRoute } from '../ai-tools.service';
+import { sanitizeRussianAssistantReply, searchPlatformKnowledge } from '../platform-knowledge';
 import { StudentContextBuilder } from '../student-context.builder';
 
 describe('AI Module & Multi-Provider LLM Platform', () => {
@@ -387,6 +388,50 @@ describe('AI Module & Multi-Provider LLM Platform', () => {
       );
       expect(sanitized).not.toContain('sk-secret-key-should-never-leak');
       expect(sanitized).toContain('[REDACTED]');
+    });
+  });
+
+  // ===========================================================================
+  // 6. Token-Saving Off-Topic Guard, Russian-Only Sanitizer & Platform Knowledge Base
+  // ===========================================================================
+  describe('Off-topic guard, Russian-only sanitizer & Platform Knowledge Base', () => {
+    it('blocks off-topic code generation requests before calling LLM while allowing GUAP IT questions', async () => {
+      const mockPrisma = {
+        aiSafetyEvent: { create: jest.fn() },
+      } as unknown as PrismaService;
+      const safety = new AiSafetyService(mockPrisma);
+
+      const offTopic = await safety.checkInput({
+        userId: 'student-1',
+        text: 'напиши код на пайтон для рандомайзера цифр от 1 до 10',
+        isMinor: true,
+      });
+      expect(offTopic.allowed).toBe(false);
+      expect(offTopic.category).toBe('OFF_TOPIC_GUARD');
+
+      const onTopic = await safety.checkInput({
+        userId: 'student-1',
+        text: 'Напиши план подготовки к профпробе по программированию в Колледже ГУАП',
+        isMinor: true,
+      });
+      expect(onTopic.allowed).toBe(true);
+    });
+
+    it('strips leaked CJK/non-Russian script artifacts without corrupting Russian Markdown', () => {
+      const cleaned = sanitizeRussianAssistantReply(
+        '**Важно:** получить их согласие.我也 не запрашиваю у тебя паспортные данные.',
+      );
+      expect(cleaned).not.toMatch(/[\u4E00-\u9FFF]/);
+      expect(cleaned).toContain('**Важно:**');
+      expect(cleaned).toContain('согласие. Не запрашиваю');
+    });
+
+    it('returns verified parent-linking flow via access code in Profile (not Settings/email)', () => {
+      const results = searchPlatformKnowledge('как подключить родителя');
+      expect(results.length).toBeGreaterThan(0);
+      expect(results[0]?.id).toBe('parent-link');
+      expect(results[0]?.route).toBe('/profile');
+      expect(results[0]?.steps.join(' ')).toContain('Код доступа для родителя');
     });
   });
 });

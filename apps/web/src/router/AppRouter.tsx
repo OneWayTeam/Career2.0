@@ -31,7 +31,11 @@ import {
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import {
   AchievementsPage,
+  AdmissionAnalyticsPage,
+  AdmissionCalculatorPage,
+  AiAssistantPage,
   AssignmentPage,
+  CareerHubLayout,
   CareerRoadmapPage,
   DiagnosticResultsPage,
   DiagnosticRunnerPage,
@@ -41,6 +45,9 @@ import {
   MorePage,
   ProfilePage,
   SkillsProfilePage,
+  SpecialtiesListPage,
+  SpecialtyDetailPage,
+  SpecialtyMatchingPage,
   StudentDashboardPage,
   StudentLayout,
   TrialDetailPage,
@@ -61,6 +68,7 @@ import { OrgTrialEditor } from './OrgTrialEditor';
 import { OrgReviewDetailPage } from './OrgReviewDetailPage';
 import { OrgGroupsStudentsPage } from './OrgGroupsStudentsPage';
 import { OrgReviewsPage } from './OrgReviewsPage';
+import { OrgServicesPage } from './OrgServicesPage';
 import { OrgStaffPage } from './OrgStaffPage';
 import { invitationPath, OrgInvitationPage } from './OrgInvitationPage';
 import { OrgLayout } from './OrgLayout';
@@ -384,45 +392,46 @@ function Workspace({ role }: { role: WorkspaceRole }) {
         </EducationHubLayout>
       );
     }
-    const studentSections: Record<string, { title: string; description: string }> = {
-      '/student/admission': {
-        title: 'Поступление в Колледж ГУАП',
-        description:
-          'Каталог специальностей СПО и калькулятор аттестата подключаются в подгруппе 1.4.',
-      },
-      '/student/specialties': {
-        title: 'Специальности СПО ГУАП',
-        description: 'Справочник специальностей и проходных баллов подключается в подгруппе 1.4.',
-      },
-      '/student/calculator': {
-        title: 'Калькулятор аттестата',
-        description: 'Расчёт шансов на бюджет и контракт СПО подключается в подгруппе 1.4.',
-      },
-      '/student/matching': {
-        title: 'Подбор по интересам',
-        description: 'Персональный рейтинг специальностей СПО подключается в подгруппе 1.4.',
-      },
-      '/student/admission-analytics': {
-        title: 'Аналитика приёма',
-        description: 'Динамика проходных баллов Колледжа ГУАП подключается в подгруппе 1.4.',
-      },
-      '/student/navi': {
-        title: 'Нави · Консультант',
-        description:
-          'Диалог с ИИ-консультантом по поступлению в ГУАП подключается в подгруппе 1.5.',
-      },
-    };
-    const plannedSection = studentSections[normalizedPath];
-    if (plannedSection) {
+    if (normalizedPath === '/student/admission') {
+      return <Navigate to="/student/specialties" replace />;
+    }
+    if (normalizedPath === '/student/specialties') {
       return (
-        <Card>
-          <EmptyState
-            title={plannedSection.title}
-            description={plannedSection.description}
-            action={<Link to="/student">Вернуться на главную</Link>}
-          />
-        </Card>
+        <CareerHubLayout activeTab="specialties">
+          <SpecialtiesListPage />
+        </CareerHubLayout>
       );
+    }
+    if (/^\/student\/specialties\/[^/]+$/.test(normalizedPath)) {
+      return (
+        <CareerHubLayout activeTab="specialties">
+          <SpecialtyDetailPage />
+        </CareerHubLayout>
+      );
+    }
+    if (normalizedPath === '/student/calculator') {
+      return (
+        <CareerHubLayout activeTab="calculator">
+          <AdmissionCalculatorPage />
+        </CareerHubLayout>
+      );
+    }
+    if (normalizedPath === '/student/matching') {
+      return (
+        <CareerHubLayout activeTab="matching">
+          <SpecialtyMatchingPage />
+        </CareerHubLayout>
+      );
+    }
+    if (normalizedPath === '/student/admission-analytics') {
+      return (
+        <CareerHubLayout activeTab="analytics">
+          <AdmissionAnalyticsPage />
+        </CareerHubLayout>
+      );
+    }
+    if (normalizedPath === '/student/navi') {
+      return <AiAssistantPage />;
     }
   }
   if (role === 'PARENT') {
@@ -468,6 +477,7 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     role === 'ORGANIZATION'
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
       : undefined;
+  if (role === 'ORGANIZATION' && normalizedPath === '/org/services') return <OrgServicesPage />;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/courses') return <OrgCoursesPage />;
   if (role === 'ORGANIZATION') {
     const isNewCourse = normalizedPath === '/org/courses/new';
