@@ -128,16 +128,8 @@ test('admission and Navi keep the shared visual language in dark theme', async (
   await expect(analyticsSelect).toHaveCSS('background-color', 'rgb(17, 24, 39)');
 
   const analyticsIcon = page.locator('.analytics-page .career-section-heading > svg');
-  const analyticsTitle = page.getByRole('heading', { name: 'Аналитика приёма' });
-  const [iconBox, titleBox] = await Promise.all([
-    analyticsIcon.boundingBox(),
-    analyticsTitle.boundingBox(),
-  ]);
-  expect(iconBox).not.toBeNull();
-  expect(titleBox).not.toBeNull();
-  if (!iconBox || !titleBox) throw new Error('Analytics heading geometry is unavailable');
-  expect(iconBox.x).toBeLessThan(titleBox.x);
-  expect(titleBox.x - (iconBox.x + iconBox.width)).toBeLessThan(24);
+  await expect(analyticsIcon).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Аналитика приёма' })).toBeVisible();
 
   const hubTabs = page.getByRole('tablist', { name: 'Разделы хаба «Поступление»' });
   await expect(hubTabs).toHaveCSS('border-top-width', '0px');

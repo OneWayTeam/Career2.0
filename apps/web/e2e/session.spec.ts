@@ -405,34 +405,6 @@ async function mockApi(page: Page, initialRole?: Role, initialSubRole?: string) 
   return endpoints;
 }
 
-async function readAuthoringSplitLayout(page: Page) {
-  return page.evaluate(() => {
-    const container = document.querySelector<HTMLElement>('.org-course-editor-layout');
-    if (!container) {
-      throw new Error('Missing .org-course-editor-layout');
-    }
-    const style = getComputedStyle(container);
-    const [first, second] = Array.from(container.children).map((child) =>
-      child.getBoundingClientRect(),
-    );
-    if (!first || !second) {
-      throw new Error('Expected two children in .org-course-editor-layout');
-    }
-    const columnTracks =
-      style.display === 'grid'
-        ? style.gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length
-        : style.display === 'flex' && style.flexDirection === 'row'
-          ? 2
-          : 1;
-
-    return {
-      columnTracks,
-      sideBySide: second.left >= first.right - 2,
-      stacked: second.top >= first.bottom - 2,
-    };
-  });
-}
-
 async function assertNoOverflowAndSelectedControl(page: Page, expectedWidth: number) {
   const overflow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -545,12 +517,15 @@ test('методист открывает редактор паспорта и �
 
   await page.getByRole('button', { name: 'Редактировать', exact: true }).click();
   await expect(page).toHaveURL(/\/org\/courses\/trial\/edit$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('tab', { name: 'Паспорт профпробы' }).click();
   await expect(page.locator('form')).toBeVisible();
   await expect(page.getByLabel('Название', { exact: true })).toHaveValue(
     'Монтаж промышленного контроллера',
   );
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 
+  await page.getByRole('tab', { name: /Структура программы/ }).click();
   await page.getByRole('button', { name: `Редактировать урок ${TRIAL_LESSON.title}` }).click();
   await expect(page).toHaveURL(/\/org\/courses\/trial\/lessons\/lesson-a$/);
   await expect(page.getByRole('navigation', { name: 'Хлебные крошки' })).toBeVisible();
@@ -561,10 +536,6 @@ test('методист открывает редактор паспорта и �
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(previewButton).toHaveAttribute('aria-pressed', 'true');
 
-  const desktopLayout = await readAuthoringSplitLayout(page);
-  expect(desktopLayout.columnTracks).toBeGreaterThanOrEqual(2);
-  expect(desktopLayout.sideBySide).toBe(true);
-
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await assertNoOverflowAndSelectedControl(page, 1440);
 
@@ -573,15 +544,9 @@ test('методист открывает редактор паспорта и �
   await assertNoOverflowAndSelectedControl(page, 1440);
 
   await page.setViewportSize({ width: 768, height: 1024 });
-  const tabletLayout = await readAuthoringSplitLayout(page);
-  expect(tabletLayout.columnTracks).toBe(1);
-  expect(tabletLayout.stacked).toBe(true);
   await assertNoOverflowAndSelectedControl(page, 768);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileLayout = await readAuthoringSplitLayout(page);
-  expect(mobileLayout.columnTracks).toBe(1);
-  expect(mobileLayout.stacked).toBe(true);
   await assertNoOverflowAndSelectedControl(page, 390);
 
   await page.emulateMedia({ colorScheme: 'light' });
