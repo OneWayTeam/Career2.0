@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+test.describe.configure({ mode: 'serial' });
+
 async function enableDeterministicStudentDemo(page: import('@playwright/test').Page) {
   await page.route('**/src/config/env.ts*', async (route) => {
     await route.fulfill({
@@ -17,14 +19,21 @@ async function spaNavigate(page: import('@playwright/test').Page, path: string) 
   }, path);
 }
 
+async function enterStudentDemo(page: import('@playwright/test').Page, theme: 'light' | 'dark') {
+  await enableDeterministicStudentDemo(page);
+  await page.addInitScript((selectedTheme) => {
+    window.localStorage.setItem('career-nav.theme', selectedTheme);
+  }, theme);
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Открыть демо' }).click();
+  await expect(page).toHaveURL(/\/student$/);
+}
+
 test('student journey: profile, diagnostics, trial, admission, Navi third repeat and roadmap', async ({
   page,
 }) => {
   test.setTimeout(90_000);
-  await enableDeterministicStudentDemo(page);
-  await page.goto('/login');
-  await page.getByRole('button', { name: 'Открыть демо' }).click();
-  await expect(page).toHaveURL(/\/student$/);
+  await enterStudentDemo(page, 'light');
 
   await spaNavigate(page, '/student/profile');
   await page.getByRole('button', { name: 'Редактировать профиль' }).click();
@@ -97,4 +106,69 @@ test('student journey: profile, diagnostics, trial, admission, Navi third repeat
     'data-status',
     'COMPLETED',
   );
+});
+
+test('admission and Navi keep the shared visual language in dark theme', async ({ page }) => {
+  test.setTimeout(45_000);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await enterStudentDemo(page, 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await spaNavigate(page, '/student/admission-analytics');
+  await expect(page.getByRole('heading', { name: 'Аналитика приёма' })).toBeVisible();
+
+  const chartTextColor = await page
+    .locator('.admission-line-chart text')
+    .first()
+    .evaluate((element) => getComputedStyle(element).fill);
+  expect(chartTextColor).not.toBe('rgb(0, 0, 0)');
+
+  const analyticsSelect = page.getByLabel('Специальность');
+  await expect(analyticsSelect).toHaveCSS('color', 'rgb(241, 245, 249)');
+  await expect(analyticsSelect).toHaveCSS('background-color', 'rgb(17, 24, 39)');
+
+  const analyticsIcon = page.locator('.analytics-page .career-section-heading > svg');
+  const analyticsTitle = page.getByRole('heading', { name: 'Аналитика приёма' });
+  const [iconBox, titleBox] = await Promise.all([
+    analyticsIcon.boundingBox(),
+    analyticsTitle.boundingBox(),
+  ]);
+  expect(iconBox).not.toBeNull();
+  expect(titleBox).not.toBeNull();
+  if (!iconBox || !titleBox) throw new Error('Analytics heading geometry is unavailable');
+  expect(iconBox.x).toBeLessThan(titleBox.x);
+  expect(titleBox.x - (iconBox.x + iconBox.width)).toBeLessThan(24);
+
+  const hubTabs = page.getByRole('tablist', { name: 'Разделы хаба «Поступление»' });
+  await expect(hubTabs).toHaveCSS('border-top-width', '0px');
+  const selectedTab = hubTabs.getByRole('tab', { selected: true });
+  await expect(selectedTab).toHaveCSS('border-radius', '8px');
+
+  await spaNavigate(page, '/student/matching');
+  const selectedPriority = page.locator('.interest-list input:checked + span').first();
+  await expect(selectedPriority).toHaveCSS('border-radius', '6.4px');
+  await expect(selectedPriority).toHaveCSS('color', 'rgb(96, 165, 250)');
+
+  await spaNavigate(page, '/student/calculator');
+  const honorsSwitch = page.getByRole('switch', { name: 'Аттестат с отличием' });
+  await honorsSwitch.click();
+  await expect(page.getByRole('textbox', { name: 'Средний балл аттестата' })).toHaveValue('5.00');
+  await expect(honorsSwitch).toHaveCSS('background-color', 'rgb(37, 99, 235)');
+
+  await page.getByRole('button', { name: 'Посчитать по оценкам' }).click();
+  const gradeSelect = page.locator('.subject-grades select').first();
+  await expect(gradeSelect).toHaveCSS('color', 'rgb(241, 245, 249)');
+  await expect(gradeSelect).toHaveCSS('background-color', 'rgb(17, 24, 39)');
+
+  await spaNavigate(page, '/student/navi');
+  const naviHeader = page.getByTestId('navi-header');
+  await expect(naviHeader.locator('img')).toHaveCount(0);
+  const quickRail = page.getByTestId('navi-quick-commands');
+  const quickRailMetrics = await quickRail.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+    flexWrap: getComputedStyle(element).flexWrap,
+  }));
+  expect(quickRailMetrics.flexWrap).toBe('wrap');
+  expect(quickRailMetrics.scrollWidth).toBeLessThanOrEqual(quickRailMetrics.clientWidth);
 });
