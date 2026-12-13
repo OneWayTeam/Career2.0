@@ -587,14 +587,10 @@
 }
 .navi-quick {
   display: flex;
-  overflow-x: auto;
+  overflow: visible;
   padding: 0.5rem 0.75rem 0.15rem;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.4rem;
-  scrollbar-width: none;
-}
-.navi-quick::-webkit-scrollbar {
-  display: none;
 }
 .navi-quick button {
   flex: 0 0 auto;
@@ -672,6 +668,17 @@
   padding-inline: 0.35rem;
   color: var(--color-text-secondary);
   font-size: 0.72rem;
+}
+
+@media (max-width: 48rem) {
+  .navi-quick {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .navi-quick::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @media (max-width: 36rem) {

@@ -417,6 +417,7 @@ async function assertNoOverflowAndSelectedControl(page: Page, expectedWidth: num
     .getByRole('region', { name: 'Уроки профпробы' })
     .locator('[aria-current="page"]')
     .or(page.getByRole('button', { name: 'Предпросмотр урока', pressed: true }))
+    .or(page.getByRole('button', { name: 'Редактор', pressed: true }))
     .first();
   await expect(selectedControl).toBeVisible();
   const box = await selectedControl.boundingBox();
@@ -534,7 +535,10 @@ test('методист открывает редактор паспорта и �
   await previewButton.click();
   await expect(page.getByText(TRIAL_LESSON.description)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(previewButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Редактор' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await assertNoOverflowAndSelectedControl(page, 1440);
