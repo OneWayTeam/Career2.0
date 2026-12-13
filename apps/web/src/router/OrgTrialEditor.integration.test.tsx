@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import { createApiClient } from '@/services/apiClient';
 import { storageRepository } from '@/services/storageRepository';
 import {
   orgTrialsRepository,
@@ -11,7 +13,13 @@ import {
   type TrialForm,
 } from '@/services/orgTrialsRepository';
 import { ToastProvider } from '@/ui';
+import { LessonContentEditor } from './LessonContentEditor';
 import { OrgTrialEditor } from './OrgTrialEditor';
+import {
+  createFormTestApiClient,
+  failFormRequest,
+  ORG_FORM_FAILURE_MATRIX,
+} from './orgFormFailures.testSupport';
 
 const { organizationId, authState } = vi.hoisted(() => {
   const orgId = 'c0ffee00-0000-4000-8000-000000000001';
@@ -653,4 +661,201 @@ describe('OrgTrialEditor assignment workflow', () => {
 
     view.unmount();
   });
+
+  const saveResponseSchema = z.object({
+    id: z.string(),
+    title: z.string(),
+  });
+
+  function renderLessonEditor(
+    onSave: Parameters<typeof LessonContentEditor>[0]['onSave'],
+    lesson: OrgTrialLesson = makeLesson(1),
+  ) {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <LessonContentEditor
+            lesson={lesson}
+            organizationId={organizationId}
+            busy={false}
+            onSave={onSave}
+            onClose={() => undefined}
+          />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('rejects invalid lesson title and duration without calling onSave', async () => {
+    const onSave = vi.fn(async () => undefined);
+    renderLessonEditor(onSave);
+
+    const titleInput = screen.getByLabelText('Название урока');
+    const durationInput = screen.getByLabelText('Длительность, минут');
+    const saveButton = screen.getByRole('button', { name: 'Сохранить урок' });
+
+    fireEvent.change(titleInput, { target: { value: 'А' } });
+    fireEvent.click(saveButton);
+
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole('region', { name: /Редактор урока/ })).getByRole('alert'),
+      ).toHaveTextContent('Введите название от двух символов.');
+    });
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.change(titleInput, { target: { value: 'Корректный урок' } });
+    fireEvent.change(durationInput, { target: { value: '0' } });
+    fireEvent.click(saveButton);
+
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole('region', { name: /Редактор урока/ })).getByRole('alert'),
+      ).toHaveTextContent('Укажите длительность от 1 до 600 минут.');
+    });
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it.each(ORG_FORM_FAILURE_MATRIX)(
+    'keeps lesson draft, shows error toast, and allows retry on %s',
+    async (failure) => {
+      const lesson = makeLesson(1);
+      let attempts = 0;
+      const fetcherSpy = vi.fn<typeof fetch>(async (_input, init) => {
+        attempts += 1;
+        if (attempts === 1) {
+          return failFormRequest(failure, init?.signal);
+        }
+        return Response.json({ success: true, data: { id: lesson.id, title: 'Черновик урока' } });
+      });
+
+      const client = createApiClient('https://api.example.test', fetcherSpy);
+      const onSave = vi.fn(
+        async (content: Parameters<Parameters<typeof LessonContentEditor>[0]['onSave']>[0]) => {
+          await client.request(`/org/${organizationId}/lessons/${lesson.id}`, saveResponseSchema, {
+            method: 'PATCH',
+            timeoutMs: 100,
+            body: content,
+          });
+        },
+      );
+
+      renderLessonEditor(onSave, lesson);
+
+      const titleInput = screen.getByLabelText('Название урока');
+      const theoryInput = screen.getByLabelText('Полный текст урока');
+      const saveButton = screen.getByRole('button', { name: 'Сохранить урок' });
+
+      fireEvent.change(titleInput, { target: { value: 'Черновик урока' } });
+      fireEvent.change(theoryInput, {
+        target: { value: 'Подробный теоретический материал урока' },
+      });
+      fireEvent.click(saveButton);
+
+      await waitFor(() => {
+        expect(
+          screen.getByText('Не удалось сохранить урок. Попробуйте ещё раз.', {
+            selector: 'p[role=alert]',
+          }),
+        ).toBeVisible();
+        const toastList = screen.getByRole('list', { name: 'Уведомления' });
+        expect(toastList).toHaveClass('ui-toast-stack');
+        expect(within(toastList).getByRole('listitem')).toHaveAttribute('data-tone', 'error');
+      });
+
+      expect(titleInput).toHaveValue('Черновик урока');
+      expect(theoryInput).toHaveValue('Подробный теоретический материал урока');
+
+      fireEvent.click(saveButton);
+
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledTimes(2);
+        expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      });
+      expect(onSave).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          title: 'Черновик урока',
+          theoryMarkdown: 'Подробный теоретический материал урока',
+        }),
+      );
+      await waitFor(() => {
+        expect(
+          screen.queryByText('Не удалось сохранить урок. Попробуйте ещё раз.', {
+            selector: 'p[role=alert]',
+          }),
+        ).not.toBeInTheDocument();
+      });
+    },
+  );
+
+  it('rejects invalid new OrgTrialEditor name without calling save', async () => {
+    const save = vi.mocked(orgTrialsRepository.save);
+    renderEditor();
+
+    await screen.findByText(/Информационные системы и программирование/i);
+
+    const titleInput = screen.getByLabelText('Название');
+    const descriptionInput = screen.getByLabelText('Подробное описание');
+    fireEvent.click(await screen.findByRole('button', { name: /09[.]02[.]07/ }));
+
+    fireEvent.change(titleInput, { target: { value: 'АБ' } });
+    fireEvent.change(descriptionInput, {
+      target: { value: 'Достаточно длинное описание новой профпробы' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Введите название от трёх символов/i)).toBeInTheDocument();
+    });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it.each(ORG_FORM_FAILURE_MATRIX)(
+    'keeps trial metadata and shows an error toast on %s',
+    async (failure) => {
+      const save = vi.mocked(orgTrialsRepository.save);
+      renderEditor();
+
+      await screen.findByText(/Информационные системы и программирование/i);
+
+      const titleInput = screen.getByLabelText('Название');
+      const descriptionInput = screen.getByLabelText('Подробное описание');
+      fireEvent.click(await screen.findByRole('button', { name: /09[.]02[.]07/ }));
+
+      fireEvent.change(titleInput, {
+        target: { value: 'Разработка веб-приложений' },
+      });
+      fireEvent.change(descriptionInput, {
+        target: { value: 'Практическое знакомство с разработкой интерфейсов' },
+      });
+
+      const client = createFormTestApiClient(createApiClient, (_input, init) =>
+        failFormRequest(failure, init?.signal),
+      );
+      save.mockImplementationOnce(async (_orgId, values) => {
+        await client.request(`/org/${organizationId}/courses`, z.object({ id: z.string() }), {
+          method: 'POST',
+          body: values,
+        });
+        return savedTrial();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
+
+      await waitFor(() => {
+        expect(save).toHaveBeenCalledTimes(1);
+        const toastList = screen.getByRole('list', { name: 'Уведомления' });
+        expect(toastList).toHaveClass('ui-toast-stack');
+        expect(within(toastList).getByRole('listitem')).toHaveAttribute('data-tone', 'error');
+        expect(toastList).toHaveTextContent('Не удалось сохранить профпробу');
+      });
+
+      expect(titleInput).toHaveValue('Разработка веб-приложений');
+      expect(descriptionInput).toHaveValue('Практическое знакомство с разработкой интерфейсов');
+    },
+  );
 });

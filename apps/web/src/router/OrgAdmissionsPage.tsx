@@ -60,6 +60,7 @@ function AdmissionEditor({
   onSaved: (specialty: AdmissionSpecialty) => Promise<void> | void;
   onClose: () => void;
 }) {
+  const { showToast } = useToast();
   const { budget, paid } = getTerms(specialty, year, grade);
   const [values, setValues] = useState({
     cutoffBudgetGpa: budget?.passingScore.toFixed(2) ?? '',
@@ -72,6 +73,8 @@ function AdmissionEditor({
     mutationFn: (data: AdmissionParameters) =>
       repository.save(orgId, specialty.id, year, grade, data),
     onSuccess: onSaved,
+    onError: () =>
+      showToast({ tone: 'error', message: 'Не удалось сохранить параметры поступления' }),
   });
 
   function submit(event: React.FormEvent) {

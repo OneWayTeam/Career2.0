@@ -45,6 +45,7 @@ function ApplicationEditor({
   onClose: () => void;
   onStale: () => void;
 }) {
+  const { showToast } = useToast();
   const [status, setStatus] = useState(item.status);
   const [comment, setComment] = useState('');
   const mutation = useMutation({
@@ -56,7 +57,12 @@ function ApplicationEditor({
       }),
     onSuccess: onSaved,
     onError: (error) => {
-      if (error instanceof ApiError && error.statusCode === 409) onStale();
+      if (error instanceof ApiError && error.statusCode === 409) {
+        onStale();
+        showToast({ tone: 'error', message: 'Статус заявки уже изменился. Обновите список' });
+        return;
+      }
+      showToast({ tone: 'error', message: 'Не удалось обновить статус заявки' });
     },
   });
   const conflict = mutation.error instanceof ApiError && mutation.error.statusCode === 409;

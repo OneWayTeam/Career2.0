@@ -69,19 +69,22 @@ jobs:
         run: npm run web:e2e
       - name: Run API HTTP end-to-end tests
         run: npm test --workspace=@career-nav/api -- --config test/jest-e2e.json --runInBand
-      - name: Validate, migrate and seed PostgreSQL
+      - name: Validate, seed and test PostgreSQL
         env:
           DATABASE_URL: postgresql://career_ci:career_ci@127.0.0.1:${{ job.services.postgres.ports[5432] }}/career_ci
         run: |
+          export SEED_DEFAULT_PASSWORD="$(openssl rand -hex 16)"
+          export ORG_STUDENT_INTEGRATION_PASSWORD="$SEED_DEFAULT_PASSWORD"
+          export ORG_ADMISSIONS_INTEGRATION_PASSWORD="$SEED_DEFAULT_PASSWORD"
           npm run db:validate --workspace=@career-nav/api
           npm run db:migrate
-          export ORG_ADMISSIONS_INTEGRATION_PASSWORD="$(openssl rand -hex 16)"
-          export SEED_DEFAULT_PASSWORD="$ORG_ADMISSIONS_INTEGRATION_PASSWORD"
           echo "::add-mask::$SEED_DEFAULT_PASSWORD"
           echo "E2E_DEMO_PASSWORD=$SEED_DEFAULT_PASSWORD" >> "$GITHUB_ENV"
           npm run db:seed
           npm run db:seed
+          ORG_STUDENT_INTEGRATION_DATABASE_URL="$DATABASE_URL" npm test --workspace=@career-nav/api -- org-student.integration.spec.ts --runInBand
           ORG_ADMISSIONS_INTEGRATION_DATABASE_URL="$DATABASE_URL" npm test --workspace=@career-nav/api -- org-admissions.integration.spec.ts --runInBand
+          ORG_WORKFLOW_E2E_PASSWORD="$SEED_DEFAULT_PASSWORD" npm run test:e2e --workspace=@career-nav/web -- org-subroles-workflow.spec.ts --workers=1 --retries=0
       - name: Run full-stack web E2E tests (apps/web + apps/api + dedicated PostgreSQL)
         env:
           E2E_FULLSTACK_DATABASE_URL: postgresql://career_ci:career_ci@127.0.0.1:${{ job.services.postgres.ports[5432] }}/career_e2e

@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
-import { Button, Input } from '@/ui';
+import { Button, Input, useToast } from '@/ui';
 import {
   assignmentFromApi,
   getAssignmentMaxScore,
@@ -127,6 +127,7 @@ export function LessonContentEditor({
   onClose: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const { showToast } = useToast();
   const id = useId();
   const textarea = useRef<HTMLTextAreaElement>(null);
   const onDirtyChangeRef = useRef(onDirtyChange);
@@ -221,6 +222,7 @@ export function LessonContentEditor({
       setBaselineSnapshot(JSON.stringify(values));
     } catch {
       setError('Не удалось сохранить урок. Попробуйте ещё раз.');
+      showToast({ tone: 'error', message: 'Не удалось сохранить урок. Попробуйте ещё раз.' });
     }
   }
 

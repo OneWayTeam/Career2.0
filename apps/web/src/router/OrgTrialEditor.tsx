@@ -20,11 +20,23 @@ import { OrgTrialLessons } from './OrgTrialLessons';
 import { LessonContentEditor } from './LessonContentEditor';
 import { assignmentToApi } from '@/services/assignmentModel';
 
-const successMessages = {
-  saved: 'Профпроба сохранена',
-  published: 'Профпроба опубликована',
-  unpublished: 'Профпроба снята с публикации',
-} satisfies Partial<Record<CourseEditorNotice, string>>;
+const noticeToasts = {
+  saved: { tone: 'success', message: 'Профпроба сохранена' },
+  published: { tone: 'success', message: 'Профпроба опубликована' },
+  unpublished: { tone: 'success', message: 'Профпроба снята с публикации' },
+  'save-error': {
+    tone: 'error',
+    message: 'Не удалось сохранить профпробу. Попробуйте ещё раз.',
+  },
+  'publish-error': {
+    tone: 'error',
+    message: 'Не удалось опубликовать профпробу. Сохранённые изменения доступны в черновике.',
+  },
+  'unpublish-error': {
+    tone: 'error',
+    message: 'Не удалось снять профпробу с публикации.',
+  },
+} satisfies Record<CourseEditorNotice, { tone: 'success' | 'error'; message: string }>;
 
 export function OrgTrialEditor({
   courseId: routeCourseId,
@@ -303,12 +315,7 @@ function OrgTrialEditorShell({
     save: (formValues, existingId) => saveAndRemember(formValues, existingId),
     changePublication,
     onNotice(notice) {
-      if (notice in successMessages) {
-        showToast({
-          tone: 'success',
-          message: successMessages[notice as keyof typeof successMessages],
-        });
-      }
+      showToast(noticeToasts[notice]);
     },
   });
 

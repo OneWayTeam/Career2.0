@@ -235,6 +235,7 @@ function ReviewAttachment({
 }
 
 function ReviewComment({ orgId, id }: { orgId: string; id: string }) {
+  const { showToast } = useToast();
   const [body, setBody] = useState('');
   const client = useQueryClient();
   const mutation = useMutation({
@@ -243,6 +244,7 @@ function ReviewComment({ orgId, id }: { orgId: string; id: string }) {
       setBody('');
       await client.invalidateQueries({ queryKey: ['org-review-detail', orgId, id] });
     },
+    onError: () => showToast({ tone: 'error', message: 'Не удалось отправить сообщение' }),
   });
   return (
     <form

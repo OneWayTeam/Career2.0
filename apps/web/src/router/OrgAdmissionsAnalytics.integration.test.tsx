@@ -11,15 +11,18 @@ import { useAppStore } from '@/store/appStore';
 import { notificationsRepository } from '@/services/notificationsRepository';
 import { AppRouter } from './AppRouter';
 
+import { failFormRequest, ORG_FORM_FAILURE_MATRIX } from './orgFormFailures.testSupport';
+
 const { transport } = vi.hoisted(() => ({
   transport: vi.fn<typeof fetch>(),
 }));
 
 vi.mock('@/services/apiClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/apiClient')>();
+  const { createFormTestApiClient } = await import('./orgFormFailures.testSupport');
   return {
     ...actual,
-    apiClient: actual.createApiClient('https://api.example/api/v1', transport),
+    apiClient: createFormTestApiClient(actual.createApiClient, transport),
   };
 });
 
@@ -398,6 +401,34 @@ async function assertAnalyticsView(fixture: AnalyticsPeriodFixture) {
   }
 }
 
+function createAdmissionSpecialtyFixture(year: number): SpecialtyFixture {
+  return {
+    id: SPECIALTY_ID,
+    code: '09.02.01',
+    title: SPECIALTY_TITLE,
+    level: 'SPO',
+    isActive: true,
+    passingScores: [
+      {
+        year,
+        baseGrade: 'GRADE_9',
+        studyForm: 'FULL_TIME',
+        fundingType: 'BUDGET',
+        passingScore: 4.5,
+        placesCount: 10,
+      },
+      {
+        year,
+        baseGrade: 'GRADE_9',
+        studyForm: 'FULL_TIME',
+        fundingType: 'PAID',
+        passingScore: 4.5,
+        placesCount: 10,
+      },
+    ],
+  };
+}
+
 describe('OrgAdmissionsAnalytics integration', () => {
   beforeEach(() => {
     Object.defineProperties(HTMLDialogElement.prototype, {
@@ -440,36 +471,106 @@ describe('OrgAdmissionsAnalytics integration', () => {
     useAppStore.setState(useAppStore.getInitialState());
   });
 
+  it.each(ORG_FORM_FAILURE_MATRIX)(
+    'сохраняет введённые параметры в форме и показывает Toast-ошибку при %s',
+    async (failure) => {
+      const user = userEvent.setup();
+      const patchAdmissionTracker = vi.fn();
+      const latestYearWithData = CURRENT_YEAR - 1;
+      const specialtyState = createAdmissionSpecialtyFixture(latestYearWithData);
+
+      transport.mockImplementation(async (input, init) => {
+        const { url, method, body } = getRequestDetails(input, init);
+
+        if (method === 'GET' && url.pathname === '/api/v1/notifications/unread-count') {
+          return jsonResponse({ count: 0 });
+        }
+        if (method === 'GET' && url.pathname === `/api/v1/org/${ORG_ID}/specialties`) {
+          return jsonResponse([specialtyState]);
+        }
+        if (method === 'GET' && url.pathname === `/api/v1/org/${ORG_ID}/applications`) {
+          return jsonResponse({ items: [], total: 0 });
+        }
+        if (
+          method === 'PATCH' &&
+          url.pathname === `/api/v1/org/${ORG_ID}/specialties/${SPECIALTY_ID}/admission`
+        ) {
+          patchAdmissionTracker({ pathname: url.pathname, body });
+          return failFormRequest(failure, init?.signal);
+        }
+
+        throw new Error(`Unhandled request: ${method} ${url.pathname}${url.search}`);
+      });
+
+      renderApp('/org/admissions');
+
+      const editButton = await screen.findByRole('button', {
+        name: `Редактировать параметры приёма: ${SPECIALTY_TITLE}`,
+      });
+      await user.click(editButton);
+
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Редактировать параметры приёма',
+      });
+      const dialogScope = within(dialog);
+
+      const budgetGpaInput = dialogScope.getByRole('textbox', { name: 'Проходной балл на бюджет' });
+      const paidGpaInput = dialogScope.getByRole('textbox', { name: 'Проходной балл на контракт' });
+      const budgetSeatsInput = dialogScope.getByRole('textbox', { name: 'Бюджетных мест' });
+      const paidSeatsInput = dialogScope.getByRole('textbox', { name: 'Платных мест' });
+      const saveButton = dialogScope.getByRole('button', { name: 'Сохранить параметры' });
+
+      await user.clear(budgetGpaInput);
+      await user.type(budgetGpaInput, '4.65');
+      await user.clear(paidGpaInput);
+      await user.type(paidGpaInput, '3.95');
+      await user.clear(budgetSeatsInput);
+      await user.type(budgetSeatsInput, '15');
+      await user.clear(paidSeatsInput);
+      await user.type(paidSeatsInput, '25');
+      await user.click(saveButton);
+
+      await waitFor(() => {
+        expect(patchAdmissionTracker).toHaveBeenCalledWith({
+          pathname: `/api/v1/org/${ORG_ID}/specialties/${SPECIALTY_ID}/admission`,
+          body: {
+            year: latestYearWithData,
+            baseGrade: 'GRADE_9',
+            studyForm: 'FULL_TIME',
+            cutoffBudgetGpa: 4.65,
+            cutoffPaidGpa: 3.95,
+            budgetSeats: 15,
+            paidSeats: 25,
+          },
+        });
+      });
+
+      expect(
+        await dialogScope.findByText('Не удалось сохранить параметры. Попробуйте ещё раз.'),
+      ).toBeVisible();
+      expect(dialog).toBeInTheDocument();
+      expect(budgetGpaInput).toBeVisible();
+      expect(budgetGpaInput).toHaveValue('4.65');
+      expect(paidGpaInput).toBeVisible();
+      expect(paidGpaInput).toHaveValue('3.95');
+      expect(budgetSeatsInput).toBeVisible();
+      expect(budgetSeatsInput).toHaveValue('15');
+      expect(paidSeatsInput).toBeVisible();
+      expect(paidSeatsInput).toHaveValue('25');
+
+      const notificationsList = await screen.findByRole('list', { name: 'Уведомления' });
+      const errorToast = within(notificationsList).getByRole('listitem');
+      expect(errorToast).toHaveAttribute('data-tone', 'error');
+      expect(errorToast).toHaveTextContent('Не удалось сохранить параметры поступления');
+    },
+  );
+
   it('валидирует проходные баллы и сохраняет нулевые места в параметрах приёма специальности', async () => {
     const user = userEvent.setup();
     const patchAdmissionTracker = vi.fn();
     const latestYearWithData = CURRENT_YEAR - 1;
 
-    let specialtyState: SpecialtyFixture = {
-      id: SPECIALTY_ID,
-      code: '09.02.01',
-      title: SPECIALTY_TITLE,
-      level: 'SPO',
-      isActive: true,
-      passingScores: [
-        {
-          year: latestYearWithData,
-          baseGrade: 'GRADE_9',
-          studyForm: 'FULL_TIME',
-          fundingType: 'BUDGET',
-          passingScore: 4.5,
-          placesCount: 10,
-        },
-        {
-          year: latestYearWithData,
-          baseGrade: 'GRADE_9',
-          studyForm: 'FULL_TIME',
-          fundingType: 'PAID',
-          passingScore: 4.5,
-          placesCount: 10,
-        },
-      ],
-    };
+    let specialtyState = createAdmissionSpecialtyFixture(latestYearWithData);
 
     transport.mockImplementation(async (input, init) => {
       const { url, method, body } = getRequestDetails(input, init);
@@ -600,6 +701,7 @@ describe('OrgAdmissionsAnalytics integration', () => {
     const user = userEvent.setup();
     const patchApplicationTracker = vi.fn();
     const reviewComment = 'Высокий средний балл аттестата и успешное прохождение профпробы.';
+    let shouldFailFirstPatch = true;
 
     let applicationsState: ApplicationFixture[] = [
       {
@@ -657,6 +759,17 @@ describe('OrgAdmissionsAnalytics integration', () => {
         url.pathname === `/api/v1/org/${ORG_ID}/applications/${APPLICATION_ID}`
       ) {
         patchApplicationTracker({ pathname: url.pathname, body });
+        if (shouldFailFirstPatch) {
+          shouldFailFirstPatch = false;
+          return Response.json(
+            {
+              success: false,
+              error: { code: 'HTTP_403', message: 'Недостаточно прав' },
+              message: 'Недостаточно прав',
+            },
+            { status: 403 },
+          );
+        }
         const payload = body as {
           expectedStatus: 'PENDING';
           status: 'RECOMMENDED';
@@ -708,7 +821,22 @@ describe('OrgAdmissionsAnalytics integration', () => {
     await user.click(dialogScope.getByRole('button', { name: 'Сохранить статус' }));
 
     await waitFor(() => {
-      expect(patchApplicationTracker).toHaveBeenCalledWith({
+      expect(patchApplicationTracker).toHaveBeenCalledTimes(1);
+    });
+
+    const errorToastClose = await screen.findByRole('button', {
+      name: 'Закрыть уведомление: Не удалось обновить статус заявки',
+    });
+    expect(errorToastClose).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Изменить статус заявки' })).toBeInTheDocument();
+    expect(statusSelect).toHaveValue('RECOMMENDED');
+    expect(commentInput).toHaveValue(reviewComment);
+
+    await user.click(dialogScope.getByRole('button', { name: 'Сохранить статус' }));
+
+    await waitFor(() => {
+      expect(patchApplicationTracker).toHaveBeenCalledTimes(2);
+      expect(patchApplicationTracker).toHaveBeenLastCalledWith({
         pathname: `/api/v1/org/${ORG_ID}/applications/${APPLICATION_ID}`,
         body: {
           expectedStatus: 'PENDING',

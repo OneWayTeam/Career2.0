@@ -132,13 +132,14 @@ export function OrgStaffDialog({
         onClose();
       }
     } catch (cause) {
-      if (cause instanceof Error && cause.message.includes('last active')) {
-        setError('Последнего активного администратора нельзя отключить или лишить подроли');
-      } else if (cause instanceof Error && cause.message.includes('already exists')) {
-        setError('Сотрудник с этой почтой уже состоит в организации');
-      } else {
-        setError('Не удалось сохранить изменения. Проверьте права доступа и попробуйте ещё раз');
-      }
+      const message =
+        cause instanceof Error && cause.message.includes('last active')
+          ? 'Последнего активного администратора нельзя отключить или лишить подроли'
+          : cause instanceof Error && cause.message.includes('already exists')
+            ? 'Сотрудник с этой почтой уже состоит в организации'
+            : 'Не удалось сохранить изменения. Проверьте права доступа и попробуйте ещё раз';
+      setError(message);
+      showToast({ tone: 'error', message });
     } finally {
       setBusy(false);
     }

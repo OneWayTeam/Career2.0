@@ -10,10 +10,13 @@ import { OrgGroupsStudentsPage } from './OrgGroupsStudentsPage';
 import { OrgReviewDetailPage } from './OrgReviewDetailPage';
 import { OrgReviewsPage } from './OrgReviewsPage';
 
+import { failFormRequest, ORG_FORM_FAILURE_MATRIX } from './orgFormFailures.testSupport';
+
 const { transport } = vi.hoisted(() => ({ transport: vi.fn<typeof fetch>() }));
 vi.mock('@/services/apiClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/apiClient')>();
-  return { ...actual, apiClient: actual.createApiClient('https://api.example/api/v1', transport) };
+  const { createFormTestApiClient } = await import('./orgFormFailures.testSupport');
+  return { ...actual, apiClient: createFormTestApiClient(actual.createApiClient, transport) };
 });
 
 const orgId = '12345678-1000-4000-8000-000000000001';
@@ -32,6 +35,11 @@ const course = { id: courseId, title: 'Монтаж электрической �
 function reply(data: unknown) {
   return Response.json({ success: true, data });
 }
+
+type TransportOverride = (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+) => Promise<Response> | Response;
 
 function Path() {
   const { pathname } = useLocation();
@@ -157,13 +165,17 @@ test('очередь отправляет фильтры статуса, про�
   );
 });
 
-function reviewTransport() {
+function reviewTransport(onEvaluate?: TransportOverride, onComment?: TransportOverride) {
   const grade = vi.fn();
   transport.mockImplementation(async (input, init) => {
     const path = new URL(String(input)).pathname;
     if (path === `${root}/submissions/${workId}/evaluate` && init?.method === 'POST') {
       grade(JSON.parse(String(init.body)));
+      if (onEvaluate) return onEvaluate(input, init);
       return reply({ id: workId });
+    }
+    if (onComment && init?.method === 'POST' && path.startsWith(`${root}/submissions/${workId}/`)) {
+      return onComment(input, init);
     }
     expect(path).toBe(`${root}/submissions/${workId}`);
     return reply({
@@ -308,20 +320,23 @@ function makeGroup(name: string, code = 'JOIN1111', averageProgress = 64) {
   };
 }
 
-test('куратор создаёт и редактирует класс в Modal и открывает историю, цель и заметку ученика в Drawer', async () => {
+function groupsTransport(options?: {
+  initialGroup?: boolean;
+  onCreateGroup?: TransportOverride;
+  onUpdateNote?: TransportOverride;
+}) {
   const create = vi.fn();
   const edit = vi.fn();
   const updateNote = vi.fn();
-  let groupName = '';
-  let created = false;
-  const initialName = 'ГБОУ СОШ № 321 · 9А';
-  const updatedName = 'ГБОУ СОШ № 321 · 9Б';
+  let groupName = 'ГБОУ СОШ № 321 · 9А';
+  let created = options?.initialGroup ?? false;
 
   transport.mockImplementation(async (input, init) => {
     const path = new URL(String(input)).pathname;
     if (path === `${root}/groups` && init?.method === 'POST') {
       const body = JSON.parse(String(init.body));
       create(body);
+      if (options?.onCreateGroup) return options.onCreateGroup(input, init);
       groupName = body.name;
       created = true;
       return reply(makeGroup(groupName));
@@ -345,9 +360,16 @@ test('куратор создаёт и редактирует класс в Moda
     expect(init?.method).toBe('PATCH');
     const body = JSON.parse(String(init?.body));
     updateNote(body);
+    if (options?.onUpdateNote) return options.onUpdateNote(input, init);
     return reply({ id: noteId, content: body.content });
   });
+  return { create, edit, updateNote };
+}
 
+test('куратор создаёт и редактирует класс в Modal и открывает историю, цель и заметку ученика в Drawer', async () => {
+  const initialName = 'ГБОУ СОШ № 321 · 9А';
+  const updatedName = 'ГБОУ СОШ № 321 · 9Б';
+  const { create, edit, updateNote } = groupsTransport();
   const user = open(<OrgGroupsStudentsPage />, 'CURATOR');
 
   await user.click(await screen.findByRole('button', { name: 'Создать класс' }));
@@ -400,6 +422,158 @@ test('куратор создаёт и редактирует класс в Moda
     noteId,
     content: 'Пригласить на следующую профпробу',
   });
+});
+
+test('форма ReviewComment блокирует пустую отправку, сохраняет черновик при 500 и показывает тост ошибки', async () => {
+  const commentRequest = vi.fn();
+  const draft = 'Проверь полярность подключения датчика.';
+  reviewTransport(undefined, (_input, init) => {
+    commentRequest(JSON.parse(String(init?.body)));
+    return failFormRequest(500, init?.signal);
+  });
+
+  const user = open(<OrgReviewDetailPage id={workId} />, 'TEACHER_REVIEWER');
+
+  const commentInput = await screen.findByRole('textbox', { name: 'Сообщение школьнику' });
+  const submitButton = screen.getByRole('button', { name: 'Отправить сообщение' });
+  expect(submitButton).toBeDisabled();
+
+  await user.type(commentInput, '   ');
+  expect(submitButton).toBeDisabled();
+  expect(commentRequest).not.toHaveBeenCalled();
+
+  await user.clear(commentInput);
+  await user.type(commentInput, draft);
+  expect(submitButton).toBeEnabled();
+
+  await user.click(submitButton);
+
+  await waitFor(() => expect(commentRequest).toHaveBeenCalledTimes(1));
+  expect(commentInput).toHaveValue(draft);
+  expect(
+    await screen.findByRole('button', {
+      name: 'Закрыть уведомление: Не удалось отправить сообщение',
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText('Не удалось отправить сообщение.', { selector: 'p[role=alert]' }),
+  ).toBeVisible();
+});
+
+test.each(ORG_FORM_FAILURE_MATRIX)(
+  'проверка работы при %s сохраняет черновики в textarea и показывает тост ошибки',
+  async (failure) => {
+    const grade = reviewTransport((_input, init) => failFormRequest(failure, init?.signal));
+    const user = open(<OrgReviewDetailPage id={workId} />, 'TEACHER_REVIEWER');
+    const score = await screen.findByRole('spinbutton', { name: 'Баллы: Точность' });
+    const [rubricComment] = screen.getAllByRole('textbox', { name: 'Комментарий к критерию' });
+    if (!rubricComment) throw new Error('Комментарий к критерию отсутствует');
+    const feedback = screen.getByRole('textbox', { name: 'Общий комментарий' });
+    const draftRubricComment = 'Проверить контакт на клемме B';
+    const draftFeedback = 'Нужно уточнить схему подключения';
+
+    await user.clear(score);
+    await user.type(score, '7.5');
+    await user.type(rubricComment, draftRubricComment);
+    await user.type(feedback, draftFeedback);
+    await user.click(screen.getByRole('button', { name: 'Принять работу' }));
+
+    await waitFor(() => expect(grade).toHaveBeenCalledTimes(1));
+    const toastList = await screen.findByRole('list', { name: 'Уведомления' });
+    expect(
+      within(toastList).getByRole('button', {
+        name: 'Закрыть уведомление: Не удалось сохранить решение',
+      }),
+    ).toBeInTheDocument();
+    expect(score).toHaveValue(7.5);
+    expect(rubricComment).toHaveValue(draftRubricComment);
+    expect(feedback).toHaveValue(draftFeedback);
+    expect(screen.getByLabelText('Текущий маршрут')).toHaveTextContent('/org/test');
+  },
+);
+
+test.each(ORG_FORM_FAILURE_MATRIX)(
+  'редактор класса при %s сохраняет черновик и показывает тост ошибки',
+  async (failure) => {
+    const { create } = groupsTransport({
+      onCreateGroup: (_input, init) => failFormRequest(failure, init?.signal),
+    });
+    const user = open(<OrgGroupsStudentsPage />, 'CURATOR');
+    const draftGroupName = 'ГБОУ СОШ № 321 · 10Б';
+    await user.click(await screen.findByRole('button', { name: 'Создать класс' }));
+    const groupInput = screen.getByRole('textbox', { name: 'Название класса' });
+    await user.type(groupInput, draftGroupName);
+    await user.click(screen.getByRole('button', { name: 'Сохранить класс' }));
+
+    await waitFor(() => expect(create).toHaveBeenCalledExactlyOnceWith({ name: draftGroupName }));
+    const toastList = await screen.findByRole('list', { name: 'Уведомления' });
+    expect(
+      within(toastList).getByRole('button', { name: /^Закрыть уведомление:/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Название класса' })).toHaveValue(draftGroupName);
+  },
+);
+
+test.each(ORG_FORM_FAILURE_MATRIX)(
+  'заметка куратора при %s сохраняет черновик и показывает тост ошибки',
+  async (failure) => {
+    const { updateNote } = groupsTransport({
+      initialGroup: true,
+      onUpdateNote: (_input, init) => failFormRequest(failure, init?.signal),
+    });
+    const user = open(<OrgGroupsStudentsPage />, 'CURATOR');
+    await user.click(await screen.findByRole('button', { name: /Анна/i }));
+    const note = await screen.findByRole('textbox', { name: 'Заметка куратора' });
+    const draftNote = 'Связаться с родителями по итогам профпробы';
+    await user.clear(note);
+    await user.type(note, draftNote);
+    await user.click(screen.getByRole('button', { name: 'Сохранить заметку' }));
+
+    await waitFor(() =>
+      expect(updateNote).toHaveBeenCalledExactlyOnceWith({
+        groupId,
+        noteId,
+        content: draftNote,
+      }),
+    );
+    expect(
+      await screen.findByText('Не удалось сохранить заметку. Попробуйте ещё раз.'),
+    ).toBeVisible();
+    const toastList = await screen.findByRole('list', { name: 'Уведомления' });
+    expect(
+      within(toastList).getByRole('button', { name: /^Закрыть уведомление:/ }),
+    ).toBeInTheDocument();
+    expect(note).toHaveValue(draftNote);
+  },
+);
+
+test('локальная валидация отклоняет балл выше критерия без отправки запроса', async () => {
+  const grade = reviewTransport();
+  const user = open(<OrgReviewDetailPage id={workId} />, 'TEACHER_REVIEWER');
+  const score = await screen.findByRole('spinbutton', { name: 'Баллы: Точность' });
+  await user.clear(score);
+  await user.type(score, '9');
+  await user.click(screen.getByRole('button', { name: 'Принять работу' }));
+
+  expect(
+    screen.getByText(
+      'Заполните баллы в пределах максимума. Можно указать до двух знаков после запятой.',
+    ),
+  ).toHaveAttribute('role', 'alert');
+  expect(grade).not.toHaveBeenCalled();
+  expect(score).toHaveValue(9);
+});
+
+test('локальная валидация отклоняет пустое название класса без отправки запроса', async () => {
+  const { create } = groupsTransport();
+  const user = open(<OrgGroupsStudentsPage />, 'CURATOR');
+  await user.click(await screen.findByRole('button', { name: 'Создать класс' }));
+  const groupInput = screen.getByRole('textbox', { name: 'Название класса' });
+  await user.type(groupInput, '   ');
+  await user.click(screen.getByRole('button', { name: 'Сохранить класс' }));
+
+  expect(create).not.toHaveBeenCalled();
+  expect(groupInput).toHaveValue('   ');
 });
 
 test('поиск по email находит нужного школьника в классе', async () => {
