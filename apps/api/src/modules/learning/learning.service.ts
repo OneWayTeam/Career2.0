@@ -10,6 +10,7 @@ import { Prisma, SubmissionStatus } from '@prisma/client';
 import { AuthenticatedUser, buildPaginationMeta, parsePagination } from '../../common';
 import { StorageService } from '../../storage/storage.service';
 import { PrismaService } from '../../database/prisma.service';
+import { QueueService } from '../../queue/queue.service';
 import { AuditService } from '../audit/audit.service';
 import { GamificationService } from '../gamification/gamification.service';
 import type {
@@ -166,6 +167,7 @@ export class LearningService {
     private readonly auditService: AuditService,
     private readonly gamificationService: GamificationService,
     private readonly storage?: StorageService,
+    private readonly queue?: QueueService,
   ) {}
 
   // ===========================================================================
@@ -815,6 +817,8 @@ export class LearningService {
     const maxScore = Number(assignment.maxScore);
     const passingScore = Number(assignment.passingScore);
     const now = new Date();
+    const activeRubric =
+      assignment.evaluationMode === 'AI_RUBRIC' ? assignment.rubrics[0] : undefined;
 
     let initialStatus: SubmissionStatus;
     let totalScoreDecimal: Prisma.Decimal | null = null;
@@ -839,7 +843,7 @@ export class LearningService {
       if (!dto.textAnswer && dto.attachmentFileIds.length === 0) {
         throw new BadRequestException('textAnswer or attachmentFileIds required');
       }
-      initialStatus = 'AI_PENDING';
+      initialStatus = activeRubric && this.queue ? 'AI_PENDING' : 'MANUAL_PENDING';
     } else {
       if (!dto.textAnswer && dto.attachmentFileIds.length === 0) {
         throw new BadRequestException('textAnswer or attachmentFileIds required');
@@ -847,7 +851,7 @@ export class LearningService {
       initialStatus = 'MANUAL_PENDING';
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       await tx.studentProfile.upsert({
         where: { userId: studentUserId },
         update: {},
@@ -876,8 +880,17 @@ export class LearningService {
           studentId: studentUserId,
         },
         orderBy: { attemptNumber: 'desc' },
-        select: { attemptNumber: true },
+        select: { attemptNumber: true, status: true },
       });
+
+      if (
+        latestAttempt?.status === 'AI_PENDING' ||
+        latestAttempt?.status === 'MANUAL_PENDING' ||
+        latestAttempt?.status === 'SUBMITTED' ||
+        latestAttempt?.status === 'APPEALED'
+      ) {
+        throw new ConflictException('Предыдущая попытка ещё на проверке');
+      }
 
       const nextAttemptNumber = (latestAttempt?.attemptNumber ?? 0) + 1;
 
@@ -902,19 +915,16 @@ export class LearningService {
         },
       });
 
-      if (assignment.evaluationMode === 'AI_RUBRIC') {
-        const activeRubric = assignment.rubrics[0];
-        if (activeRubric) {
-          await tx.aiGradingJob.create({
-            data: {
-              submissionId: submission.id,
-              rubricId: activeRubric.id,
-              provider: process.env.LLM_PROVIDER ?? 'mock',
-              model: process.env.OPENAI_MODEL ?? 'gpt-4o-mini',
-              status: 'QUEUED',
-            },
-          });
-        }
+      if (initialStatus === 'AI_PENDING' && activeRubric) {
+        await tx.aiGradingJob.create({
+          data: {
+            submissionId: submission.id,
+            rubricId: activeRubric.id,
+            provider: process.env.LLM_PROVIDER ?? 'mock',
+            model: process.env.OPENAI_MODEL ?? 'gpt-4o-mini',
+            status: 'QUEUED',
+          },
+        });
       }
 
       let certificate = null;
@@ -959,6 +969,34 @@ export class LearningService {
         certificate,
       };
     });
+
+    if (created.status !== 'AI_PENDING' || !activeRubric || !this.queue) return created;
+
+    const dispatch = await this.queue.enqueueAiGrading({
+      submissionId: created.id,
+      assignmentId: assignment.id,
+      rubricId: activeRubric.id,
+      studentId: studentUserId,
+      attemptNumber: created.attemptNumber,
+    });
+    if (dispatch.dispatchedToRedis || dispatch.deduplicated) return created;
+
+    const manualReviewMessage = 'Автопроверка недоступна. Работа передана преподавателю.';
+    await this.prisma.$transaction(async (tx) => {
+      await tx.assignmentSubmission.update({
+        where: { id: created.id },
+        data: { status: 'MANUAL_PENDING', feedbackComment: manualReviewMessage },
+      });
+      await tx.aiGradingJob.update({
+        where: { submissionId: created.id },
+        data: { status: 'FAILED', errorMessage: 'AI grading queue unavailable' },
+      });
+    });
+    return {
+      ...created,
+      status: 'MANUAL_PENDING' as const,
+      feedbackComment: manualReviewMessage,
+    };
   }
 
   async getSubmissionForUser(user: AuthenticatedUser, submissionId: string) {

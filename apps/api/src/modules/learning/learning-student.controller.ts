@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   Param,
   ParseUUIDPipe,
@@ -43,6 +44,7 @@ export class LearningStudentController {
   }
 
   @Get('trials/my-enrollments')
+  @Header('Cache-Control', 'private, no-store')
   @Roles('STUDENT')
   async listMyEnrollments(@CurrentUser() user: AuthenticatedUser) {
     return this.learningService.listStudentEnrollments(user.id);
@@ -64,6 +66,7 @@ export class LearningStudentController {
   }
 
   @Get('trials/:id/progress')
+  @Header('Cache-Control', 'private, no-store')
   @Roles('STUDENT')
   async getTrialProgress(
     @CurrentUser() user: AuthenticatedUser,
@@ -112,6 +115,7 @@ export class LearningStudentController {
   }
 
   @Get('submissions/:id')
+  @Header('Cache-Control', 'private, no-store')
   @Roles('STUDENT', 'ORG_MEMBER', 'PLATFORM_ADMIN')
   async getSubmission(
     @CurrentUser() user: AuthenticatedUser,

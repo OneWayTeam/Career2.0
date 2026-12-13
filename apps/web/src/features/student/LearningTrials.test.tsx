@@ -471,8 +471,8 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
         if (path === '/trials/tr-1/progress') {
           return {
             courseId: 'tr-1',
-            enrolled: true,
-            status: 'IN_PROGRESS',
+            enrolled: false,
+            status: 'NOT_STARTED',
             progressPercent: 0,
             certificate: null,
             lessons: [{ id: 'les-1', completed: false }],
@@ -711,6 +711,7 @@ describe('Subgroup 1.4: Unified Trials, TrialDetail, Rich Lesson & Practical Ass
     // Refresh button stays visible for pending submission even when feedbackComment is populated
     const refreshBtn = await screen.findByTestId('assignment-refresh-status-btn');
     expect(screen.getByTestId('assignment-status-badge')).toHaveTextContent('Проверяется ИИ');
+    expect(screen.getByTestId('assignment-submit-btn')).toBeDisabled();
 
     // Reloaded submission attachment uses click-to-download button (no raw UUID anchor) and rejects unsafe signed URLs
     const submittedFiles = screen.getByTestId('submission-attached-files');
