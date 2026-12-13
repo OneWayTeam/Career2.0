@@ -33,6 +33,7 @@ import {
   AchievementsPage,
   AdmissionAnalyticsPage,
   AdmissionCalculatorPage,
+  AiAssistantPage,
   AssignmentPage,
   CareerHubLayout,
   CareerRoadmapPage,
@@ -428,13 +429,10 @@ function Workspace({ role }: { role: WorkspaceRole }) {
         </CareerHubLayout>
       );
     }
-    const studentSections: Record<string, { title: string; description: string }> = {
-      '/student/navi': {
-        title: 'Нави · Консультант',
-        description:
-          'Диалог с ИИ-консультантом по поступлению в ГУАП подключается в подгруппе 1.5.',
-      },
-    };
+    if (normalizedPath === '/student/navi') {
+      return <AiAssistantPage />;
+    }
+    const studentSections: Record<string, { title: string; description: string }> = {};
     const plannedSection = studentSections[normalizedPath];
     if (plannedSection) {
       return (

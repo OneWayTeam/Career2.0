@@ -1,6 +1,7 @@
 export { AchievementsPage, filterAchievements, type AchievementFilter } from './AchievementsPage';
 export { AdmissionAnalyticsPage } from './AdmissionAnalyticsPage';
 export { AdmissionCalculatorPage } from './AdmissionCalculatorPage';
+export { AiAssistantPage } from './AiAssistantPage';
 export { AssignmentPage, getCheckModeLabel, getSubmissionStatusMeta } from './AssignmentPage';
 export { CareerHubLayout } from './CareerHubLayout';
 export { CAREER_HUB_TABS, CareerHubTabs, type CareerHubTabKey } from './CareerHubTabs';
