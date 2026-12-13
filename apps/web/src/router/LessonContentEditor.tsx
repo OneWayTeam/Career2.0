@@ -486,6 +486,17 @@ export function LessonContentEditor({
                   onChange={(theoryMarkdown) => setValues({ ...values, theoryMarkdown })}
                 />
               </section>
+
+              <div className="org-studio-card">
+                <LessonMediaEditor
+                  organizationId={organizationId}
+                  imageUrls={values.imageUrls ?? []}
+                  attachments={values.attachments ?? []}
+                  disabled={busy}
+                  onImagesChange={(imageUrls) => setValues({ ...values, imageUrls })}
+                  onAttachmentsChange={(attachments) => setValues({ ...values, attachments })}
+                />
+              </div>
             </>
           )}
 

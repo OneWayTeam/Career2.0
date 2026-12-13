@@ -544,7 +544,7 @@ export function RichTextEditor({
         ref={surfaceRef}
         role="textbox"
         aria-multiline="true"
-        aria-label={`${label} (редактор)`}
+        aria-label="Редактор текста"
         contentEditable={!disabled}
         suppressContentEditableWarning
         data-placeholder={placeholder}

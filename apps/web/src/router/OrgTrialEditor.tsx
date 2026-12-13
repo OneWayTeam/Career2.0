@@ -454,13 +454,28 @@ function OrgTrialEditorShell({
             </span>
           )}
           {lessonId ? (
-            <Button
-              variant="secondary"
-              disabled={busy || lessonBusy}
-              onClick={() => navigate(passportHref)}
-            >
-              <ArrowLeft size={15} aria-hidden="true" /> К структуре программы
-            </Button>
+            <>
+              <Button
+                variant="quiet"
+                disabled={busy || lessonBusy}
+                onClick={() => {
+                  setActiveTab('passport');
+                  navigate(passportHref);
+                }}
+              >
+                <FileText size={15} aria-hidden="true" /> Паспорт профпробы
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={busy || lessonBusy}
+                onClick={() => {
+                  setActiveTab('structure');
+                  navigate(passportHref);
+                }}
+              >
+                <ArrowLeft size={15} aria-hidden="true" /> К структуре программы
+              </Button>
+            </>
           ) : (
             <>
               <Button variant="quiet" disabled={busy} onClick={() => navigate('/org/courses')}>
