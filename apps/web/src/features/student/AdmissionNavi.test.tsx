@@ -130,6 +130,7 @@ describe('Subgroup 1.5 admission and Navi', () => {
     expect(quick.nextElementSibling).toBe(form);
     expect(screen.getByTestId('navi-header')).toHaveClass('navi-header');
     expect(screen.getByTestId('navi-header')).not.toHaveStyle({ backgroundColor: 'black' });
+    expect(within(screen.getByTestId('navi-header')).queryByRole('img')).not.toBeInTheDocument();
   });
 
   it('answers repeats one and two locally and calls the backend on the third', async () => {

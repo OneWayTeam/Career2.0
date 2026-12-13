@@ -5,7 +5,7 @@ import { ArrowRight, Send, Sparkles, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { naviRepository } from '@/services/naviRepository';
-import { BrandLogo, Button, Modal } from '@/ui';
+import { Button, Modal } from '@/ui';
 import './navi.css';
 
 export const NAVI_QUICK_COMMANDS = [
@@ -157,7 +157,6 @@ export function AiAssistantPage() {
     <div className="navi-page" data-testid="ai-assistant-page">
       <header className="navi-header" data-testid="navi-header">
         <div className="navi-header__identity">
-          <BrandLogo size={34} alt="" />
           <div>
             <h1>
               Нави <span>· Консультант Колледжа ГУАП</span>

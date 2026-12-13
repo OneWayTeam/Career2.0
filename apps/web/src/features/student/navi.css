@@ -28,7 +28,7 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0;
 }
 .navi-header h1 {
   margin: 0;
@@ -172,8 +172,9 @@
 }
 .navi-quick {
   display: flex;
-  overflow-x: auto;
-  padding: 0.55rem 0.75rem 0;
+  overflow: visible;
+  padding: 0.55rem 0.75rem 0.2rem;
+  flex-wrap: wrap;
   gap: 0.4rem;
 }
 .navi-quick button {
@@ -181,9 +182,18 @@
   padding: 0.4rem 0.65rem;
   color: var(--color-text);
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: 0.5rem;
   background: var(--color-surface-subtle);
   cursor: pointer;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+.navi-quick button:hover {
+  color: var(--cn-text-link);
+  border-color: color-mix(in srgb, var(--cn-primary) 44%, var(--cn-border));
+  background: var(--cn-primary-subtle);
 }
 .navi-composer form {
   display: grid;
@@ -223,6 +233,30 @@
   }
   .navi-message {
     width: 94%;
+  }
+}
+@media (max-width: 48rem) {
+  .navi-quick {
+    overflow-x: auto;
+    padding-block-end: 0.5rem;
+    flex-wrap: nowrap;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--cn-primary) 48%, var(--cn-border-strong)) transparent;
+  }
+  .navi-quick::-webkit-scrollbar {
+    height: 6px;
+  }
+  .navi-quick::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .navi-quick::-webkit-scrollbar-thumb {
+    border-radius: var(--cn-radius-full);
+    background: color-mix(in srgb, var(--cn-primary) 48%, var(--cn-border-strong));
+  }
+  .navi-quick button {
+    scroll-snap-align: start;
   }
 }
 @media (prefers-reduced-motion: reduce) {
