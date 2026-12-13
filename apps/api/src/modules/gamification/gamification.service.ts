@@ -54,28 +54,105 @@ export class GamificationService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getStudentGamification(studentId: string) {
-    const [profile, streak, achievements, recentTransactions] = await Promise.all([
-      this.prisma.studentProfile.findUnique({
-        where: { userId: studentId },
-        select: { xp: true, level: true },
-      }),
-      this.prisma.studentStreak.findUnique({
-        where: { studentId },
-      }),
-      this.prisma.studentAchievement.findMany({
-        where: { studentId },
-        include: { achievement: true },
-        orderBy: { earnedAt: 'desc' },
-      }),
-      this.prisma.xpTransaction.findMany({
-        where: { studentId },
-        orderBy: { createdAt: 'desc' },
-        take: 20,
-      }),
-    ]);
+    const [profile, streak, activeCatalog, studentAchievements, recentTransactions] =
+      await Promise.all([
+        this.prisma.studentProfile.findUnique({
+          where: { userId: studentId },
+          select: { xp: true, level: true },
+        }),
+        this.prisma.studentStreak.findUnique({
+          where: { studentId },
+        }),
+        this.prisma.achievement.findMany({
+          where: { isActive: true },
+          orderBy: { title: 'asc' },
+        }),
+        this.prisma.studentAchievement.findMany({
+          where: { studentId },
+          include: { achievement: true },
+          orderBy: { earnedAt: 'desc' },
+        }),
+        this.prisma.xpTransaction.findMany({
+          where: { studentId },
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+        }),
+      ]);
 
     const xp = profile?.xp ?? 0;
     const level = profile?.level ?? calculateLevelFromXp(xp);
+    const currentStreakDays = streak?.currentStreakDays ?? 0;
+
+    const earnedByAchievementId = new Map(
+      studentAchievements.map((item) => [item.achievementId, item]),
+    );
+    const seenIds = new Set<string>();
+
+    const mergedAchievements = activeCatalog.map((catalogItem) => {
+      seenIds.add(catalogItem.id);
+      const earned = earnedByAchievementId.get(catalogItem.id);
+      if (earned) {
+        return {
+          id: catalogItem.id,
+          code: catalogItem.code,
+          type: catalogItem.type,
+          title: catalogItem.title,
+          subtitle: catalogItem.subtitle,
+          xpBonus: catalogItem.xpBonus,
+          progressPercent: earned.progressPercent,
+          earnedAt: earned.earnedAt,
+        };
+      }
+
+      const criteria = isRecord(catalogItem.criteriaJson) ? catalogItem.criteriaJson : {};
+      const eventName = typeof criteria.event === 'string' ? criteria.event : null;
+      let progressPercent = 0;
+      if (eventName === 'streak_days') {
+        const minDays = typeof criteria.min === 'number' && criteria.min > 0 ? criteria.min : 7;
+        progressPercent = Math.max(
+          0,
+          Math.min(99, Math.round((currentStreakDays / minDays) * 100)),
+        );
+      }
+
+      return {
+        id: catalogItem.id,
+        code: catalogItem.code,
+        type: catalogItem.type,
+        title: catalogItem.title,
+        subtitle: catalogItem.subtitle,
+        xpBonus: catalogItem.xpBonus,
+        progressPercent,
+        earnedAt: null,
+      };
+    });
+
+    for (const earned of studentAchievements) {
+      if (seenIds.has(earned.achievement.id)) continue;
+      mergedAchievements.push({
+        id: earned.achievement.id,
+        code: earned.achievement.code,
+        type: earned.achievement.type,
+        title: earned.achievement.title,
+        subtitle: earned.achievement.subtitle,
+        xpBonus: earned.achievement.xpBonus,
+        progressPercent: earned.progressPercent,
+        earnedAt: earned.earnedAt,
+      });
+    }
+
+    mergedAchievements.sort((a, b) => {
+      const aUnlocked = a.progressPercent >= 100 ? 1 : 0;
+      const bUnlocked = b.progressPercent >= 100 ? 1 : 0;
+      if (aUnlocked !== bUnlocked) return bUnlocked - aUnlocked;
+      if (aUnlocked && bUnlocked) {
+        const aTime = a.earnedAt ? a.earnedAt.getTime() : 0;
+        const bTime = b.earnedAt ? b.earnedAt.getTime() : 0;
+        if (aTime !== bTime) return bTime - aTime;
+      }
+      if (a.progressPercent !== b.progressPercent) return b.progressPercent - a.progressPercent;
+      return a.title.localeCompare(b.title, 'ru');
+    });
 
     return {
       xp,
@@ -83,20 +160,11 @@ export class GamificationService {
       nextLevelXp: level * XP_PER_LEVEL,
       xpToNextLevel: Math.max(0, level * XP_PER_LEVEL - xp),
       streak: {
-        currentStreakDays: streak?.currentStreakDays ?? 0,
+        currentStreakDays,
         longestStreakDays: streak?.longestStreakDays ?? 0,
         lastActivityDate: streak?.lastActivityDate ?? null,
       },
-      achievements: achievements.map((item) => ({
-        id: item.achievement.id,
-        code: item.achievement.code,
-        type: item.achievement.type,
-        title: item.achievement.title,
-        subtitle: item.achievement.subtitle,
-        xpBonus: item.achievement.xpBonus,
-        progressPercent: item.progressPercent,
-        earnedAt: item.earnedAt,
-      })),
+      achievements: mergedAchievements,
       recentTransactions,
     };
   }

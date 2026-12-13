@@ -42,6 +42,12 @@ export class LearningStudentController {
     return this.learningService.listTrials(query, true);
   }
 
+  @Get('trials/my-enrollments')
+  @Roles('STUDENT')
+  async listMyEnrollments(@CurrentUser() user: AuthenticatedUser) {
+    return this.learningService.listStudentEnrollments(user.id);
+  }
+
   @Public()
   @Get('trials/:id')
   async getTrial(@Param('id', ParseUUIDPipe) id: string) {

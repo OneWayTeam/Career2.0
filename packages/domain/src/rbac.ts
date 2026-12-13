@@ -190,6 +190,15 @@ export function canAccessRoute(
       return hasPermission(role, subRole, 'org:manage_settings');
     }
     if (matchesPrefix(normalized, ['/org/courses'])) {
+      if (normalized === '/org/courses/new' || /^\/org\/courses\/[^/]+\/edit$/.test(normalized)) {
+        return hasPermission(role, subRole, 'org:manage_courses');
+      }
+      if (/^\/org\/courses\/[^/]+\/lessons\/[^/]+$/.test(normalized)) {
+        return (
+          hasPermission(role, subRole, 'org:manage_courses') ||
+          hasPermission(role, subRole, 'org:manage_lessons')
+        );
+      }
       return (
         hasPermission(role, subRole, 'org:read_courses') ||
         hasPermission(role, subRole, 'org:manage_courses')

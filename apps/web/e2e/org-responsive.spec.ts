@@ -392,19 +392,21 @@ async function assertCardsAndDarkSurfaces(
   theme: Theme,
 ): Promise<void> {
   const cards = await page.evaluate(() => {
-    return Array.from(document.querySelectorAll('main .ui-card')).map((el, index) => {
-      const bg = window.getComputedStyle(el).backgroundColor;
-      const cls =
-        typeof el.className === 'string'
-          ? el.className.trim().split(/\s+/).slice(0, 3).join('.')
-          : '';
-      return { index, bg, cls };
-    });
+    return Array.from(document.querySelectorAll('main :is(.ui-card, .org-kpi-card)')).map(
+      (el, index) => {
+        const bg = window.getComputedStyle(el).backgroundColor;
+        const cls =
+          typeof el.className === 'string'
+            ? el.className.trim().split(/\s+/).slice(0, 3).join('.')
+            : '';
+        return { index, bg, cls };
+      },
+    );
   });
 
   expect(
     cards.length,
-    `Expected at least one main .ui-card on ${routePath} at width=${width}px (${theme})`,
+    `Expected at least one workspace card on ${routePath} at width=${width}px (${theme})`,
   ).toBeGreaterThan(0);
 
   if (theme === 'dark') {
@@ -422,7 +424,7 @@ async function assertCardsAndDarkSurfaces(
 
     expect(
       whiteCards,
-      `Found white main .ui-card background(s) in dark theme on ${routePath} at width=${width}px: ${JSON.stringify(whiteCards)}`,
+      `Found white workspace card backgrounds in dark theme on ${routePath} at width=${width}px: ${JSON.stringify(whiteCards)}`,
     ).toHaveLength(0);
   }
 }

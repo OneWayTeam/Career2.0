@@ -175,7 +175,7 @@ test.describe('Org sub-roles E2E workflow', () => {
     const lessonText = 'Проверьте питание перед запуском лабораторного стенда.';
 
     await main.getByRole('button', { name: 'Создать профпробу' }).click();
-    const editor = page.getByRole('dialog');
+    const editor = main;
     await editor.getByLabel('Название', { exact: true }).fill(trialTitle);
     await editor
       .getByLabel('Подробное описание')
@@ -203,12 +203,14 @@ test.describe('Org sub-roles E2E workflow', () => {
       .toBeGreaterThan(0);
 
     await lessonRegion.getByRole('button', { name: /сохранить урок/i }).click();
-    await expect(lessonRegion).toBeHidden();
+    await expect(lessonRegion).toHaveAccessibleName(`Редактор урока ${lessonTitle}`);
+    await editor.getByRole('button', { name: 'Паспорт профпробы' }).click();
 
     await editor.getByRole('button', { name: 'Опубликовать', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Закрыть уведомление: Профпроба опубликована' }),
     ).toBeVisible();
+    await navTo(page, '/org/courses');
     await page.reload();
     const publishedCard = main.getByRole('listitem').filter({ hasText: trialTitle });
     await expect(publishedCard).toBeVisible();
@@ -261,23 +263,27 @@ test.describe('Org sub-roles E2E workflow', () => {
     await navTo(page, '/org/groups');
     const main = page.getByRole('main');
 
-    const groupBtn = main.getByRole('button', { name: 'ГУАП Старт-2026 (11 класс)' });
+    const groupBtn = main.getByRole('button', { name: /^ГУАП Старт-2026/ });
+    const studentBtn = main.getByRole('button', { name: /Алексей Соколов/ });
+    const drawer = page.getByRole('dialog', { name: 'Алексей Соколов' });
     await groupBtn.click();
     await expect(
       main.getByRole('heading', { level: 2, name: 'ГУАП Старт-2026 (11 класс)' }),
     ).toBeVisible();
 
     const note = `Заметка куратора E2E ${randomUUID().slice(0, 8)}`;
-    const noteInput = main.getByLabel('Заметка куратора').first();
+    await studentBtn.click();
+    const noteInput = drawer.getByLabel('Заметка куратора');
     await noteInput.fill(note);
-    await main.getByRole('button', { name: 'Сохранить заметку' }).click();
+    await drawer.getByRole('button', { name: 'Сохранить заметку' }).click();
     await expect(
       page.getByRole('button', { name: 'Закрыть уведомление: Заметка сохранена' }),
     ).toBeVisible();
 
     await page.reload();
-    await main.getByRole('button', { name: 'ГУАП Старт-2026 (11 класс)' }).click();
-    await expect(main.getByLabel('Заметка куратора').first()).toHaveValue(note);
+    await groupBtn.click();
+    await studentBtn.click();
+    await expect(noteInput).toHaveValue(note);
   });
 
   test('ADMISSIONS_CAREER updates and restores quotas, checks analytics, and logs out', async ({
@@ -319,7 +325,8 @@ test.describe('Org sub-roles E2E workflow', () => {
       main.getByRole('heading', { name: 'Аналитика профориентации школьников' }),
     ).toBeVisible();
 
-    await page.getByRole('button', { name: 'Выйти' }).first().click();
+    await page.getByRole('button', { name: /Меню аккаунта/ }).click();
+    await page.getByRole('menuitem', { name: 'Выйти', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.goto('/org/analytics');
     await expect(page).toHaveURL(/\/login/);

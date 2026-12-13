@@ -226,6 +226,9 @@ export class LearningService {
               lessons: {
                 where: { deletedAt: null },
               },
+              assignments: {
+                where: { deletedAt: null },
+              },
             },
           },
         },
@@ -242,11 +245,12 @@ export class LearningService {
         level: course.level,
         durationHours: Number(course.durationHours),
         skillTags: course.skillTags,
+        deliveryFormat: course.deliveryFormat,
         hasCertificate: course.hasCertificate,
         isProTrial: course.isProTrial,
-        deliveryFormat: course.deliveryFormat,
         publishedAt: course.publishedAt,
         lessonsCount: course._count.lessons,
+        assignmentsCount: course._count.assignments ?? 0,
         specialties: course.courseSpecialties.map((cs) => cs.specialty),
       })),
       meta: buildPaginationMeta(total, pagination.page, pagination.limit) as unknown as Record<
@@ -254,6 +258,24 @@ export class LearningService {
         unknown
       >,
     };
+  }
+
+  async listStudentEnrollments(studentUserId: string) {
+    const enrollments = await this.prisma.courseEnrollment.findMany({
+      where: {
+        studentId: studentUserId,
+        course: { isProTrial: true, status: 'PUBLISHED', deletedAt: null },
+      },
+      orderBy: { startedAt: 'desc' },
+      select: {
+        courseId: true,
+        status: true,
+        progressPercent: true,
+        startedAt: true,
+        completedAt: true,
+      },
+    });
+    return enrollments;
   }
 
   async getPublishedCourseOrTrialById(courseId: string) {
@@ -306,10 +328,10 @@ export class LearningService {
       level: course.level,
       durationHours: Number(course.durationHours),
       skillTags: course.skillTags,
+      deliveryFormat: course.deliveryFormat,
       status: course.status,
       hasCertificate: course.hasCertificate,
       isProTrial: course.isProTrial,
-      deliveryFormat: course.deliveryFormat,
       publishedAt: course.publishedAt,
       specialties: course.courseSpecialties.map((cs) => cs.specialty),
       lessons: course.lessons.map((l) => ({

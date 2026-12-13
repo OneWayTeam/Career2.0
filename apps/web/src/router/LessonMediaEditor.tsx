@@ -4,6 +4,8 @@ import { X } from 'lucide-react';
 import { Button, FilterChips, Input, useToast } from '@/ui';
 import { storageRepository } from '@/services/storageRepository';
 import type { OrgTrialLesson } from '@/services/orgTrialsRepository';
+import aerospaceLab from '../../assets/landing/editorial-aerospace-lab.jpg';
+import roboticsPractice from '../../assets/story/story-robotics-practice.jpg';
 import campus from '../../../mobile/assets/images/hero-campus.jpg';
 import college from '../../../mobile/assets/images/hero-college.jpg';
 import trials from '../../../mobile/assets/images/hero-trials.jpg';
@@ -14,6 +16,18 @@ const presets = [
   { id: 'campus', label: 'Кампус ГУАП', url: 'asset://guap-campus', source: campus },
   { id: 'college', label: 'Колледж СПО', url: 'asset://guap-college', source: college },
   { id: 'trials', label: 'Лаборатория профпроб', url: 'asset://guap-trials', source: trials },
+  {
+    id: 'aerospace-lab',
+    label: 'Аэрокосмическая лаборатория',
+    url: 'asset://guap-aerospace-lab',
+    source: aerospaceLab,
+  },
+  {
+    id: 'robotics-practice',
+    label: 'Стенд бортовой телеметрии',
+    url: 'asset://guap-robotics-practice',
+    source: roboticsPractice,
+  },
   {
     id: 'diagnostics',
     label: 'Инженерный стенд',

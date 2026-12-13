@@ -215,5 +215,5 @@ test('повторный вход в пройденный онбординг п�
   );
   renderOnboarding(true);
   expect(screen.getByLabelText('Текущий URL').textContent).toBe('/student');
-  expect(screen.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Главная', current: 'page' })).toBeVisible();
 });

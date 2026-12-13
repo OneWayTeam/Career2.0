@@ -53,7 +53,7 @@ export function ChildSwitcherBar({
       </div>
       <Button variant="quiet" className="parent-switcher-add" onClick={onOpenLinkModal}>
         <UserPlus size={16} strokeWidth={1.65} aria-hidden="true" />
-        <span>Привязать ребёнка</span>
+        <span>Добавить ребёнка</span>
       </Button>
     </section>
   );

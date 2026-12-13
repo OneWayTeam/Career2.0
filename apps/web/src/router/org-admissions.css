@@ -1,8 +1,17 @@
-.org-admissions-stack,
+/* ============================================================================
+ * Organization Admissions — Aerospace 2D Editorial Workspace
+ * ============================================================================ */
+
+.org-admissions-stack {
+  display: grid;
+  gap: 1.5rem;
+  min-inline-size: 0;
+}
+
 .org-admissions-stats,
 .org-admissions-funding {
   display: grid;
-  gap: var(--cn-space-12);
+  gap: 1rem;
   min-inline-size: 0;
 }
 
@@ -13,7 +22,7 @@
 
 .org-admissions-actions {
   display: flex;
-  gap: var(--cn-space-8);
+  gap: 0.75rem;
   flex-wrap: wrap;
   align-items: end;
 }
@@ -21,16 +30,33 @@
 .org-admissions-filters label,
 .org-admissions-funding dl {
   display: grid;
-  gap: var(--cn-space-4);
+  gap: 0.35rem;
+}
+
+.org-admissions-funding > div,
+.org-admissions-funding > section {
+  padding: 1rem 1.15rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--aero-border, var(--cn-border));
+  background: var(--aero-surface-subtle, var(--cn-surface-subtle));
 }
 
 .org-admissions-funding dl {
-  margin-block: var(--cn-space-8);
+  margin-block: 0.5rem 0;
   grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem 1rem;
 }
 
 .org-admissions-funding dt {
-  color: var(--cn-text-secondary);
+  font-size: 0.8125rem;
+  color: var(--aero-ink-secondary, var(--cn-text-secondary));
+}
+
+.org-admissions-funding dd {
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--aero-ink, var(--cn-text-primary));
 }
 
 @media (min-width: 40rem) {
@@ -45,15 +71,21 @@
 
 .org-admissions-page select {
   max-inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--aero-border-strong, var(--cn-border-strong));
+  border-radius: 0.5rem;
+  background: var(--aero-surface, var(--cn-surface));
+  color: var(--aero-ink, var(--cn-text-primary));
 }
 
 .org-admissions-stack textarea {
   min-block-size: 5rem;
   resize: vertical;
-  padding: var(--cn-space-8);
-  border: 1px solid var(--cn-border-strong);
-  border-radius: var(--cn-radius-sm);
-  background: var(--cn-surface);
-  color: var(--cn-text-primary);
+  padding: 0.75rem;
+  border: 1px solid var(--aero-border-strong, var(--cn-border-strong));
+  border-radius: 0.5rem;
+  background: var(--aero-surface, var(--cn-surface));
+  color: var(--aero-ink, var(--cn-text-primary));
   font: inherit;
 }

@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { resetDemoAdminState } from '@/services/adminRepository';
 import type { OrganizationVerification } from '@/services/authRepository';
 import { orgDashboardRepository } from '@/services/orgDashboardRepository';
 import { orgStaffRepository } from '@/services/orgStaffRepository';
@@ -90,6 +91,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetDemoAdminState();
   queryClient.clear();
   useAuthStore.setState(useAuthStore.getInitialState());
   useAppStore.setState(useAppStore.getInitialState());
@@ -109,20 +111,21 @@ const roleMatrix = workspaces.flatMap(([role, home]) =>
 
 test.each(roleMatrix)(
   '$role при открытии $path получает доступ только к своему кабинету',
-  ({ role, home, path }) => {
+  async ({ role, home, path }) => {
     authenticate(role, role === 'ORGANIZATION' ? 'METHODIST' : undefined);
     open(path);
 
-    expect(screen.getByLabelText('Текущий URL').textContent).toBe(home);
+    const expectedHome = role === 'PLATFORM_ADMIN' ? '/admin/overview' : home;
+    expect(screen.getByLabelText('Текущий URL').textContent).toBe(expectedHome);
     const heading =
       role === 'ORGANIZATION'
         ? 'Колледж (ФПТИ) СПО ГУАП'
         : role === 'PARENT'
           ? 'Кабинет родителя'
-          : 'Личный кабинет';
-    expect(screen.getByRole('heading', { name: heading })).toBeVisible();
-    if (role !== 'ORGANIZATION' && role !== 'PARENT')
-      expect(screen.getByText('Тестовый пользователь')).toBeVisible();
+          : role === 'STUDENT'
+            ? 'Информационные системы и программирование'
+            : 'Пульт оператора';
+    expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
   },
 );
 
@@ -505,3 +508,278 @@ test('разделы /org/settings, /org/profile и /org/notifications откр�
   open('/org/notifications');
   expect(screen.getByRole('heading', { name: /Уведомления/ })).toBeVisible();
 });
+
+test('разделы /parent/reports и /parent/consents открывают реальные страницы вместо заглушек', async () => {
+  authenticate('PARENT');
+  open('/parent/reports');
+  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Сводный отчёт' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Распечатать отчёт' })).toBeVisible();
+
+  cleanup();
+  authenticate('PARENT');
+  open('/parent/consents');
+  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Согласия родителей' })).toBeVisible();
+  expect(await screen.findByRole('tab', { name: /Все\s*\(/ })).toBeVisible();
+});
+
+test('/admin/overview открывает реальный AdminOverviewPage внутри AdminLayout', async () => {
+  authenticate('PLATFORM_ADMIN');
+  open('/admin/overview');
+
+  expect(screen.getByLabelText('Текущий URL').textContent).toBe('/admin/overview');
+  expect(screen.getByRole('heading', { name: 'Пульт оператора' })).toBeVisible();
+  expect(await screen.findByRole('article', { name: 'Пользователи' })).toBeVisible();
+  expect(screen.getByRole('article', { name: 'Организации на верификации' })).toBeVisible();
+  expect(screen.getByTestId('admin-session-countdown')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Продлить на 30 минут' })).toBeVisible();
+
+  const sidebar = document.querySelector('.ui-sidebar');
+  if (!sidebar) throw new Error('Ожидалась боковая навигация AdminLayout');
+  const nav = within(sidebar as HTMLElement);
+  expect(nav.getByRole('link', { name: 'Обзор' })).toHaveAttribute('href', '/admin/overview');
+  expect(nav.getByRole('link', { name: /Организации/ })).toHaveAttribute(
+    'href',
+    '/admin/organizations',
+  );
+  expect(nav.getByRole('link', { name: 'Контент' })).toHaveAttribute('href', '/admin/content');
+  expect(nav.getByRole('link', { name: 'AI Монитор' })).toHaveAttribute('href', '/admin/ai');
+  expect(nav.getByRole('link', { name: 'Аудит' })).toHaveAttribute('href', '/admin/audit');
+});
+
+test('/admin/organizations открывает реальный AdminOrgsUsersPage на вкладках «Организации» и «Пользователи»', async () => {
+  authenticate('PLATFORM_ADMIN');
+  open('/admin/organizations');
+
+  expect(screen.getByLabelText('Текущий URL').textContent).toBe('/admin/organizations');
+  expect(screen.getByRole('heading', { name: 'Организации и пользователи' })).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Организации' })).toHaveAttribute('aria-selected', 'true');
+  expect(await screen.findByText('Колледж ГУАП')).toBeVisible();
+  expect(screen.getByText('ИТ-Колледж Невского района')).toBeVisible();
+
+  cleanup();
+  authenticate('PLATFORM_ADMIN');
+  open('/admin/organizations?tab=users');
+
+  expect(screen.getByLabelText('Текущий URL').textContent).toBe('/admin/organizations?tab=users');
+  expect(screen.getByRole('tab', { name: 'Пользователи' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  expect(screen.getByRole('heading', { name: 'Реестр пользователей' })).toBeVisible();
+  expect(await screen.findByText('Алина Соколова')).toBeVisible();
+  expect(screen.getByText('Марина Волкова')).toBeVisible();
+});
+
+test('/admin/settings открывает SettingsPage внутри AdminLayout с доступной навигацией и выходом', async () => {
+  const restore = installNativeDialogMethods();
+  try {
+    authenticate('PLATFORM_ADMIN');
+    open('/admin/settings');
+
+    expect(screen.getByLabelText('Текущий URL').textContent).toBe('/admin/settings');
+    expect(await screen.findByRole('heading', { name: 'Настройки аккаунта' })).toBeVisible();
+
+    const sidebar = document.querySelector('.ui-sidebar');
+    if (!sidebar) throw new Error('Ожидалась боковая навигация AdminLayout');
+    const nav = within(sidebar as HTMLElement);
+    expect(nav.getByRole('link', { name: 'Обзор' })).toHaveAttribute('href', '/admin/overview');
+    expect(nav.getByRole('link', { name: /Организации/ })).toHaveAttribute(
+      'href',
+      '/admin/organizations',
+    );
+    expect(nav.getByRole('link', { name: 'Контент' })).toHaveAttribute('href', '/admin/content');
+    expect(nav.getByRole('link', { name: 'AI Монитор' })).toHaveAttribute('href', '/admin/ai');
+    expect(nav.getByRole('link', { name: 'Аудит' })).toHaveAttribute('href', '/admin/audit');
+
+    const header = document.querySelector('.ui-topbar');
+    if (!header) throw new Error('Ожидалась верхняя шапка AdminLayout');
+    const headerScope = within(header as HTMLElement);
+    fireEvent.click(headerScope.getByRole('button', { name: /Меню аккаунта/ }));
+    expect(headerScope.getByRole('menuitem', { name: 'Настройки' })).toHaveAttribute(
+      'href',
+      '/admin/settings',
+    );
+
+    fireEvent.click(headerScope.getByRole('menuitem', { name: 'Выйти' }));
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByRole('heading', { name: 'Выход из пульта оператора' }),
+    ).toBeVisible();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  } finally {
+    restore();
+  }
+});
+
+const PROHIBITED_LEGAL_REGEX =
+  /152-?\s*фз|фз-?\s*152|федеральн[а-яё\w]*\s+закон[а-яё\w]*|ст\.\s*9/i;
+
+test('/admin/content открывает реальный AdminContentDiagnosticsPage внутри AdminLayout на обеих вкладках', async () => {
+  authenticate('PLATFORM_ADMIN');
+  open('/admin/content');
+
+  expect(screen.getByLabelText('Текущий URL').textContent).toBe('/admin/content');
+  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
+  expect(screen.queryByText('Раздел не найден')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Контент и документы' })).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Вопросы диагностики' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
+  const questionsTable = await screen.findByRole('table', {
+    name: 'Список вопросов адаптивной диагностики',
+  });
+  expect(within(questionsTable).getByText('Q-001')).toBeVisible();
+
+  const sidebar = document.querySelector('.ui-sidebar');
+  if (!sidebar) throw new Error('Ожидалась боковая навигация AdminLayout');
+  const nav = within(sidebar as HTMLElement);
+  expect(nav.getByRole('link', { name: 'Обзор' })).toHaveAttribute('href', '/admin/overview');
+  expect(nav.getByRole('link', { name: 'Контент' })).toHaveAttribute('href', '/admin/content');
+  expect(nav.getByRole('link', { name: 'Контент' })).toHaveAttribute('aria-current', 'page');
+  expect(nav.getByRole('link', { name: 'AI Монитор' })).toHaveAttribute('href', '/admin/ai');
+  expect(nav.getByRole('link', { name: 'Аудит' })).toHaveAttribute('href', '/admin/audit');
+  expect(document.querySelector('.admin-header-actions')).not.toBeNull();
+  expect(PROHIBITED_LEGAL_REGEX.test(document.body.textContent ?? '')).toBe(false);
+
+  cleanup();
+  authenticate('PLATFORM_ADMIN');
+  open('/admin/content?tab=documents');
+
+  expect(screen.getByLabelText('Текущий URL').textContent).toBe('/admin/content?tab=documents');
+  expect(screen.getByRole('tab', { name: 'Документы и согласия' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  const docsTable = await screen.findByRole('table', {
+    name: 'Реестр документов и согласий',
+  });
+  expect(within(docsTable).getByText('Политика обработки данных платформы ГУАП')).toBeVisible();
+  expect(PROHIBITED_LEGAL_REGEX.test(document.body.textContent ?? '')).toBe(false);
+});
+
+test('/admin/ai открывает реальный AdminAiMonitorPage внутри AdminLayout', async () => {
+  authenticate('PLATFORM_ADMIN');
+  open('/admin/ai');
+
+  expect(screen.getByLabelText('Текущий URL').textContent).toBe('/admin/ai');
+  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
+  expect(screen.queryByText('Раздел не найден')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'AI Монитор' })).toBeVisible();
+
+  expect(await screen.findByRole('article', { name: 'Всего запросов' })).toBeVisible();
+  expect(screen.getByRole('article', { name: 'Провайдер OpenAI' })).toBeVisible();
+  expect(screen.getByRole('article', { name: 'Провайдер Gemini' })).toBeVisible();
+  expect(screen.getByRole('article', { name: 'Провайдер GigaChat' })).toBeVisible();
+  expect(screen.getByRole('article', { name: 'Провайдер Local/Mock' })).toBeVisible();
+  expect(
+    screen.getByRole('list', { name: 'График запросов к ИИ за последние 7 дней' }),
+  ).toBeVisible();
+
+  const sidebar = document.querySelector('.ui-sidebar');
+  if (!sidebar) throw new Error('Ожидалась боковая навигация AdminLayout');
+  const nav = within(sidebar as HTMLElement);
+  expect(nav.getByRole('link', { name: 'AI Монитор' })).toHaveAttribute('href', '/admin/ai');
+  expect(nav.getByRole('link', { name: 'AI Монитор' })).toHaveAttribute('aria-current', 'page');
+  expect(document.querySelector('.admin-header-actions')).not.toBeNull();
+  expect(PROHIBITED_LEGAL_REGEX.test(document.body.textContent ?? '')).toBe(false);
+});
+
+test('/admin/audit открывает реальный AdminAuditLogPage внутри AdminLayout', async () => {
+  authenticate('PLATFORM_ADMIN');
+  open('/admin/audit');
+
+  expect(screen.getByLabelText('Текущий URL').textContent).toBe('/admin/audit');
+  expect(screen.queryByText('Этот раздел ещё не подключён к веб-кабинету')).not.toBeInTheDocument();
+  expect(screen.queryByText('Раздел не найден')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Журнал аудита' })).toBeVisible();
+
+  const table = await screen.findByRole('table', { name: 'Журнал событий безопасности' });
+  expect(within(table).getAllByRole('row').slice(1).length).toBeGreaterThan(0);
+  expect(screen.getByRole('button', { name: 'Экспорт CSV' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Экспорт JSON' })).toBeVisible();
+
+  const sidebar = document.querySelector('.ui-sidebar');
+  if (!sidebar) throw new Error('Ожидалась боковая навигация AdminLayout');
+  const nav = within(sidebar as HTMLElement);
+  expect(nav.getByRole('link', { name: 'Аудит' })).toHaveAttribute('href', '/admin/audit');
+  expect(nav.getByRole('link', { name: 'Аудит' })).toHaveAttribute('aria-current', 'page');
+  expect(document.querySelector('.admin-header-actions')).not.toBeNull();
+  expect(PROHIBITED_LEGAL_REGEX.test(document.body.textContent ?? '')).toBe(false);
+});
+
+const blockedAdminRoleCases: ReadonlyArray<{
+  label: string;
+  role: Role;
+  subRole?: OrgSubRole;
+  adminPath: string;
+  homePath: string;
+}> = [
+  { label: 'STUDENT', role: 'STUDENT', adminPath: '/admin/overview', homePath: '/student' },
+  { label: 'STUDENT', role: 'STUDENT', adminPath: '/admin/organizations', homePath: '/student' },
+  { label: 'STUDENT', role: 'STUDENT', adminPath: '/admin/content', homePath: '/student' },
+  { label: 'STUDENT', role: 'STUDENT', adminPath: '/admin/ai', homePath: '/student' },
+  { label: 'STUDENT', role: 'STUDENT', adminPath: '/admin/audit', homePath: '/student' },
+  { label: 'PARENT', role: 'PARENT', adminPath: '/admin/overview', homePath: '/parent' },
+  { label: 'PARENT', role: 'PARENT', adminPath: '/admin/organizations', homePath: '/parent' },
+  { label: 'PARENT', role: 'PARENT', adminPath: '/admin/content', homePath: '/parent' },
+  { label: 'PARENT', role: 'PARENT', adminPath: '/admin/ai', homePath: '/parent' },
+  { label: 'PARENT', role: 'PARENT', adminPath: '/admin/audit', homePath: '/parent' },
+  {
+    label: 'ORG_MEMBER (ORG_ADMIN)',
+    role: 'ORGANIZATION',
+    subRole: 'ORG_ADMIN',
+    adminPath: '/admin/overview',
+    homePath: '/org',
+  },
+  {
+    label: 'ORG_MEMBER (ORG_ADMIN)',
+    role: 'ORGANIZATION',
+    subRole: 'ORG_ADMIN',
+    adminPath: '/admin/organizations',
+    homePath: '/org',
+  },
+  {
+    label: 'ORG_MEMBER (ORG_ADMIN)',
+    role: 'ORGANIZATION',
+    subRole: 'ORG_ADMIN',
+    adminPath: '/admin/content',
+    homePath: '/org',
+  },
+  {
+    label: 'ORG_MEMBER (ORG_ADMIN)',
+    role: 'ORGANIZATION',
+    subRole: 'ORG_ADMIN',
+    adminPath: '/admin/ai',
+    homePath: '/org',
+  },
+  {
+    label: 'ORG_MEMBER (METHODIST)',
+    role: 'ORGANIZATION',
+    subRole: 'METHODIST',
+    adminPath: '/admin/audit',
+    homePath: '/org',
+  },
+];
+
+test.each(blockedAdminRoleCases)(
+  'роль $label заблокирована на $adminPath и перенаправляется в $homePath',
+  ({ role, subRole, adminPath, homePath }) => {
+    authenticate(role, subRole);
+    open(adminPath);
+
+    expect(screen.getByLabelText('Текущий URL').textContent).toBe(homePath);
+    expect(document.querySelector('.admin-header-actions')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Пульт оператора' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Организации и пользователи' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Контент и документы' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'AI Монитор' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Журнал аудита' })).not.toBeInTheDocument();
+  },
+);

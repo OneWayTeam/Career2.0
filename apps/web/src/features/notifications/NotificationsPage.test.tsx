@@ -141,7 +141,7 @@ test('центр уведомлений фильтрует непрочитан�
     expect(screen.getByText('Непрочитанных: 2')).toBeVisible();
   });
   expect(screen.getByRole('link', { name: 'Центр уведомлений (2)' })).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Уведомления 2' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Сервисы 2' })).toBeVisible();
 
   await user.click(screen.getByRole('button', { name: 'Непрочитанные (2)' }));
   expect(screen.queryByText('Добро пожаловать')).not.toBeInTheDocument();
@@ -151,7 +151,7 @@ test('центр уведомлений фильтрует непрочитан�
     expect(useAppStore.getState().unreadNotificationsCount).toBe(1);
   });
   expect(screen.getByRole('link', { name: 'Центр уведомлений (1)' })).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Уведомления 1' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Сервисы 1' })).toBeVisible();
 
   await user.click(screen.getByRole('button', { name: 'Прочитать все' }));
   await waitFor(() => {
@@ -159,7 +159,7 @@ test('центр уведомлений фильтрует непрочитан�
   });
   expect(screen.getByText('Все прочитано')).toBeVisible();
   expect(screen.getByRole('link', { name: 'Центр уведомлений' })).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Уведомления' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Сервисы' })).toBeVisible();
   expect(screen.getByRole('list', { name: 'Уведомления' })).toHaveTextContent(
     'Все уведомления прочитаны',
   );

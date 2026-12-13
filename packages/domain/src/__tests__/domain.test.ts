@@ -97,6 +97,17 @@ describe('RBAC permission matrix', () => {
     expect(canAccessRoute('ORGANIZATION', 'ORG_ADMIN', '/org/team')).toBe(true);
     expect(canAccessRoute('ORGANIZATION', 'ORG_ADMIN', '/org/reviews')).toBe(true);
     expect(canAccessRoute('ORGANIZATION', 'METHODIST', '/org/courses')).toBe(true);
+    expect(canAccessRoute('ORGANIZATION', 'ORG_ADMIN', '/org/courses')).toBe(true);
+    for (const pathname of [
+      '/org/courses/new',
+      '/org/courses/c0ffee00-0000-4000-8000-000000000001/edit',
+      '/org/courses/c0ffee00-0000-4000-8000-000000000001/lessons/c0ffee00-0000-4000-8000-000000000002',
+    ]) {
+      expect(canAccessRoute('ORGANIZATION', 'METHODIST', pathname)).toBe(true);
+      expect(canAccessRoute('ORGANIZATION', 'ORG_ADMIN', pathname)).toBe(false);
+      expect(canAccessRoute('ORGANIZATION', 'TEACHER_REVIEWER', pathname)).toBe(false);
+      expect(canAccessRoute('STUDENT', undefined, pathname)).toBe(false);
+    }
     expect(canAccessRoute('ORGANIZATION', 'METHODIST', '/org/admissions')).toBe(false);
     expect(canAccessRoute('ORGANIZATION', 'TEACHER_REVIEWER', '/org/reviews')).toBe(true);
     expect(canAccessRoute('ORGANIZATION', 'CURATOR', '/org/groups')).toBe(true);

@@ -144,15 +144,22 @@ export const orgTrialsRepository = {
       { signal },
     );
   },
-  createLesson(orgId: string, courseId: string, orderIndex: number) {
+  createLesson(
+    orgId: string,
+    courseId: string,
+    orderIndex: number,
+    module?: { moduleOrder: number; moduleTitle?: string | null },
+  ) {
+    const moduleOrder = module?.moduleOrder ?? 1;
+    const moduleTitle = module?.moduleTitle?.trim() || `Модуль ${moduleOrder}`;
     return apiClient.request(
       `/org/${encodeURIComponent(orgId)}/courses/${encodeURIComponent(courseId)}/lessons`,
       lesson,
       {
         method: 'POST',
         body: {
-          moduleOrder: 1,
-          moduleTitle: 'Модуль 1',
+          moduleOrder,
+          moduleTitle,
           orderIndex,
           title: 'Новый урок',
           type: 'THEORY',

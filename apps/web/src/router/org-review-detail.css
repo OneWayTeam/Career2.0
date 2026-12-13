@@ -1,24 +1,75 @@
-.review-detail,
-.review-detail-columns,
-.review-detail-panel,
-.review-detail-criterion,
-.review-detail-panel fieldset,
-.review-detail-panel label {
+/* ============================================================================
+ * Organization Review Detail — Aerospace 2D Split Grading Workspace
+ * ============================================================================ */
+
+.review-detail {
   display: grid;
-  gap: var(--cn-space-12);
+  gap: 1.5rem;
   min-inline-size: 0;
 }
 
-.review-detail h1,
-.review-detail h2,
-.review-detail h3,
-.review-detail p {
+.review-detail-columns {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+  min-inline-size: 0;
+}
+
+.review-detail-panel {
+  display: grid;
+  gap: 1.15rem;
+  padding: 1.45rem 1.55rem;
+  min-inline-size: 0;
+}
+
+.review-detail-criterion {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--aero-border, var(--cn-border));
+  background: var(--aero-surface-subtle, var(--cn-surface-subtle));
+  min-inline-size: 0;
+}
+
+.review-detail-panel fieldset,
+.review-detail-panel label {
+  display: grid;
+  gap: 0.85rem;
+  min-inline-size: 0;
+}
+
+.review-detail h1 {
   margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--aero-ink, var(--cn-text-primary));
   overflow-wrap: anywhere;
 }
 
-.review-detail-columns {
-  align-items: start;
+.review-detail h2 {
+  margin: 0;
+  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--aero-ink, var(--cn-text-primary));
+}
+
+.review-detail h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--aero-ink, var(--cn-text-primary));
+}
+
+.review-detail p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--aero-ink-secondary, var(--cn-text-secondary));
+  overflow-wrap: anywhere;
 }
 
 .review-detail-panel fieldset {
@@ -27,30 +78,32 @@
   border: 0;
 }
 
-.review-detail-criterion {
-  padding-block: var(--cn-space-12);
-  border-block-end: 1px solid var(--cn-border);
-}
-
 .review-detail-panel textarea {
-  min-block-size: 5rem;
+  min-block-size: 5.5rem;
   resize: vertical;
-  padding: var(--cn-space-8);
-  border: 1px solid var(--cn-border-strong);
-  border-radius: var(--cn-radius-sm);
-  background: var(--cn-surface);
-  color: var(--cn-text-primary);
+  padding: 0.75rem;
+  border: 1px solid var(--aero-border-strong, var(--cn-border-strong));
+  border-radius: 0.5rem;
+  background: var(--aero-surface, var(--cn-surface));
+  color: var(--aero-ink, var(--cn-text-primary));
   font: inherit;
 }
 
 .review-detail-text {
+  padding: 1rem 1.15rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--aero-border, var(--cn-border));
+  background: var(--aero-surface-subtle, var(--cn-surface-subtle));
+  color: var(--aero-ink, var(--cn-text-primary));
   white-space: pre-wrap;
 }
 
 .review-detail-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--cn-space-8);
+  gap: 0.75rem;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid var(--aero-border, var(--cn-border));
 }
 
 @media (min-width: 62rem) {

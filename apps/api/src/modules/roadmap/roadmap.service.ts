@@ -1,4 +1,9 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { RoadmapStepCategory, RoadmapStepStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { GamificationService } from '../gamification/gamification.service';
@@ -53,8 +58,8 @@ const DEFAULT_ROADMAP_STEPS: readonly DefaultRoadmapStepSeed[] = [
     unitOrder: 2,
     unitTitle: 'Этап 2. Практика и выбор',
     orderIndex: 4,
-    title: 'Пройти первую профпробу с сертификатом',
-    description: 'Выполнить практическое задание и получить разбор.',
+    title: 'Пройти первую онлайн-профпробу ГУАП',
+    description: 'Выполнить практическое задание Колледжа ГУАП и получить разбор.',
     category: 'TRIAL',
     status: 'LOCKED',
     targetRoute: '/trials',
@@ -62,25 +67,25 @@ const DEFAULT_ROADMAP_STEPS: readonly DefaultRoadmapStepSeed[] = [
   },
   {
     unitOrder: 3,
-    unitTitle: 'Этап 3. Поступление и карьера',
+    unitTitle: 'Этап 3. Поступление в Колледж ГУАП',
     orderIndex: 5,
-    title: 'Подать заявку и подтвердить зачисление',
-    description: 'Подтвердить статус ENROLLED в приёмной комиссии.',
+    title: 'Рассчитать шансы по среднему баллу аттестата',
+    description: 'Оценить запас по баллу аттестата на бюджет и контракт в калькуляторе СПО.',
+    category: 'ADMISSION',
+    status: 'LOCKED',
+    targetRoute: '/career/admission',
+    xpReward: 200,
+  },
+  {
+    unitOrder: 3,
+    unitTitle: 'Этап 3. Поступление в Колледж ГУАП',
+    orderIndex: 6,
+    title: 'Подать документы в Колледж ГУАП',
+    description: 'Подготовить оригинал аттестата и подать заявление в приёмную комиссию СПО.',
     category: 'ADMISSION',
     status: 'LOCKED',
     targetRoute: '/career/admission',
     xpReward: 350,
-  },
-  {
-    unitOrder: 3,
-    unitTitle: 'Этап 3. Поступление и карьера',
-    orderIndex: 6,
-    title: 'Изучить аналитику рынка труда',
-    description: 'Сравнить спрос, востребованные навыки и стартовые зарплаты выпускников.',
-    category: 'CAREER',
-    status: 'LOCKED',
-    targetRoute: '/career/market',
-    xpReward: 200,
   },
 ];
 
@@ -216,6 +221,10 @@ export class RoadmapService {
         throw new ForbiddenException('Access denied to another student roadmap node');
       }
 
+      if (step.status === 'LOCKED') {
+        throw new BadRequestException('Cannot complete a locked roadmap node');
+      }
+
       let updatedStep = step;
       if (step.status !== 'COMPLETED') {
         updatedStep = await tx.roadmapStep.update({
@@ -297,6 +306,81 @@ export class RoadmapService {
           longestStreakDays: gamification.longestStreakDays,
         },
         unlockedAchievements: gamification.unlockedAchievements,
+      };
+    });
+  }
+
+  async reopenNode(studentUserId: string, nodeId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const step = await tx.roadmapStep.findUnique({
+        where: { id: nodeId },
+        include: {
+          roadmap: {
+            include: {
+              steps: {
+                orderBy: { orderIndex: 'asc' },
+              },
+            },
+          },
+        },
+      });
+
+      if (!step) {
+        throw new NotFoundException('Roadmap node not found');
+      }
+
+      if (step.roadmap.studentId !== studentUserId) {
+        throw new ForbiddenException('Access denied to another student roadmap node');
+      }
+
+      if (step.status === 'LOCKED') {
+        throw new BadRequestException('Cannot reopen a locked roadmap node');
+      }
+
+      let updatedStep = step;
+      if (step.status === 'COMPLETED') {
+        updatedStep = await tx.roadmapStep.update({
+          where: { id: step.id },
+          data: {
+            status: 'ACTIVE',
+            completedAt: null,
+          },
+          include: {
+            roadmap: {
+              include: {
+                steps: {
+                  orderBy: { orderIndex: 'asc' },
+                },
+              },
+            },
+          },
+        });
+      }
+
+      const allSteps = step.roadmap.steps.map((s) =>
+        s.id === step.id ? { ...s, status: 'ACTIVE' as const, completedAt: null } : s,
+      );
+      const completedCount = allSteps.filter((s) => s.status === 'COMPLETED').length;
+      const completionPercent =
+        allSteps.length > 0 ? Math.round((completedCount / allSteps.length) * 100) : 0;
+
+      await tx.careerRoadmap.update({
+        where: { id: step.roadmapId },
+        data: { completionPercent },
+      });
+
+      return {
+        node: {
+          id: updatedStep.id,
+          roadmapId: updatedStep.roadmapId,
+          orderIndex: updatedStep.orderIndex,
+          title: updatedStep.title,
+          category: updatedStep.category,
+          status: 'ACTIVE' as const,
+          xpReward: updatedStep.xpReward,
+          completedAt: null,
+        },
+        completionPercent,
       };
     });
   }

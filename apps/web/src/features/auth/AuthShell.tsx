@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { env } from '@/config/env';
 import { ThemeSelect } from '@/router/ThemeSelect';
 import { BrandLogo } from '@/ui';
+import { AuthRocketOrbitSvg, AuthSkyBackdropSvg } from './AuthAerospaceArt';
 import './auth.css';
 
 interface AuthShellProps {
@@ -49,6 +50,8 @@ export function AuthShell({ mode, children }: AuthShellProps) {
 
   return (
     <div className="auth-shell" data-auth-mode={mode}>
+      <AuthSkyBackdropSvg />
+
       <header className="auth-topbar">
         <div className="auth-topbar-inner">
           <Link to="/" className="auth-brand">
@@ -101,6 +104,10 @@ export function AuthShell({ mode, children }: AuthShellProps) {
                   Результаты диагностики, выполненные профпробы и персональный маршрут
                   синхронизированы между веб-платформой и мобильным приложением.
                 </p>
+              </div>
+
+              <div className="auth-editorial-art">
+                <AuthRocketOrbitSvg />
               </div>
 
               <ul className="auth-editorial-ledger">

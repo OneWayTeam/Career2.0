@@ -1,3 +1,6 @@
+export { AerospaceAccountMenu } from './AerospaceAccountMenu';
+export { AerospaceBannerArt } from './AerospaceBannerArt';
+export { AerospaceCommandSearch, type AerospaceSearchItem } from './AerospaceCommandSearch';
 export { AppLayout, type NavItem } from './AppLayout';
 export { BrandLogo, HeroBanner } from './brand';
 export { Button, FilterChips, Input, PasswordInput, Switch } from './controls';

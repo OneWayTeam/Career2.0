@@ -35,7 +35,16 @@ test('лендинг переходит от плавающей кнопки в�
 
   await page.locator('#product-cta').scrollIntoViewIfNeeded();
   await expect(page.locator('.story-site-header')).toHaveAttribute('data-header-visible', 'true');
-  await expect(page.locator('.story-site-footer')).toBeVisible();
+  await expect(page.locator('.story-site-footer')).toHaveCount(0);
+  await page
+    .locator('.story-site-header')
+    .getByRole('button', { name: 'Правовые документы' })
+    .click();
+  await expect(
+    page.getByRole('dialog', { name: /Правовые документы и сведения о платформе/i }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
 
   const mobileOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,

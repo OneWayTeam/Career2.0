@@ -53,8 +53,19 @@ const errorDetails = z.union([
 const tokenSchema = z.object({
   accessToken: z.string().min(1),
   expiresIn: z.number().int().positive(),
-  user: z.object({ id: z.string().min(1) }),
+  sessionExpiresAt: z.string().optional(),
+  idleTimeoutMinutes: z.number().int().positive().optional(),
+  user: z.object({
+    id: z.string().min(1),
+    fullName: z.string().optional(),
+    email: z.string().optional(),
+  }),
 });
+
+export interface ApiSessionTiming {
+  expiresAt: string | null;
+  idleTimeoutMinutes: number | null;
+}
 
 function readError(response: Response, body: unknown, correlationId: string) {
   const parsed = errorEnvelope.safeParse(body);
@@ -96,16 +107,47 @@ export function createApiClient(
   const refreshKey = `career-nav:refresh:${base}`;
   let accessToken: string | null = null;
   let principalId: string | null = null;
+  let sessionExpiresAt: string | null = null;
+  let idleTimeoutMinutes: number | null = null;
+  let lastRefreshedUser: { id: string; fullName?: string; email?: string } | null = null;
   let generation = 0;
   let credentialVersion = 0;
   let refreshFlight: Promise<void> | null = null;
   let onExpired = () => {};
+  const sessionTimingListeners = new Set<(timing: ApiSessionTiming) => void>();
+
+  function emitSessionTiming() {
+    const timing: ApiSessionTiming = {
+      expiresAt: sessionExpiresAt,
+      idleTimeoutMinutes,
+    };
+    for (const listener of sessionTimingListeners) {
+      listener(timing);
+    }
+  }
+
+  function setSessionTiming(nextExpiresAt: string | null, nextIdleMinutes?: number | null) {
+    let changed = false;
+    if (nextExpiresAt !== sessionExpiresAt) {
+      sessionExpiresAt = nextExpiresAt;
+      changed = true;
+    }
+    if (nextIdleMinutes !== undefined && nextIdleMinutes !== idleTimeoutMinutes) {
+      idleTimeoutMinutes = nextIdleMinutes;
+      changed = true;
+    }
+    if (changed) {
+      emitSessionTiming();
+    }
+  }
 
   function clearSession() {
     generation += 1;
     credentialVersion += 1;
     principalId = null;
     accessToken = null;
+    lastRefreshedUser = null;
+    setSessionTiming(null, null);
   }
 
   function expireSession() {
@@ -189,7 +231,14 @@ export function createApiClient(
     }
     principalId = payload.user.id;
     accessToken = payload.accessToken;
+    lastRefreshedUser = payload.user;
     credentialVersion += 1;
+    if (payload.sessionExpiresAt !== undefined || payload.idleTimeoutMinutes !== undefined) {
+      setSessionTiming(
+        payload.sessionExpiresAt ?? sessionExpiresAt,
+        payload.idleTimeoutMinutes ?? idleTimeoutMinutes,
+      );
+    }
   }
 
   async function renew(expectedGeneration: number, checkCookie: boolean) {
@@ -198,7 +247,7 @@ export function createApiClient(
       try {
         // Another tab may already have rotated the shared HttpOnly cookie.
         const me = z
-          .object({ id: z.string() })
+          .object({ id: z.string(), sessionExpiresAt: z.string().nullish() })
           .parse(await send('/me', {}, newRequestId(), null, principalId));
         if (generation !== expectedGeneration) throw sessionExpired();
         if (principalId && principalId !== me.id) {
@@ -208,6 +257,9 @@ export function createApiClient(
         principalId = me.id;
         accessToken = null;
         credentialVersion += 1;
+        if (me.sessionExpiresAt) {
+          setSessionTiming(me.sessionExpiresAt);
+        }
         return;
       } catch (error) {
         if (generation !== expectedGeneration || !(error instanceof ApiError)) throw error;
@@ -289,11 +341,46 @@ export function createApiClient(
     setPrincipal(userId: string) {
       principalId = userId;
     },
+    setSessionExpiresAt(expiresAt: string | null, idleMinutes?: number | null) {
+      setSessionTiming(expiresAt, idleMinutes);
+    },
+    getSessionTiming(): ApiSessionTiming {
+      return {
+        expiresAt: sessionExpiresAt,
+        idleTimeoutMinutes,
+      };
+    },
+    subscribeSessionTiming(listener: (timing: ApiSessionTiming) => void) {
+      sessionTimingListeners.add(listener);
+      return () => {
+        sessionTimingListeners.delete(listener);
+      };
+    },
     setSessionExpiredHandler(handler: () => void) {
       onExpired = handler;
     },
     async waitForRefresh() {
       await refreshFlight?.catch(() => undefined);
+    },
+    async refreshSession() {
+      const currentGeneration = generation;
+      if (!refreshFlight) {
+        const locks = globalThis.navigator?.locks;
+        refreshFlight = (
+          locks
+            ? locks.request(refreshKey, () => renew(currentGeneration, false))
+            : renew(currentGeneration, false)
+        ).finally(() => {
+          refreshFlight = null;
+        });
+      }
+      await refreshFlight;
+      if (generation !== currentGeneration) throw sessionExpired();
+      return {
+        sessionExpiresAt,
+        idleTimeoutMinutes,
+        user: lastRefreshedUser,
+      };
     },
     async request<T>(path: string, schema: z.ZodType<T>, options: RequestOptions = {}): Promise<T> {
       const currentGeneration = generation;
