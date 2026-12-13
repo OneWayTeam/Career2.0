@@ -1,3 +1,4 @@
+import { matchLocalNavigationScript, normalizeNaviQuery } from '@career-nav/domain';
 import type { AiChatMessage } from '@career-nav/shared-types';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Send, Sparkles, Trash2 } from 'lucide-react';
@@ -17,6 +18,19 @@ export const NAVI_POPULAR_QUESTIONS = [
   'Какие документы нужны для поступления?',
   'Как сравнить специальности?',
 ] as const;
+
+const LOCAL_NAVI_ROUTES: Readonly<Record<string, string>> = {
+  AdmissionCalculator: '/student/calculator',
+  Trials: '/student/trials',
+  Diagnostics: '/student/diagnostics',
+  Specialties: '/student/specialties',
+  SpecialtyMatching: '/student/matching',
+  Roadmap: '/student/roadmap',
+  Skills: '/student/skills',
+  Settings: '/student/settings',
+  Profile: '/student/profile',
+  Notifications: '/student/notifications',
+};
 
 function MessageCard({ message }: { message: AiChatMessage }) {
   const isUser = message.sender === 'USER';
@@ -69,6 +83,7 @@ export function AiAssistantPage() {
   const [clearOpen, setClearOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const repeatCountsRef = useRef(new Map<string, number>());
   useEffect(() => {
     if (initial.data) {
       setMessages(initial.data.messages);
@@ -84,6 +99,39 @@ export function AiAssistantPage() {
     if (value.length < 2 || sending) return;
     inputRef.current?.blur();
     setInput('');
+    const normalized = normalizeNaviQuery(value);
+    const repeatCount = (repeatCountsRef.current.get(normalized) ?? 0) + 1;
+    repeatCountsRef.current.set(normalized, repeatCount);
+    const localReply = matchLocalNavigationScript(value, repeatCount);
+    if (localReply) {
+      const createdAt = new Date().toISOString();
+      const localThreadId = threadId ?? 'local-navi-thread';
+      setMessages((current) => [
+        ...current,
+        {
+          id: `local-user-${Date.now()}-${repeatCount}`,
+          threadId: localThreadId,
+          sender: 'USER',
+          content: value,
+          status: 'SENT',
+          createdAt,
+        },
+        {
+          id: `local-assistant-${Date.now()}-${repeatCount}`,
+          threadId: localThreadId,
+          sender: 'ASSISTANT',
+          content: localReply.content,
+          structuredPlan: localReply.structuredPlan.map((step) => ({
+            ...step,
+            actionRoute: step.actionRoute ? LOCAL_NAVI_ROUTES[step.actionRoute] : undefined,
+          })),
+          status: 'SENT',
+          latencyMs: 0,
+          createdAt,
+        },
+      ]);
+      return;
+    }
     setSending(true);
     try {
       const response = await naviRepository.sendMessage(value, threadId);
@@ -101,6 +149,7 @@ export function AiAssistantPage() {
     await naviRepository.clear(threadId);
     setMessages([]);
     setThreadId(undefined);
+    repeatCountsRef.current.clear();
     setClearOpen(false);
   }
 
