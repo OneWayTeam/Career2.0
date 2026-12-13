@@ -1,4 +1,6 @@
 export { AchievementsPage, filterAchievements, type AchievementFilter } from './AchievementsPage';
+export { AdmissionAnalyticsPage } from './AdmissionAnalyticsPage';
+export { AdmissionCalculatorPage } from './AdmissionCalculatorPage';
 export { AssignmentPage, getCheckModeLabel, getSubmissionStatusMeta } from './AssignmentPage';
 export { CareerHubLayout } from './CareerHubLayout';
 export { CAREER_HUB_TABS, CareerHubTabs, type CareerHubTabKey } from './CareerHubTabs';
@@ -15,6 +17,7 @@ export { ProfilePage } from './ProfilePage';
 export { filterStudentSkills, SkillsProfilePage, type SkillKindFilter } from './SkillsProfilePage';
 export { SpecialtiesListPage } from './SpecialtiesListPage';
 export { SpecialtyDetailPage } from './SpecialtyDetailPage';
+export { SpecialtyMatchingPage } from './SpecialtyMatchingPage';
 export {
   ADMISSION_DEADLINES,
   StudentDashboardPage,
