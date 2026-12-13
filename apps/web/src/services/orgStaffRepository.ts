@@ -75,16 +75,6 @@ export const orgStaffRepository = {
       body: { token },
     });
   },
-  setActiveSubRole(orgId: string, activeSubRole: OrgSubRole) {
-    return apiClient.request(
-      `/org/${encodeURIComponent(orgId)}/me/active-role`,
-      z.object({ activeSubRole: organizationSubRole }),
-      {
-        method: 'PATCH',
-        body: { activeSubRole },
-      },
-    );
-  },
 };
 
 export const demoStaff: OrgStaffMember[] = [

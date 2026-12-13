@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff } from 'lucide-react';
 import {
   type ButtonHTMLAttributes,
   type ComponentPropsWithRef,
@@ -27,6 +27,23 @@ export function Button({
       data-variant={variant}
       data-icon-only={iconOnly || undefined}
     />
+  );
+}
+
+type SelectProps = ComponentPropsWithRef<'select'> & { label: string };
+
+export function Select({ label, id, className, ...props }: SelectProps) {
+  const generatedId = useId();
+  const selectId = id ?? generatedId;
+
+  return (
+    <div className={className ? `ui-field ${className}` : 'ui-field'}>
+      <label htmlFor={selectId}>{label}</label>
+      <div className="ui-select">
+        <select {...props} id={selectId} />
+        <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+      </div>
+    </div>
   );
 }
 

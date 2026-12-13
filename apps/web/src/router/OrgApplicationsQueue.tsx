@@ -19,6 +19,7 @@ import {
   Modal,
   Skeleton,
   useToast,
+  Select,
 } from '@/ui';
 
 const statuses = {
@@ -188,52 +189,48 @@ export function OrgApplicationsQueue({ orgId, userId }: { orgId: string; userId:
           value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}
         />
-        <label>
-          Специальность
-          <select
-            className="ui-theme-select"
-            value={filters.specialtyId ?? ''}
-            disabled={!specialties.isSuccess}
-            onChange={(event) => {
-              const specialtyId = event.currentTarget.value || undefined;
-              setFilters((previous) => ({ ...previous, specialtyId, page: 1 }));
-            }}
-          >
-            <option value="">Все специальности</option>
-            {specialties.data
-              ?.filter(({ level }) => level === 'SPO')
-              .map(({ id, title, code }) => (
-                <option key={id} value={id}>
-                  {code} · {title}
-                </option>
-              ))}
-          </select>
-        </label>
+        <Select
+          label="Специальность"
+          className="org-admissions-specialty"
+          value={filters.specialtyId ?? ''}
+          disabled={!specialties.isSuccess}
+          onChange={(event) => {
+            const specialtyId = event.currentTarget.value || undefined;
+            setFilters((previous) => ({ ...previous, specialtyId, page: 1 }));
+          }}
+        >
+          <option value="">Все специальности</option>
+          {specialties.data
+            ?.filter(({ level }) => level === 'SPO')
+            .map(({ id, title, code }) => (
+              <option key={id} value={id}>
+                {code} · {title}
+              </option>
+            ))}
+        </Select>
         {specialties.isError && (
           <Button variant="secondary" onClick={() => void specialties.refetch()}>
             Повторить загрузку специальностей
           </Button>
         )}
-        <label>
-          Статус
-          <select
-            className="ui-theme-select"
-            value={filters.status ?? ''}
-            onChange={(event) => {
-              const status = (Object.keys(statuses) as OrgApplication['status'][]).find(
-                (key) => key === event.currentTarget.value,
-              );
-              setFilters((previous) => ({ ...previous, status, page: 1 }));
-            }}
-          >
-            <option value="">Все статусы</option>
-            {Object.entries(statuses).map(([key, { label }]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Статус"
+          className="org-admissions-status"
+          value={filters.status ?? ''}
+          onChange={(event) => {
+            const status = (Object.keys(statuses) as OrgApplication['status'][]).find(
+              (key) => key === event.currentTarget.value,
+            );
+            setFilters((previous) => ({ ...previous, status, page: 1 }));
+          }}
+        >
+          <option value="">Все статусы</option>
+          {Object.entries(statuses).map(([key, { label }]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </Select>
       </Card>
       {query.isPending && (
         <div aria-busy="true">

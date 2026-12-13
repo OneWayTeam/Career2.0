@@ -3,7 +3,7 @@ export { AerospaceBannerArt } from './AerospaceBannerArt';
 export { AerospaceCommandSearch, type AerospaceSearchItem } from './AerospaceCommandSearch';
 export { AppLayout, type NavItem } from './AppLayout';
 export { BrandLogo, HeroBanner } from './brand';
-export { Button, FilterChips, Input, PasswordInput, Switch } from './controls';
+export { Button, FilterChips, Input, PasswordInput, Select, Switch } from './controls';
 export { Drawer, Modal } from './Dialog';
 export {
   Avatar,

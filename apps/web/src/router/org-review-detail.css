@@ -1,113 +1,286 @@
-/* ============================================================================
- * Organization Review Detail — Aerospace 2D Split Grading Workspace
- * ============================================================================ */
-
-.review-detail {
+.review-detail,
+.review-detail-columns,
+.review-detail-reference {
   display: grid;
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--cn-space-16);
   min-inline-size: 0;
 }
 
 .review-detail-columns {
-  display: grid;
-  gap: 1.5rem;
   align-items: start;
-  min-inline-size: 0;
 }
 
-.review-detail-panel {
+.review-detail-header {
   display: grid;
-  gap: 1.15rem;
-  padding: 1.45rem 1.55rem;
+  justify-items: start;
+  gap: var(--cn-space-8);
   min-inline-size: 0;
 }
 
+.review-detail .review-detail-panel {
+  display: grid;
+  gap: var(--cn-space-16);
+  padding: var(--cn-space-16);
+  min-inline-size: 0;
+}
+
+.review-detail :is(h1, h2, h3, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-detail h1 {
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+}
+
+.review-detail h2 {
+  font-family: var(--aero-font-display, system-ui);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.review-detail h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.review-detail p {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--cn-text-secondary);
+}
+
+.review-detail p.review-detail-text {
+  color: var(--cn-text-primary);
+  white-space: pre-wrap;
+}
+
+.review-detail .review-detail-appeal {
+  border-color: color-mix(in srgb, var(--cn-warning) 45%, var(--cn-border));
+  background: color-mix(in srgb, var(--cn-warning) 9%, var(--cn-surface));
+}
+
+.review-detail-appeal h2 {
+  color: color-mix(in srgb, var(--cn-warning) 55%, var(--cn-text-primary));
+}
+
+.review-detail-answer,
 .review-detail-criterion {
+  padding: var(--cn-space-12);
+  border: 1px solid var(--cn-border);
+  border-radius: var(--cn-radius-sm);
+  background: var(--cn-surface-subtle);
+}
+
+.review-detail-answer {
+  min-block-size: 7rem;
+}
+
+.review-detail-files,
+.review-detail-messages {
   display: grid;
-  gap: 0.75rem;
-  padding: 1rem 1.1rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--aero-border, var(--cn-border));
-  background: var(--aero-surface-subtle, var(--cn-surface-subtle));
+  gap: var(--cn-space-12);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.review-detail-files button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.review-detail-messages li + li {
+  padding-block-start: var(--cn-space-12);
+  border-block-start: 1px solid var(--cn-border);
+}
+
+.review-detail-message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--cn-space-4) var(--cn-space-8);
+  margin-block-end: var(--cn-space-4);
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+.review-detail-message-meta time {
+  color: var(--cn-text-secondary);
+  font-size: 0.75rem;
+}
+
+.review-detail-compose {
+  display: grid;
+  gap: var(--cn-space-8);
+  padding-block-start: var(--cn-space-12);
+  border-block-start: 1px solid var(--cn-border);
   min-inline-size: 0;
+}
+
+.review-detail-compose button {
+  justify-self: end;
+}
+
+.review-detail-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--cn-space-8) var(--cn-space-12);
+  padding-block-end: var(--cn-space-16);
+  border-block-end: 1px solid var(--cn-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-detail-score strong {
+  font-size: 1.5rem;
+  color: var(--cn-text-primary);
+}
+
+.review-detail-score .review-detail-threshold {
+  padding: 0 var(--cn-space-8);
+  border-radius: var(--cn-radius-sm);
+  background: var(--cn-surface-subtle);
+}
+
+.review-detail-score::after {
+  content: '';
+  flex: 0 0 100%;
+  block-size: var(--cn-space-8);
+  border-radius: var(--cn-radius-sm);
+  background-color: var(--cn-border);
+  background-image: linear-gradient(var(--cn-primary), var(--cn-primary));
+  background-size: var(--review-score-progress) 100%;
+  background-repeat: no-repeat;
+}
+
+.review-detail-score p.review-detail-score-status {
+  margin-inline-start: auto;
+}
+
+.review-detail-score[data-passed='true']::after {
+  background-image: linear-gradient(var(--cn-success), var(--cn-success));
+}
+
+.review-detail-score[data-passed='true'] .review-detail-score p.review-detail-score-status {
+  color: var(--cn-success);
 }
 
 .review-detail-panel fieldset,
 .review-detail-panel label {
   display: grid;
-  gap: 0.85rem;
   min-inline-size: 0;
 }
 
-.review-detail h1 {
-  margin: 0;
-  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
-  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  color: var(--aero-ink, var(--cn-text-primary));
-  overflow-wrap: anywhere;
-}
-
-.review-detail h2 {
-  margin: 0;
-  font-family: var(--aero-font-display, Manrope, system-ui, sans-serif);
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--aero-ink, var(--cn-text-primary));
-}
-
-.review-detail h3 {
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  color: var(--aero-ink, var(--cn-text-primary));
-}
-
-.review-detail p {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--aero-ink-secondary, var(--cn-text-secondary));
-  overflow-wrap: anywhere;
-}
-
 .review-detail-panel fieldset {
+  gap: var(--cn-space-12);
   margin: 0;
   padding: 0;
   border: 0;
 }
 
+.review-detail-panel label {
+  gap: var(--cn-space-4);
+  font-size: 0.875rem;
+}
+
+.review-detail-criterion {
+  display: grid;
+  gap: var(--cn-space-8);
+  min-inline-size: 0;
+}
+
+.review-detail-criterion-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--cn-space-4) var(--cn-space-12);
+}
+
+.review-detail-criterion-heading span {
+  color: var(--cn-text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-detail-score-input .ui-input-wrap {
+  inline-size: min(100%, 6rem);
+}
+
+.review-detail-score-arrows {
+  display: grid;
+}
+
+.review-detail-score-arrows button {
+  display: grid;
+  place-items: center;
+  inline-size: var(--cn-space-24);
+  block-size: var(--cn-space-20);
+  padding: 0;
+  border: 0;
+  border-radius: var(--cn-radius-xs);
+  background: transparent;
+  color: var(--cn-text-secondary);
+  cursor: pointer;
+}
+
+.review-detail-score-arrows button:hover:not(:disabled) {
+  background: var(--cn-surface-subtle);
+  color: var(--cn-primary);
+}
+
+.review-detail-score-arrows button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.review-detail-score-input .ui-input-wrap input.review-detail-number {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline-end: var(--cn-space-32);
+  text-align: end;
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-detail-number::-webkit-inner-spin-button,
+.review-detail-number::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
 .review-detail-panel textarea {
-  min-block-size: 5.5rem;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 3rem;
   resize: vertical;
-  padding: 0.75rem;
-  border: 1px solid var(--aero-border-strong, var(--cn-border-strong));
-  border-radius: 0.5rem;
-  background: var(--aero-surface, var(--cn-surface));
-  color: var(--aero-ink, var(--cn-text-primary));
+  padding: var(--cn-space-8) var(--cn-space-12);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: var(--cn-radius-sm);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
   font: inherit;
 }
 
-.review-detail-text {
-  padding: 1rem 1.15rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--aero-border, var(--cn-border));
-  background: var(--aero-surface-subtle, var(--cn-surface-subtle));
-  color: var(--aero-ink, var(--cn-text-primary));
-  white-space: pre-wrap;
+.review-detail-panel :is(.review-detail-compose, .review-detail-feedback) textarea {
+  min-block-size: 4rem;
 }
 
 .review-detail-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  padding-block-start: 0.5rem;
-  border-block-start: 1px solid var(--aero-border, var(--cn-border));
+  gap: var(--cn-space-8);
 }
 
 @media (min-width: 62rem) {
   .review-detail-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .review-detail .review-detail-panel {
+    padding: var(--cn-space-20);
   }
 }

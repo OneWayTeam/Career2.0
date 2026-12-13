@@ -27,7 +27,33 @@
   align-items: end;
 }
 
-.org-admissions-filters label,
+.org-admissions-filters > .ui-field {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.org-admissions-year {
+  inline-size: 7rem;
+}
+
+.org-admissions-grade {
+  inline-size: 12rem;
+}
+
+.org-admissions-specialty {
+  flex: 1 1 16rem;
+}
+
+.org-admissions-status {
+  flex: 0 1 11rem;
+}
+
+.org-admissions-filters > p {
+  align-self: end;
+  padding-block-end: var(--cn-space-12);
+  color: var(--cn-text-secondary);
+}
+
 .org-admissions-funding dl {
   display: grid;
   gap: 0.35rem;

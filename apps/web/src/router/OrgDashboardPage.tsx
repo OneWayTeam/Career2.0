@@ -25,7 +25,8 @@ const subRoleDescriptions: Record<OrgSubRole, string> = {
   METHODIST: 'Конструктор курсов, практических заданий, критериев оценки и учебных групп',
   TEACHER_REVIEWER: 'Проверка работ школьников, обратная связь по критериям и сопровождение групп',
   CURATOR: 'Сопровождение учебных групп, контроль прогресса школьников и заметки куратора',
-  ADMISSIONS_CAREER: 'Справочник специальностей СПО, приём заявок на поступление и аналитика набора',
+  ADMISSIONS_CAREER:
+    'Справочник специальностей СПО, приём заявок на поступление и аналитика набора',
 };
 
 const subRolePrimaryCta: Record<OrgSubRole, { href: string; label: string }> = {
@@ -86,7 +87,9 @@ export function PendingVerification() {
 }
 
 export function OrgDashboardPage() {
-  const { session, activeOrgSubRole } = useAuthStore();
+  const session = useAuthStore((state) => state.session);
+  const subRoles = session?.user.orgSubRoles ?? [];
+  const displaySubRole = subRoles.length === 1 ? subRoles[0] : undefined;
   const orgId = session?.user.organizationId;
   const demo = session?.source === 'mock';
   const query = useQuery({
@@ -99,7 +102,7 @@ export function OrgDashboardPage() {
     retry: false,
   });
   const data = demo ? demoDashboard : query.data;
-  const nav = getVisibleWebNav('ORGANIZATION', activeOrgSubRole).filter(
+  const nav = getVisibleWebNav('ORGANIZATION', subRoles).filter(
     ({ id }) => id !== 'dashboard' && id !== 'settings',
   );
 
@@ -112,7 +115,7 @@ export function OrgDashboardPage() {
           count: data.pendingReviews,
           tone: 'indigo' as const,
           icon: <ClipboardCheck size={18} strokeWidth={1.8} aria-hidden="true" />,
-          allowed: hasPermission('ORGANIZATION', activeOrgSubRole, 'org:review_submissions'),
+          allowed: hasPermission('ORGANIZATION', subRoles, 'org:review_submissions'),
         },
         {
           href: '/org/admissions',
@@ -121,16 +124,16 @@ export function OrgDashboardPage() {
           count: data.admissionApplications,
           tone: 'amber' as const,
           icon: <GraduationCap size={18} strokeWidth={1.8} aria-hidden="true" />,
-          allowed: hasPermission('ORGANIZATION', activeOrgSubRole, 'org:manage_admissions'),
+          allowed: hasPermission('ORGANIZATION', subRoles, 'org:manage_admissions'),
         },
       ].filter(({ count, allowed }) => allowed && count > 0)
     : [];
 
-  const subRoleTitle = activeOrgSubRole ? subRoleNames[activeOrgSubRole] : 'Кабинет организации';
-  const subRoleDescription = activeOrgSubRole
-    ? subRoleDescriptions[activeOrgSubRole]
+  const subRoleTitle = displaySubRole ? subRoleNames[displaySubRole] : 'Кабинет организации';
+  const subRoleDescription = displaySubRole
+    ? subRoleDescriptions[displaySubRole]
     : 'Единое рабочее пространство образовательной организации ГУАП';
-  const primaryCta = activeOrgSubRole ? subRolePrimaryCta[activeOrgSubRole] : null;
+  const primaryCta = displaySubRole ? subRolePrimaryCta[displaySubRole] : null;
   const totalPriorityCount = priorities.reduce((sum, item) => sum + item.count, 0);
 
   function getModuleBadge(id: string): string | null {
@@ -146,8 +149,11 @@ export function OrgDashboardPage() {
   return (
     <div className="org-dashboard">
       <div className="org-bento-hero">
-        <header className="org-showcase" data-subrole={activeOrgSubRole ?? 'pending'}>
-          <AerospaceBannerArt variant="org" subRole={activeOrgSubRole} />
+        <header
+          className="org-showcase"
+          data-subrole={displaySubRole ?? (subRoles.length === 0 ? 'pending' : undefined)}
+        >
+          <AerospaceBannerArt variant="org" subRole={displaySubRole} />
           <div className="org-showcase-inner">
             <div className="org-showcase-top">
               <span className="org-showcase-role">
@@ -319,9 +325,7 @@ export function OrgDashboardPage() {
             <h2 id="org-modules-heading" className="org-section-title">
               Быстрые переходы
             </h2>
-            <p className="org-modules-subtitle">
-              Разделы, доступные для роли «{subRoleTitle}»
-            </p>
+            <p className="org-modules-subtitle">Разделы, доступные для роли «{subRoleTitle}»</p>
           </div>
           <span className="org-modules-count">{nav.length} разделов</span>
         </div>

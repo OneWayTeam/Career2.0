@@ -180,6 +180,50 @@ a {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--cn-primary) 14%, transparent);
 }
 
+.ui-select {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.ui-field .ui-select select {
+  box-sizing: border-box;
+  appearance: none;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--cn-control-input-height);
+  padding: var(--cn-space-8) var(--cn-space-32) var(--cn-space-8) var(--cn-space-12);
+  border: 1px solid var(--cn-border-strong);
+  border-radius: var(--cn-radius-sm);
+  background: var(--cn-surface);
+  color: var(--cn-text-primary);
+  cursor: pointer;
+  font: inherit;
+  text-overflow: ellipsis;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] .ui-select select {
+  color-scheme: dark;
+}
+
+.ui-field .ui-select select:hover:not(:disabled) {
+  border-color: var(--cn-primary);
+}
+
+.ui-field .ui-select select:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.ui-select svg {
+  position: absolute;
+  inset-inline-end: var(--cn-space-12);
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--cn-text-secondary);
+  pointer-events: none;
+}
+
 .ui-theme-toggle {
   display: inline-flex;
   align-items: center;

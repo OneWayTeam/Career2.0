@@ -135,22 +135,9 @@
   gap: var(--cn-space-8);
 }
 
-.org-layout-actions .org-subrole-select {
-  max-inline-size: 14rem;
-}
-
 @media (max-width: 48rem) {
-  .org-subrole-badge {
-    display: none;
-  }
-
   .org-layout-actions {
     gap: var(--cn-space-4);
-  }
-
-  .org-layout-actions .org-subrole-select {
-    max-inline-size: 9.5rem;
-    padding-inline: var(--cn-space-8);
   }
 
   .org-layout-actions .ui-button {
@@ -905,10 +892,6 @@
   display: none;
 }
 
-.org-shell .org-subrole-badge {
-  display: none;
-}
-
 .org-shell .ui-topbar-nav .ui-nav a[aria-current] {
   color: var(--org-accent);
 }
@@ -923,22 +906,6 @@
 
 .org-shell .org-layout-actions {
   gap: 0.5rem;
-}
-
-.org-shell .org-subrole-select {
-  min-block-size: 2.5rem;
-  max-inline-size: 13.5rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--aero-border-strong);
-  border-radius: 0.625rem;
-  background: var(--aero-surface);
-  color: var(--aero-ink);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.org-shell .org-subrole-select:focus {
-  border-color: var(--org-accent);
 }
 
 .org-shell .org-header-logout {
@@ -1083,13 +1050,6 @@
 }
 
 @media (max-width: 47.99rem) {
-  .org-shell .org-subrole-select {
-    max-inline-size: 7.75rem;
-    min-block-size: 2.25rem;
-    padding-inline: 0.5rem;
-    font-size: 0.75rem;
-  }
-
   .org-shell .org-header-logout {
     min-block-size: 2.25rem;
     padding-inline: 0.65rem;
@@ -2261,11 +2221,6 @@
   .org-reviews-searchbar {
     grid-template-columns: minmax(0, 1.6fr) minmax(14rem, 1fr);
   }
-}
-
-.org-reviews-course-field {
-  display: grid;
-  gap: 0.25rem;
 }
 
 .org-reviews-table-card {

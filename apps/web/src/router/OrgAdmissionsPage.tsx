@@ -1,3 +1,4 @@
+import { hasPermission } from '@career-nav/domain';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -19,6 +20,7 @@ import {
   Skeleton,
   StatTile,
   useToast,
+  Select,
 } from '@/ui';
 import { OrgApplicationsQueue } from './OrgApplicationsQueue';
 import { OrgPageBanner } from './OrgPageBanner';
@@ -228,33 +230,29 @@ function AdmissionWorkspace({ orgId, userId }: { orgId: string; userId: string }
   return (
     <>
       <div className="org-admissions-actions org-admissions-filters">
-        <label>
-          Год приёма
-          <select
-            className="ui-theme-select"
-            value={selectedYear}
-            onChange={(event) => setYear(Number(event.currentTarget.value))}
-          >
-            {years.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          База поступления
-          <select
-            className="ui-theme-select"
-            value={grade}
-            onChange={(event) =>
-              setGrade(event.currentTarget.value === 'GRADE_11' ? 'GRADE_11' : 'GRADE_9')
-            }
-          >
-            <option value="GRADE_9">После 9 класса</option>
-            <option value="GRADE_11">После 11 класса</option>
-          </select>
-        </label>
+        <Select
+          label="Год приёма"
+          className="org-admissions-year"
+          value={selectedYear}
+          onChange={(event) => setYear(Number(event.currentTarget.value))}
+        >
+          {years.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="База поступления"
+          className="org-admissions-grade"
+          value={grade}
+          onChange={(event) =>
+            setGrade(event.currentTarget.value === 'GRADE_11' ? 'GRADE_11' : 'GRADE_9')
+          }
+        >
+          <option value="GRADE_9">После 9 класса</option>
+          <option value="GRADE_11">После 11 класса</option>
+        </Select>
         <p>Очная форма</p>
       </div>
       <div className="org-admissions-stats">
@@ -311,10 +309,10 @@ function AdmissionWorkspace({ orgId, userId }: { orgId: string; userId: string }
 }
 
 export function OrgAdmissionsPage() {
-  const { session, activeOrgSubRole } = useAuthStore();
+  const session = useAuthStore((state) => state.session);
   const [section, setSection] = useState('quotas');
   const orgId = session?.user.organizationId;
-  const allowed = activeOrgSubRole === 'ORG_ADMIN' || activeOrgSubRole === 'ADMISSIONS_CAREER';
+  const allowed = hasPermission('ORGANIZATION', session?.user.orgSubRoles, 'org:read_admissions');
   return (
     <section className="org-admissions-stack org-admissions-page">
       <OrgPageBanner

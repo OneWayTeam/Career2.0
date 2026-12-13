@@ -174,7 +174,7 @@ test.each(orgMatrix)(
   },
 );
 
-test('организация без активной подроли не открывает кабинет', () => {
+test('организация без назначенных подролей не открывает кабинет', () => {
   authenticate('ORGANIZATION');
   open('/org');
 
@@ -219,16 +219,43 @@ test.each(subRoles)('боковое меню %s содержит только р
   expect(hrefs.sort()).toEqual(expected.sort());
 });
 
-test('выбор подроли действует только внутри назначенного членства', () => {
+function authenticateWithMultipleSubRoles() {
   authenticate('ORGANIZATION', 'METHODIST');
   const { session } = useAuthStore.getState();
   if (!session) throw new Error('В тесте нужна сессия организации');
-  const user = { ...session.user, orgSubRoles: ['METHODIST', 'CURATOR'] as OrgSubRole[] };
-  useAuthStore.setState({ user, session: { ...session, source: 'api', user } });
-  useAuthStore.getState().selectOrgSubRole('ORG_ADMIN');
-  expect(useAuthStore.getState().activeOrgSubRole).toBe('METHODIST');
-  useAuthStore.getState().selectOrgSubRole('CURATOR');
-  expect(useAuthStore.getState().session?.user.activeOrgSubRole).toBe('CURATOR');
+  const user: User = { ...session.user, orgSubRoles: ['METHODIST', 'CURATOR'] };
+  useAuthStore.setState({ user, session: { ...session, user } });
+}
+
+test('меню объединяет назначенные подроли без переключателя и дубликатов', () => {
+  authenticateWithMultipleSubRoles();
+  open('/org');
+
+  const nav = within(screen.getByRole('navigation', { name: 'Основная навигация' }));
+  const hrefs = nav.getAllByRole('link').map((link) => link.getAttribute('href'));
+  expect(hrefs).toEqual(['/org/dashboard', '/org/courses', '/org/groups', '/org/profile']);
+  expect(screen.queryByLabelText('Активная подроль')).not.toBeInTheDocument();
+});
+
+test('поиск показывает все доступные разделы и открывает результат с клавиатуры', () => {
+  authenticate('ORGANIZATION', 'ORG_ADMIN');
+  open('/org');
+  const trigger = screen.getByRole('button', { name: 'Поиск по разделам' });
+  fireEvent.click(trigger);
+  const input = screen.getByRole('combobox', { name: 'Запрос для поиска по разделам' });
+  expect(input).toHaveFocus();
+  const results = within(screen.getByRole('listbox', { name: 'Результаты поиска' }));
+  expect(results.getAllByRole('option')).toHaveLength(8);
+  fireEvent.keyDown(input, { key: 'Escape' });
+  expect(trigger).toHaveFocus();
+
+  fireEvent.click(trigger);
+  const reopened = screen.getByRole('combobox', { name: 'Запрос для поиска по разделам' });
+  fireEvent.change(reopened, { target: { value: 'аналитика' } });
+  fireEvent.keyDown(reopened, { key: 'ArrowDown' });
+  expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Аналитика');
+  fireEvent.keyDown(reopened, { key: 'Enter' });
+  expect(screen.getByLabelText('Текущий URL')).toHaveTextContent('/org/analytics');
 });
 
 test('дашборд показывает четыре показателя, а задачи на проверку видны рецензенту', () => {
@@ -444,21 +471,21 @@ test('созданное приглашение сразу появляется 
   }
 });
 
-test('переключение подроли отправляет PATCH на сервер и не сбрасывает счётчик уведомлений', () => {
-  authenticate('ORGANIZATION', 'METHODIST');
-  const { session } = useAuthStore.getState();
-  if (!session) throw new Error('В тесте нужна сессия организации');
-  const user = { ...session.user, orgSubRoles: ['METHODIST', 'CURATOR'] as OrgSubRole[] };
-  useAuthStore.setState({ user, session: { ...session, source: 'api', user } });
-  useAppStore.setState({ unreadNotificationsCount: 5, hasSyncedUnreadCount: true });
-  const persistSpy = vi
-    .spyOn(orgStaffRepository, 'setActiveSubRole')
-    .mockResolvedValue({ activeSubRole: 'CURATOR' });
+test.each(['/org/courses', '/org/groups'])(
+  'прямой переход %s учитывает весь список назначенных подролей',
+  (path) => {
+    authenticateWithMultipleSubRoles();
+    open(path);
+    expect(screen.getByLabelText('Текущий URL')).toHaveTextContent(path);
+    expect(screen.queryByRole('heading', { name: 'Недостаточно прав' })).not.toBeInTheDocument();
+  },
+);
 
-  useAuthStore.getState().selectOrgSubRole('CURATOR');
-
-  expect(persistSpy).toHaveBeenCalledWith('guap', 'CURATOR');
-  expect(useAppStore.getState().unreadNotificationsCount).toBe(5);
+test('несколько подролей не дают доступ за пределами их полномочий', () => {
+  authenticateWithMultipleSubRoles();
+  open('/org/team');
+  expect(screen.getByRole('heading', { name: 'Недостаточно прав' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Сотрудники' })).not.toBeInTheDocument();
 });
 
 test('страница приглашения показывает смену аккаунта при несовпадении email и форму регистрации для гостя', async () => {

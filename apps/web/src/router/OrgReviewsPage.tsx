@@ -18,6 +18,7 @@ import {
   Input,
   SegmentedTabs,
   Skeleton,
+  Select,
 } from '@/ui';
 import { OrgPageBanner } from './OrgPageBanner';
 
@@ -173,9 +174,7 @@ export function OrgReviewsPage() {
 
             <article
               className={
-                (stats?.appeals ?? 0) > 0
-                  ? 'org-kpi-card org-kpi-card--appeal'
-                  : 'org-kpi-card'
+                (stats?.appeals ?? 0) > 0 ? 'org-kpi-card org-kpi-card--appeal' : 'org-kpi-card'
               }
             >
               <div className="org-kpi-top">
@@ -231,27 +230,21 @@ export function OrgReviewsPage() {
               placeholder="Имя или электронная почта"
             />
           </div>
-          <div className="org-reviews-course-field">
-            <label className="org-reviews-course-label" htmlFor="org-reviews-course">
-              Профпроба
-            </label>
-            <select
-              id="org-reviews-course"
-              className="org-reviews-course-select"
-              value={courseId}
-              onChange={(event) => {
-                setCourseId(event.currentTarget.value);
-                setPage(1);
-              }}
-            >
-              <option value="">Все профпробы в очереди</option>
-              {courses.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {course.title}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            label="Профпроба"
+            value={courseId}
+            onChange={(event) => {
+              setCourseId(event.currentTarget.value);
+              setPage(1);
+            }}
+          >
+            <option value="">Все профпробы в очереди</option>
+            {courses.map((course) => (
+              <option key={course.id} value={course.id}>
+                {course.title}
+              </option>
+            ))}
+          </Select>
         </div>
       </div>
 
@@ -315,9 +308,7 @@ export function OrgReviewsPage() {
                   <li
                     key={item.id}
                     className={
-                      appeal
-                        ? 'org-review-item org-review-item--appeal'
-                        : 'org-review-item'
+                      appeal ? 'org-review-item org-review-item--appeal' : 'org-review-item'
                     }
                   >
                     <div className="org-review-student">

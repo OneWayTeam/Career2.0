@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   orgReviewDetailRepository as repository,
@@ -13,6 +14,66 @@ import './org-review-detail.css';
 const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const reviewable = ['SUBMITTED', 'MANUAL_PENDING', 'AI_SCORED', 'APPEALED'];
+
+function ScoreInput({
+  label,
+  value,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  max: number;
+  onChange: (value: string) => void;
+}) {
+  const current = Number(value);
+  const score = Number.isFinite(current) ? current : 0;
+
+  function adjust(delta: number) {
+    const next = Math.round((score + delta) * 100) / 100;
+    onChange(String(Math.min(max, Math.max(0, next))));
+  }
+
+  return (
+    <div className="review-detail-score-input">
+      <Input
+        className="review-detail-number"
+        label={label}
+        type="number"
+        min={0}
+        max={max}
+        step="any"
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+          adjust(event.key === 'ArrowUp' ? 1 : -1);
+        }}
+        trailingAction={
+          <div className="review-detail-score-arrows">
+            <button
+              type="button"
+              aria-label={`Добавить 1 балл — ${label}`}
+              disabled={score >= max}
+              onClick={() => adjust(1)}
+            >
+              <ChevronUp size={12} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label={`Убавить 1 балл — ${label}`}
+              disabled={score <= 0}
+              onClick={() => adjust(-1)}
+            >
+              <ChevronDown size={12} aria-hidden="true" />
+            </button>
+          </div>
+        }
+      />
+    </div>
+  );
+}
 
 function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string; id: string }) {
   const criteria = detail.assignment.rubrics[0]?.criteria ?? [];
@@ -51,6 +112,11 @@ function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string
       ? total
       : null
     : detail.totalScore;
+  const hasTotal = displayedTotal !== null && Number.isFinite(displayedTotal);
+  const passed = hasTotal && displayedTotal >= detail.assignment.passingScore;
+  const maxScore = detail.assignment.maxScore;
+  const progress =
+    hasTotal && maxScore > 0 ? Math.min(100, Math.max(0, (displayedTotal / maxScore) * 100)) : 0;
   const mutation = useMutation({
     mutationFn: (decision: ReviewDecision) =>
       repository.grade(orgId, id, {
@@ -106,7 +172,26 @@ function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string
 
   return (
     <Card className="review-detail-panel">
-      <h2>Оценивание</h2>
+      <h2>Оценивание работы</h2>
+      <div
+        className="review-detail-score"
+        data-passed={passed}
+        style={{ '--review-score-progress': `${progress}%` } as CSSProperties}
+        aria-live="polite"
+      >
+        <p>
+          Итог: <strong>{hasTotal ? number.format(displayedTotal) : '—'}</strong> из{' '}
+          {number.format(maxScore)}
+        </p>
+        <p className="review-detail-threshold">
+          Проходной балл: {number.format(detail.assignment.passingScore)}
+        </p>
+        {hasTotal && (
+          <p className="review-detail-score-status">
+            {passed ? 'Проходной балл достигнут' : 'Ниже проходного балла'}
+          </p>
+        )}
+      </div>
       <fieldset disabled={!editable || mutation.isPending}>
         <legend className="ui-visually-hidden">Баллы и комментарии</legend>
         {criteria.map((criterion) => {
@@ -116,7 +201,10 @@ function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string
           const draft = scores[criterion.id] ?? { score: '', comment: '' };
           return (
             <section key={criterion.id} className="review-detail-criterion">
-              <h3>{criterion.title}</h3>
+              <div className="review-detail-criterion-heading">
+                <h3>{criterion.title}</h3>
+                <span>Макс. {number.format(criterion.maxScore)} б.</span>
+              </div>
               <p>{criterion.description}</p>
               <p>
                 {ai
@@ -124,15 +212,11 @@ function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string
                   : 'Оценка AI отсутствует'}
               </p>
               {ai?.comment && <p>{ai.comment}</p>}
-              <Input
+              <ScoreInput
                 label={`Баллы: ${criterion.title}`}
-                type="number"
-                min={0}
                 max={criterion.maxScore}
-                step={0.01}
                 value={draft.score}
-                onChange={(event) => {
-                  const score = event.currentTarget.value;
+                onChange={(score) => {
                   setScores((current) => ({
                     ...current,
                     [criterion.id]: { comment: current[criterion.id]?.comment ?? '', score },
@@ -157,31 +241,15 @@ function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string
           );
         })}
         {!criteria.length && (
-          <Input
+          <ScoreInput
             label="Итоговый балл"
-            type="number"
-            min={0}
-            max={detail.assignment.maxScore}
-            step={0.01}
+            max={maxScore}
             value={manualTotal}
-            onChange={(event) => setManualTotal(event.currentTarget.value)}
+            onChange={setManualTotal}
           />
         )}
-        <p aria-live="polite">
-          Итог:{' '}
-          {displayedTotal !== null && Number.isFinite(displayedTotal)
-            ? number.format(displayedTotal)
-            : '—'}{' '}
-          из {number.format(detail.assignment.maxScore)}. Проходной балл:{' '}
-          {number.format(detail.assignment.passingScore)}.
-          {displayedTotal !== null &&
-            Number.isFinite(displayedTotal) &&
-            (displayedTotal >= detail.assignment.passingScore
-              ? ' Проходной балл достигнут.'
-              : ' Ниже проходного балла.')}
-        </p>
         {editable && (
-          <label>
+          <label className="review-detail-feedback">
             Общий комментарий
             <textarea
               maxLength={5000}
@@ -193,10 +261,10 @@ function ReviewForm({ detail, orgId, id }: { detail: ReviewDetail; orgId: string
         {error && <p role="alert">{error}</p>}
         {editable && (
           <div className="review-detail-actions">
-            <Button onClick={() => submit('ACCEPTED')}>Принять работу</Button>
             <Button variant="secondary" onClick={() => submit('REVISION_REQUIRED')}>
               Вернуть на доработку
             </Button>
+            <Button onClick={() => submit('ACCEPTED')}>Принять работу</Button>
           </div>
         )}
       </fieldset>
@@ -246,7 +314,7 @@ function ReviewComment({ orgId, id }: { orgId: string; id: string }) {
   });
   return (
     <form
-      className="review-detail-criterion"
+      className="review-detail-compose"
       onSubmit={(event) => {
         event.preventDefault();
         if (body.trim() && !mutation.isPending) mutation.mutate();
@@ -281,8 +349,11 @@ export function OrgReviewDetailPage({ id }: { id: string }) {
   const detail = query.data;
   return (
     <section className="review-detail">
-      <Link to="/org/reviews">К очереди проверки</Link>
-      <h1>{detail?.assignment.title ?? 'Проверка работы'}</h1>
+      <header className="review-detail-header">
+        <Link to="/org/reviews">К очереди проверки</Link>
+        <h1>{detail?.assignment.title ?? 'Проверка работы'}</h1>
+        {detail && <p>{detail.student.user.fullName || detail.student.user.email}</p>}
+      </header>
       {query.isLoading && (
         <div aria-busy="true">
           <Skeleton variant="block" />
@@ -297,52 +368,61 @@ export function OrgReviewDetailPage({ id }: { id: string }) {
       )}
       {detail && orgId && (
         <div className="review-detail-columns">
-          <Card className="review-detail-panel">
-            <h2>{detail.student.user.fullName || detail.student.user.email}</h2>
-            <h3>Условие задания</h3>
-            <p className="review-detail-text">{detail.assignment.instructions}</p>
-            <h3>Ответ школьника</h3>
-            <p className="review-detail-text">{detail.textAnswer || 'Текстового ответа нет.'}</p>
+          <div className="review-detail-reference">
             {detail.appealReason && (
-              <>
-                <h3>Причина апелляции</h3>
+              <Card className="review-detail-panel review-detail-appeal">
+                <h2>Причина апелляции</h2>
                 <p className="review-detail-text">{detail.appealReason}</p>
-              </>
+              </Card>
             )}
-            {detail.attachmentFileIds.length > 0 && (
-              <>
-                <h3>Учебные файлы</h3>
-                <ul>
-                  {detail.attachments?.map((file) => (
-                    <ReviewAttachment
-                      key={file.id}
-                      id={file.id}
-                      name={file.originalFilename}
-                      sizeBytes={file.sizeBytes}
-                    />
+            <Card className="review-detail-panel">
+              <h2>Условие задания</h2>
+              <p className="review-detail-text">{detail.assignment.instructions}</p>
+            </Card>
+            <Card className="review-detail-panel">
+              <h2>Ответ школьника</h2>
+              <p className="review-detail-text review-detail-answer">
+                {detail.textAnswer || 'Текстового ответа нет.'}
+              </p>
+              {detail.attachmentFileIds.length > 0 && (
+                <>
+                  <h3>Учебные файлы</h3>
+                  <ul className="review-detail-files">
+                    {detail.attachments?.map((file) => (
+                      <ReviewAttachment
+                        key={file.id}
+                        id={file.id}
+                        name={file.originalFilename}
+                        sizeBytes={file.sizeBytes}
+                      />
+                    ))}
+                    {!detail.attachments?.length && <li>Вложения недоступны.</li>}
+                  </ul>
+                </>
+              )}
+            </Card>
+            <Card className="review-detail-panel">
+              <h2>Переписка со школьником</h2>
+              {detail.messages.length ? (
+                <ul className="review-detail-messages">
+                  {detail.messages.map((message) => (
+                    <li key={message.id}>
+                      <div className="review-detail-message-meta">
+                        <strong>{message.sender.fullName || 'Участник'}</strong>
+                        <time dateTime={message.createdAt}>
+                          {date.format(new Date(message.createdAt))}
+                        </time>
+                      </div>
+                      <p className="review-detail-text">{message.body}</p>
+                    </li>
                   ))}
-                  {!detail.attachments?.length && <li>Вложения недоступны.</li>}
                 </ul>
-              </>
-            )}
-            <h3>Переписка</h3>
-            {detail.messages.length ? (
-              <ul>
-                {detail.messages.map((message) => (
-                  <li key={message.id}>
-                    <strong>{message.sender.fullName || 'Участник'}</strong>{' '}
-                    <time dateTime={message.createdAt}>
-                      {date.format(new Date(message.createdAt))}
-                    </time>
-                    <p className="review-detail-text">{message.body}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>Сообщений пока нет.</p>
-            )}
-            <ReviewComment key={id} orgId={orgId} id={id} />
-          </Card>
+              ) : (
+                <p>Сообщений пока нет.</p>
+              )}
+              <ReviewComment key={id} orgId={orgId} id={id} />
+            </Card>
+          </div>
           <ReviewForm
             key={`${orgId}:${id}:${detail.status}`}
             detail={detail}

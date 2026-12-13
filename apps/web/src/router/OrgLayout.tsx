@@ -14,8 +14,8 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { env } from '@/config/env';
 import { useAppStore } from '@/store/appStore';
-import { isDemoMode, useAuthStore } from '@/store/authStore';
-import { AerospaceAccountMenu, AerospaceCommandSearch, AppLayout, Badge, useToast } from '@/ui';
+import { useAuthStore } from '@/store/authStore';
+import { AerospaceAccountMenu, AerospaceCommandSearch, AppLayout, useToast } from '@/ui';
 import '@/ui/aerospace-shell.css';
 import { subRoleNames } from './roles';
 
@@ -31,28 +31,28 @@ const navIcons: Record<string, ReactNode> = {
 };
 
 export function OrgLayout({ children }: { children: ReactNode }) {
-  const { user, session, activeOrgSubRole, selectOrgSubRole, logout, isBusy } = useAuthStore();
+  const { user, session, logout, isBusy } = useAuthStore();
   const { pathname } = useLocation();
   const unread = useAppStore((state) => state.unreadNotificationsCount);
   const { showToast } = useToast();
-  const approved = session?.organizationVerification === 'APPROVED' && Boolean(activeOrgSubRole);
-  const nav = approved ? getVisibleWebNav('ORGANIZATION', activeOrgSubRole) : [];
+  const subRoles = user?.orgSubRoles ?? [];
+  const displaySubRole = subRoles.length === 1 ? subRoles[0] : undefined;
+  const approved = session?.organizationVerification === 'APPROVED' && subRoles.length > 0;
+  const nav = approved ? getVisibleWebNav('ORGANIZATION', subRoles) : [];
   const settings = { id: 'profile', href: '/org/profile', label: 'Настройки', icon: 'Settings' };
   const navItems = nav.some((item) => item.id === 'settings')
     ? nav
     : approved
       ? [...nav, settings]
       : [];
-  const choices =
-    isDemoMode && session?.source === 'mock'
-      ? (Object.keys(subRoleNames) as (keyof typeof subRoleNames)[])
-      : (user?.orgSubRoles ?? []);
-
   return (
-    <div className="org-shell aero-shell" data-org-subrole={activeOrgSubRole ?? 'pending'}>
+    <div
+      className="org-shell aero-shell"
+      data-org-subrole={displaySubRole ?? (approved ? undefined : 'pending')}
+    >
       <AppLayout
         appName={env.appName}
-        roleLabel={activeOrgSubRole ? subRoleNames[activeOrgSubRole] : 'Организация'}
+        roleLabel={displaySubRole ? subRoleNames[displaySubRole] : 'Организация'}
         variant="topbar"
         navItems={navItems.map(({ href, label, icon }) => ({
           href,
@@ -75,49 +75,25 @@ export function OrgLayout({ children }: { children: ReactNode }) {
                 }))}
               />
             )}
-            {approved && activeOrgSubRole && (
-              <>
-                {choices.length > 1 ? (
-                  <select
-                    className="ui-theme-select org-subrole-select"
-                    aria-label="Активная подроль"
-                    value={activeOrgSubRole}
-                    disabled={isBusy}
-                    onChange={(event) => {
-                      const role = choices.find((item) => item === event.currentTarget.value);
-                      if (role) selectOrgSubRole(role);
-                    }}
-                  >
-                    {choices.map((role) => (
-                      <option key={role} value={role}>
-                        {subRoleNames[role]}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="org-subrole-badge">
-                    <Badge>{subRoleNames[activeOrgSubRole]}</Badge>
+            {approved && (
+              <Link
+                className="session-bell-link"
+                to="/org/notifications"
+                aria-label={`Уведомления, непрочитанных: ${unread}`}
+              >
+                <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
+                {unread > 0 && (
+                  <span className="session-bell-badge" aria-hidden="true">
+                    {unread}
                   </span>
                 )}
-                <Link
-                  className="session-bell-link"
-                  to="/org/notifications"
-                  aria-label={`Уведомления, непрочитанных: ${unread}`}
-                >
-                  <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {unread > 0 && (
-                    <span className="session-bell-badge" aria-hidden="true">
-                      {unread}
-                    </span>
-                  )}
-                </Link>
-              </>
+              </Link>
             )}
             <AerospaceAccountMenu
               fullName={user?.fullName ?? 'Организация'}
               email={user?.email}
               avatarUrl={user?.avatarUrl}
-              roleCaption={activeOrgSubRole ? subRoleNames[activeOrgSubRole] : 'Организация'}
+              roleCaption={displaySubRole ? subRoleNames[displaySubRole] : 'Организация'}
               settingsHref="/org/profile"
               settingsLabel="Настройки"
               notificationsHref={approved ? '/org/notifications' : undefined}

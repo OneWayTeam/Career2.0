@@ -34,7 +34,7 @@ function getReducedMotion() {
 
 export function SettingsPage() {
   const { mode, resolvedMode, setMode } = useTheme();
-  const { user, activeOrgSubRole, logout, isBusy } = useAuthStore();
+  const { user, logout, isBusy } = useAuthStore();
   const { showToast } = useToast();
   const reduceMotion = useSyncExternalStore(subscribeToMotion, getReducedMotion);
 
@@ -127,11 +127,11 @@ export function SettingsPage() {
             {user && user.role !== 'GUEST' && (
               <div className="settings-role-tags">
                 <span className="settings-role-tag">{roleNames[user.role]}</span>
-                {activeOrgSubRole && (
-                  <span className="settings-role-tag settings-role-tag-muted">
-                    {subRoleNames[activeOrgSubRole]}
+                {user.orgSubRoles.map((subRole) => (
+                  <span key={subRole} className="settings-role-tag settings-role-tag-muted">
+                    {subRoleNames[subRole]}
                   </span>
-                )}
+                ))}
               </div>
             )}
 

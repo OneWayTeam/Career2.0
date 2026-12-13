@@ -90,7 +90,7 @@ function SessionLoading() {
 }
 
 function AuthPage({ page }: { page: 'login' | 'register' | 'operator' | 'forgot' | 'reset' }) {
-  const { status, user, session, activeOrgSubRole } = useAuthStore();
+  const { status, user, session } = useAuthStore();
   const location = useLocation();
 
   if (page !== 'reset' && (status === 'idle' || status === 'loading')) return <SessionLoading />;
@@ -107,7 +107,7 @@ function AuthPage({ page }: { page: 'login' | 'register' | 'operator' | 'forgot'
       const path = requested.split(/[?#]/, 1)[0] ?? '';
       if (
         (path === home || path.startsWith(`${home}/`)) &&
-        canAccessRoute(user.role, activeOrgSubRole, path)
+        canAccessRoute(user.role, user.orgSubRoles, path)
       ) {
         return <Navigate to={requested} replace />;
       }
@@ -224,7 +224,7 @@ function WorkspaceLayout({ children, role }: { children: ReactNode; role: Worksp
 
 function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNode }) {
   const { pathname, search, hash } = useLocation();
-  const { status, user, activeOrgSubRole, restore, session } = useAuthStore();
+  const { status, user, restore, session } = useAuthStore();
 
   if (status === 'idle' || status === 'loading') return <SessionLoading />;
   if (status === 'unavailable') {
@@ -244,7 +244,7 @@ function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNod
   const home = homeFor(user.role);
   if (user.role !== role) return <Navigate to={home} replace />;
   const verification = session?.organizationVerification;
-  if (role === 'ORGANIZATION' && activeOrgSubRole && verification !== 'APPROVED') {
+  if (role === 'ORGANIZATION' && user.orgSubRoles.length > 0 && verification !== 'APPROVED') {
     return (
       <WorkspaceLayout role={role}>
         {verification === 'PENDING' ? (
@@ -261,14 +261,14 @@ function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNod
     );
   }
 
-  if (!canAccessRoute(role, activeOrgSubRole, pathname)) {
+  if (!canAccessRoute(role, user.orgSubRoles, pathname)) {
     if (pathname === home || pathname === `${home}/`) {
       return (
         <WorkspaceLayout role={role}>
           <Card>
             <EmptyState
               title="Доступ ограничен"
-              description="Для входа в кабинет нужна активная подроль организации"
+              description="Для входа в кабинет нужна назначенная подроль организации"
             />
           </Card>
         </WorkspaceLayout>
@@ -284,7 +284,7 @@ function RoleGuard({ role, children }: { role: WorkspaceRole; children: ReactNod
 }
 
 function Workspace({ role }: { role: WorkspaceRole }) {
-  const { user, activeOrgSubRole, session } = useAuthStore();
+  const { user, session } = useAuthStore();
   const { pathname } = useLocation();
   const unread = useAppStore((state) => state.unreadNotificationsCount);
   const unreadSynced = useAppStore((state) => state.hasSyncedUnreadCount);
@@ -466,7 +466,7 @@ function Workspace({ role }: { role: WorkspaceRole }) {
 
   const section =
     role === 'ORGANIZATION'
-      ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
+      ? getVisibleWebNav(role, user?.orgSubRoles).find(({ href }) => href === normalizedPath)
       : undefined;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/courses') return <OrgCoursesPage />;
   if (role === 'ORGANIZATION') {
@@ -529,10 +529,10 @@ function Workspace({ role }: { role: WorkspaceRole }) {
             <dt>Роль</dt>
             <dd>{roleNames[role]}</dd>
           </div>
-          {activeOrgSubRole && (
+          {user.orgSubRoles.length > 0 && (
             <div>
-              <dt>Подроль</dt>
-              <dd>{subRoleNames[activeOrgSubRole]}</dd>
+              <dt>Подроли</dt>
+              <dd>{user.orgSubRoles.map((subRole) => subRoleNames[subRole]).join(', ')}</dd>
             </div>
           )}
           {unreadSynced && (

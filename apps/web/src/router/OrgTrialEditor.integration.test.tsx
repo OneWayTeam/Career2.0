@@ -24,9 +24,10 @@ const { organizationId, authState } = vi.hoisted(() => {
           id: 'c0ffee00-0000-4000-8000-000000000090',
           organizationId: orgId,
           role: 'ORGANIZATION' as const,
+          orgSubRoles: ['CURATOR', 'METHODIST'] as const,
         },
       },
-      activeOrgSubRole: 'METHODIST' as const,
+      activeOrgSubRole: 'CURATOR' as const,
     },
   };
 });
@@ -299,7 +300,7 @@ describe('OrgTrialEditor assignment workflow', () => {
       expect(first.router.state.location.pathname).toBe(`/org/courses/${courseId}/edit`),
     );
     await screen.findByRole('button', { name: 'Добавить урок' });
-    expect(screen.getByRole('button', { name: 'Паспорт профпробы' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Паспорт профпробы' })).toHaveAttribute(
       'aria-current',
       'page',
     );

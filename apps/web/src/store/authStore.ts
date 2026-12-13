@@ -10,7 +10,6 @@ import {
   type OrganizationVerification,
   type RegisterPayload,
 } from '@/services/authRepository';
-import { orgStaffRepository } from '@/services/orgStaffRepository';
 import { queryClient } from '@/services/queryClient';
 import { useAppStore } from './appStore';
 
@@ -45,7 +44,6 @@ interface AuthState {
   }) => Promise<void>;
   refreshSession: () => Promise<void>;
   logout: () => Promise<void>;
-  selectOrgSubRole: (subRole: OrgSubRole) => void;
   syncOwnOrgRoles: (subRoles: OrgSubRole[]) => void;
   clearLocalSession: () => void;
   switchDemoRole: (role: SignedInRole, subRole?: OrgSubRole) => void;
@@ -175,35 +173,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (get().session === session) clearSession();
     } finally {
       set({ isBusy: false });
-    }
-  },
-  selectOrgSubRole(subRole) {
-    const { user, session, isBusy, activeOrgSubRole } = get();
-    if (
-      !user ||
-      user.role !== 'ORGANIZATION' ||
-      !session ||
-      isBusy ||
-      session.organizationVerification !== 'APPROVED' ||
-      subRole === activeOrgSubRole
-    )
-      return;
-    if (session.source === 'mock') {
-      get().switchDemoRole('ORGANIZATION', subRole);
-      return;
-    }
-    if (!user.orgSubRoles.includes(subRole)) return;
-    queryClient.removeQueries({
-      predicate: (query) => String(query.queryKey[0] ?? '').startsWith('org-'),
-    });
-    const updatedUser = { ...user, activeOrgSubRole: subRole };
-    set({
-      user: updatedUser,
-      activeOrgSubRole: subRole,
-      session: { ...session, user: updatedUser },
-    });
-    if (user.organizationId) {
-      void orgStaffRepository.setActiveSubRole(user.organizationId, subRole).catch(() => undefined);
     }
   },
   syncOwnOrgRoles(subRoles) {

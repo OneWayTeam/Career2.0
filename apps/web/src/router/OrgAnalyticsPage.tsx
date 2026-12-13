@@ -1,3 +1,4 @@
+import { hasPermission } from '@career-nav/domain';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Compass, TrendingUp, Users } from 'lucide-react';
 import { useState } from 'react';
@@ -17,9 +18,9 @@ const date = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeZone: '
 const percent = (value: number) => `${number.format(value)} %`;
 
 export function OrgAnalyticsPage() {
-  const { session, activeOrgSubRole } = useAuthStore();
+  const session = useAuthStore((state) => state.session);
   const orgId = session?.user.organizationId;
-  const allowed = activeOrgSubRole === 'ORG_ADMIN' || activeOrgSubRole === 'ADMISSIONS_CAREER';
+  const allowed = hasPermission('ORGANIZATION', session?.user.orgSubRoles, 'org:read_admissions');
   const enabled = Boolean(orgId) && allowed && session?.source === 'api';
   const [period, setPeriod] = useState<AnalyticsPeriod>('MONTH');
   const query = useQuery({

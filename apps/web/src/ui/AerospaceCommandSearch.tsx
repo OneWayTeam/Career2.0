@@ -1,5 +1,5 @@
 import { ArrowRight, Search, X } from 'lucide-react';
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 export interface AerospaceSearchItem {
@@ -15,153 +15,175 @@ interface AerospaceCommandSearchProps {
   placeholder?: string;
 }
 
-/**
- * Inline animated expanding smart search in the header — matches StudentCommandSearch
- * without modals or hotkey clutter.
- */
 export function AerospaceCommandSearch({
   items,
   placeholder = 'Поиск по разделам...',
 }: AerospaceCommandSearchProps) {
   const navigate = useNavigate();
+  const listId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const activeRef = useRef<HTMLButtonElement>(null);
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const filtered = normalizedQuery
+    ? items.filter(({ title, description, keywords }) =>
+        `${title} ${description} ${keywords ?? ''}`.toLowerCase().includes(normalizedQuery),
+      )
+    : items;
+  const activeItem = filtered[activeIndex];
 
   useEffect(() => {
     if (!open) return;
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
-    function handleOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+    inputRef.current?.focus();
+
+    function handleOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !containerRef.current?.contains(event.target)) {
         setOpen(false);
       }
     }
-    function handleKey(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleKey);
-    };
+
+    document.addEventListener('pointerdown', handleOutside);
+    return () => document.removeEventListener('pointerdown', handleOutside);
   }, [open]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return items.slice(0, 6);
-    return items
-      .filter((item) => {
-        const haystack = `${item.title} ${item.description} ${item.keywords ?? ''}`.toLowerCase();
-        return haystack.includes(q);
-      })
-      .slice(0, 6);
-  }, [items, query]);
-
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [query, open]);
-
-  function handleSelect(href: string) {
+  function close() {
     setOpen(false);
     setQuery('');
+    setActiveIndex(-1);
+    triggerRef.current?.focus();
+  }
+
+  function handleSelect(href: string) {
+    close();
     navigate(href);
   }
 
   function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      setActiveIndex((prev) => (filtered.length > 0 ? (prev + 1) % filtered.length : 0));
-    } else if (event.key === 'ArrowUp') {
+      if (filtered.length === 0) return;
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      const nextIndex =
+        activeItem === undefined
+          ? direction === 1
+            ? 0
+            : filtered.length - 1
+          : (activeIndex + direction + filtered.length) % filtered.length;
+      setActiveIndex(nextIndex);
+      return;
+    }
+    const selected = activeItem ?? filtered[0];
+    if (event.key === 'Enter' && selected) {
       event.preventDefault();
-      setActiveIndex((prev) =>
-        filtered.length > 0 ? (prev - 1 + filtered.length) % filtered.length : 0,
-      );
-    } else if (event.key === 'Enter' && filtered[activeIndex]) {
-      event.preventDefault();
-      handleSelect(filtered[activeIndex].href);
+      handleSelect(selected.href);
     }
   }
 
+  useEffect(() => {
+    activeRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeIndex]);
+
   return (
-    <div className="aero-search" data-open={open ? 'true' : undefined} ref={containerRef}>
-      <div className="aero-search-shell">
-        <button
-          type="button"
-          className="aero-search-trigger"
-          aria-label="Поиск по разделам"
-          aria-expanded={open}
-          onClick={() => {
-            if (open) {
-              inputRef.current?.focus();
-            } else {
-              setOpen(true);
-            }
-          }}
-        >
-          <Search size={17} strokeWidth={1.75} aria-hidden="true" />
-        </button>
-
-        <input
-          ref={inputRef}
-          type="search"
-          className="aero-search-input"
-          value={query}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          aria-hidden={!open}
-          tabIndex={open ? 0 : -1}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-          onKeyDown={handleInputKeyDown}
-        />
-
-        {open && (
-          <button
-            type="button"
-            className="aero-search-clear"
-            aria-label="Закрыть поиск"
-            onClick={() => {
-              if (query) {
-                setQuery('');
-                inputRef.current?.focus();
-              } else {
-                setOpen(false);
-              }
-            }}
-          >
-            <X size={15} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-        )}
-      </div>
+    <div
+      className="aero-search"
+      ref={containerRef}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          event.preventDefault();
+          close();
+        }
+      }}
+    >
+      <button
+        ref={triggerRef}
+        type="button"
+        className="aero-search-trigger"
+        aria-label="Поиск по разделам"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        onClick={() => {
+          if (open) close();
+          else {
+            setQuery('');
+            setActiveIndex(-1);
+            setOpen(true);
+          }
+        }}
+      >
+        <Search size={20} strokeWidth={1.75} aria-hidden="true" />
+      </button>
 
       {open && (
-        <div className="aero-search-dropdown" role="listbox" aria-label="Результаты поиска">
-          {filtered.length > 0 ? (
-            filtered.map((item, idx) => (
+        <div className="aero-search-dropdown">
+          <div className="aero-search-header">
+            <div className="aero-search-field">
+              <Search size={18} strokeWidth={1.75} aria-hidden="true" />
+              <input
+                ref={inputRef}
+                type="search"
+                role="combobox"
+                className="aero-search-input"
+                value={query}
+                placeholder={placeholder}
+                aria-label="Запрос для поиска по разделам"
+                aria-autocomplete="list"
+                aria-expanded={open}
+                aria-controls={listId}
+                aria-activedescendant={activeItem ? `${listId}-${activeItem.id}` : undefined}
+                onChange={(event) => {
+                  setQuery(event.currentTarget.value);
+                  setActiveIndex(-1);
+                }}
+                onKeyDown={handleInputKeyDown}
+              />
+              <button
+                type="button"
+                className="aero-search-clear"
+                aria-label="Закрыть поиск"
+                onClick={close}
+              >
+                <X size={16} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          <div
+            id={listId}
+            className="aero-search-results"
+            role="listbox"
+            aria-label="Результаты поиска"
+          >
+            {filtered.map((item, index) => (
               <button
                 key={item.id}
+                id={`${listId}-${item.id}`}
+                ref={index === activeIndex ? activeRef : undefined}
                 type="button"
                 role="option"
-                aria-selected={idx === activeIndex}
+                tabIndex={-1}
+                aria-selected={index === activeIndex}
                 className="aero-search-option"
-                data-active={idx === activeIndex ? 'true' : undefined}
-                onMouseEnter={() => setActiveIndex(idx)}
                 onClick={() => handleSelect(item.href)}
               >
                 <span className="aero-search-option-copy">
                   <strong>{item.title}</strong>
                   <span>{item.description}</span>
                 </span>
-                <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
               </button>
-            ))
-          ) : (
-            <div className="aero-search-empty">Ничего не найдено</div>
+            ))}
+          </div>
+          {filtered.length === 0 && (
+            <p className="aero-search-empty" role="status">
+              Ничего не найдено
+            </p>
           )}
         </div>
       )}

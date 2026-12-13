@@ -65,19 +65,22 @@ const ORG_SUBROLE_PERMISSIONS: Record<OrgSubRole, readonly Permission[]> = {
   ],
 };
 
-export function getRolePermissions(role: UserRole, subRole?: OrgSubRole): readonly Permission[] {
-  if (role === 'ORGANIZATION') {
-    if (!subRole) {
-      return ['catalog:read'];
-    }
-    return ORG_SUBROLE_PERMISSIONS[subRole];
-  }
-  return BASE_ROLE_PERMISSIONS[role];
+type OrgSubRoles = OrgSubRole | readonly OrgSubRole[];
+
+function toOrgSubRoles(subRole?: OrgSubRoles): readonly OrgSubRole[] {
+  return typeof subRole === 'string' ? [subRole] : (subRole ?? []);
+}
+
+export function getRolePermissions(role: UserRole, subRole?: OrgSubRoles): readonly Permission[] {
+  if (role !== 'ORGANIZATION') return BASE_ROLE_PERMISSIONS[role];
+  const subRoles = toOrgSubRoles(subRole);
+  if (subRoles.length === 0) return ['catalog:read'];
+  return [...new Set(subRoles.flatMap((assigned) => ORG_SUBROLE_PERMISSIONS[assigned]))];
 }
 
 export function hasPermission(
   role: UserRole,
-  subRole: OrgSubRole | undefined,
+  subRole: OrgSubRoles | undefined,
   permission: Permission,
 ): boolean {
   const permissions = getRolePermissions(role, subRole);
@@ -143,12 +146,12 @@ function matchesPrefix(pathname: string, prefixes: readonly string[]): boolean {
 }
 
 /**
- * Checks whether a user with the given role and optional organization sub-role
+ * Checks whether a user with the given role and assigned organization sub-roles
  * is allowed to access a Next.js App Router pathname.
  */
 export function canAccessRoute(
   role: UserRole,
-  subRole: OrgSubRole | undefined,
+  subRole: OrgSubRoles | undefined,
   pathname: string,
 ): boolean {
   const normalized = normalizePathname(pathname);
@@ -174,7 +177,7 @@ export function canAccessRoute(
   }
 
   if (matchesPrefix(normalized, ['/org'])) {
-    if (role !== 'ORGANIZATION' || !subRole) {
+    if (role !== 'ORGANIZATION' || toOrgSubRoles(subRole).length === 0) {
       return false;
     }
     if (
@@ -384,7 +387,7 @@ const ORG_WEB_NAV_CANDIDATES: readonly WebNavItem[] = [
 /**
  * Returns the ordered sidebar navigation items visible for the given role and organization sub-role.
  */
-export function getVisibleWebNav(role: UserRole, subRole?: OrgSubRole): WebNavItem[] {
+export function getVisibleWebNav(role: UserRole, subRole?: OrgSubRoles): WebNavItem[] {
   if (role === 'GUEST') {
     return [
       { id: 'home', label: 'Главная', href: '/', icon: 'Home' },
@@ -412,29 +415,26 @@ export function getVisibleWebNav(role: UserRole, subRole?: OrgSubRole): WebNavIt
   }
 
   if (role === 'ORGANIZATION') {
-    if (!subRole) {
+    if (toOrgSubRoles(subRole).length === 0) {
       return [];
     }
+    const permissions = getRolePermissions(role, subRole);
     return ORG_WEB_NAV_CANDIDATES.filter((item) => {
       if (item.id === 'courses') {
         return (
-          hasPermission(role, subRole, 'org:read_courses') ||
-          hasPermission(role, subRole, 'org:manage_courses')
+          permissions.includes('org:read_courses') || permissions.includes('org:manage_courses')
         );
       }
       if (item.id === 'groups') {
-        return (
-          hasPermission(role, subRole, 'org:read_groups') ||
-          hasPermission(role, subRole, 'org:manage_groups')
-        );
+        return permissions.includes('org:read_groups') || permissions.includes('org:manage_groups');
       }
       if (item.id === 'admissions') {
         return (
-          hasPermission(role, subRole, 'org:read_admissions') ||
-          hasPermission(role, subRole, 'org:manage_admissions')
+          permissions.includes('org:read_admissions') ||
+          permissions.includes('org:manage_admissions')
         );
       }
-      return item.permission ? hasPermission(role, subRole, item.permission) : true;
+      return item.permission ? permissions.includes(item.permission) : true;
     });
   }
 

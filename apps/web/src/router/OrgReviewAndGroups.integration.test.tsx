@@ -214,10 +214,23 @@ test('изменение балла пересчитывает итог, при�
   const score = await screen.findByRole('spinbutton', { name: 'Баллы: Точность' });
   expect(score).toHaveValue(3);
   expect(screen.getByText('Проверьте контакты.')).toBeInTheDocument();
-  expect(screen.getByText(/Итог: 4,25 из 10/)).toBeInTheDocument();
+  const total = screen.getByText('Итог:', { exact: false }).closest('[aria-live="polite"]');
+  expect(total).toHaveTextContent('Итог: 4,25 из 10');
   await user.clear(score);
   await user.type(score, '7.5');
-  expect(screen.getByText(/Итог: 8,75 из 10.*Проходной балл: 6/)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Убавить 1 балл — Баллы: Точность' }));
+  expect(score).toHaveValue(6.5);
+  await user.click(screen.getByRole('button', { name: 'Добавить 1 балл — Баллы: Точность' }));
+  expect(score).toHaveValue(7.5);
+  await user.click(score);
+  await user.keyboard('{ArrowDown}');
+  expect(score).toHaveValue(6.5);
+  await user.keyboard('{ArrowUp}{ArrowUp}');
+  expect(score).toHaveValue(8);
+  expect(screen.getByRole('button', { name: 'Добавить 1 балл — Баллы: Точность' })).toBeDisabled();
+  await user.clear(score);
+  await user.type(score, '7.5');
+  expect(total).toHaveTextContent(/Итог: 8,75 из 10.*Проходной балл: 6/);
   await user.click(screen.getByRole('button', { name: 'Принять работу' }));
   await waitFor(() =>
     expect(grade).toHaveBeenCalledExactlyOnceWith({

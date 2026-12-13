@@ -33,12 +33,16 @@ export function OrgTrialEditor({
   courseId?: string;
   lessonId?: string;
 }) {
-  const { session, activeOrgSubRole } = useAuthStore();
+  const session = useAuthStore((state) => state.session);
   const rawOrgId = session?.user.organizationId;
   const orgId = rawOrgId ?? '';
   const demo = session?.source === 'mock';
-  const canEdit = hasPermission('ORGANIZATION', activeOrgSubRole, 'org:manage_courses');
-  const canPublish = hasPermission('ORGANIZATION', activeOrgSubRole, 'org:publish_courses');
+  const canEdit = hasPermission('ORGANIZATION', session?.user.orgSubRoles, 'org:manage_courses');
+  const canPublish = hasPermission(
+    'ORGANIZATION',
+    session?.user.orgSubRoles,
+    'org:publish_courses',
+  );
   const [createdCourseId, setCreatedCourseId] = useState<string>();
   const [prevRouteCourseId, setPrevRouteCourseId] = useState(routeCourseId);
   const [newShellVersion, setNewShellVersion] = useState(0);
