@@ -299,10 +299,6 @@ describe('OrgTrialEditor assignment workflow', () => {
       expect(first.router.state.location.pathname).toBe(`/org/courses/${courseId}/edit`);
       expect(orgTrialsRepository.list).toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Добавить урок' })).toBeEnabled();
-      expect(screen.getByRole('button', { name: 'Паспорт профпробы' })).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Добавить урок' }));
@@ -311,15 +307,6 @@ describe('OrgTrialEditor assignment workflow', () => {
     expect(first.router.state.location.pathname).toBe(
       `/org/courses/${courseId}/lessons/${firstLessonId}`,
     );
-    const sidebar = within(screen.getByRole('region', { name: 'Уроки профпробы' }));
-    expect(sidebar.getByRole('button', { name: 'Редактировать урок Новый урок' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(screen.getByRole('button', { name: 'Паспорт профпробы' })).not.toHaveAttribute(
-      'aria-current',
-      'page',
-    );
 
     fireEvent.change(within(lessonEditor).getByLabelText('Название урока'), {
       target: { value: 'Сборка лабораторного стенда' },
@@ -327,9 +314,11 @@ describe('OrgTrialEditor assignment workflow', () => {
     fireEvent.change(within(lessonEditor).getByLabelText('Краткое описание урока'), {
       target: { value: 'Соберите схему по инструкции.' },
     });
-    fireEvent.change(within(lessonEditor).getByLabelText('Полный текст урока'), {
-      target: { value: '## Подготовка\nПроверьте питание перед запуском.' },
-    });
+    const richSurface = within(lessonEditor).getByRole('textbox', { name: 'Полный текст урока' });
+    richSurface.innerHTML = '<h2>Подготовка</h2><p>Проверьте питание перед запуском.</p>';
+    fireEvent.input(richSurface);
+
+    fireEvent.click(within(lessonEditor).getByRole('tab', { name: /Видео и материалы/ }));
     const photoInput = lessonEditor.querySelector('input[type="file"]');
     if (!(photoInput instanceof HTMLInputElement)) throw new Error('В редакторе нет поля фото');
     fireEvent.change(photoInput, {
@@ -346,31 +335,42 @@ describe('OrgTrialEditor assignment workflow', () => {
     await screen.findByText('worksheet.pdf');
     fireEvent.click(within(lessonEditor).getByRole('button', { name: 'Сохранить урок' }));
 
-    await sidebar.findByRole('button', { name: 'Редактировать урок Сборка лабораторного стенда' });
-    expect(orgTrialsRepository.updateLesson).toHaveBeenCalledWith(
-      organizationId,
-      firstLessonId,
-      expect.objectContaining({
-        imageUrls: ['asset://lesson-file/c0ffee00-0000-4000-8000-000000000010'],
-        attachments: [
-          expect.objectContaining({
-            fileId: 'c0ffee00-0000-4000-8000-000000000011',
-            url: 'asset://lesson-file/c0ffee00-0000-4000-8000-000000000011',
-          }),
-        ],
-      }),
-    );
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Паспорт профпробы' })).toBeEnabled(),
+      expect(orgTrialsRepository.updateLesson).toHaveBeenCalledWith(
+        organizationId,
+        firstLessonId,
+        expect.objectContaining({
+          theoryMarkdown: '## Подготовка\n\nПроверьте питание перед запуском.',
+          imageUrls: ['asset://lesson-file/c0ffee00-0000-4000-8000-000000000010'],
+          attachments: [
+            expect.objectContaining({
+              fileId: 'c0ffee00-0000-4000-8000-000000000011',
+              url: 'asset://lesson-file/c0ffee00-0000-4000-8000-000000000011',
+            }),
+          ],
+        }),
+      ),
     );
     expect(first.router.state.location.pathname).toBe(
       `/org/courses/${courseId}/lessons/${firstLessonId}`,
     );
-    expect(
-      screen.getByRole('region', { name: 'Редактор урока Сборка лабораторного стенда' }),
-    ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Добавить урок' }));
+    await waitFor(() =>
+      expect(within(lessonEditor).getByRole('button', { name: 'Закрыть' })).toBeEnabled(),
+    );
+    fireEvent.click(within(lessonEditor).getByRole('button', { name: 'Закрыть' }));
+    await waitFor(() =>
+      expect(first.router.state.location.pathname).toBe(`/org/courses/${courseId}/edit`),
+    );
+
+    const lessonListAfterFirst = within(
+      await screen.findByRole('region', { name: 'Уроки профпробы' }),
+    );
+    await lessonListAfterFirst.findByRole('button', {
+      name: 'Редактировать урок Сборка лабораторного стенда',
+    });
+
+    fireEvent.click(lessonListAfterFirst.getByRole('button', { name: 'Добавить урок' }));
     const secondLessonEditor = await screen.findByRole('region', {
       name: 'Редактор урока Новый урок',
     });
@@ -382,12 +382,8 @@ describe('OrgTrialEditor assignment workflow', () => {
     await waitFor(() =>
       expect(first.router.state.location.pathname).toBe(`/org/courses/${courseId}/edit`),
     );
-    expect(screen.getByRole('button', { name: 'Паспорт профпробы' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
 
-    const lessonList = within(screen.getByRole('region', { name: 'Уроки профпробы' }));
+    const lessonList = within(await screen.findByRole('region', { name: 'Уроки профпробы' }));
     const moduleLessons = within(lessonList.getByRole('list', { name: 'Модуль 1' }));
     const lessonRows = moduleLessons.getAllByRole('listitem');
     const secondLessonRow = lessonRows.at(1);
@@ -409,6 +405,7 @@ describe('OrgTrialEditor assignment workflow', () => {
       `/org/courses/${courseId}/lessons/${firstLessonId}`,
     );
 
+    fireEvent.click(within(assignmentEditor).getByRole('tab', { name: 'Задание и оценка' }));
     fireEvent.click(within(assignmentEditor).getByRole('button', { name: 'Добавить задание' }));
     fireEvent.change(within(assignmentEditor).getByLabelText('Название задания'), {
       target: { value: 'Проверка стенда' },
@@ -459,13 +456,13 @@ describe('OrgTrialEditor assignment workflow', () => {
         }),
       ),
     );
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Паспорт профпробы' })).toBeEnabled(),
-    );
     expect(first.router.state.location.pathname).toBe(
       `/org/courses/${courseId}/lessons/${firstLessonId}`,
     );
 
+    await waitFor(() =>
+      expect(within(assignmentEditor).getByRole('button', { name: 'Закрыть' })).toBeEnabled(),
+    );
     fireEvent.click(within(assignmentEditor).getByRole('button', { name: 'Закрыть' }));
     await waitFor(() =>
       expect(first.router.state.location.pathname).toBe(`/org/courses/${courseId}/edit`),
@@ -487,17 +484,11 @@ describe('OrgTrialEditor assignment workflow', () => {
 
     first.unmount();
     const reopened = renderEditor([`/org/courses/${courseId}/edit`]);
-    expect(await screen.findByLabelText('Формат')).toHaveValue('OFFLINE');
-    expect(screen.getByRole('button', { name: /09\.02\.07/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByRole('button', { name: 'Паспорт профпробы' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
 
-    const reopenedLessonList = within(screen.getByRole('region', { name: 'Уроки профпробы' }));
+    // Existing trial opens directly on Structure tab with ordered lessons
+    const reopenedLessonList = within(
+      await screen.findByRole('region', { name: 'Уроки профпробы' }),
+    );
     const reopenedModule = within(
       await reopenedLessonList.findByRole('list', { name: 'Модуль 1' }),
     );
@@ -511,8 +502,21 @@ describe('OrgTrialEditor assignment workflow', () => {
       }),
     ).toBeInTheDocument();
 
+    // Passport tab preserves format and specialties
+    fireEvent.click(screen.getByRole('tab', { name: 'Паспорт профпробы' }));
+    expect(await screen.findByLabelText('Формат')).toHaveValue('OFFLINE');
+    expect(screen.getByRole('button', { name: /09\.02\.07/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // Reopen lesson from Structure tab
+    fireEvent.click(screen.getByRole('tab', { name: /Структура программы/ }));
+    const reopenedLessonsAgain = within(
+      await screen.findByRole('region', { name: 'Уроки профпробы' }),
+    );
     fireEvent.click(
-      reopenedLessonList.getByRole('button', {
+      reopenedLessonsAgain.getByRole('button', {
         name: 'Редактировать урок Сборка лабораторного стенда',
       }),
     );
@@ -522,12 +526,12 @@ describe('OrgTrialEditor assignment workflow', () => {
     expect(reopened.router.state.location.pathname).toBe(
       `/org/courses/${courseId}/lessons/${firstLessonId}`,
     );
-    expect(
-      reopenedLessonList.getByRole('button', {
-        name: 'Редактировать урок Сборка лабораторного стенда',
-      }),
-    ).toHaveAttribute('aria-current', 'page');
 
+    fireEvent.click(within(reopenedEditor).getByRole('tab', { name: /Видео и материалы/ }));
+    expect(await within(reopenedEditor).findByAltText('Фото урока 1')).toBeVisible();
+    expect(within(reopenedEditor).getByText('worksheet.pdf')).toBeVisible();
+
+    fireEvent.click(within(reopenedEditor).getByRole('tab', { name: 'Задание и оценка' }));
     expect(within(reopenedEditor).getByLabelText('Название задания')).toHaveValue(
       'Проверка стенда',
     );
@@ -540,8 +544,6 @@ describe('OrgTrialEditor assignment workflow', () => {
     );
     expect(within(reopenedEditor).getByLabelText('Проходной балл')).toHaveValue(7);
     expect(within(reopenedEditor).getByText('Общий максимальный балл: 10')).toBeVisible();
-    expect(await within(reopenedEditor).findByAltText('Фото урока 1')).toBeVisible();
-    expect(within(reopenedEditor).getByText('worksheet.pdf')).toBeVisible();
 
     fireEvent.click(within(reopenedEditor).getByRole('button', { name: 'Удалить задание' }));
     fireEvent.click(within(reopenedEditor).getByRole('button', { name: 'Сохранить урок' }));
@@ -552,16 +554,16 @@ describe('OrgTrialEditor assignment workflow', () => {
       ),
     );
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Паспорт профпробы' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'К структуре программы' })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Паспорт профпробы' }));
+    fireEvent.click(screen.getByRole('button', { name: 'К структуре программы' }));
     await waitFor(() =>
       expect(reopened.router.state.location.pathname).toBe(`/org/courses/${courseId}/edit`),
     );
     reopened.unmount();
   }, 15_000);
 
-  it('opens a deep lesson link and guards unsaved changes on browser back and sibling navigation', async () => {
+  it('opens a deep lesson link and guards unsaved changes with a custom Modal (no browser confirm)', async () => {
     courseValues = {
       title: 'Стенд автоматизации',
       shortDescription: 'Практическая профпроба по проектированию стенда.',
@@ -583,31 +585,34 @@ describe('OrgTrialEditor assignment workflow', () => {
     expect(view.router.state.location.pathname).toBe(
       `/org/courses/${courseId}/lessons/${lesson.id}`,
     );
-    expect(
-      within(screen.getByRole('region', { name: 'Уроки профпробы' })).getByRole('button', {
-        name: 'Редактировать урок Сборка лабораторного стенда',
-      }),
-    ).toHaveAttribute('aria-current', 'page');
 
     fireEvent.change(within(editor).getByLabelText('Название урока'), {
       target: { value: 'Несохранённое название' },
     });
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    const confirmSpy = vi.spyOn(window, 'confirm');
     await act(async () => {
       await view.router.navigate(-1);
     });
-    await waitFor(() => expect(confirmSpy).toHaveBeenCalledTimes(1));
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(await screen.findByText('Несохранённые изменения')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Остаться' }));
     expect(view.router.state.location.pathname).toBe(
       `/org/courses/${courseId}/lessons/${lesson.id}`,
     );
     expect(within(editor).getByLabelText('Название урока')).toHaveValue('Несохранённое название');
 
-    confirmSpy.mockReturnValueOnce(true);
-    fireEvent.click(screen.getByRole('button', { name: 'К списку профпроб' }));
-    expect(confirmSpy).toHaveBeenCalledTimes(2);
-    await screen.findByText('Список профпроб');
-    expect(view.router.state.location.pathname).toBe('/org/courses');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'К структуре программы' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'К структуре программы' }));
+    expect(await screen.findByText('Несохранённые изменения')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Уйти без сохранения' }));
+    await waitFor(() =>
+      expect(view.router.state.location.pathname).toBe(`/org/courses/${courseId}/edit`),
+    );
+    expect(confirmSpy).not.toHaveBeenCalled();
     view.unmount();
   });
 
@@ -646,10 +651,15 @@ describe('OrgTrialEditor assignment workflow', () => {
       `/org/courses/${courseId}/lessons/${createdLesson.id}`,
     );
 
-    const secondModule = within(await lessonList.findByRole('list', { name: 'Модуль 2' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'К структуре программы' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'К структуре программы' }));
+    const returnedList = within(await screen.findByRole('region', { name: 'Уроки профпробы' }));
+    const secondModule = within(await returnedList.findByRole('list', { name: 'Модуль 2' }));
     expect(
       secondModule.getByRole('button', { name: 'Редактировать урок Новый урок' }),
-    ).toHaveAttribute('aria-current', 'page');
+    ).toBeInTheDocument();
 
     view.unmount();
   });

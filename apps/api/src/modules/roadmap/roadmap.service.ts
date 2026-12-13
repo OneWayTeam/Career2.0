@@ -36,7 +36,7 @@ const DEFAULT_ROADMAP_STEPS: readonly DefaultRoadmapStepSeed[] = [
     unitOrder: 1,
     unitTitle: 'Этап 1. Самопознание',
     orderIndex: 2,
-    title: 'Пройти диагностику ГУАП (104 вопроса)',
+    title: 'Пройти диагностику',
     description: 'Получить карту hard и soft компетенций.',
     category: 'DIAGNOSTIC',
     status: 'LOCKED',

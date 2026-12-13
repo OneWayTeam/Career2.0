@@ -175,7 +175,7 @@ export function DiagnosticResultsPage() {
         <div>
           <h2>Результаты диагностики</h2>
           <p className="student-page-subtitle">
-            Профиль склонностей и рекомендации Колледжа (ФПТИ) СПО ГУАП
+            Профиль склонностей и рекомендации Колледжа СПО ГУАП
           </p>
         </div>
         <Button variant="secondary" onClick={() => navigate('/student/diagnostics')}>

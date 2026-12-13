@@ -10,23 +10,24 @@ const conversationSchema = z.object({
   lastMessagePreview: z.string().nullable().optional(),
   updatedAt: z.string(),
 });
-const messageSchema = z.object({
-  id: z.string(),
-  conversationId: z.string().optional(),
-  threadId: z.string().optional(),
-  sender: z.enum(['USER', 'ASSISTANT']),
-  content: z.string(),
-  status: z.enum(['SENT', 'GENERATING', 'ERROR']).optional(),
-  createdAt: z.string(),
-  latencyMs: z.number().optional(),
-});
-const conversationDetailSchema = conversationSchema.extend({ messages: z.array(messageSchema) });
 const actionSchema = z.object({
   type: z.string(),
   title: z.string(),
   route: z.string().optional(),
   payload: z.record(z.unknown()).optional(),
 });
+const messageSchema = z.object({
+  id: z.string(),
+  conversationId: z.string().optional(),
+  threadId: z.string().optional(),
+  sender: z.enum(['USER', 'ASSISTANT', 'SYSTEM']),
+  content: z.string(),
+  structuredPlan: z.unknown().optional(),
+  status: z.enum(['SENT', 'GENERATING', 'ERROR']).optional(),
+  createdAt: z.string(),
+  latencyMs: z.number().nullable().optional(),
+});
+const conversationDetailSchema = conversationSchema.extend({ messages: z.array(messageSchema) });
 const chatResponseSchema = z.object({
   conversationId: z.string(),
   userMessageId: z.string(),
@@ -35,6 +36,9 @@ const chatResponseSchema = z.object({
   actions: z.array(actionSchema).optional(),
   latencyMs: z.number().optional(),
 });
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NAVI_CHAT_TIMEOUT_MS = 60_000;
 
 function isMockSession() {
   const session = useAuthStore.getState().session;
@@ -63,15 +67,66 @@ function mapThread(raw: z.infer<typeof conversationSchema>): AiChatThread {
     updatedAt: raw.updatedAt,
   };
 }
+function mapActionSubtitle(action: z.infer<typeof actionSchema>, index: number): string {
+  switch (action.type) {
+    case 'TRIAL_RECOMMENDATION':
+      return 'Онлайн-профпроба';
+    case 'SPECIALTY_CARD':
+      return 'Специальность Колледжа ГУАП';
+    case 'ADMISSION_CHECK':
+      return 'Расчёт шансов по аттестату';
+    case 'SALARY_OUTLOOK':
+      return 'Рынок труда и зарплаты';
+    case 'SKILL_PLAN':
+      return 'План развития навыков';
+    case 'DIAGNOSTIC_SUMMARY':
+      return 'Результаты диагностики';
+    case 'LEARNING_PROGRESS':
+      return 'Карьерный маршрут';
+    case 'NAVIGATE':
+      return 'Быстрый переход';
+    default:
+      return index === 0 ? 'Сейчас' : 'Следующий шаг';
+  }
+}
+
+function mapActionsToPlan(actions: Array<z.infer<typeof actionSchema>>): AiStructuredPlanItem[] {
+  const seen = new Set<string>();
+  const plan: AiStructuredPlanItem[] = [];
+  actions.forEach((action, index) => {
+    const mappedRoute = mapRoute(action.route);
+    const dedupeKey = `${mappedRoute ?? ''}|${action.title}`;
+    if (seen.has(dedupeKey)) return;
+    seen.add(dedupeKey);
+    plan.push({
+      order: plan.length + 1,
+      title: action.title,
+      timeframe: mapActionSubtitle(action, index),
+      actionRoute: mappedRoute,
+    });
+  });
+  return plan;
+}
+
+function extractPersistedPlan(raw: unknown): AiStructuredPlanItem[] | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const actionsWrap = z.object({ actions: z.array(actionSchema) }).safeParse(raw);
+  if (actionsWrap.success && actionsWrap.data.actions.length > 0) {
+    return mapActionsToPlan(actionsWrap.data.actions);
+  }
+  return undefined;
+}
+
 function mapMessage(raw: z.infer<typeof messageSchema>, fallbackThreadId: string): AiChatMessage {
   return {
     id: raw.id,
     threadId: raw.threadId ?? raw.conversationId ?? fallbackThreadId,
-    sender: raw.sender,
+    sender: raw.sender === 'USER' ? 'USER' : 'ASSISTANT',
     content: raw.content,
+    structuredPlan: extractPersistedPlan(raw.structuredPlan),
     status: raw.status ?? 'SENT',
     createdAt: raw.createdAt,
-    latencyMs: raw.latencyMs,
+    latencyMs: raw.latencyMs ?? undefined,
   };
 }
 function mapRoute(route?: string): string | undefined {
@@ -83,12 +138,21 @@ function mapRoute(route?: string): string | undefined {
     '/trials': '/student/trials',
     '/specialties': '/student/specialties',
     '/admission/calculator': '/student/calculator',
+    '/admission/analytics': '/student/admission-analytics',
+    '/matching': '/student/matching',
+    '/skills': '/student/skills',
     '/roadmap': '/student/roadmap',
     '/profile': '/student/profile',
     '/achievements': '/student/achievements',
+    '/notifications': '/student/notifications',
+    '/settings': '/student/settings',
+    '/more': '/student/more',
     '/ai': '/student/navi',
   };
-  return routes[route] ?? (route.startsWith('/student/') ? route : undefined);
+  if (routes[route]) return routes[route];
+  if (route.startsWith('/trials/')) return `/student${route}`;
+  if (route.startsWith('/specialties/')) return `/student${route}`;
+  return route.startsWith('/student/') ? route : undefined;
 }
 
 export const naviRepository = {
@@ -162,16 +226,14 @@ export const naviRepository = {
       mockMessages = [...mockMessages, userMessage, assistantMessage];
       return { threadId: mockThreadId, userMessage, assistantMessage };
     }
+    const safeConversationId =
+      conversationId && UUID_PATTERN.test(conversationId) ? conversationId : undefined;
     const response = await apiClient.request('/ai/chat', chatResponseSchema, {
       method: 'POST',
-      body: { conversationId, message },
+      body: { conversationId: safeConversationId, message },
+      timeoutMs: NAVI_CHAT_TIMEOUT_MS,
     });
-    const plan: AiStructuredPlanItem[] = (response.actions ?? []).map((action, index) => ({
-      order: index + 1,
-      title: action.title,
-      timeframe: index === 0 ? 'Сейчас' : 'Следующий шаг',
-      actionRoute: mapRoute(action.route),
-    }));
+    const plan = mapActionsToPlan(response.actions ?? []);
     return {
       threadId: response.conversationId,
       userMessage: {
@@ -200,9 +262,37 @@ export const naviRepository = {
       mockMessages = [];
       return;
     }
-    if (threadId)
-      await apiClient.request(`/ai/conversations/${encodeURIComponent(threadId)}`, z.unknown(), {
-        method: 'DELETE',
-      });
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const ids = new Set<string>();
+    if (threadId && uuidPattern.test(threadId)) {
+      ids.add(threadId);
+    }
+    try {
+      const threads = await apiClient.request('/ai/conversations', z.array(conversationSchema));
+      for (const thread of threads) {
+        if (uuidPattern.test(thread.id)) ids.add(thread.id);
+      }
+    } catch {
+      if (ids.size === 0) throw new Error('Не удалось получить список диалогов для очистки.');
+    }
+    await Promise.all(
+      [...ids].map(async (id) => {
+        try {
+          await apiClient.request(`/ai/conversations/${encodeURIComponent(id)}`, z.unknown(), {
+            method: 'DELETE',
+          });
+        } catch (error) {
+          if (
+            error &&
+            typeof error === 'object' &&
+            'statusCode' in error &&
+            error.statusCode === 404
+          ) {
+            return;
+          }
+          throw error;
+        }
+      }),
+    );
   },
 };

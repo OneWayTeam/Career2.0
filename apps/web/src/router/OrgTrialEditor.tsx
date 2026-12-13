@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { hasPermission } from '@career-nav/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, FileText, GraduationCap, Layers, Minus, Plus } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   demoSpecialties,
@@ -13,18 +14,32 @@ import {
   type TrialForm,
 } from '@/services/orgTrialsRepository';
 import { useAuthStore } from '@/store/authStore';
-import { Button, Card, EmptyState, ErrorState, FilterChips, Input, Skeleton, useToast } from '@/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  FilterChips,
+  Input,
+  Modal,
+  Skeleton,
+  useToast,
+} from '@/ui';
 import { useCourseEditorActions, type CourseEditorNotice } from './useCourseEditorActions';
 import { useEditorNavigationGuard } from './useEditorNavigationGuard';
 import { OrgTrialLessons } from './OrgTrialLessons';
 import { LessonContentEditor } from './LessonContentEditor';
+import { StudioSelect } from './StudioSelect';
 import { assignmentToApi } from '@/services/assignmentModel';
+import './org-trial-studio.css';
 
 const successMessages = {
   saved: 'Профпроба сохранена',
   published: 'Профпроба опубликована',
   unpublished: 'Профпроба снята с публикации',
 } satisfies Partial<Record<CourseEditorNotice, string>>;
+
+type TrialSectionTab = 'structure' | 'passport';
 
 export function OrgTrialEditor({
   courseId: routeCourseId,
@@ -171,6 +186,9 @@ function OrgTrialEditorShell({
   const id = useId();
   const navigate = useNavigate();
   const [courseId, setCourseId] = useState(routeCourseId ?? trial?.id);
+  const [activeTab, setActiveTab] = useState<TrialSectionTab>(
+    routeCourseId || trial?.id ? 'structure' : 'passport',
+  );
   const [lessonCount, setLessonCount] = useState(trial?._count.lessons ?? 0);
   const [lessonBusy, setLessonBusy] = useState(false);
   const [lessonDirty, setLessonDirty] = useState(false);
@@ -312,7 +330,7 @@ function OrgTrialEditorShell({
     },
   });
 
-  const allowNavigation = useEditorNavigationGuard(
+  const { allowNavigation, leaveModalOpen, confirmLeave, cancelLeave } = useEditorNavigationGuard(
     dirty || (Boolean(lessonId) && lessonDirty),
     busy || lessonBusy,
     () => {
@@ -327,6 +345,7 @@ function OrgTrialEditorShell({
     setCourseId(saved.id);
     if (!routeCourseId) {
       onCourseCreated(saved.id);
+      setActiveTab('structure');
       allowNavigation(() => {
         navigate(`/org/courses/${encodeURIComponent(saved.id)}/edit`, { replace: true });
       });
@@ -366,53 +385,245 @@ function OrgTrialEditorShell({
     ? `/org/courses/${encodeURIComponent(courseId)}/edit`
     : '/org/courses/new';
 
+  function adjustDuration(delta: number) {
+    const base = Number.isFinite(values.durationHours) ? values.durationHours : 1;
+    const next = Math.max(0.5, Math.min(200, Math.round((base + delta) * 10) / 10));
+    setValues({ ...values, durationHours: next });
+  }
+
+  const levelOptions = [
+    ...(trial && trial.level !== 'SCHOOL_9' && trial.level !== 'SCHOOL_10_11'
+      ? [{ value: trial.level, label: 'Ранее классы не были указаны', disabled: true }]
+      : []),
+    { value: 'SCHOOL_9', label: '8–9 класс' },
+    { value: 'SCHOOL_10_11', label: '10–11 класс' },
+  ];
+
+  const formatOptions = [
+    { value: 'ONLINE', label: 'Онлайн', description: 'Прохождение на платформе' },
+    { value: 'OFFLINE', label: 'Офлайн · Кампус ГУАП', description: 'Очное занятие в лаборатории' },
+  ];
+
   return (
-    <Card>
-      <div className="org-course-editor">
-        <nav className="org-course-editor-breadcrumbs" aria-label="Хлебные крошки">
-          <ol>
-            <li>
-              <Link to="/org/courses">Профпробы</Link>
-            </li>
-            <li>
-              {lessonId ? (
-                <Link to={passportHref}>{programTitle}</Link>
-              ) : (
-                <span aria-current="page">{programTitle}</span>
-              )}
-            </li>
-            {lessonId && (
+    <div className="org-studio">
+      <header className="org-studio-topbar">
+        <div className="org-studio-topbar-left">
+          <nav className="org-studio-breadcrumbs" aria-label="Хлебные крошки">
+            <ol>
               <li>
-                <span aria-current="page">{activeLesson?.title ?? 'Урок'}</span>
+                <Link to="/org/courses">Профпробы</Link>
               </li>
+              <li>
+                {lessonId ? (
+                  <Link to={passportHref}>{programTitle}</Link>
+                ) : (
+                  <span aria-current="page">{programTitle}</span>
+                )}
+              </li>
+              {lessonId && (
+                <li>
+                  <span aria-current="page">{activeLesson?.title ?? 'Урок'}</span>
+                </li>
+              )}
+            </ol>
+          </nav>
+
+          <div className="org-studio-title-row">
+            <h1>
+              {lessonId
+                ? (activeLesson?.title ?? 'Урок')
+                : courseId
+                  ? programTitle
+                  : 'Создать профпробу'}
+            </h1>
+            {!lessonId && (
+              <span
+                className="org-studio-status-text"
+                data-published={published ? 'true' : undefined}
+              >
+                {published ? 'Опубликована' : 'Черновик'}
+              </span>
             )}
-          </ol>
-        </nav>
-        <div className="org-trial-toolbar">
-          <h1>{courseId ? 'Редактировать профпробу' : 'Создать профпробу'}</h1>
-          <div className="org-staff-actions">
+          </div>
+        </div>
+
+        <div className="org-studio-topbar-actions">
+          {!lessonId && dirty && (
+            <span className="org-studio-dirty-note" role="status">
+              Есть несохранённые изменения
+            </span>
+          )}
+          {lessonId ? (
             <Button
               variant="secondary"
               disabled={busy || lessonBusy}
-              onClick={() => navigate('/org/courses')}
+              onClick={() => navigate(passportHref)}
             >
-              К списку профпроб
+              <ArrowLeft size={15} aria-hidden="true" /> К структуре программы
             </Button>
-          </div>
-        </div>
-        <div className="org-course-editor-layout">
-          <aside className="org-course-editor-sidebar" aria-label="Структура профпробы">
-            <div className="org-trial-toolbar">
-              <h2>Программа</h2>
-              <Button
-                variant={!lessonId ? 'secondary' : 'quiet'}
-                aria-current={!lessonId ? 'page' : undefined}
-                disabled={busy || lessonBusy}
-                onClick={() => navigate(passportHref)}
-              >
-                Паспорт профпробы
+          ) : (
+            <>
+              <Button variant="quiet" disabled={busy} onClick={() => navigate('/org/courses')}>
+                <ArrowLeft size={15} aria-hidden="true" /> К списку
               </Button>
+              {activeTab === 'passport' && (
+                <Button type="submit" form={`${id}-form`} disabled={busy} variant="secondary">
+                  {published ? 'Сохранить изменения' : 'Сохранить черновик'}
+                </Button>
+              )}
+              {activeTab === 'structure' && courseId && (
+                <Button
+                  type="button"
+                  disabled={busy}
+                  variant="secondary"
+                  onClick={() => void saveDraft()}
+                >
+                  {published ? 'Сохранить изменения' : 'Сохранить черновик'}
+                </Button>
+              )}
+              {canChangePublication && (
+                <Button
+                  type="button"
+                  disabled={busy || needsLesson}
+                  aria-describedby={needsLesson ? `${id}-publication` : undefined}
+                  onClick={() => void togglePublication()}
+                >
+                  {published ? 'Снять с публикации' : 'Опубликовать'}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </header>
+
+      {lessonId ? (
+        !demo && courseQuery.isPending ? (
+          <Card>
+            <div aria-busy="true">
+              <Skeleton />
+              <p role="status">Загружаем урок</p>
             </div>
+          </Card>
+        ) : !demo && courseQuery.isError ? (
+          <Card>
+            <ErrorState
+              title="Не удалось загрузить урок"
+              description="Повторите попытку."
+              onRetry={() => void courseQuery.refetch()}
+            />
+          </Card>
+        ) : !activeLesson ? (
+          <Card>
+            <EmptyState
+              title="Урок не найден"
+              description="Проверьте адрес или выберите урок в структуре профпробы."
+              action={
+                <Button variant="secondary" onClick={() => navigate(passportHref)}>
+                  К структуре программы
+                </Button>
+              }
+            />
+          </Card>
+        ) : (
+          <LessonContentEditor
+            key={`${activeLesson.id}-${editorResetKey}`}
+            lesson={activeLesson}
+            organizationId={orgId}
+            busy={lessonBusy}
+            onDirtyChange={setLessonDirty}
+            onClose={() => navigate(passportHref)}
+            onSave={async (content) => {
+              setLessonBusy(true);
+              try {
+                const { assignment, ...lessonContent } = content;
+                if (demo) {
+                  const savedAssignment = assignment
+                    ? {
+                        ...assignmentToApi(assignment),
+                        id: assignment.id ?? crypto.randomUUID(),
+                      }
+                    : null;
+                  setDemoLessons((current) =>
+                    current.map((lesson) =>
+                      lesson.id === activeLesson.id
+                        ? { ...lesson, ...lessonContent, assignment: savedAssignment }
+                        : lesson,
+                    ),
+                  );
+                } else {
+                  await orgTrialsRepository.updateLesson(orgId, activeLesson.id, lessonContent);
+                  if (assignment) {
+                    const payload = assignmentToApi(assignment);
+                    if (activeLesson.assignment?.id) {
+                      await orgTrialsRepository.updateAssignment(
+                        orgId,
+                        activeLesson.assignment.id,
+                        payload,
+                      );
+                    } else {
+                      if (!courseId) throw new Error('Сначала сохраните профпробу.');
+                      await orgTrialsRepository.createAssignment(
+                        orgId,
+                        courseId,
+                        activeLesson.id,
+                        payload,
+                      );
+                    }
+                  } else if (activeLesson.assignment?.id) {
+                    await orgTrialsRepository.deleteAssignment(orgId, activeLesson.assignment.id);
+                  }
+                  await queryClient.invalidateQueries({
+                    queryKey: courseQueryKey,
+                  });
+                }
+                setLessonDirty(false);
+                showToast({ tone: 'success', message: 'Урок сохранён.' });
+              } finally {
+                setLessonBusy(false);
+              }
+            }}
+          />
+        )
+      ) : (
+        <>
+          <div
+            className="org-studio-tabs"
+            role="tablist"
+            aria-label="Разделы конструктора профпробы"
+          >
+            <button
+              type="button"
+              role="tab"
+              className="org-studio-tab"
+              aria-selected={activeTab === 'structure'}
+              disabled={busy}
+              onClick={() => setActiveTab('structure')}
+            >
+              <Layers size={16} aria-hidden="true" />
+              <span>Структура программы</span>
+              <span className="org-studio-tab-count">{lessonCount}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className="org-studio-tab"
+              aria-selected={activeTab === 'passport'}
+              aria-current={activeTab === 'passport' ? 'page' : undefined}
+              disabled={busy}
+              onClick={() => setActiveTab('passport')}
+            >
+              <FileText size={16} aria-hidden="true" />
+              <span>Паспорт профпробы</span>
+            </button>
+          </div>
+
+          {canChangePublication && needsLesson && (
+            <p id={`${id}-publication`} className="org-studio-card-hint">
+              Добавьте хотя бы один урок в структуру программы, чтобы опубликовать профпробу.
+            </p>
+          )}
+
+          {activeTab === 'structure' ? (
             <OrgTrialLessons
               orgId={orgId}
               courseId={courseId}
@@ -443,178 +654,128 @@ function OrgTrialEditorShell({
                 }
               }}
             />
-          </aside>
-          <div className="org-course-editor-workspace">
-            {lessonId ? (
-              !demo && courseQuery.isPending ? (
-                <div aria-busy="true">
-                  <Skeleton />
-                  <p role="status">Загружаем урок</p>
-                </div>
-              ) : !demo && courseQuery.isError ? (
-                <ErrorState
-                  title="Не удалось загрузить урок"
-                  description="Повторите попытку."
-                  onRetry={() => void courseQuery.refetch()}
-                />
-              ) : !activeLesson ? (
-                <EmptyState
-                  title="Урок не найден"
-                  description="Проверьте адрес или выберите урок в структуре профпробы."
-                  action={
-                    <Button variant="secondary" onClick={() => navigate(passportHref)}>
-                      К паспорту профпробы
-                    </Button>
-                  }
-                />
-              ) : (
-                <LessonContentEditor
-                  key={`${activeLesson.id}-${editorResetKey}`}
-                  lesson={activeLesson}
-                  organizationId={orgId}
-                  busy={lessonBusy}
-                  onDirtyChange={setLessonDirty}
-                  onClose={() => navigate(passportHref)}
-                  onSave={async (content) => {
-                    setLessonBusy(true);
-                    try {
-                      const { assignment, ...lessonContent } = content;
-                      if (demo) {
-                        const savedAssignment = assignment
-                          ? {
-                              ...assignmentToApi(assignment),
-                              id: assignment.id ?? crypto.randomUUID(),
-                            }
-                          : null;
-                        setDemoLessons((current) =>
-                          current.map((lesson) =>
-                            lesson.id === activeLesson.id
-                              ? { ...lesson, ...lessonContent, assignment: savedAssignment }
-                              : lesson,
-                          ),
-                        );
-                      } else {
-                        await orgTrialsRepository.updateLesson(
-                          orgId,
-                          activeLesson.id,
-                          lessonContent,
-                        );
-                        if (assignment) {
-                          const payload = assignmentToApi(assignment);
-                          if (activeLesson.assignment?.id) {
-                            await orgTrialsRepository.updateAssignment(
-                              orgId,
-                              activeLesson.assignment.id,
-                              payload,
-                            );
-                          } else {
-                            if (!courseId) throw new Error('Сначала сохраните профпробу.');
-                            await orgTrialsRepository.createAssignment(
-                              orgId,
-                              courseId,
-                              activeLesson.id,
-                              payload,
-                            );
-                          }
-                        } else if (activeLesson.assignment?.id) {
-                          await orgTrialsRepository.deleteAssignment(
-                            orgId,
-                            activeLesson.assignment.id,
-                          );
-                        }
-                        await queryClient.invalidateQueries({
-                          queryKey: courseQueryKey,
-                        });
-                      }
-                      setLessonDirty(false);
-                      showToast({ tone: 'success', message: 'Урок сохранён.' });
-                    } finally {
-                      setLessonBusy(false);
-                    }
-                  }}
-                />
-              )
-            ) : (
-              <form
-                key={editorResetKey}
-                id={`${id}-form`}
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void saveDraft();
-                }}
-                noValidate
-                aria-busy={busy}
+          ) : (
+            <form
+              key={editorResetKey}
+              id={`${id}-form`}
+              className="org-studio-canvas"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveDraft();
+              }}
+              noValidate
+              aria-busy={busy}
+            >
+              <fieldset
+                className="org-studio-canvas"
+                style={{ border: 0, padding: 0, margin: 0 }}
+                disabled={busy}
+                aria-label="Паспорт профпробы"
               >
-                <fieldset
-                  className="auth-form org-trial-editor-fields"
-                  disabled={busy}
-                  aria-label="Паспорт профпробы"
-                >
+                <section className="org-studio-card">
+                  <div className="org-studio-card-head">
+                    <h2>Основная информация</h2>
+                    <span className="org-md-stats">
+                      {values.shortDescription.trim().length} симв.
+                    </span>
+                  </div>
                   <Input
                     label="Название"
+                    placeholder="Например: Программирование бортовых систем"
                     value={values.title}
                     onChange={(e) => setValues({ ...values, title: e.currentTarget.value })}
                   />
                   <label className="ui-field">
                     Подробное описание
                     <textarea
-                      rows={6}
+                      rows={5}
+                      placeholder="Опишите, чем займётся школьник, какие инструменты попробует и какой результат получит."
                       value={values.shortDescription}
                       onChange={(e) =>
                         setValues({ ...values, shortDescription: e.currentTarget.value })
                       }
                     />
                   </label>
-                  <div className="ui-field">
-                    <label htmlFor={`${id}-level`}>Целевые классы</label>
-                    <select
+                </section>
+
+                <section className="org-studio-card">
+                  <div className="org-studio-card-head">
+                    <h2>Параметры и аудитория</h2>
+                  </div>
+
+                  <div className="org-studio-params-grid">
+                    <StudioSelect
                       id={`${id}-level`}
-                      className="ui-theme-select"
+                      label="Целевые классы"
                       value={values.level}
-                      onChange={(e) =>
+                      disabled={busy}
+                      options={levelOptions}
+                      onChange={(nextValue) =>
                         setValues({
                           ...values,
-                          level:
-                            e.currentTarget.value === 'SCHOOL_10_11' ? 'SCHOOL_10_11' : 'SCHOOL_9',
+                          level: nextValue === 'SCHOOL_10_11' ? 'SCHOOL_10_11' : 'SCHOOL_9',
                         })
                       }
-                    >
-                      {trial && trial.level !== 'SCHOOL_9' && trial.level !== 'SCHOOL_10_11' && (
-                        <option value={trial.level} disabled>
-                          Ранее классы не были указаны
-                        </option>
-                      )}
-                      <option value="SCHOOL_9">8–9 класс</option>
-                      <option value="SCHOOL_10_11">10–11 класс</option>
-                    </select>
-                  </div>
-                  <div className="ui-field">
-                    <label htmlFor={`${id}-format`}>Формат</label>
-                    <select
+                    />
+
+                    <StudioSelect
                       id={`${id}-format`}
-                      className="ui-theme-select"
+                      label="Формат"
                       value={values.deliveryFormat}
-                      onChange={(e) =>
+                      disabled={busy}
+                      options={formatOptions}
+                      onChange={(nextValue) =>
                         setValues({
                           ...values,
-                          deliveryFormat:
-                            e.currentTarget.value === 'OFFLINE' ? 'OFFLINE' : 'ONLINE',
+                          deliveryFormat: nextValue === 'OFFLINE' ? 'OFFLINE' : 'ONLINE',
                         })
                       }
-                    >
-                      <option value="ONLINE">Онлайн</option>
-                      <option value="OFFLINE">Офлайн · Кампус ГУАП</option>
-                    </select>
+                    />
+
+                    <div className="org-studio-stepper">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="org-studio-stepper-btn"
+                        aria-label="Уменьшить длительность"
+                        onClick={() => adjustDuration(-0.5)}
+                      >
+                        <Minus size={15} aria-hidden="true" />
+                      </Button>
+                      <Input
+                        label="Длительность, часы"
+                        type="number"
+                        step="0.1"
+                        value={Number.isNaN(values.durationHours) ? '' : values.durationHours}
+                        onChange={(e) =>
+                          setValues({ ...values, durationHours: e.currentTarget.valueAsNumber })
+                        }
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="org-studio-stepper-btn"
+                        aria-label="Увеличить длительность"
+                        onClick={() => adjustDuration(0.5)}
+                      >
+                        <Plus size={15} aria-hidden="true" />
+                      </Button>
+                    </div>
                   </div>
-                  <Input
-                    label="Длительность, часы"
-                    type="number"
-                    step="0.1"
-                    value={Number.isNaN(values.durationHours) ? '' : values.durationHours}
-                    onChange={(e) =>
-                      setValues({ ...values, durationHours: e.currentTarget.valueAsNumber })
-                    }
-                  />
+                </section>
+
+                <section className="org-studio-card">
+                  <div className="org-studio-card-head">
+                    <h2>
+                      <GraduationCap size={18} aria-hidden="true" />
+                      Специальности СПО ГУАП
+                    </h2>
+                    <span className="org-md-stats">Выбрано: {values.specialtyIds.length}</span>
+                  </div>
+                  <p className="org-studio-card-hint">
+                    Школьники увидят эту профпробу на страницах выбранных специальностей и в
+                    персональном подборе.
+                  </p>
                   {!demo && query.isPending && <p role="status">Загружаем специальности</p>}
                   {!demo && query.isError && (
                     <p>
@@ -638,34 +799,41 @@ function OrgTrialEditorShell({
                   {!programs.size && (demo || query.isSuccess) && (
                     <p>У организации пока нет активных специальностей СПО</p>
                   )}
-                </fieldset>
-                <div className="org-staff-actions">
-                  {dirty && <span role="status">Есть несохранённые изменения</span>}
-                  {error && <span role="alert">{error}</span>}
-                  {canChangePublication && needsLesson && (
-                    <small id={`${id}-publication`}>
-                      Добавьте хотя бы один урок для публикации
-                    </small>
-                  )}
-                  <Button type="submit" disabled={busy} variant="secondary">
-                    {published ? 'Сохранить изменения' : 'Сохранить черновик'}
-                  </Button>
-                  {canChangePublication && (
-                    <Button
-                      type="button"
-                      disabled={busy || needsLesson}
-                      aria-describedby={needsLesson ? `${id}-publication` : undefined}
-                      onClick={() => void togglePublication()}
+                </section>
+
+                {error && (
+                  <div className="org-studio-footer-bar">
+                    <span
+                      role="alert"
+                      style={{ color: 'var(--cn-error, #b91c1c)', fontWeight: 600 }}
                     >
-                      {published ? 'Снять с публикации' : 'Опубликовать'}
-                    </Button>
-                  )}
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      </div>
-    </Card>
+                      {error}
+                    </span>
+                  </div>
+                )}
+              </fieldset>
+            </form>
+          )}
+        </>
+      )}
+
+      <Modal
+        open={leaveModalOpen}
+        onClose={cancelLeave}
+        title="Несохранённые изменения"
+        footer={
+          <>
+            <Button variant="secondary" onClick={cancelLeave}>
+              Остаться
+            </Button>
+            <Button variant="danger" onClick={confirmLeave}>
+              Уйти без сохранения
+            </Button>
+          </>
+        }
+      >
+        <p>На странице есть несохранённые изменения. Если уйти сейчас, они будут потеряны.</p>
+      </Modal>
+    </div>
   );
 }

@@ -68,6 +68,7 @@ import { OrgTrialEditor } from './OrgTrialEditor';
 import { OrgReviewDetailPage } from './OrgReviewDetailPage';
 import { OrgGroupsStudentsPage } from './OrgGroupsStudentsPage';
 import { OrgReviewsPage } from './OrgReviewsPage';
+import { OrgServicesPage } from './OrgServicesPage';
 import { OrgStaffPage } from './OrgStaffPage';
 import { invitationPath, OrgInvitationPage } from './OrgInvitationPage';
 import { OrgLayout } from './OrgLayout';
@@ -432,19 +433,6 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     if (normalizedPath === '/student/navi') {
       return <AiAssistantPage />;
     }
-    const studentSections: Record<string, { title: string; description: string }> = {};
-    const plannedSection = studentSections[normalizedPath];
-    if (plannedSection) {
-      return (
-        <Card>
-          <EmptyState
-            title={plannedSection.title}
-            description={plannedSection.description}
-            action={<Link to="/student">Вернуться на главную</Link>}
-          />
-        </Card>
-      );
-    }
   }
   if (role === 'PARENT') {
     if (normalizedPath === '/parent' || normalizedPath === '/parent/overview') {
@@ -489,6 +477,7 @@ function Workspace({ role }: { role: WorkspaceRole }) {
     role === 'ORGANIZATION'
       ? getVisibleWebNav(role, activeOrgSubRole).find(({ href }) => href === normalizedPath)
       : undefined;
+  if (role === 'ORGANIZATION' && normalizedPath === '/org/services') return <OrgServicesPage />;
   if (role === 'ORGANIZATION' && normalizedPath === '/org/courses') return <OrgCoursesPage />;
   if (role === 'ORGANIZATION') {
     const isNewCourse = normalizedPath === '/org/courses/new';

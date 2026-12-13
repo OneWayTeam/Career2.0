@@ -24,7 +24,7 @@ export function CareerHubLayout({
     <div className="student-workspace career-hub" data-testid="career-hub-layout">
       <header className="career-hub__header">
         <div>
-          <p className="career-hub__eyebrow">Колледж (ФПТИ) СПО ГУАП</p>
+          <p className="career-hub__eyebrow">Колледж ГУАП · СПО</p>
           <h1>Поступление</h1>
           <p className="student-page-subtitle">
             Специальности, расчёт шансов по аттестату и аналитика приёмной кампании

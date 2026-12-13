@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   ClipboardCheck,
   GraduationCap,
-  ShieldCheck,
   UserCog,
   Users,
 } from 'lucide-react';
@@ -17,7 +16,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { demoDashboard, orgDashboardRepository } from '@/services/orgDashboardRepository';
 import { useAuthStore } from '@/store/authStore';
-import { AerospaceBannerArt, Badge, Card, EmptyState, ErrorState, Skeleton } from '@/ui';
+import { AerospaceBannerArt, Card, EmptyState, ErrorState, Skeleton } from '@/ui';
 import { subRoleNames } from './roles';
 
 const subRoleDescriptions: Record<OrgSubRole, string> = {
@@ -155,13 +154,11 @@ export function OrgDashboardPage() {
                 <span className="org-showcase-role-dot" aria-hidden="true" />
                 <span>{subRoleTitle}</span>
               </span>
-              <div className="org-dashboard-hero-actions">
-                <Badge tone="success">
-                  <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
-                  <span>Организация подтверждена</span>
-                </Badge>
-                {demo && <span className="org-showcase-demo-tag">Демо-данные</span>}
-              </div>
+              {demo && (
+                <div className="org-dashboard-hero-actions">
+                  <span className="org-showcase-demo-tag">Демо-данные</span>
+                </div>
+              )}
             </div>
 
             <div className="org-showcase-copy">

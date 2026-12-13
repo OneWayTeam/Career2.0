@@ -182,4 +182,41 @@ describe('LearningService — Student Trials & Enrollments (1.4)', () => {
       },
     });
   });
+
+  it('transitions an existing NOT_STARTED enrollment to IN_PROGRESS on enroll', async () => {
+    const update = jest.fn().mockResolvedValue({
+      id: 'enr-1',
+      studentId: 'stu-1',
+      courseId: 'tr-offline',
+      status: 'IN_PROGRESS',
+      progressPercent: 0,
+    });
+    const tx = {
+      studentProfile: { upsert: jest.fn() },
+      courseEnrollment: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'enr-1',
+          studentId: 'stu-1',
+          courseId: 'tr-offline',
+          status: 'NOT_STARTED',
+          progressPercent: 0,
+        }),
+        update,
+        create: jest.fn(),
+      },
+    };
+    const service = createService({
+      course: { findFirst: jest.fn().mockResolvedValue({ id: 'tr-offline' }) },
+      $transaction: async (run: (client: typeof tx) => Promise<unknown>) => run(tx),
+    });
+
+    const result = await service.enrollInCourseOrTrial('stu-1', 'tr-offline');
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'enr-1' },
+        data: expect.objectContaining({ status: 'IN_PROGRESS' }),
+      }),
+    );
+    expect(result.status).toBe('IN_PROGRESS');
+  });
 });

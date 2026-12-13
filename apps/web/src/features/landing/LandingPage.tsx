@@ -439,7 +439,7 @@ export function LandingPage() {
 
                 <div className="rj-container rj-scene-stack">
                   <header className="rj-split-head">
-                    <h2 id="rj-journey-heading">Персональный маршрут школьника к колледжу ГУАП</h2>
+                    <h2 id="rj-journey-heading">Персональный маршрут школьника</h2>
                     <div className="rj-split-lane" aria-hidden="true" />
                     <p>
                       Все шаги складываются в единую траекторию: от диагностики склонностей и

@@ -236,24 +236,17 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  inline-size: 38px;
-  block-size: 38px;
-  border: 1px solid var(--sd-border, var(--cn-border));
-  border-radius: 10px;
-  background: var(--sd-surface-subtle, var(--cn-surface-subtle));
+  inline-size: 24px;
+  block-size: 24px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--sd-ink-secondary, var(--cn-text-secondary));
-  transition:
-    color 140ms ease,
-    border-color 140ms ease;
+  transition: color 140ms ease;
 }
 
 .student-service-tile:hover .student-tile-icon,
 .student-featured-tile:hover .student-tile-icon {
-  border-color: color-mix(
-    in srgb,
-    var(--sd-accent, var(--cn-primary)) 36%,
-    var(--sd-border, var(--cn-border))
-  );
   color: var(--sd-accent, var(--cn-text-link));
 }
 
@@ -340,14 +333,16 @@
 }
 
 .student-shared-page .student-quick-icon {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  border: 1px solid var(--sd-border, var(--cn-border));
-  border-radius: 0.75rem;
-  background: var(--sd-surface-tint, var(--cn-primary-subtle));
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin-block-start: 0.15rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--sd-accent, var(--cn-text-link));
 }
 

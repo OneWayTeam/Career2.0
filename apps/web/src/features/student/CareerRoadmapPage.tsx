@@ -11,13 +11,14 @@ import {
   Cpu,
   GraduationCap,
   Lock,
-  Star,
-  Trophy,
+  Rocket,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import collegeStationImg from '@/assets/student-dashboard/roadmap-college-station.jpg';
+import launchpadImg from '@/assets/student-dashboard/roadmap-launchpad.jpg';
 import {
   formatShortDate,
   mapRoadmapTargetToWebRoute,
@@ -27,7 +28,6 @@ import {
 } from '@/services/studentRepository';
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, useToast } from '@/ui';
 import { RocketVehicleSvg } from '../landing/illustrations/RocketVehicleSvg';
-import { UniversityStationSvg } from '../landing/illustrations/UniversityStationSvg';
 import { filterRoadmapSteps, type RoadmapFilter, RoadmapHudHeader } from './RoadmapHudHeader';
 import { calculateRoadmapLayout, RoadmapMapSvg } from './RoadmapMapSvg';
 import './student.css';
@@ -36,7 +36,7 @@ import './roadmap.css';
 export { filterRoadmapSteps, type RoadmapFilter };
 
 const DEFAULT_MAP_WIDTH = 640;
-const DEFAULT_POPOVER_HEIGHT = 228;
+const DEFAULT_POPOVER_HEIGHT = 216;
 
 const STAGE_ICONS: readonly LucideIcon[] = [
   Compass,
@@ -185,6 +185,9 @@ export function CareerRoadmapPage() {
     [filter, roadmap],
   );
 
+  // Ascending bottom-to-top flight order: Stage 1 launches from the bottom pad up toward the College station at the top.
+  const displaySteps = useMemo(() => [...visibleSteps].reverse(), [visibleSteps]);
+
   const completedCount = useMemo(
     () => (roadmap ? roadmap.steps.filter((step) => step.status === 'COMPLETED').length : 0),
     [roadmap],
@@ -215,10 +218,18 @@ export function CareerRoadmapPage() {
     [visibleSteps],
   );
 
-  const { nodeOffsets, nodePositions, trophyPosition, totalSvgHeight } = useMemo(
-    () => calculateRoadmapLayout(visibleSteps, mapWidth, expandedId, popoverHeight),
-    [expandedId, mapWidth, popoverHeight, visibleSteps],
+  const { nodeOffsets, nodePositions, trophyPosition, launchpadPosition, totalSvgHeight } = useMemo(
+    () => calculateRoadmapLayout(displaySteps, mapWidth, expandedId, popoverHeight),
+    [displaySteps, expandedId, mapWidth, popoverHeight],
   );
+
+  function scrollToActiveRocket() {
+    if (!primaryActiveStepId) return;
+    nodeButtonRefs.current[primaryActiveStepId]?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+    });
+  }
 
   if (roadmapQuery.isPending) {
     return <RoadmapSkeleton />;
@@ -230,7 +241,7 @@ export function CareerRoadmapPage() {
         <Card>
           <ErrorState
             title="Не удалось загрузить карту маршрута"
-            description="Проверьте подключение и повторите попытку, чтобы открыть этапы поступления в Колледж ГУАП"
+            description="Проверьте подключение и повторите попытку, чтобы открыть этапы поступления"
             onRetry={() => void roadmapQuery.refetch()}
           />
         </Card>
@@ -239,16 +250,21 @@ export function CareerRoadmapPage() {
   }
 
   const busyStepId = toggleMutation.isPending ? toggleMutation.variables?.id : null;
+  const isCompact = mapWidth < 540;
 
   return (
     <div className="student-workspace roadmap-page">
-      <header className="student-page-head">
+      <header className="student-page-head roadmap-page-head-row">
         <div>
           <h1>Карьерный маршрут</h1>
-          <p className="student-page-subtitle">
-            Интерактивная карта поступления в Колледж (ФПТИ) СПО ГУАП
-          </p>
+          <p className="student-page-subtitle">Персональный маршрут школьника</p>
         </div>
+        {primaryActiveStepId && (
+          <Button variant="secondary" onClick={scrollToActiveRocket}>
+            <Rocket size={15} strokeWidth={1.75} aria-hidden="true" />
+            <span>К текущему этапу</span>
+          </Button>
+        )}
       </header>
 
       <RoadmapHudHeader
@@ -271,7 +287,7 @@ export function CareerRoadmapPage() {
         <Card>
           <EmptyState
             title="Здесь пока пусто"
-            description="Измените фильтр, чтобы увидеть остальные этапы маршрута поступления"
+            description="Измените фильтр, чтобы увидеть остальные этапы маршрута"
             action={
               <Button variant="secondary" onClick={() => setFilter('all')}>
                 Показать все этапы
@@ -280,18 +296,42 @@ export function CareerRoadmapPage() {
           />
         </Card>
       ) : (
-        <div ref={canvasRef} className="roadmap-map-canvas" data-testid="roadmap-winding-map">
+        <div
+          ref={canvasRef}
+          className="roadmap-stage-canvas"
+          data-compact={isCompact ? 'true' : undefined}
+          data-testid="roadmap-winding-map"
+        >
           <RoadmapMapSvg
             mapWidth={mapWidth}
             totalSvgHeight={totalSvgHeight}
-            visibleSteps={visibleSteps}
+            displaySteps={displaySteps}
             nodePositions={nodePositions}
             trophyPosition={trophyPosition}
+            launchpadPosition={launchpadPosition}
             allCompleted={allCompleted}
           />
 
           <div className="roadmap-nodes-layer">
-            {visibleSteps.map((step, index) => {
+            {/* TOP: Full-bleed Orbital College Destination */}
+            <header className="roadmap-station-hero" data-testid="roadmap-trophy-milestone">
+              <div className="roadmap-station-backdrop" aria-hidden="true">
+                <img src={collegeStationImg} alt="" />
+              </div>
+              <div className="roadmap-station-content">
+                <span className="roadmap-station-eyebrow">
+                  {allCompleted ? 'Цель достигнута' : 'Финальная цель'}
+                </span>
+                <h2>Поступление в колледж</h2>
+                <Link to="/student/calculator" className="roadmap-station-link">
+                  <span>Калькулятор аттестата</span>
+                  <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              </div>
+            </header>
+
+            {/* MIDDLE: Ascending Editorial Waypoints (Stage N at top -> Stage 1 at bottom) */}
+            {displaySteps.map((step, visualIndex) => {
               const isDone = step.status === 'COMPLETED';
               const isActive = step.status === 'ACTIVE';
               const isPrimaryActive = isActive && step.id === primaryActiveStepId;
@@ -299,82 +339,79 @@ export function CareerRoadmapPage() {
               const isExpanded = expandedId === step.id;
               const isBusy = busyStepId === step.id;
               const StageIcon = getStageIcon(step);
-              const offsetX = nodeOffsets[index] ?? 0;
-              const popoverWidth = Math.min(512, mapWidth);
-              const popoverLeftEdge = (mapWidth - popoverWidth) / 2;
-              const nodeCenterX = mapWidth / 2 + offsetX;
-              const pointerOffsetX = Math.max(
-                28,
-                Math.min(popoverWidth - 42, nodeCenterX - popoverLeftEdge - 7),
-              );
+              const offsetX = nodeOffsets[visualIndex] ?? 0;
+              // Alternate editorial labels neatly to the left/right of the trajectory (always right on narrow screens).
+              const side = isCompact ? 'right' : step.order % 2 === 1 ? 'right' : 'left';
               const targetHref = mapRoadmapTargetToWebRoute(step.targetRoute);
 
               return (
-                <div key={step.id} className="roadmap-node-slot">
-                  <div className="roadmap-node-row">
+                <div key={step.id} className="roadmap-waypoint-slot">
+                  <div className="roadmap-waypoint-row" data-side={side}>
                     <div
-                      className="roadmap-node-cluster"
+                      className="roadmap-waypoint-anchor"
                       style={{ transform: `translateX(${offsetX}px)` }}
                     >
-                      {isPrimaryActive ? (
-                        <div className="roadmap-callout-wrap" aria-hidden="true">
-                          <span className="roadmap-callout-bubble">
-                            {completedCount > 0 ? 'Текущий этап' : 'Старт полёта'}
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="roadmap-callout-spacer" aria-hidden="true" />
-                      )}
-
-                      <div className="roadmap-disc-frame">
-                        {isPrimaryActive && (
-                          <div className="roadmap-rocket-companion" aria-hidden="true">
-                            <RocketVehicleSvg className="roadmap-rocket-svg" showExhaust />
-                          </div>
-                        )}
-
-                        <button
-                          ref={(el) => {
-                            nodeButtonRefs.current[step.id] = el;
-                          }}
-                          type="button"
-                          className="roadmap-node-btn"
-                          data-status={step.status}
-                          data-testid={`roadmap-stage-${step.id}`}
-                          aria-label={`Этап ${step.order}: ${step.title}`}
-                          aria-expanded={isExpanded}
-                          onClick={() =>
-                            setExpandedId((current) => (current === step.id ? null : step.id))
-                          }
-                        >
-                          <span className="roadmap-disc-top" aria-hidden="true">
-                            {isDone ? (
-                              <Check size={22} strokeWidth={2.2} />
-                            ) : isLocked ? (
-                              <Lock size={20} strokeWidth={1.75} />
-                            ) : (
-                              <StageIcon size={22} strokeWidth={1.75} />
-                            )}
-                          </span>
-                          {isDone && (
-                            <span className="roadmap-star-badge" aria-hidden="true">
-                              <Star size={10} fill="currentColor" strokeWidth={1.8} />
-                            </span>
-                          )}
-                        </button>
-                      </div>
-
-                      <span
-                        className={`roadmap-caption-pill ${
-                          isActive
-                            ? 'roadmap-caption-pill--active'
-                            : isLocked
-                              ? 'roadmap-caption-pill--locked'
-                              : ''
-                        }`}
+                      {/* Concentric Aerospace Waypoint Ring — Rocket rides directly ON the flight path at the active stage */}
+                      <button
+                        ref={(el) => {
+                          nodeButtonRefs.current[step.id] = el;
+                        }}
+                        type="button"
+                        className="roadmap-beacon-btn"
+                        data-status={step.status}
+                        data-primary={isPrimaryActive ? 'true' : undefined}
+                        data-testid={`roadmap-stage-${step.id}`}
+                        aria-label={`Этап ${step.order}: ${step.title}`}
+                        aria-expanded={isExpanded}
+                        onClick={() =>
+                          setExpandedId((current) => (current === step.id ? null : step.id))
+                        }
                       >
-                        {step.title}
-                      </span>
+                        {isPrimaryActive ? (
+                          <>
+                            <span className="roadmap-beacon-radar" aria-hidden="true" />
+                            <span className="roadmap-beacon-orbit" aria-hidden="true" />
+                            <span className="roadmap-beacon-rocket-wrap" aria-hidden="true">
+                              <RocketVehicleSvg className="roadmap-rocket-svg" showExhaust />
+                            </span>
+                          </>
+                        ) : (
+                          <span className="roadmap-beacon-ring" aria-hidden="true">
+                            <span className="roadmap-beacon-core">
+                              {isDone ? (
+                                <Check size={17} strokeWidth={2.4} />
+                              ) : isLocked ? (
+                                <Lock size={15} strokeWidth={1.75} />
+                              ) : (
+                                <StageIcon size={17} strokeWidth={1.75} />
+                              )}
+                            </span>
+                          </span>
+                        )}
+                      </button>
+
+                      {/* Quiet Side-Anchored Editorial Label (never overlaps the flight path) */}
+                      <button
+                        type="button"
+                        className="roadmap-editorial-label"
+                        data-side={side}
+                        data-status={step.status}
+                        data-primary={isPrimaryActive ? 'true' : undefined}
+                        onClick={() =>
+                          setExpandedId((current) => (current === step.id ? null : step.id))
+                        }
+                      >
+                        <span className="roadmap-editorial-meta">
+                          <span className="roadmap-editorial-num">
+                            {String(step.order).padStart(2, '0')}
+                          </span>
+                          {isPrimaryActive && (
+                            <span className="roadmap-editorial-now">Текущий этап</span>
+                          )}
+                          {isDone && <span className="roadmap-editorial-done">Пройден</span>}
+                        </span>
+                        <span className="roadmap-editorial-title">{step.title}</span>
+                      </button>
                     </div>
                   </div>
 
@@ -386,13 +423,6 @@ export function CareerRoadmapPage() {
                       aria-label={`Детали этапа ${step.order}: ${step.title}`}
                       data-testid={`roadmap-popover-${step.id}`}
                     >
-                      <span
-                        className="roadmap-popover-pointer"
-                        data-status={step.status}
-                        style={{ left: `${pointerOffsetX}px` }}
-                        aria-hidden="true"
-                      />
-
                       <div className="roadmap-popover-card" data-status={step.status}>
                         <div className="roadmap-popover-head">
                           <div className="roadmap-popover-title-col">
@@ -454,7 +484,7 @@ export function CareerRoadmapPage() {
                             data-testid={`roadmap-open-${step.id}`}
                             onClick={() => navigate(targetHref)}
                           >
-                            <span>Открыть модуль</span>
+                            <span>Открыть раздел</span>
                             <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
                           </Button>
                         </div>
@@ -465,25 +495,13 @@ export function CareerRoadmapPage() {
               );
             })}
 
-            <div className="roadmap-trophy-wrap" data-testid="roadmap-trophy-milestone">
-              <div className="roadmap-station-visual" aria-hidden="true">
-                <UniversityStationSvg />
+            {/* BOTTOM: Full-bleed Launchpad Horizon */}
+            <footer className="roadmap-launchpad-hero" data-testid="roadmap-launchpad">
+              <div className="roadmap-launchpad-backdrop" aria-hidden="true">
+                <img src={launchpadImg} alt="" />
               </div>
-
-              <div className="roadmap-trophy-card">
-                <span className="roadmap-trophy-kicker">
-                  <Trophy size={14} strokeWidth={1.5} aria-hidden="true" />
-                  <span>
-                    {allCompleted ? 'Орбита достигнута · +500 XP' : 'Финальная станция · +500 XP'}
-                  </span>
-                </span>
-                <p className="roadmap-trophy-title">Финал · Подача документов в Колледж ГУАП</p>
-                <Link to="/student/calculator" className="roadmap-trophy-link">
-                  <span>Калькулятор аттестата и подача документов</span>
-                  <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
+              <span className="roadmap-launchpad-label">Старт маршрута</span>
+            </footer>
           </div>
         </div>
       )}

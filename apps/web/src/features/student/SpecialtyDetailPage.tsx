@@ -1,13 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Calculator, FlaskConical } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { diagnosticsRepository } from '@/services/diagnosticsRepository';
 import { Badge, Card, EmptyState, ErrorState, Skeleton } from '@/ui';
-import { getSpecialtyPresentation } from './careerSpecialtyData';
+import { formatSpecialtySkill, getSpecialtyPresentation } from './careerSpecialtyData';
 import { SpecialtyQuota } from './SpecialtyQuota';
 
+function safeDecodeRouteParam(value?: string): string {
+  if (!value) return '';
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return '';
+  }
+}
+
 export function SpecialtyDetailPage() {
-  const { specialtyId = '' } = useParams();
+  const params = useParams();
+  const { pathname } = useLocation();
+  const pathMatch = pathname.match(/^\/student\/specialties\/([^/]+)\/?$/);
+  const decoded = safeDecodeRouteParam(params.specialtyId ?? pathMatch?.[1]);
   const specialties = useQuery({
     queryKey: ['student', 'career', 'specialties'],
     queryFn: ({ signal }) => diagnosticsRepository.listSpecialties(signal),
@@ -21,8 +33,9 @@ export function SpecialtyDetailPage() {
         onRetry={() => void specialties.refetch()}
       />
     );
-  const decoded = decodeURIComponent(specialtyId);
-  const specialty = specialties.data?.find((item) => item.id === decoded || item.code === decoded);
+  const specialty = decoded
+    ? specialties.data?.find((item) => item.id === decoded || item.code === decoded)
+    : undefined;
   if (!specialty)
     return (
       <EmptyState
@@ -67,9 +80,11 @@ export function SpecialtyDetailPage() {
         <Card>
           <h3>Что пригодится</h3>
           <ul className="specialty-skill-list">
-            {specialty.keySkills.map((skill) => (
-              <li key={skill}>{skill}</li>
-            ))}
+            {[...new Set(specialty.keySkills.map((skill) => formatSpecialtySkill(skill)))].map(
+              (label) => (
+                <li key={label}>{label}</li>
+              ),
+            )}
           </ul>
         </Card>
       </div>
@@ -79,11 +94,14 @@ export function SpecialtyDetailPage() {
         </h3>
         <p>Попробуйте направление на практике до подачи документов.</p>
         <div>
-          {specialty.keySkills.slice(0, 3).map((skill) => (
-            <Link key={skill} to={`/student/trials?skill=${encodeURIComponent(skill)}`}>
-              {skill}
-            </Link>
-          ))}
+          {specialty.keySkills.slice(0, 3).map((skill) => {
+            const label = formatSpecialtySkill(skill);
+            return (
+              <Link key={skill} to={`/student/trials?skill=${encodeURIComponent(label)}`}>
+                {label}
+              </Link>
+            );
+          })}
         </div>
       </Card>
       <Link

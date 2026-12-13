@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState, type DragEvent } from 'react';
-import { X } from 'lucide-react';
+import { FileUp, Image as ImageIcon, Link2, Paperclip, Upload, X } from 'lucide-react';
 import { Button, FilterChips, Input, useToast } from '@/ui';
 import { storageRepository } from '@/services/storageRepository';
 import type { OrgTrialLesson } from '@/services/orgTrialsRepository';
@@ -239,12 +239,19 @@ export function LessonMediaEditor({
   return (
     <section
       className="org-lesson-media"
+      style={{ border: 0, padding: 0, background: 'transparent' }}
       aria-label="Фотографии и материалы урока"
       aria-busy={busy}
     >
-      <h4>Фотографии урока</h4>
+      <div className="org-studio-card-head">
+        <h4>
+          <ImageIcon size={16} aria-hidden="true" /> Фотографии урока
+        </h4>
+        <span className="org-md-stats">{imageUrls.length} / 20</span>
+      </div>
+
       <div
-        className="org-lesson-photo-drop"
+        className="org-media-dropzone"
         onDragOver={(event) => event.preventDefault()}
         onDrop={handleDrop}
       >
@@ -254,9 +261,11 @@ export function LessonMediaEditor({
           disabled={disabled || busy}
           onClick={() => imageInput.current?.click()}
         >
-          Загрузить фото
+          <Upload size={15} aria-hidden="true" /> Загрузить фото
         </Button>
-        <span>Перетащите фото сюда или выберите файл. JPEG, PNG или WebP, до 20 МБ.</span>
+        <span className="org-studio-card-hint">
+          Перетащите фото сюда или выберите файл. JPEG, PNG или WebP, до 20 МБ.
+        </span>
         <input
           ref={imageInput}
           id={`${id}-photos`}
@@ -268,7 +277,8 @@ export function LessonMediaEditor({
           onChange={(event) => void addPhotos(event.currentTarget.files)}
         />
       </div>
-      <div className="org-lesson-media-presets" role="group" aria-label="Фото лабораторий ГУАП">
+
+      <div className="org-media-preset-grid" role="group" aria-label="Фото лабораторий ГУАП">
         {presets.map((preset) => (
           <Button
             key={preset.id}
@@ -277,21 +287,25 @@ export function LessonMediaEditor({
             disabled={disabled || busy || imageUrls.includes(preset.url) || imageUrls.length >= 20}
             onClick={() => onImagesChange([...imageUrls, preset.url])}
           >
-            + {preset.label}
+            <img src={preset.source} alt="" className="org-media-preset-thumb" />
+            <span>+ {preset.label}</span>
           </Button>
         ))}
       </div>
+
       <div className="org-lesson-photo-url">
         <Input
           label="URL изображения"
           type="url"
+          placeholder="https://..."
           value={imageUrl}
           onChange={(event) => setImageUrl(event.currentTarget.value)}
         />
         <Button type="button" variant="secondary" disabled={disabled} onClick={addImageUrl}>
-          Добавить ссылку
+          <Link2 size={15} aria-hidden="true" /> Добавить ссылку
         </Button>
       </div>
+
       {!!imageUrls.length && (
         <div className="org-lesson-photo-strip">
           {imageUrls.map((url, index) => (
@@ -311,7 +325,14 @@ export function LessonMediaEditor({
           ))}
         </div>
       )}
-      <h4>Материалы и файлы урока</h4>
+
+      <div className="org-studio-card-head" style={{ marginBlockStart: '0.5rem' }}>
+        <h4>
+          <Paperclip size={16} aria-hidden="true" /> Материалы и файлы урока
+        </h4>
+        <span className="org-md-stats">{attachments.length} / 20</span>
+      </div>
+
       <FilterChips
         label="Тип материала"
         options={[
@@ -323,17 +344,18 @@ export function LessonMediaEditor({
           if (selected.length) setKind(selected[selected.length - 1] === 'LINK' ? 'LINK' : 'FILE');
         }}
       />
+
       {kind === 'FILE' ? (
-        <div className="org-lesson-photo-drop">
+        <div className="org-media-dropzone">
           <Button
             type="button"
             variant="secondary"
             disabled={disabled || busy}
             onClick={() => fileInput.current?.click()}
           >
-            Выбрать файл
+            <FileUp size={15} aria-hidden="true" /> Выбрать файл
           </Button>
-          <span>PDF, изображения, TXT или ZIP, до 20 МБ.</span>
+          <span className="org-studio-card-hint">PDF, изображения, TXT или ZIP, до 20 МБ.</span>
           <input
             ref={fileInput}
             type="file"
@@ -361,6 +383,7 @@ export function LessonMediaEditor({
           </Button>
         </div>
       )}
+
       {!!attachments.length && (
         <ul className="org-lesson-attachment-list">
           {attachments.map((item, index) => (
@@ -387,6 +410,7 @@ export function LessonMediaEditor({
           ))}
         </ul>
       )}
+
       {error && <p role="alert">{error}</p>}
     </section>
   );

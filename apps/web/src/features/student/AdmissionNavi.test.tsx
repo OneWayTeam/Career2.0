@@ -12,6 +12,7 @@ import { AdmissionCalculatorPage } from './AdmissionCalculatorPage';
 import { AiAssistantPage } from './AiAssistantPage';
 import { CareerHubLayout } from './CareerHubLayout';
 import { SpecialtiesListPage } from './SpecialtiesListPage';
+import { SpecialtyDetailPage } from './SpecialtyDetailPage';
 
 vi.mock('@/config/env', () => ({
   env: {
@@ -170,5 +171,125 @@ describe('Subgroup 1.5 admission and Navi', () => {
     await waitFor(() => expect(sendSpy).toHaveBeenCalledTimes(1));
     expect(screen.getAllByText(/Оценить шансы на бюджет и контракт/)).toHaveLength(2);
     expect(await screen.findByText('Ответ LLM')).toBeVisible();
+  });
+
+  it('renders Markdown formatting (headings, bold, lists, tables, code blocks) in Navi replies', async () => {
+    vi.spyOn(naviRepository, 'loadLatest').mockResolvedValue({
+      thread: {
+        id: 'md-thread',
+        studentId: 'student-admission-1',
+        title: 'Диалог',
+        lastMessagePreview: '',
+        updatedAt: '2026-12-14T00:00:00.000Z',
+      },
+      messages: [
+        {
+          id: 'md-assistant-1',
+          threadId: 'md-thread',
+          sender: 'ASSISTANT',
+          content: [
+            '### Как подключить родителя',
+            '',
+            '1. Открой **Профиль и код**.',
+            '2. Нажми `Выпустить код`.',
+            '',
+            '| Поле | Значение |',
+            '| --- | --- |',
+            '| Раздел | Профиль |',
+            '',
+            '```python',
+            'print("ok")',
+            '```',
+          ].join('\n'),
+          status: 'SENT',
+          createdAt: '2026-12-14T00:00:00.000Z',
+        },
+      ],
+    });
+
+    renderPage(<AiAssistantPage />, '/student/navi');
+    const card = await screen.findByTestId('navi-message-md-assistant-1');
+    expect(within(card).getByRole('heading', { name: 'Как подключить родителя' })).toBeVisible();
+    expect(within(card).getByText('Профиль и код').tagName).toBe('STRONG');
+    expect(within(card).getByText('Выпустить код').tagName).toBe('CODE');
+    expect(within(card).getByRole('table')).toBeVisible();
+    expect(within(card).getByText('print("ok")')).toBeVisible();
+    expect(card.textContent).not.toContain('**Профиль и код**');
+    expect(card.textContent).not.toContain('```python');
+  });
+
+  it('shows the user message immediately while Navi is thinking and renders inline chart and action widgets', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(naviRepository, 'loadLatest').mockResolvedValue({ thread: null, messages: [] });
+    let resolveSend!: (value: Awaited<ReturnType<typeof naviRepository.sendMessage>>) => void;
+    vi.spyOn(naviRepository, 'sendMessage').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSend = resolve;
+        }),
+    );
+
+    renderPage(<AiAssistantPage />, '/student/navi');
+    const input = await screen.findByRole('textbox', { name: 'Сообщение Нави' });
+    await user.type(input, 'Сравни мои навыки на графике');
+    await user.click(screen.getByRole('button', { name: 'Отправить сообщение' }));
+
+    // Optimistic user message and thinking status appear immediately before API resolves
+    expect(
+      within(screen.getByRole('article')).getByText('Сравни мои навыки на графике'),
+    ).toBeVisible();
+    expect(screen.getByTestId('navi-thinking-indicator')).toBeVisible();
+
+    resolveSend({
+      threadId: 'chart-thread',
+      userMessage: {
+        id: 'chart-u1',
+        threadId: 'chart-thread',
+        sender: 'USER',
+        content: 'Сравни мои навыки на графике',
+        status: 'SENT',
+        createdAt: new Date().toISOString(),
+      },
+      assistantMessage: {
+        id: 'chart-a1',
+        threadId: 'chart-thread',
+        sender: 'ASSISTANT',
+        content: [
+          'Вот твои сильные стороны:',
+          '```chart',
+          JSON.stringify({
+            type: 'bar',
+            title: 'Компетенции',
+            unit: '%',
+            max: 100,
+            items: [{ label: 'Анализ данных', value: 89, tone: 'success' }],
+          }),
+          '```',
+          '```chart',
+          JSON.stringify({
+            type: 'actions',
+            items: [{ label: 'Открыть профпробы', route: '/student/trials' }],
+          }),
+          '```',
+        ].join('\n'),
+        status: 'SENT',
+        createdAt: new Date().toISOString(),
+      },
+    });
+
+    expect(await screen.findByTestId('navi-chart-bar')).toBeVisible();
+    expect(screen.getByText('Анализ данных')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Открыть профпробы' })).toHaveAttribute(
+      'href',
+      '/student/trials',
+    );
+  });
+
+  it('opens specialty details from wildcard /student/* route without route params', async () => {
+    renderPage(<SpecialtyDetailPage />, '/student/specialties/09.02.07');
+    expect(
+      await screen.findByRole('heading', { name: /Информационные системы и программирование/ }),
+    ).toBeVisible();
+    expect(screen.queryByText('Специальность не найдена')).not.toBeInTheDocument();
   });
 });

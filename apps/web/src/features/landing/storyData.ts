@@ -125,7 +125,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     index: 3,
     stepNumber: '04',
     key: 'trials',
-    title: 'Участие в онлайн-профессиональных пробах',
+    title: 'Участие в профессиональных пробах',
     narrative:
       'Практические задания от методистов Колледжа ГУАП позволяют испытать будущую специальность руками.',
     emphasis: 'Онлайн-модули и оценка преподавателя',
@@ -139,7 +139,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     index: 4,
     stepNumber: '05',
     key: 'specialties',
-    title: 'Знакомство со специальностями колледжа ГУАП',
+    title: 'Знакомство со специальностями',
     narrative:
       'Открываются реальные программы СПО после 9-го и 11-го классов со сроками обучения и проходными баллами.',
     emphasis: 'Актуальные направления Колледжа ГУАП',
@@ -206,7 +206,7 @@ export const STORY_CHECKPOINTS: readonly StoryCheckpoint[] = [
     index: 9,
     stepNumber: '10',
     key: 'admission',
-    title: 'Поступление в колледж ГУАП',
+    title: 'Поступление в колледж',
     narrative:
       'Линия маршрута приводит к заветной цели — уверенному зачислению на выбранную специальность СПО ГУАП.',
     emphasis: 'Кульминация пути: начало инженерной и ИТ-карьеры',

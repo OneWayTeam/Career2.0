@@ -453,6 +453,15 @@ export class LearningService {
       });
 
       if (existing) {
+        if (existing.status === 'NOT_STARTED') {
+          return tx.courseEnrollment.update({
+            where: { id: existing.id },
+            data: {
+              status: 'IN_PROGRESS',
+              startedAt: new Date(),
+            },
+          });
+        }
         return existing;
       }
 
@@ -1544,12 +1553,33 @@ export class LearningService {
       throw new NotFoundException('Course not found in this organization');
     }
 
+    const existingOrderConflict = await this.prisma.lesson.findFirst({
+      where: {
+        courseId: course.id,
+        orderIndex: dto.orderIndex,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+
+    let safeOrderIndex = dto.orderIndex;
+    if (existingOrderConflict) {
+      const highest = await this.prisma.lesson.aggregate({
+        where: {
+          courseId: course.id,
+          deletedAt: null,
+        },
+        _max: { orderIndex: true },
+      });
+      safeOrderIndex = Math.max(dto.orderIndex, (highest._max.orderIndex ?? 0) + 1);
+    }
+
     const created = await this.prisma.lesson.create({
       data: {
         courseId: course.id,
         moduleOrder: dto.moduleOrder,
         moduleTitle: dto.moduleTitle ?? null,
-        orderIndex: dto.orderIndex,
+        orderIndex: safeOrderIndex,
         title: dto.title,
         type: dto.type,
         durationMinutes: dto.durationMinutes,
@@ -1588,38 +1618,79 @@ export class LearningService {
       throw new NotFoundException('Lesson not found in this organization');
     }
 
-    const updated = await this.prisma.lesson.update({
-      where: { id: lesson.id },
-      data: {
-        ...(dto.moduleOrder !== undefined ? { moduleOrder: dto.moduleOrder } : {}),
-        ...(dto.moduleTitle !== undefined ? { moduleTitle: dto.moduleTitle } : {}),
-        ...(dto.orderIndex !== undefined ? { orderIndex: dto.orderIndex } : {}),
-        ...(dto.title !== undefined ? { title: dto.title } : {}),
-        ...(dto.type !== undefined ? { type: dto.type } : {}),
-        ...(dto.durationMinutes !== undefined ? { durationMinutes: dto.durationMinutes } : {}),
-        ...(dto.description !== undefined ? { description: dto.description } : {}),
-        ...(dto.theoryMarkdown !== undefined ? { theoryMarkdown: dto.theoryMarkdown } : {}),
-        ...(dto.videoUrl !== undefined ? { videoUrl: dto.videoUrl } : {}),
-        ...(dto.videoTranscript !== undefined ? { videoTranscript: dto.videoTranscript } : {}),
-        ...(dto.checklistItems !== undefined
-          ? {
-              checklistItems:
-                dto.checklistItems === null
-                  ? Prisma.JsonNull
-                  : (dto.checklistItems as Prisma.InputJsonValue),
+    const updateData = {
+      ...(dto.moduleOrder !== undefined ? { moduleOrder: dto.moduleOrder } : {}),
+      ...(dto.moduleTitle !== undefined ? { moduleTitle: dto.moduleTitle } : {}),
+      ...(dto.orderIndex !== undefined ? { orderIndex: dto.orderIndex } : {}),
+      ...(dto.title !== undefined ? { title: dto.title } : {}),
+      ...(dto.type !== undefined ? { type: dto.type } : {}),
+      ...(dto.durationMinutes !== undefined ? { durationMinutes: dto.durationMinutes } : {}),
+      ...(dto.description !== undefined ? { description: dto.description } : {}),
+      ...(dto.theoryMarkdown !== undefined ? { theoryMarkdown: dto.theoryMarkdown } : {}),
+      ...(dto.videoUrl !== undefined ? { videoUrl: dto.videoUrl } : {}),
+      ...(dto.videoTranscript !== undefined ? { videoTranscript: dto.videoTranscript } : {}),
+      ...(dto.checklistItems !== undefined
+        ? {
+            checklistItems:
+              dto.checklistItems === null
+                ? Prisma.JsonNull
+                : (dto.checklistItems as Prisma.InputJsonValue),
+          }
+        : {}),
+      ...(dto.imageUrls !== undefined ? { imageUrls: dto.imageUrls } : {}),
+      ...(dto.attachments !== undefined
+        ? {
+            attachmentsJson:
+              dto.attachments === null
+                ? Prisma.JsonNull
+                : (dto.attachments as Prisma.InputJsonValue),
+          }
+        : {}),
+    };
+
+    const updated =
+      dto.orderIndex !== undefined && dto.orderIndex !== lesson.orderIndex
+        ? await this.prisma.$transaction(async (tx) => {
+            const occupant = await tx.lesson.findFirst({
+              where: {
+                courseId: lesson.courseId,
+                orderIndex: dto.orderIndex,
+                deletedAt: null,
+                id: { not: lesson.id },
+              },
+              select: { id: true },
+            });
+
+            if (occupant) {
+              const highest = await tx.lesson.aggregate({
+                where: { courseId: lesson.courseId, deletedAt: null },
+                _max: { orderIndex: true },
+              });
+              const tempOrder = (highest._max.orderIndex ?? 0) + 1;
+              await tx.lesson.update({
+                where: { id: occupant.id },
+                data: { orderIndex: tempOrder },
+              });
+              const moved = await tx.lesson.update({
+                where: { id: lesson.id },
+                data: updateData,
+              });
+              await tx.lesson.update({
+                where: { id: occupant.id },
+                data: { orderIndex: lesson.orderIndex },
+              });
+              return moved;
             }
-          : {}),
-        ...(dto.imageUrls !== undefined ? { imageUrls: dto.imageUrls } : {}),
-        ...(dto.attachments !== undefined
-          ? {
-              attachmentsJson:
-                dto.attachments === null
-                  ? Prisma.JsonNull
-                  : (dto.attachments as Prisma.InputJsonValue),
-            }
-          : {}),
-      },
-    });
+
+            return tx.lesson.update({
+              where: { id: lesson.id },
+              data: updateData,
+            });
+          })
+        : await this.prisma.lesson.update({
+            where: { id: lesson.id },
+            data: updateData,
+          });
 
     return {
       ...updated,

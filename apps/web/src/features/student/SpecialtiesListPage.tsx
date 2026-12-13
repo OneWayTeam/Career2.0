@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Bookmark, Calculator, Search } from 'lucide-react';
+import { ArrowUpRight, Bookmark, Calculator, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { diagnosticsRepository } from '@/services/diagnosticsRepository';
 import { Badge, Button, Card, EmptyState, ErrorState, HeroBanner, Input, Skeleton } from '@/ui';
-import { getAvailability, getSpecialtyPresentation } from './careerSpecialtyData';
+import { formatSpecialtySkill, getSpecialtyPresentation } from './careerSpecialtyData';
 import { SpecialtyQuota } from './SpecialtyQuota';
 
 type PlacesFilter = 'all' | 'budget' | 'paid-only' | 'favorites';
@@ -24,7 +24,7 @@ export function SpecialtiesListPage() {
       if (specialty.level !== 'SPO') return false;
       if (
         needle &&
-        !`${specialty.code} ${specialty.title} ${specialty.keySkills.join(' ')}`
+        !`${specialty.code} ${specialty.title} ${specialty.keySkills.map(formatSpecialtySkill).join(' ')} ${specialty.keySkills.join(' ')}`
           .toLocaleLowerCase('ru')
           .includes(needle)
       )
@@ -120,15 +120,11 @@ export function SpecialtiesListPage() {
         <div className="specialties-grid" data-testid="specialties-list">
           {items.map((specialty) => {
             const presentation = getSpecialtyPresentation(specialty);
-            const availability = getAvailability(specialty);
             const favorite = favorites.has(specialty.id);
             return (
               <Card key={specialty.id} className="specialty-card">
                 <div className="specialty-card__topline">
                   <Badge tone="brand">{specialty.code}</Badge>
-                  {availability.label && (
-                    <Badge tone={availability.tone}>{availability.label}</Badge>
-                  )}
                   <Button
                     variant="quiet"
                     iconOnly
@@ -150,10 +146,11 @@ export function SpecialtiesListPage() {
                 <p>{presentation.description}</p>
                 <SpecialtyQuota specialty={specialty} />
                 <Link
-                  className="specialty-card__link"
+                  className="career-card-action"
                   to={`/student/specialties/${encodeURIComponent(specialty.code)}`}
                 >
-                  Подробнее о программе
+                  <span>Подробнее о программе</span>
+                  <ArrowUpRight size={16} strokeWidth={1.85} aria-hidden="true" />
                 </Link>
               </Card>
             );

@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useBeforeUnload, useBlocker, type BlockerFunction } from 'react-router-dom';
 
+export interface EditorNavigationGuardResult {
+  allowNavigation: (navigate: () => void) => void;
+  leaveModalOpen: boolean;
+  confirmLeave: () => void;
+  cancelLeave: () => void;
+}
+
 export function useEditorNavigationGuard(
   dirty: boolean,
   busy: boolean,
   onConfirmDiscard?: () => void,
-) {
+): EditorNavigationGuardResult {
   const allowNextNavigation = useRef(false);
   const onConfirmDiscardRef = useRef(onConfirmDiscard);
   onConfirmDiscardRef.current = onConfirmDiscard;
@@ -32,16 +39,23 @@ export function useEditorNavigationGuard(
   );
 
   useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    if (!busy && window.confirm('Уйти со страницы? Несохранённые изменения будут потеряны.')) {
-      onConfirmDiscardRef.current?.();
-      blocker.proceed();
-    } else {
+    if (blocker.state === 'blocked' && busy) {
       blocker.reset();
     }
   }, [blocker, busy]);
 
-  return useCallback((navigate: () => void) => {
+  const confirmLeave = useCallback(() => {
+    if (blocker.state !== 'blocked') return;
+    onConfirmDiscardRef.current?.();
+    blocker.proceed();
+  }, [blocker]);
+
+  const cancelLeave = useCallback(() => {
+    if (blocker.state !== 'blocked') return;
+    blocker.reset();
+  }, [blocker]);
+
+  const allowNavigation = useCallback((navigate: () => void) => {
     allowNextNavigation.current = true;
     try {
       navigate();
@@ -49,4 +63,11 @@ export function useEditorNavigationGuard(
       allowNextNavigation.current = false;
     }
   }, []);
+
+  return {
+    allowNavigation,
+    leaveModalOpen: blocker.state === 'blocked' && !busy,
+    confirmLeave,
+    cancelLeave,
+  };
 }

@@ -13,6 +13,7 @@ import type { ChatRequestDto, CreateConversationDto } from './ai.dto';
 import { AiPromptService } from './ai-prompt.service';
 import { AiSafetyService } from './ai-safety.service';
 import { AiToolsService, type AiActionCard } from './ai-tools.service';
+import { sanitizeRussianAssistantReply } from './platform-knowledge';
 import { StudentContextBuilder, stripSensitivePiiText } from './student-context.builder';
 
 export interface AiChatResponse {
@@ -317,11 +318,17 @@ export class AiService {
         });
       }
 
+      llmMessages.push({
+        role: 'system',
+        content:
+          'Данные инструментов получены выше. Дай финальный структурированный ответ пользователю строго на русском языке, используя полученные цифры и факты. Если сравниваешь показатели (навыки, баллы, зарплаты) — добавь блок ```chart с {"type":"bar","title":"...","items":[{"label":"...","value":...}]}. Не вызывай инструменты повторно.',
+      });
+
       const secondPass = await this.llmRegistry.completeWithFallback(
         {
           messages: llmMessages,
-          temperature: modelConfig.temperature ?? 0.4,
-          maxTokens: modelConfig.maxTokens ?? 1024,
+          temperature: modelConfig.temperature ?? 0.3,
+          maxTokens: modelConfig.maxTokens ?? 950,
           model: modelConfig.model,
         },
         dto.preferredProvider,
@@ -341,9 +348,9 @@ export class AiService {
       };
     }
 
+    const sanitizedReply = sanitizeRussianAssistantReply(completion.text);
     const replyText =
-      completion.text.trim() ||
-      'Я подготовил для тебя рекомендации — посмотри карточки действий ниже.';
+      sanitizedReply || 'Я подготовил для тебя рекомендации — посмотри карточки действий ниже.';
 
     const assistantMsg = await this.prisma.aiMessage.create({
       data: {

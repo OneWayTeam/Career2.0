@@ -1,10 +1,10 @@
 import { calculateCollegeAdmissionChance } from '@career-nav/domain';
 import { useQuery } from '@tanstack/react-query';
-import { Calculator, ListChecks, Sparkles } from 'lucide-react';
+import { ArrowUpRight, ListChecks } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { diagnosticsRepository } from '@/services/diagnosticsRepository';
-import { Badge, Button, Card, Input } from '@/ui';
+import { Badge, Button, Card, ErrorState, Input, Skeleton } from '@/ui';
 import { getSpecialtyPresentation } from './careerSpecialtyData';
 
 const GRADES = [5, 4, 3] as const;
@@ -56,7 +56,6 @@ export function AdmissionCalculatorPage() {
             <h2>Калькулятор аттестата</h2>
             <p>Выберите удобный способ ввода. Десятичная точка и запятая работают одинаково.</p>
           </div>
-          <Calculator size={30} />
         </div>
         <div className="calculator-mode" role="group" aria-label="Способ ввода среднего балла">
           <Button
@@ -119,61 +118,80 @@ export function AdmissionCalculatorPage() {
                 Оценка построена на прошлых проходных баллах и не является гарантией зачисления.
               </p>
             </div>
-            <Sparkles size={26} />
           </div>
-          <div className="admission-results__grid">
-            {sorted.map((specialty) => {
-              const presentation = getSpecialtyPresentation(specialty);
-              const result = calculateCollegeAdmissionChance({
-                certificateGpa: gpa,
-                baseGrade: 9,
-                cutoffBudgetGpa: specialty.cutoffScoreLastYear,
-                cutoffPaidGpa: specialty.cutoffPaidGpa ?? 3,
-                hasHonorsCertificate: gpa === 5,
-              });
-              const primaryLevel =
-                specialty.budgetPlaces > 0 ? result.budgetChance : result.paidChance;
-              const meta = chanceMeta(primaryLevel);
-              return (
-                <Card key={specialty.id} className="admission-result-card">
-                  <div className="admission-result-card__head">
-                    <div>
-                      <span>{specialty.code}</span>
-                      <h3>{specialty.title}</h3>
+          {specialties.isLoading ? (
+            <div className="career-loading" aria-label="Загрузка расчёта шансов">
+              <Skeleton variant="block" />
+              <Skeleton variant="block" />
+            </div>
+          ) : specialties.isError ? (
+            <ErrorState
+              title="Не удалось загрузить специальности"
+              description="Проверьте соединение и попробуйте ещё раз."
+              onRetry={() => void specialties.refetch()}
+            />
+          ) : (
+            <div className="admission-results__grid">
+              {sorted.map((specialty) => {
+                const presentation = getSpecialtyPresentation(specialty);
+                const result = calculateCollegeAdmissionChance({
+                  certificateGpa: gpa,
+                  baseGrade: 9,
+                  cutoffBudgetGpa: specialty.cutoffScoreLastYear,
+                  cutoffPaidGpa: specialty.cutoffPaidGpa ?? 3,
+                  hasHonorsCertificate: gpa === 5,
+                });
+                const isClosed = specialty.budgetPlaces === 0 && presentation.paidSeats === 0;
+                const primaryLevel =
+                  specialty.budgetPlaces > 0 ? result.budgetChance : result.paidChance;
+                const meta = isClosed
+                  ? { label: 'Набор закрыт', tone: 'neutral' as const }
+                  : chanceMeta(primaryLevel);
+                return (
+                  <Card key={specialty.id} className="admission-result-card">
+                    <div className="admission-result-card__head">
+                      <div>
+                        <span>{specialty.code}</span>
+                        <h3>{specialty.title}</h3>
+                      </div>
+                      <Badge tone={meta.tone}>{meta.label}</Badge>
                     </div>
-                    <Badge tone={meta.tone}>{meta.label}</Badge>
-                  </div>
-                  <div className="admission-chance-columns">
-                    <div>
-                      <strong>Бюджет</strong>
-                      {specialty.budgetPlaces === 0 ? (
-                        <p>Бюджетных мест нет — расчёт по контракту</p>
-                      ) : (
-                        <p>
-                          {result.budgetGap >= 0 ? 'Запас' : 'Дефицит'}:{' '}
-                          {Math.abs(result.budgetGap).toFixed(2)} · {specialty.budgetPlaces} мест
-                        </p>
-                      )}
+                    <div className="admission-chance-columns">
+                      <div>
+                        <strong>Бюджет</strong>
+                        {specialty.budgetPlaces === 0 ? (
+                          <p>Бюджетных мест нет — расчёт по контракту</p>
+                        ) : (
+                          <p>
+                            {result.budgetGap >= 0 ? 'Запас' : 'Дефицит'}:{' '}
+                            {Math.abs(result.budgetGap).toFixed(2)} · {specialty.budgetPlaces} мест
+                          </p>
+                        )}
+                      </div>
+                      <div>
+                        <strong>Контракт</strong>
+                        {presentation.paidSeats === 0 ? (
+                          <p>Контрактных мест нет — поступление только на бюджет</p>
+                        ) : (
+                          <p>
+                            {result.paidGap >= 0 ? 'Запас' : 'Дефицит'}:{' '}
+                            {Math.abs(result.paidGap).toFixed(2)} · {presentation.paidSeats} мест
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <strong>Контракт</strong>
-                      {presentation.paidSeats === 0 ? (
-                        <p>Контрактных мест нет — поступление только на бюджет</p>
-                      ) : (
-                        <p>
-                          {result.paidGap >= 0 ? 'Запас' : 'Дефицит'}:{' '}
-                          {Math.abs(result.paidGap).toFixed(2)} · {presentation.paidSeats} мест
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <Link to={`/student/specialties/${encodeURIComponent(specialty.code)}`}>
-                    Открыть программу
-                  </Link>
-                </Card>
-              );
-            })}
-          </div>
+                    <Link
+                      className="career-card-action"
+                      to={`/student/specialties/${encodeURIComponent(specialty.code)}`}
+                    >
+                      <span>Открыть программу</span>
+                      <ArrowUpRight size={16} strokeWidth={1.85} aria-hidden="true" />
+                    </Link>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
       <Card className="calculator-note">

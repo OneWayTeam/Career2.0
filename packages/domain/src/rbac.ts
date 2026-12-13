@@ -179,7 +179,12 @@ export function canAccessRoute(
     }
     if (
       normalized === '/org' ||
-      matchesPrefix(normalized, ['/org/dashboard', '/org/profile', '/org/notifications'])
+      matchesPrefix(normalized, [
+        '/org/dashboard',
+        '/org/services',
+        '/org/profile',
+        '/org/notifications',
+      ])
     ) {
       return true;
     }

@@ -8,12 +8,14 @@ const source = join(workspace, 'src');
 // The last alternative also catches text-default emoji explicitly followed by VS16.
 const emoji = /\p{RGI_Emoji}|\p{Emoji_Presentation}|\p{Emoji}\uFE0F/gv;
 
+const binaryAsset = /\.(?:png|jpe?g|webp|gif|ico|woff2?|ttf|eot|pdf|mp4|webm|avif)$/i;
+
 async function* sourceFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) yield* sourceFiles(path);
-    else if (entry.isFile()) yield path;
+    else if (entry.isFile() && !binaryAsset.test(entry.name)) yield path;
   }
 }
 

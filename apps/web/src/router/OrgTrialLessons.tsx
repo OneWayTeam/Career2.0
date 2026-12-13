@@ -1,8 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  FileCheck2,
+  Paperclip,
+  PenLine,
+  Plus,
+  Trash2,
+  Video,
+  Wrench,
+} from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { orgTrialsRepository, type OrgTrialLesson } from '@/services/orgTrialsRepository';
-import { Button, Badge, EmptyState, ErrorState, Modal, Skeleton, useToast } from '@/ui';
+import { Button, Card, EmptyState, ErrorState, Modal, Skeleton, useToast } from '@/ui';
 
 const MAX_MODULE_ORDER = 100;
 const MAX_ORDER_INDEX = 500;
@@ -11,8 +24,15 @@ const lessonTypes = {
   THEORY: 'Теория',
   VIDEO: 'Видео',
   CHECKLIST: 'Практика',
-  ASSIGNMENT: 'Практика',
+  ASSIGNMENT: 'Задание',
 } as const;
+
+function LessonTypeIcon({ type }: { type: OrgTrialLesson['type'] }) {
+  if (type === 'VIDEO') return <Video size={17} strokeWidth={1.75} aria-hidden="true" />;
+  if (type === 'ASSIGNMENT') return <FileCheck2 size={17} strokeWidth={1.75} aria-hidden="true" />;
+  if (type === 'CHECKLIST') return <Wrench size={17} strokeWidth={1.75} aria-hidden="true" />;
+  return <BookOpen size={17} strokeWidth={1.75} aria-hidden="true" />;
+}
 
 interface LessonModule {
   moduleOrder: number;
@@ -90,6 +110,7 @@ export function OrgTrialLessons({
   const client = useQueryClient();
   const { showToast } = useToast();
   const [pendingDelete, setPendingDelete] = useState<OrgTrialLesson>();
+  const [collapsedModules, setCollapsedModules] = useState<ReadonlySet<number>>(() => new Set());
   const [isReordering, setIsReordering] = useState(false);
   const key = ['org-trial-course', orgId, courseId];
   const query = useQuery({
@@ -113,28 +134,32 @@ export function OrgTrialLessons({
   }
   useEffect(() => onLessonCount(ordered.length), [onLessonCount, ordered.length]);
 
+  function toggleModuleCollapse(moduleOrder: number) {
+    setCollapsedModules((prev) => {
+      const next = new Set(prev);
+      if (next.has(moduleOrder)) next.delete(moduleOrder);
+      else next.add(moduleOrder);
+      return next;
+    });
+  }
+
   async function reorder(first: OrgTrialLesson, second: OrgTrialLesson) {
-    const module = ordered.filter((lesson) => lesson.moduleOrder === first.moduleOrder);
-    const from = module.findIndex(({ id }) => id === first.id);
-    const to = module.findIndex(({ id }) => id === second.id);
-    [module[from], module[to]] = [second, first];
-    const indexes = new Map(module.map(({ id }, index) => [id, index + 1]));
+    const firstOrder = first.orderIndex;
+    const secondOrder = second.orderIndex;
     if (demo) {
       setDemoLessons((current) =>
-        current.map((lesson) => ({
-          ...lesson,
-          orderIndex: indexes.get(lesson.id) ?? lesson.orderIndex,
-        })),
+        current.map((lesson) => {
+          if (lesson.id === first.id) return { ...lesson, orderIndex: secondOrder };
+          if (lesson.id === second.id) return { ...lesson, orderIndex: firstOrder };
+          return lesson;
+        }),
       );
       return;
     }
     setIsReordering(true);
     try {
-      for (const [index, lesson] of module.entries()) {
-        if (lesson.orderIndex !== index + 1) {
-          await orgTrialsRepository.updateLessonOrder(orgId, lesson.id, index + 1);
-        }
-      }
+      await orgTrialsRepository.updateLessonOrder(orgId, first.id, secondOrder);
+      await orgTrialsRepository.updateLessonOrder(orgId, second.id, firstOrder);
     } finally {
       setIsReordering(false);
       await client.invalidateQueries({ queryKey: key });
@@ -202,10 +227,16 @@ export function OrgTrialLessons({
   const addBlocked = isBusy || !courseId;
 
   return (
-    <section className="org-lesson-section" aria-labelledby="org-lesson-heading">
-      <header className="org-trial-toolbar">
-        <h2 id="org-lesson-heading">Уроки профпробы</h2>
-        <div className="org-staff-actions">
+    <section className="org-curriculum" aria-labelledby="org-lesson-heading">
+      <header className="org-curriculum-header">
+        <div className="org-curriculum-header-copy">
+          <h2 id="org-lesson-heading">Уроки профпробы</h2>
+          <p>
+            Создавайте модули и уроки, меняйте порядок прохождения или откройте любой урок для
+            редактирования.
+          </p>
+        </div>
+        <div className="org-studio-topbar-actions">
           {!ordered.length && (
             <Button
               variant="secondary"
@@ -216,6 +247,7 @@ export function OrgTrialLessons({
             </Button>
           )}
           <Button
+            variant={ordered.length ? 'secondary' : 'primary'}
             disabled={addBlocked || atModuleLimit}
             title={atModuleLimit ? 'Достигнут лимит модулей' : undefined}
             onClick={() => {
@@ -231,164 +263,217 @@ export function OrgTrialLessons({
           </Button>
         </div>
       </header>
-      {!courseId && <p>Сохраните черновик, чтобы добавлять уроки.</p>}
-      {!demo && Boolean(courseId) && query.isPending && <Skeleton />}
+
+      {!courseId && (
+        <Card>
+          <EmptyState
+            title="Сначала сохраните паспорт профпробы"
+            description="После сохранения черновика вы сможете добавлять модули и уроки."
+          />
+        </Card>
+      )}
+      {!demo && Boolean(courseId) && query.isPending && (
+        <Card>
+          <Skeleton />
+        </Card>
+      )}
       {!demo && query.isError && (
-        <ErrorState
-          title="Не удалось загрузить уроки"
-          description="Повторите попытку."
-          onRetry={() => void query.refetch()}
-        />
+        <Card>
+          <ErrorState
+            title="Не удалось загрузить уроки"
+            description="Повторите попытку."
+            onRetry={() => void query.refetch()}
+          />
+        </Card>
       )}
       {((!demo && query.isSuccess) || demo) && !ordered.length && (
-        <EmptyState
-          title="Уроков пока нет"
-          description="Добавьте модуль или урок, чтобы начать собирать программу профпробы."
-        />
+        <Card>
+          <EmptyState
+            title="Уроков пока нет"
+            description="Добавьте первый урок или модуль, чтобы собрать программу профпробы."
+          />
+        </Card>
       )}
+
       {ordered.length > 0 && (
-        <ol className="org-lesson-list" aria-label="Программа профпробы">
+        <ol className="org-curriculum-modules" aria-label="Программа профпробы">
           {modules.map((mod) => {
             const atModuleLessonLimit = mod.nextOrder > MAX_ORDER_INDEX;
             const moduleHeadingId = `${listId}-module-${mod.moduleOrder}`;
+            const isCollapsed = collapsedModules.has(mod.moduleOrder);
             return (
-              <li key={mod.moduleOrder} className="org-lesson-module">
-                <div className="org-lesson-module-header">
-                  <div className="org-lesson-summary">
-                    <span className="org-lesson-order" aria-hidden="true">
+              <li key={mod.moduleOrder} className="org-curriculum-module">
+                <div className="org-curriculum-module-head">
+                  <div className="org-curriculum-module-title">
+                    <span className="org-curriculum-module-num" aria-hidden="true">
                       {mod.moduleOrder}
                     </span>
                     <h3 id={moduleHeadingId}>{mod.moduleTitle}</h3>
+                    <span className="org-md-stats">{mod.lessons.length} ур.</span>
                   </div>
-                  <Button
-                    variant="secondary"
-                    disabled={addBlocked || atModuleLessonLimit}
-                    title={atModuleLessonLimit ? 'Достигнут лимит уроков в модуле' : undefined}
-                    onClick={() =>
-                      add.mutate({
-                        moduleOrder: mod.moduleOrder,
-                        moduleTitle: mod.moduleTitle,
-                        orderIndex: mod.nextOrder,
-                      })
-                    }
-                  >
-                    <Plus aria-hidden="true" size={16} /> Добавить урок
-                  </Button>
+
+                  <div className="org-curriculum-module-controls">
+                    <Button
+                      variant="secondary"
+                      disabled={addBlocked || atModuleLessonLimit}
+                      title={atModuleLessonLimit ? 'Достигнут лимит уроков в модуле' : undefined}
+                      onClick={() =>
+                        add.mutate({
+                          moduleOrder: mod.moduleOrder,
+                          moduleTitle: mod.moduleTitle,
+                          orderIndex: mod.nextOrder,
+                        })
+                      }
+                    >
+                      <Plus aria-hidden="true" size={15} /> Добавить урок
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      iconOnly
+                      aria-label={
+                        isCollapsed
+                          ? `Развернуть ${mod.moduleTitle}`
+                          : `Свернуть ${mod.moduleTitle}`
+                      }
+                      aria-expanded={!isCollapsed}
+                      onClick={() => toggleModuleCollapse(mod.moduleOrder)}
+                    >
+                      {isCollapsed ? (
+                        <ChevronRight size={17} aria-hidden="true" />
+                      ) : (
+                        <ChevronDown size={17} aria-hidden="true" />
+                      )}
+                    </Button>
+                  </div>
                 </div>
-                <ol className="org-lesson-module-lessons" aria-labelledby={moduleHeadingId}>
-                  {mod.lessons.map((lesson, lessonIndex) => {
-                    const isActive = Boolean(activeLessonId && lesson.id === activeLessonId);
-                    return (
-                      <li key={lesson.id} data-active={isActive ? 'true' : undefined}>
-                        <div className="org-lesson-summary">
-                          <span className="org-lesson-order" aria-hidden="true">
-                            {lessonIndex + 1}
-                          </span>
-                          <div>
-                            <button
-                              type="button"
-                              className="org-lesson-title"
+
+                {!isCollapsed && (
+                  <ol className="org-curriculum-lessons" aria-labelledby={moduleHeadingId}>
+                    {mod.lessons.map((lesson, lessonIndex) => {
+                      const isActive = Boolean(activeLessonId && lesson.id === activeLessonId);
+                      const filesTotal = attachmentCount(lesson);
+                      return (
+                        <li
+                          key={lesson.id}
+                          className="org-curriculum-lesson"
+                          data-active={isActive ? 'true' : undefined}
+                        >
+                          <button
+                            type="button"
+                            className="org-curriculum-lesson-main"
+                            disabled={disabled}
+                            aria-label={`Редактировать урок ${lesson.title}`}
+                            aria-current={isActive ? 'page' : undefined}
+                            onClick={() => onEdit(lesson)}
+                          >
+                            <span className="org-curriculum-lesson-icon">
+                              <LessonTypeIcon type={lesson.type} />
+                            </span>
+                            <span className="org-curriculum-lesson-info">
+                              <span className="org-curriculum-lesson-title">
+                                {mod.moduleOrder}.{lessonIndex + 1} {lesson.title}
+                              </span>
+                              <span className="org-curriculum-lesson-meta">
+                                <span>{lessonTypes[lesson.type]}</span>
+                                <span>·</span>
+                                <span>{lesson.durationMinutes} мин</span>
+                                {filesTotal > 0 && (
+                                  <>
+                                    <span>·</span>
+                                    <span
+                                      style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.25rem',
+                                      }}
+                                    >
+                                      <Paperclip size={12} aria-hidden="true" />
+                                      {filesTotal} файл.
+                                    </span>
+                                  </>
+                                )}
+                                {lesson.assignment && (
+                                  <>
+                                    <span>·</span>
+                                    <span>Есть практическое задание</span>
+                                  </>
+                                )}
+                              </span>
+                            </span>
+                          </button>
+
+                          <div className="org-curriculum-lesson-actions">
+                            <Button
+                              variant="quiet"
                               disabled={disabled}
-                              aria-label={`Редактировать урок ${lesson.title}`}
-                              aria-current={isActive ? 'page' : undefined}
                               onClick={() => onEdit(lesson)}
                             >
-                              {lesson.title}
-                            </button>
-                            <div className="org-lesson-badges">
-                              <Badge>{lessonTypes[lesson.type]}</Badge>
-                              <Badge>{lesson.durationMinutes} мин</Badge>
-                              {lesson.assignment && <Badge>Задание</Badge>}
-                              {(lesson.description || lesson.theoryMarkdown) && (
-                                <Badge>Есть текст</Badge>
-                              )}
-                              {Boolean(lesson.imageUrls?.length ?? 0) && (
-                                <Badge>{lesson.imageUrls?.length ?? 0} фото</Badge>
-                              )}
-                              {attachmentCount(lesson) > 0 && (
-                                <Badge>{attachmentCount(lesson)} файлов</Badge>
-                              )}
-                            </div>
+                              <PenLine size={14} aria-hidden="true" /> Открыть
+                            </Button>
+                            <Button
+                              variant="quiet"
+                              iconOnly
+                              aria-label={`Переместить урок ${lesson.title} вверх`}
+                              disabled={isBusy || lessonIndex === 0}
+                              onClick={() => void reorder(lesson, mod.lessons[lessonIndex - 1]!)}
+                            >
+                              <ArrowUp size={15} aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="quiet"
+                              iconOnly
+                              aria-label={`Переместить урок ${lesson.title} вниз`}
+                              disabled={isBusy || lessonIndex === mod.lessons.length - 1}
+                              onClick={() => void reorder(lesson, mod.lessons[lessonIndex + 1]!)}
+                            >
+                              <ArrowDown size={15} aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="quiet"
+                              iconOnly
+                              aria-label={`Удалить урок ${lesson.title}`}
+                              disabled={isBusy}
+                              onClick={() => setPendingDelete(lesson)}
+                            >
+                              <Trash2 size={15} aria-hidden="true" />
+                            </Button>
                           </div>
-                        </div>
-                        <div className="org-staff-actions">
-                          <Button
-                            variant="quiet"
-                            disabled={isBusy || lessonIndex === 0}
-                            aria-label={`Переместить урок ${lesson.title} вверх`}
-                            onClick={() =>
-                              void reorder(lesson, mod.lessons[lessonIndex - 1]!).catch(() =>
-                                showToast({
-                                  tone: 'error',
-                                  message: 'Не удалось изменить порядок уроков.',
-                                }),
-                              )
-                            }
-                          >
-                            <ArrowUp aria-hidden="true" size={16} />
-                          </Button>
-                          <Button
-                            variant="quiet"
-                            disabled={isBusy || lessonIndex === mod.lessons.length - 1}
-                            aria-label={`Переместить урок ${lesson.title} вниз`}
-                            onClick={() =>
-                              void reorder(lesson, mod.lessons[lessonIndex + 1]!).catch(() =>
-                                showToast({
-                                  tone: 'error',
-                                  message: 'Не удалось изменить порядок уроков.',
-                                }),
-                              )
-                            }
-                          >
-                            <ArrowDown aria-hidden="true" size={16} />
-                          </Button>
-                          <Button
-                            variant="quiet"
-                            disabled={isBusy}
-                            onClick={() => setPendingDelete(lesson)}
-                          >
-                            <Trash2 aria-hidden="true" size={16} />
-                            Удалить
-                          </Button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
               </li>
             );
           })}
         </ol>
       )}
-      {pendingDelete && (
-        <Modal
-          open
-          title="Удалить урок?"
-          onClose={() => {
-            if (!remove.isPending) setPendingDelete(undefined);
-          }}
-          footer={
-            <>
-              <Button
-                variant="secondary"
-                disabled={remove.isPending}
-                onClick={() => setPendingDelete(undefined)}
-              >
-                Отмена
-              </Button>
-              <Button
-                variant="danger"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(pendingDelete)}
-              >
-                Удалить урок
-              </Button>
-            </>
-          }
-        >
-          <p>Урок «{pendingDelete.title}» будет удалён из программы профпробы.</p>
-        </Modal>
-      )}
+
+      <Modal
+        open={Boolean(pendingDelete)}
+        onClose={() => !remove.isPending && setPendingDelete(undefined)}
+        title="Удалить урок?"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={remove.isPending}
+              onClick={() => setPendingDelete(undefined)}
+            >
+              Отмена
+            </Button>
+            <Button
+              variant="danger"
+              disabled={remove.isPending}
+              onClick={() => pendingDelete && remove.mutate(pendingDelete)}
+            >
+              Удалить
+            </Button>
+          </>
+        }
+      >
+        <p>Урок «{pendingDelete?.title}» будет удалён из программы профпробы.</p>
+      </Modal>
     </section>
   );
 }
