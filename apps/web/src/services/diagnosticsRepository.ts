@@ -1052,6 +1052,7 @@ const MOCK_SPECIALTIES: readonly Specialty[] = [
     instituteName: 'Колледж (ФПТИ) СПО ГУАП',
     durationYears: 4,
     budgetPlaces: 75,
+    paidSeats: 45,
     cutoffScoreLastYear: 4.68,
     cutoffPaidGpa: 3.85,
     admissionScale: 'COLLEGE_GPA',
@@ -1070,6 +1071,7 @@ const MOCK_SPECIALTIES: readonly Specialty[] = [
     instituteName: 'Колледж (ФПТИ) СПО ГУАП',
     durationYears: 4,
     budgetPlaces: 50,
+    paidSeats: 30,
     cutoffScoreLastYear: 4.62,
     cutoffPaidGpa: 3.8,
     admissionScale: 'COLLEGE_GPA',
@@ -1088,6 +1090,7 @@ const MOCK_SPECIALTIES: readonly Specialty[] = [
     instituteName: 'Колледж (ФПТИ) СПО ГУАП',
     durationYears: 4,
     budgetPlaces: 50,
+    paidSeats: 40,
     cutoffScoreLastYear: 4.54,
     cutoffPaidGpa: 3.75,
     admissionScale: 'COLLEGE_GPA',
@@ -1106,6 +1109,7 @@ const MOCK_SPECIALTIES: readonly Specialty[] = [
     instituteName: 'Колледж (ФПТИ) СПО ГУАП',
     durationYears: 4,
     budgetPlaces: 50,
+    paidSeats: 0,
     cutoffScoreLastYear: 4.42,
     cutoffPaidGpa: 3.65,
     admissionScale: 'COLLEGE_GPA',
@@ -1124,6 +1128,7 @@ const MOCK_SPECIALTIES: readonly Specialty[] = [
     instituteName: 'Колледж (ФПТИ) СПО ГУАП',
     durationYears: 4,
     budgetPlaces: 40,
+    paidSeats: 0,
     cutoffScoreLastYear: 4.5,
     cutoffPaidGpa: 3.7,
     admissionScale: 'COLLEGE_GPA',
@@ -1141,7 +1146,8 @@ const MOCK_SPECIALTIES: readonly Specialty[] = [
     organizationName: 'Колледж ГУАП',
     instituteName: 'Колледж (ФПТИ) СПО ГУАП',
     durationYears: 4,
-    budgetPlaces: 35,
+    budgetPlaces: 0,
+    paidSeats: 35,
     cutoffScoreLastYear: 4.38,
     cutoffPaidGpa: 3.6,
     admissionScale: 'COLLEGE_GPA',
@@ -1778,6 +1784,9 @@ export const diagnosticsRepository = {
       const totalBudgetPlaces = latestScores
         .filter((item) => item.fundingType === 'BUDGET')
         .reduce((sum, item) => sum + (item.placesCount ?? 0), 0);
+      const totalPaidPlaces = latestScores
+        .filter((item) => item.fundingType === 'PAID')
+        .reduce((sum, item) => sum + (item.placesCount ?? 0), 0);
 
       return {
         id: row.id,
@@ -1788,7 +1797,8 @@ export const diagnosticsRepository = {
         organizationName: row.organization?.shortName ?? 'Колледж ГУАП',
         instituteName: row.organization?.fullName ?? row.directionName ?? 'Колледж (ФПТИ) СПО ГУАП',
         durationYears: row.durationYears ?? 4,
-        budgetPlaces: totalBudgetPlaces || 40,
+        budgetPlaces: totalBudgetPlaces,
+        paidSeats: totalPaidPlaces,
         cutoffScoreLastYear: normalizeCertificateGpa(preferredBudget?.passingScore ?? 4.55),
         cutoffPaidGpa: preferredPaid
           ? normalizeCertificateGpa(preferredPaid.passingScore)

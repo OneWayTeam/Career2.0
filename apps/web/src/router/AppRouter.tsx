@@ -32,6 +32,7 @@ import { SettingsPage } from '@/features/settings/SettingsPage';
 import {
   AchievementsPage,
   AssignmentPage,
+  CareerHubLayout,
   CareerRoadmapPage,
   DiagnosticResultsPage,
   DiagnosticRunnerPage,
@@ -41,6 +42,8 @@ import {
   MorePage,
   ProfilePage,
   SkillsProfilePage,
+  SpecialtiesListPage,
+  SpecialtyDetailPage,
   StudentDashboardPage,
   StudentLayout,
   TrialDetailPage,
@@ -384,16 +387,24 @@ function Workspace({ role }: { role: WorkspaceRole }) {
         </EducationHubLayout>
       );
     }
+    if (normalizedPath === '/student/admission') {
+      return <Navigate to="/student/specialties" replace />;
+    }
+    if (normalizedPath === '/student/specialties') {
+      return (
+        <CareerHubLayout activeTab="specialties">
+          <SpecialtiesListPage />
+        </CareerHubLayout>
+      );
+    }
+    if (/^\/student\/specialties\/[^/]+$/.test(normalizedPath)) {
+      return (
+        <CareerHubLayout activeTab="specialties">
+          <SpecialtyDetailPage />
+        </CareerHubLayout>
+      );
+    }
     const studentSections: Record<string, { title: string; description: string }> = {
-      '/student/admission': {
-        title: 'Поступление в Колледж ГУАП',
-        description:
-          'Каталог специальностей СПО и калькулятор аттестата подключаются в подгруппе 1.4.',
-      },
-      '/student/specialties': {
-        title: 'Специальности СПО ГУАП',
-        description: 'Справочник специальностей и проходных баллов подключается в подгруппе 1.4.',
-      },
       '/student/calculator': {
         title: 'Калькулятор аттестата',
         description: 'Расчёт шансов на бюджет и контракт СПО подключается в подгруппе 1.4.',

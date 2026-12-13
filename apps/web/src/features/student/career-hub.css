@@ -1,0 +1,246 @@
+.career-hub {
+  display: grid;
+  gap: 1.25rem;
+}
+.career-hub__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+.career-hub__header h1 {
+  margin: 0.15rem 0;
+}
+.career-hub__eyebrow {
+  margin: 0;
+  color: var(--color-brand, #005aaa);
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.career-hub-tabs {
+  max-width: 46rem;
+  width: min(100%, 46rem);
+}
+.career-hub__panel,
+.specialties-page {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.specialties-page .ui-hero .ui-button {
+  width: fit-content;
+  margin-top: 0.75rem;
+  text-decoration: none;
+}
+.specialties-toolbar {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) auto;
+  gap: 1rem;
+  align-items: end;
+}
+.career-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-bottom: 0.15rem;
+}
+.career-result-count {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+}
+.specialties-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 1rem;
+}
+.specialty-card {
+  display: grid;
+  gap: 0.85rem;
+  align-content: start;
+}
+.specialty-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.specialty-card > p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.specialty-card__topline {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.specialty-card__topline .ui-button {
+  margin-left: auto;
+}
+.specialty-card__link,
+.career-back-link {
+  color: var(--color-brand, #005aaa);
+  font-weight: 700;
+  text-decoration: none;
+}
+.specialty-card__link:hover,
+.career-back-link:hover {
+  text-decoration: underline;
+}
+.specialty-quota {
+  display: grid;
+  gap: 0.65rem;
+}
+.specialty-quota > .ui-badge {
+  width: fit-content;
+}
+.specialty-quota__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 0;
+}
+.specialty-quota__grid > div {
+  padding: 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface-subtle);
+}
+.specialty-quota__grid dt {
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.specialty-quota__grid dd {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.3rem 0 0;
+}
+.specialty-quota__grid dd span {
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+.specialty-detail {
+  display: grid;
+  gap: 1.25rem;
+}
+.career-back-link {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  width: fit-content;
+}
+.specialty-detail__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 0.8fr);
+  gap: 1.4rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  color: #fff;
+  border-radius: 1.25rem;
+  background: linear-gradient(135deg, #003b73, #126fbd);
+}
+.specialty-detail__hero h2 {
+  margin: 0.65rem 0;
+  font-size: clamp(1.55rem, 4vw, 2.35rem);
+}
+.specialty-detail__hero p {
+  margin: 0;
+  max-width: 48rem;
+  color: rgba(255, 255, 255, 0.86);
+}
+.specialty-detail__hero .specialty-quota__grid > div {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(0, 0, 0, 0.18);
+}
+.specialty-detail__hero .specialty-quota__grid dt,
+.specialty-detail__hero .specialty-quota__grid dd span {
+  color: rgba(255, 255, 255, 0.78);
+}
+.specialty-detail__columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.specialty-detail__columns h3,
+.specialty-trials h3 {
+  margin-top: 0;
+}
+.specialty-facts {
+  margin: 0;
+  display: grid;
+  gap: 0.8rem;
+}
+.specialty-facts div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.6fr) 1fr;
+  gap: 0.75rem;
+}
+.specialty-facts dt {
+  color: var(--color-text-secondary);
+}
+.specialty-facts dd {
+  margin: 0;
+  font-weight: 650;
+}
+.specialty-skill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+}
+.specialty-skill-list li,
+.specialty-trials a {
+  padding: 0.45rem 0.7rem;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.specialty-trials h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.specialty-trials > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.specialty-detail__cta {
+  width: fit-content;
+  text-decoration: none;
+}
+.career-loading {
+  display: grid;
+  gap: 1rem;
+}
+.career-loading .ui-skeleton {
+  min-height: 12rem;
+}
+@media (max-width: 52rem) {
+  .specialties-toolbar,
+  .specialty-detail__hero,
+  .specialty-detail__columns {
+    grid-template-columns: 1fr;
+  }
+  .career-filter-row {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 0.5rem;
+  }
+  .career-filter-row .ui-button {
+    flex: 0 0 auto;
+  }
+}
+@media (max-width: 30rem) {
+  .specialty-quota__grid {
+    grid-template-columns: 1fr;
+  }
+  .specialty-detail__hero {
+    padding: 1rem;
+  }
+}
