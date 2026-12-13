@@ -734,7 +734,7 @@
 
 @media (min-width: 64rem) {
   .org-course-editor-layout {
-    grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+    grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr);
   }
 }
 
@@ -755,37 +755,163 @@
   border: 0;
 }
 
-.org-course-editor-sidebar .org-lesson-list > li {
-  padding: var(--cn-space-8) 0;
-  border: 0;
+.org-course-editor-sidebar,
+.org-course-program-heading {
+  display: grid;
+  gap: var(--cn-space-12);
+}
+
+.org-course-editor-sidebar :is(h2, h3, p),
+.org-course-passport h2 {
+  margin: 0;
+}
+
+.org-course-program-heading {
+  padding-block-end: var(--cn-space-12);
   border-block-end: 1px solid var(--cn-border);
-  border-radius: 0;
+}
+
+.org-course-editor-sidebar h2,
+.org-course-passport h2 {
+  font: var(--cn-type-section-font);
+}
+
+.org-course-program-heading button {
+  justify-content: flex-start;
+}
+
+.org-lesson-section-heading {
+  display: grid;
+  justify-items: start;
+  gap: var(--cn-space-8);
 }
 
 .org-course-editor-sidebar .org-lesson-summary {
-  display: block;
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--cn-space-8);
+}
+
+.org-course-editor-sidebar .org-lesson-order {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: var(--cn-radius-xs);
+  font: var(--cn-type-caption-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--cn-text-secondary);
+}
+
+.org-course-editor-sidebar .org-lesson-summary h3 {
+  align-self: center;
+  font: var(--cn-type-label-font);
+}
+
+.org-course-editor-sidebar .org-lesson-list > li {
+  display: grid;
+  gap: var(--cn-space-4);
+  min-inline-size: 0;
+  padding: var(--cn-space-8) var(--cn-space-12);
+  border: 1px solid var(--cn-border);
+  border-radius: var(--cn-radius-sm);
+}
+
+.org-course-editor-sidebar .org-lesson-list > li[data-active='true'] {
+  border-color: var(--cn-primary);
+  background: var(--cn-primary-subtle);
 }
 
 .org-course-editor-sidebar .org-lesson-title {
-  max-inline-size: 100%;
-  justify-content: flex-start;
+  display: block;
+  inline-size: 100%;
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
 .org-course-editor-sidebar [aria-current='page'] {
-  background: var(--cn-surface-subtle);
   color: var(--cn-primary);
 }
 
-.org-course-editor-sidebar .ui-button {
-  min-block-size: 2.75rem;
+.org-course-editor-sidebar .org-lesson-badges {
+  gap: var(--cn-space-4) var(--cn-space-8);
+  margin-block-start: var(--cn-space-4);
+  color: var(--cn-text-secondary);
+  font: var(--cn-type-caption-font);
 }
 
-.org-lesson-module + .org-lesson-module {
+.org-lesson-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cn-space-4);
+  padding-inline-start: var(--cn-space-32);
+}
+
+.org-course-editor-sidebar .org-lesson-row-actions .ui-button {
+  min-block-size: 2rem;
+  padding: var(--cn-space-4) var(--cn-space-8);
+  font: var(--cn-type-caption-font);
+}
+
+.org-course-editor-sidebar .org-lesson-row-actions .ui-button:disabled {
+  background: transparent;
+}
+
+.org-course-passport,
+.org-course-passport-fields,
+.org-course-passport-specialties {
+  display: grid;
+  gap: var(--cn-space-16);
+  min-inline-size: 0;
+}
+
+.org-course-passport-details,
+.org-course-passport-specialties .ui-filter-chips {
+  display: grid;
+  gap: var(--cn-space-12);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.org-course-passport-details > .ui-field {
+  min-inline-size: 0;
+}
+
+.org-course-passport-specialties {
+  padding-block-start: var(--cn-space-16);
   border-block-start: 1px solid var(--cn-border);
-  padding-block-start: var(--cn-space-12);
+}
+
+.org-course-passport-specialties .ui-filter-chips button {
+  justify-content: flex-start;
+  min-inline-size: 0;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.org-course-passport-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--cn-space-8);
+  padding-block-start: var(--cn-space-16);
+  border-block-start: 1px solid var(--cn-border);
+}
+
+.org-course-passport-actions > :is(span, small) {
+  flex-basis: 100%;
+}
+
+@media (min-width: 42rem) {
+  .org-course-passport-details {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+
+  .org-course-passport-specialties .ui-filter-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .org-course-editor-breadcrumbs ol {
@@ -801,14 +927,6 @@
 .org-course-editor-breadcrumbs li + li::before {
   content: '/';
   margin-inline-end: var(--cn-space-8);
-}
-
-.org-lesson-module-lessons {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--cn-space-8);
 }
 
 .org-lesson-title {

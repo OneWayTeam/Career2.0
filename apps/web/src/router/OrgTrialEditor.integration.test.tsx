@@ -182,10 +182,10 @@ describe('OrgTrialEditor assignment workflow', () => {
       },
     );
     vi.spyOn(orgTrialsRepository, 'updateLessonOrder').mockImplementation(
-      async (_orgId, lessonId, orderIndex) => {
+      async (_orgId, lessonId, orderIndex, module) => {
         const lesson = lessons.find((item) => item.id === lessonId);
         if (!lesson) throw new Error('Lesson not found');
-        const updated = { ...lesson, orderIndex };
+        const updated = { ...lesson, ...module, orderIndex };
         lessons = lessons.map((item) => (item.id === lessonId ? updated : item));
         return updated;
       },
@@ -388,7 +388,7 @@ describe('OrgTrialEditor assignment workflow', () => {
     );
 
     const lessonList = within(screen.getByRole('region', { name: 'Уроки профпробы' }));
-    const moduleLessons = within(lessonList.getByRole('list', { name: 'Модуль 1' }));
+    const moduleLessons = within(lessonList.getByRole('list', { name: 'Программа профпробы' }));
     const lessonRows = moduleLessons.getAllByRole('listitem');
     const secondLessonRow = lessonRows.at(1);
     if (!secondLessonRow) throw new Error('В профпробе не создан второй урок');
@@ -499,7 +499,7 @@ describe('OrgTrialEditor assignment workflow', () => {
 
     const reopenedLessonList = within(screen.getByRole('region', { name: 'Уроки профпробы' }));
     const reopenedModule = within(
-      await reopenedLessonList.findByRole('list', { name: 'Модуль 1' }),
+      await reopenedLessonList.findByRole('list', { name: 'Программа профпробы' }),
     );
     const reopenedRows = reopenedModule.getAllByRole('listitem');
     expect(
@@ -611,7 +611,7 @@ describe('OrgTrialEditor assignment workflow', () => {
     view.unmount();
   });
 
-  it('adds a second module to a saved trial and opens the new lesson at its editable address', async () => {
+  it('adds a lesson after existing lessons in the flat program and opens its editable address', async () => {
     courseValues = {
       title: 'Стенд автоматизации',
       shortDescription: 'Практическая профпроба по проектированию стенда.',
@@ -624,32 +624,46 @@ describe('OrgTrialEditor assignment workflow', () => {
       ...makeLesson(1),
       title: 'Сборка лабораторного стенда',
     };
-    lessons = [existingLesson];
+    const legacyLesson = {
+      ...makeLesson(1, { moduleOrder: 2, moduleTitle: 'Практика' }),
+      title: 'Проверка стенда',
+    };
+    lessons = [existingLesson, legacyLesson];
 
     const view = renderEditor([`/org/courses/${courseId}/edit`]);
     const lessonList = within(await screen.findByRole('region', { name: 'Уроки профпробы' }));
-    await lessonList.findByRole('list', { name: 'Модуль 1' });
+    const list = await lessonList.findByRole('list', { name: 'Программа профпробы' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    fireEvent.click(
+      within(list).getByRole('button', { name: 'Переместить урок Проверка стенда вверх' }),
+    );
+    await waitFor(() => {
+      expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Проверка стенда');
+      expect(lessonList.getByRole('button', { name: 'Добавить урок' })).toBeEnabled();
+    });
 
-    fireEvent.click(lessonList.getByRole('button', { name: 'Добавить модуль' }));
+    expect(lessonList.queryByRole('button', { name: 'Добавить модуль' })).not.toBeInTheDocument();
+    fireEvent.click(lessonList.getByRole('button', { name: 'Добавить урок' }));
 
     await waitFor(() =>
-      expect(orgTrialsRepository.createLesson).toHaveBeenCalledWith(organizationId, courseId, 1, {
+      expect(orgTrialsRepository.createLesson).toHaveBeenCalledWith(organizationId, courseId, 2, {
         moduleOrder: 2,
-        moduleTitle: 'Модуль 2',
+        moduleTitle: 'Практика',
       }),
     );
 
-    const createdLesson = lessons[1]!;
+    const createdLesson = lessons[2]!;
     expect(createdLesson.id).not.toBe(existingLesson.id);
     await screen.findByRole('region', { name: 'Редактор урока Новый урок' });
     expect(view.router.state.location.pathname).toBe(
       `/org/courses/${courseId}/lessons/${createdLesson.id}`,
     );
 
-    const secondModule = within(await lessonList.findByRole('list', { name: 'Модуль 2' }));
-    expect(
-      secondModule.getByRole('button', { name: 'Редактировать урок Новый урок' }),
-    ).toHaveAttribute('aria-current', 'page');
+    const program = within(await lessonList.findByRole('list', { name: 'Программа профпробы' }));
+    expect(program.getByRole('button', { name: 'Редактировать урок Новый урок' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
 
     view.unmount();
   });

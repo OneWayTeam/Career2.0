@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { orgTrialsRepository, type OrgTrialLesson } from '@/services/orgTrialsRepository';
-import { Button, Badge, EmptyState, ErrorState, Modal, Skeleton, useToast } from '@/ui';
+import { Button, EmptyState, ErrorState, Modal, Skeleton, useToast } from '@/ui';
 
 const MAX_MODULE_ORDER = 100;
 const MAX_ORDER_INDEX = 500;
@@ -14,13 +14,6 @@ const lessonTypes = {
   ASSIGNMENT: 'Практика',
 } as const;
 
-interface LessonModule {
-  moduleOrder: number;
-  moduleTitle: string;
-  lessons: OrgTrialLesson[];
-  nextOrder: number;
-}
-
 interface AddLessonPayload {
   moduleOrder: number;
   moduleTitle: string;
@@ -30,35 +23,6 @@ interface AddLessonPayload {
 function attachmentCount(lesson: OrgTrialLesson) {
   if (lesson.attachments) return lesson.attachments.length;
   return Array.isArray(lesson.attachmentsJson) ? lesson.attachmentsJson.length : 0;
-}
-
-function groupLessonsByModule(ordered: OrgTrialLesson[]): LessonModule[] {
-  const groups = new Map<number, OrgTrialLesson[]>();
-  for (const lesson of ordered) {
-    const existing = groups.get(lesson.moduleOrder);
-    if (existing) existing.push(lesson);
-    else groups.set(lesson.moduleOrder, [lesson]);
-  }
-  return Array.from(groups.entries()).map(([moduleOrder, moduleLessons]) => {
-    const customTitle = moduleLessons.find((item) => item.moduleTitle?.trim())?.moduleTitle?.trim();
-    const nextOrder = Math.max(0, ...moduleLessons.map((item) => item.orderIndex)) + 1;
-    return {
-      moduleOrder,
-      moduleTitle: customTitle || `Модуль ${moduleOrder}`,
-      lessons: moduleLessons,
-      nextOrder,
-    };
-  });
-}
-
-function nextAvailableModuleOrder(modules: LessonModule[]): number | undefined {
-  const used = new Set(modules.map((mod) => mod.moduleOrder));
-  const maxOrder = modules.reduce((max, mod) => Math.max(max, mod.moduleOrder), 0);
-  if (maxOrder < MAX_MODULE_ORDER) return maxOrder + 1;
-  for (let order = 1; order <= MAX_MODULE_ORDER; order += 1) {
-    if (!used.has(order)) return order;
-  }
-  return undefined;
 }
 
 export function OrgTrialLessons({
@@ -86,7 +50,6 @@ export function OrgTrialLessons({
   onEdit: (lesson: OrgTrialLesson) => void;
   onDeleteActive?: (lesson: OrgTrialLesson) => void;
 }) {
-  const listId = useId();
   const client = useQueryClient();
   const { showToast } = useToast();
   const [pendingDelete, setPendingDelete] = useState<OrgTrialLesson>();
@@ -102,8 +65,11 @@ export function OrgTrialLessons({
   const ordered = [...lessons].sort(
     (a, b) => a.moduleOrder - b.moduleOrder || a.orderIndex - b.orderIndex,
   );
-  const modules = groupLessonsByModule(ordered);
-  const nextModuleOrder = nextAvailableModuleOrder(modules);
+  const last = ordered.at(-1);
+  const appendInNextSlot = last?.orderIndex === MAX_ORDER_INDEX;
+  const nextModuleOrder = (last?.moduleOrder ?? 1) + Number(appendInNextSlot);
+  const nextOrder = appendInNextSlot ? 1 : (last?.orderIndex ?? 0) + 1;
+  const nextModuleTitle = (!appendInNextSlot && last?.moduleTitle) || `Модуль ${nextModuleOrder}`;
 
   async function refreshLessons() {
     await Promise.all([
@@ -114,30 +80,40 @@ export function OrgTrialLessons({
   useEffect(() => onLessonCount(ordered.length), [onLessonCount, ordered.length]);
 
   async function reorder(first: OrgTrialLesson, second: OrgTrialLesson) {
-    const module = ordered.filter((lesson) => lesson.moduleOrder === first.moduleOrder);
-    const from = module.findIndex(({ id }) => id === first.id);
-    const to = module.findIndex(({ id }) => id === second.id);
-    [module[from], module[to]] = [second, first];
-    const indexes = new Map(module.map(({ id }, index) => [id, index + 1]));
+    const crossesModule = first.moduleOrder !== second.moduleOrder;
+    const position = ({ orderIndex, moduleOrder, moduleTitle }: OrgTrialLesson) => ({
+      orderIndex,
+      ...(crossesModule ? { moduleOrder, moduleTitle } : {}),
+    });
     if (demo) {
       setDemoLessons((current) =>
-        current.map((lesson) => ({
-          ...lesson,
-          orderIndex: indexes.get(lesson.id) ?? lesson.orderIndex,
-        })),
+        current.map((lesson) => {
+          if (lesson.id === first.id) return { ...lesson, ...position(second) };
+          if (lesson.id === second.id) return { ...lesson, ...position(first) };
+          return lesson;
+        }),
       );
       return;
     }
+    const move = (lesson: OrgTrialLesson, target: OrgTrialLesson) =>
+      crossesModule
+        ? orgTrialsRepository.updateLessonOrder(orgId, lesson.id, target.orderIndex, {
+            moduleOrder: target.moduleOrder,
+            moduleTitle: target.moduleTitle,
+          })
+        : orgTrialsRepository.updateLessonOrder(orgId, lesson.id, target.orderIndex);
     setIsReordering(true);
     try {
-      for (const [index, lesson] of module.entries()) {
-        if (lesson.orderIndex !== index + 1) {
-          await orgTrialsRepository.updateLessonOrder(orgId, lesson.id, index + 1);
-        }
+      await move(first, second);
+      try {
+        await move(second, first);
+      } catch (error) {
+        await move(first, first);
+        throw error;
       }
     } finally {
-      setIsReordering(false);
       await client.invalidateQueries({ queryKey: key });
+      setIsReordering(false);
     }
   }
 
@@ -198,38 +174,26 @@ export function OrgTrialLessons({
   });
 
   const isBusy = disabled || mutationsDisabled || add.isPending || remove.isPending || isReordering;
-  const atModuleLimit = nextModuleOrder === undefined;
-  const addBlocked = isBusy || !courseId;
+  const atLessonLimit = nextModuleOrder > MAX_MODULE_ORDER;
+  const addBlocked = isBusy || !courseId || atLessonLimit || (!demo && !query.isSuccess);
 
   return (
     <section className="org-lesson-section" aria-labelledby="org-lesson-heading">
-      <header className="org-trial-toolbar">
+      <header className="org-lesson-section-heading">
         <h2 id="org-lesson-heading">Уроки профпробы</h2>
-        <div className="org-staff-actions">
-          {!ordered.length && (
-            <Button
-              variant="secondary"
-              disabled={addBlocked}
-              onClick={() => add.mutate({ moduleOrder: 1, moduleTitle: 'Модуль 1', orderIndex: 1 })}
-            >
-              <Plus aria-hidden="true" size={16} /> Добавить урок
-            </Button>
-          )}
-          <Button
-            disabled={addBlocked || atModuleLimit}
-            title={atModuleLimit ? 'Достигнут лимит модулей' : undefined}
-            onClick={() => {
-              if (nextModuleOrder === undefined) return;
-              add.mutate({
-                moduleOrder: nextModuleOrder,
-                moduleTitle: `Модуль ${nextModuleOrder}`,
-                orderIndex: 1,
-              });
-            }}
-          >
-            <Plus aria-hidden="true" size={16} /> Добавить модуль
-          </Button>
-        </div>
+        <Button
+          disabled={addBlocked}
+          title={atLessonLimit ? 'Достигнут лимит уроков' : undefined}
+          onClick={() =>
+            add.mutate({
+              moduleOrder: nextModuleOrder,
+              moduleTitle: nextModuleTitle,
+              orderIndex: nextOrder,
+            })
+          }
+        >
+          <Plus aria-hidden="true" size={16} /> Добавить урок
+        </Button>
       </header>
       {!courseId && <p>Сохраните черновик, чтобы добавлять уроки.</p>}
       {!demo && Boolean(courseId) && query.isPending && <Skeleton />}
@@ -241,120 +205,81 @@ export function OrgTrialLessons({
         />
       )}
       {((!demo && query.isSuccess) || demo) && !ordered.length && (
-        <EmptyState
-          title="Уроков пока нет"
-          description="Добавьте модуль или урок, чтобы начать собирать программу профпробы."
-        />
+        <EmptyState title="Уроков пока нет" description="Добавьте первый урок профпробы." />
       )}
       {ordered.length > 0 && (
         <ol className="org-lesson-list" aria-label="Программа профпробы">
-          {modules.map((mod) => {
-            const atModuleLessonLimit = mod.nextOrder > MAX_ORDER_INDEX;
-            const moduleHeadingId = `${listId}-module-${mod.moduleOrder}`;
+          {ordered.map((lesson, lessonIndex) => {
+            const isActive = Boolean(activeLessonId && lesson.id === activeLessonId);
             return (
-              <li key={mod.moduleOrder} className="org-lesson-module">
-                <div className="org-lesson-module-header">
-                  <div className="org-lesson-summary">
-                    <span className="org-lesson-order" aria-hidden="true">
-                      {mod.moduleOrder}
-                    </span>
-                    <h3 id={moduleHeadingId}>{mod.moduleTitle}</h3>
+              <li key={lesson.id} data-active={isActive ? 'true' : undefined}>
+                <div className="org-lesson-summary">
+                  <span className="org-lesson-order" aria-hidden="true">
+                    {lessonIndex + 1}
+                  </span>
+                  <div>
+                    <button
+                      type="button"
+                      className="org-lesson-title"
+                      disabled={disabled}
+                      aria-label={`Редактировать урок ${lesson.title}`}
+                      aria-current={isActive ? 'page' : undefined}
+                      onClick={() => onEdit(lesson)}
+                    >
+                      {lesson.title}
+                    </button>
+                    <div className="org-lesson-badges">
+                      <span>{lessonTypes[lesson.type]}</span>
+                      <span>{lesson.durationMinutes} мин</span>
+                      {lesson.assignment && <span>Задание</span>}
+                      {(lesson.description || lesson.theoryMarkdown) && <span>Есть текст</span>}
+                      {Boolean(lesson.imageUrls?.length ?? 0) && (
+                        <span>{lesson.imageUrls?.length ?? 0} фото</span>
+                      )}
+                      {attachmentCount(lesson) > 0 && <span>{attachmentCount(lesson)} файлов</span>}
+                    </div>
                   </div>
+                </div>
+                <div className="org-lesson-row-actions">
                   <Button
-                    variant="secondary"
-                    disabled={addBlocked || atModuleLessonLimit}
-                    title={atModuleLessonLimit ? 'Достигнут лимит уроков в модуле' : undefined}
+                    variant="quiet"
+                    disabled={isBusy || lessonIndex === 0}
+                    aria-label={`Переместить урок ${lesson.title} вверх`}
                     onClick={() =>
-                      add.mutate({
-                        moduleOrder: mod.moduleOrder,
-                        moduleTitle: mod.moduleTitle,
-                        orderIndex: mod.nextOrder,
-                      })
+                      void reorder(lesson, ordered[lessonIndex - 1]!).catch(() =>
+                        showToast({
+                          tone: 'error',
+                          message: 'Не удалось изменить порядок уроков.',
+                        }),
+                      )
                     }
                   >
-                    <Plus aria-hidden="true" size={16} /> Добавить урок
+                    <ArrowUp aria-hidden="true" size={16} />
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    disabled={isBusy || lessonIndex === ordered.length - 1}
+                    aria-label={`Переместить урок ${lesson.title} вниз`}
+                    onClick={() =>
+                      void reorder(lesson, ordered[lessonIndex + 1]!).catch(() =>
+                        showToast({
+                          tone: 'error',
+                          message: 'Не удалось изменить порядок уроков.',
+                        }),
+                      )
+                    }
+                  >
+                    <ArrowDown aria-hidden="true" size={16} />
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    disabled={isBusy}
+                    onClick={() => setPendingDelete(lesson)}
+                  >
+                    <Trash2 aria-hidden="true" size={16} />
+                    Удалить
                   </Button>
                 </div>
-                <ol className="org-lesson-module-lessons" aria-labelledby={moduleHeadingId}>
-                  {mod.lessons.map((lesson, lessonIndex) => {
-                    const isActive = Boolean(activeLessonId && lesson.id === activeLessonId);
-                    return (
-                      <li key={lesson.id} data-active={isActive ? 'true' : undefined}>
-                        <div className="org-lesson-summary">
-                          <span className="org-lesson-order" aria-hidden="true">
-                            {lessonIndex + 1}
-                          </span>
-                          <div>
-                            <button
-                              type="button"
-                              className="org-lesson-title"
-                              disabled={disabled}
-                              aria-label={`Редактировать урок ${lesson.title}`}
-                              aria-current={isActive ? 'page' : undefined}
-                              onClick={() => onEdit(lesson)}
-                            >
-                              {lesson.title}
-                            </button>
-                            <div className="org-lesson-badges">
-                              <Badge>{lessonTypes[lesson.type]}</Badge>
-                              <Badge>{lesson.durationMinutes} мин</Badge>
-                              {lesson.assignment && <Badge>Задание</Badge>}
-                              {(lesson.description || lesson.theoryMarkdown) && (
-                                <Badge>Есть текст</Badge>
-                              )}
-                              {Boolean(lesson.imageUrls?.length ?? 0) && (
-                                <Badge>{lesson.imageUrls?.length ?? 0} фото</Badge>
-                              )}
-                              {attachmentCount(lesson) > 0 && (
-                                <Badge>{attachmentCount(lesson)} файлов</Badge>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="org-staff-actions">
-                          <Button
-                            variant="quiet"
-                            disabled={isBusy || lessonIndex === 0}
-                            aria-label={`Переместить урок ${lesson.title} вверх`}
-                            onClick={() =>
-                              void reorder(lesson, mod.lessons[lessonIndex - 1]!).catch(() =>
-                                showToast({
-                                  tone: 'error',
-                                  message: 'Не удалось изменить порядок уроков.',
-                                }),
-                              )
-                            }
-                          >
-                            <ArrowUp aria-hidden="true" size={16} />
-                          </Button>
-                          <Button
-                            variant="quiet"
-                            disabled={isBusy || lessonIndex === mod.lessons.length - 1}
-                            aria-label={`Переместить урок ${lesson.title} вниз`}
-                            onClick={() =>
-                              void reorder(lesson, mod.lessons[lessonIndex + 1]!).catch(() =>
-                                showToast({
-                                  tone: 'error',
-                                  message: 'Не удалось изменить порядок уроков.',
-                                }),
-                              )
-                            }
-                          >
-                            <ArrowDown aria-hidden="true" size={16} />
-                          </Button>
-                          <Button
-                            variant="quiet"
-                            disabled={isBusy}
-                            onClick={() => setPendingDelete(lesson)}
-                          >
-                            <Trash2 aria-hidden="true" size={16} />
-                            Удалить
-                          </Button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
               </li>
             );
           })}

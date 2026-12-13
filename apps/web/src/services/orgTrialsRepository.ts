@@ -168,11 +168,16 @@ export const orgTrialsRepository = {
       },
     );
   },
-  updateLessonOrder(orgId: string, lessonId: string, orderIndex: number) {
+  updateLessonOrder(
+    orgId: string,
+    lessonId: string,
+    orderIndex: number,
+    module?: { moduleOrder: number; moduleTitle: string | null },
+  ) {
     return apiClient.request(
       `/org/${encodeURIComponent(orgId)}/lessons/${encodeURIComponent(lessonId)}`,
       lesson,
-      { method: 'PATCH', body: { orderIndex } },
+      { method: 'PATCH', body: { orderIndex, ...module } },
     );
   },
   updateLesson(

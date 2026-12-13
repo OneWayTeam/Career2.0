@@ -13,7 +13,17 @@ import {
   type TrialForm,
 } from '@/services/orgTrialsRepository';
 import { useAuthStore } from '@/store/authStore';
-import { Button, Card, EmptyState, ErrorState, FilterChips, Input, Skeleton, useToast } from '@/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  FilterChips,
+  Input,
+  Select,
+  Skeleton,
+  useToast,
+} from '@/ui';
 import { useCourseEditorActions, type CourseEditorNotice } from './useCourseEditorActions';
 import { useEditorNavigationGuard } from './useEditorNavigationGuard';
 import { OrgTrialLessons } from './OrgTrialLessons';
@@ -406,7 +416,7 @@ function OrgTrialEditorShell({
         </div>
         <div className="org-course-editor-layout">
           <aside className="org-course-editor-sidebar" aria-label="Структура профпробы">
-            <div className="org-trial-toolbar">
+            <div className="org-course-program-heading">
               <h2>Программа</h2>
               <Button
                 variant={!lessonId ? 'secondary' : 'quiet'}
@@ -540,6 +550,7 @@ function OrgTrialEditorShell({
               )
             ) : (
               <form
+                className="org-course-passport"
                 key={editorResetKey}
                 id={`${id}-form`}
                 onSubmit={(event) => {
@@ -550,7 +561,7 @@ function OrgTrialEditorShell({
                 aria-busy={busy}
               >
                 <fieldset
-                  className="auth-form org-trial-editor-fields"
+                  className="org-trial-editor-fields org-course-passport-fields"
                   disabled={busy}
                   aria-label="Паспорт профпробы"
                 >
@@ -569,11 +580,10 @@ function OrgTrialEditorShell({
                       }
                     />
                   </label>
-                  <div className="ui-field">
-                    <label htmlFor={`${id}-level`}>Целевые классы</label>
-                    <select
+                  <div className="org-course-passport-details">
+                    <Select
                       id={`${id}-level`}
-                      className="ui-theme-select"
+                      label="Целевые классы"
                       value={values.level}
                       onChange={(e) =>
                         setValues({
@@ -590,13 +600,10 @@ function OrgTrialEditorShell({
                       )}
                       <option value="SCHOOL_9">8–9 класс</option>
                       <option value="SCHOOL_10_11">10–11 класс</option>
-                    </select>
-                  </div>
-                  <div className="ui-field">
-                    <label htmlFor={`${id}-format`}>Формат</label>
-                    <select
+                    </Select>
+                    <Select
                       id={`${id}-format`}
-                      className="ui-theme-select"
+                      label="Формат"
                       value={values.deliveryFormat}
                       onChange={(e) =>
                         setValues({
@@ -608,17 +615,17 @@ function OrgTrialEditorShell({
                     >
                       <option value="ONLINE">Онлайн</option>
                       <option value="OFFLINE">Офлайн · Кампус ГУАП</option>
-                    </select>
+                    </Select>
+                    <Input
+                      label="Длительность, часы"
+                      type="number"
+                      step="0.1"
+                      value={Number.isNaN(values.durationHours) ? '' : values.durationHours}
+                      onChange={(e) =>
+                        setValues({ ...values, durationHours: e.currentTarget.valueAsNumber })
+                      }
+                    />
                   </div>
-                  <Input
-                    label="Длительность, часы"
-                    type="number"
-                    step="0.1"
-                    value={Number.isNaN(values.durationHours) ? '' : values.durationHours}
-                    onChange={(e) =>
-                      setValues({ ...values, durationHours: e.currentTarget.valueAsNumber })
-                    }
-                  />
                   {!demo && query.isPending && <p role="status">Загружаем специальности</p>}
                   {!demo && query.isError && (
                     <p>
@@ -629,21 +636,24 @@ function OrgTrialEditorShell({
                     </p>
                   )}
                   {programs.size > 0 && (
-                    <FilterChips
-                      label="Специальности СПО"
-                      options={[...programs.values()].map(({ id, code, title }) => ({
-                        value: id,
-                        label: `${code} ${title}`,
-                      }))}
-                      value={values.specialtyIds}
-                      onChange={(specialtyIds) => setValues({ ...values, specialtyIds })}
-                    />
+                    <div className="org-course-passport-specialties">
+                      <h2>Специальности СПО</h2>
+                      <FilterChips
+                        label="Специальности СПО"
+                        options={[...programs.values()].map(({ id, code, title }) => ({
+                          value: id,
+                          label: `${code} ${title}`,
+                        }))}
+                        value={values.specialtyIds}
+                        onChange={(specialtyIds) => setValues({ ...values, specialtyIds })}
+                      />
+                    </div>
                   )}
                   {!programs.size && (demo || query.isSuccess) && (
                     <p>У организации пока нет активных специальностей СПО</p>
                   )}
                 </fieldset>
-                <div className="org-staff-actions">
+                <div className="org-course-passport-actions">
                   {dirty && <span role="status">Есть несохранённые изменения</span>}
                   {error && <span role="alert">{error}</span>}
                   {canChangePublication && needsLesson && (
