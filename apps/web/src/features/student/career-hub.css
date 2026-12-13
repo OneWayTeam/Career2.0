@@ -30,6 +30,33 @@
   max-width: 46rem;
   width: min(100%, 46rem);
 }
+.career-hub-tabs .ui-tabs {
+  width: 100%;
+  padding: 0;
+  gap: var(--cn-space-8);
+  border: 0;
+  background: transparent;
+}
+.career-hub-tabs .ui-tabs button {
+  flex: 1 1 9rem;
+  min-block-size: 2.5rem;
+  padding: var(--cn-space-8) var(--cn-space-12);
+  border: 1px solid var(--cn-border);
+  border-radius: 0.5rem;
+  background: var(--cn-surface);
+  color: var(--cn-text-secondary);
+  box-shadow: var(--sd-shadow-card);
+}
+.career-hub-tabs .ui-tabs button:hover:not(:disabled) {
+  border-color: var(--cn-border-strong);
+  background: var(--cn-secondary-hover);
+}
+.career-hub-tabs .ui-tabs button[aria-selected='true'] {
+  border-color: color-mix(in srgb, var(--cn-primary) 55%, var(--cn-border));
+  background: var(--cn-primary-subtle);
+  color: var(--cn-text-link);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cn-primary) 12%, transparent);
+}
 .career-hub__panel,
 .specialties-page {
   display: grid;
@@ -265,9 +292,19 @@
 }
 .career-section-heading {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 1rem;
-  align-items: flex-start;
+  align-items: center;
+}
+.career-section-heading > svg {
+  order: -1;
+  box-sizing: content-box;
+  flex: 0 0 auto;
+  padding: 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--cn-primary) 28%, var(--cn-border));
+  border-radius: 0.65rem;
+  background: var(--cn-primary-subtle);
+  color: var(--cn-text-link);
 }
 .career-section-heading h2,
 .career-section-heading p {
@@ -395,11 +432,12 @@
   display: grid;
   grid-template-columns: minmax(12rem, 1fr) auto;
   align-items: center;
-  gap: 0.75rem;
+  gap: 1rem;
   margin: 0;
-  padding: 0.75rem;
+  padding: 0.8rem 0.9rem;
   border: 1px solid var(--color-border);
-  border-radius: 0.75rem;
+  border-radius: 0.65rem;
+  background: var(--cn-surface);
 }
 .interest-list legend {
   display: contents;
@@ -407,7 +445,11 @@
 }
 .interest-list fieldset > div {
   display: flex;
-  gap: 0.35rem;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border: 1px solid var(--cn-border);
+  border-radius: 0.55rem;
+  background: var(--cn-surface-subtle);
 }
 .interest-list label input {
   position: absolute;
@@ -415,15 +457,24 @@
 }
 .interest-list label span {
   display: block;
-  padding: 0.4rem 0.65rem;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
+  min-block-size: 2.15rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  color: var(--cn-text-secondary);
+  line-height: 1.25;
   cursor: pointer;
 }
+.interest-list label input:focus-visible + span {
+  outline: 2px solid var(--cn-focus-ring);
+  outline-offset: 1px;
+}
 .interest-list label input:checked + span {
-  color: white;
-  border-color: var(--color-brand, #005aaa);
-  background: var(--color-brand, #005aaa);
+  color: var(--cn-text-link);
+  border-color: color-mix(in srgb, var(--cn-primary) 46%, var(--cn-border));
+  background: var(--cn-primary-subtle);
+  font-weight: 650;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--cn-text-primary) 10%, transparent);
 }
 .matching-card > p {
   margin: 0;
@@ -528,6 +579,13 @@
   }
   .interest-list fieldset > div {
     overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--cn-border-strong) transparent;
+  }
+}
+@media (max-width: 42rem) {
+  .career-hub-tabs .ui-tabs button {
+    flex-basis: calc(50% - var(--cn-space-4));
   }
 }
 @media (max-width: 30rem) {
