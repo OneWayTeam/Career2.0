@@ -150,15 +150,11 @@ test('admission and Navi keep the shared visual language in dark theme', async (
   await expect(selectedPriority).toHaveCSS('color', 'rgb(96, 165, 250)');
 
   await spaNavigate(page, '/student/calculator');
-  const honorsSwitch = page.getByRole('switch', { name: 'Аттестат с отличием' });
-  await honorsSwitch.click();
-  await expect(page.getByRole('textbox', { name: 'Средний балл аттестата' })).toHaveValue('5.00');
-  await expect(honorsSwitch).toHaveCSS('background-color', 'rgb(37, 99, 235)');
-
   await page.getByRole('button', { name: 'Посчитать по оценкам' }).click();
-  const gradeSelect = page.locator('.subject-grades select').first();
-  await expect(gradeSelect).toHaveCSS('color', 'rgb(241, 245, 249)');
-  await expect(gradeSelect).toHaveCSS('background-color', 'rgb(17, 24, 39)');
+  const fives = page.getByRole('textbox', { name: 'Количество оценок «5»' });
+  await expect(fives).toHaveCSS('color', 'rgb(241, 245, 249)');
+  await fives.fill('10');
+  await expect(page.getByRole('heading', { name: 'Шансы при балле 5.00' })).toBeVisible();
 
   await spaNavigate(page, '/student/navi');
   const naviHeader = page.getByTestId('navi-header');

@@ -327,13 +327,11 @@
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   gap: 0.65rem;
 }
-.subject-grades label,
 .analytics-select {
   display: grid;
   gap: 0.35rem;
   font-weight: 650;
 }
-.subject-grades select,
 .analytics-select select {
   min-height: 2.65rem;
   padding: 0.5rem 0.7rem;
@@ -342,29 +340,12 @@
   border-radius: 0.65rem;
   background: var(--color-surface);
 }
-.subject-grades option,
 .analytics-select option {
   color: var(--cn-text-primary);
   background: var(--cn-surface);
 }
 :root[data-theme='dark'] .career-hub select {
   color-scheme: dark;
-}
-.calculator-input-card .ui-switch {
-  border-width: 2px;
-  border-color: var(--cn-border-strong);
-  background: var(--cn-secondary);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cn-text-secondary) 12%, transparent);
-}
-.calculator-input-card .ui-switch-thumb {
-  background: var(--cn-text-secondary);
-}
-.calculator-input-card .ui-switch[aria-checked='true'] {
-  border-color: var(--cn-primary);
-  background: var(--cn-primary);
-}
-.calculator-input-card .ui-switch[aria-checked='true'] .ui-switch-thumb {
-  background: var(--cn-on-primary);
 }
 .subject-average {
   align-self: end;

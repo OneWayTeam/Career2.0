@@ -110,15 +110,20 @@ describe('Subgroup 1.5 admission and Navi', () => {
     ).not.toHaveLength(0);
   });
 
-  it('sets the certificate GPA to 5.00 when honors is enabled', async () => {
+  it('calculates GPA only from entered grade counts and rejects invalid counts', async () => {
     const user = userEvent.setup();
     renderPage(<AdmissionCalculatorPage />, '/student/calculator');
-    const input = screen.getByRole('textbox', { name: 'Средний балл аттестата' });
-    await user.clear(input);
-    await user.type(input, '4,20');
-    await user.click(screen.getByRole('switch', { name: 'Аттестат с отличием' }));
-    expect(input).toHaveValue('5.00');
+    await user.click(screen.getByRole('button', { name: 'Посчитать по оценкам' }));
+    expect(screen.queryByRole('heading', { name: /Шансы при балле/ })).not.toBeInTheDocument();
+    const fives = screen.getByRole('textbox', { name: 'Количество оценок «5»' });
+    const fours = screen.getByRole('textbox', { name: 'Количество оценок «4»' });
+    await user.type(fives, '2');
     expect(screen.getByRole('heading', { name: 'Шансы при балле 5.00' })).toBeVisible();
+    await user.type(fours, '3');
+    expect(screen.getByRole('heading', { name: 'Шансы при балле 4.40' })).toBeVisible();
+    await user.type(fours, '.5');
+    expect(screen.getByText('Введите целое число от 0 до 999')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: /Шансы при балле/ })).not.toBeInTheDocument();
   });
 
   it('places quick commands immediately before the input and keeps the light header on surface', async () => {
