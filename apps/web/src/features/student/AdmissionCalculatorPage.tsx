@@ -54,6 +54,14 @@ export function AdmissionCalculatorPage() {
     );
   }, [requestedCode, specialties.data]);
 
+  function handleHonorsChange(checked: boolean) {
+    setHonors(checked);
+    if (!checked) return;
+    setMode('average');
+    setAverageInput('5.00');
+    setGrades(Object.fromEntries(SUBJECTS.map((subject) => [subject, 5])));
+  }
+
   return (
     <div className="admission-calculator" data-testid="admission-calculator">
       <Card className="calculator-input-card">
@@ -111,7 +119,12 @@ export function AdmissionCalculatorPage() {
             </p>
           </div>
         )}
-        <Switch label="Аттестат с отличием" checked={honors} onChange={setHonors} />
+        <Switch
+          label="Аттестат с отличием"
+          description="При включении средний балл устанавливается на 5.00"
+          checked={honors}
+          onChange={handleHonorsChange}
+        />
       </Card>
 
       {gpa !== null && (

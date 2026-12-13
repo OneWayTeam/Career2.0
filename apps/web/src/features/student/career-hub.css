@@ -1,4 +1,10 @@
 .career-hub {
+  --color-brand: var(--cn-primary);
+  --color-text: var(--cn-text-primary);
+  --color-text-secondary: var(--cn-text-secondary);
+  --color-border: var(--cn-border);
+  --color-surface: var(--cn-surface);
+  --color-surface-subtle: var(--cn-surface-subtle);
   display: grid;
   gap: 1.25rem;
 }
@@ -299,6 +305,30 @@
   border-radius: 0.65rem;
   background: var(--color-surface);
 }
+.subject-grades option,
+.analytics-select option {
+  color: var(--cn-text-primary);
+  background: var(--cn-surface);
+}
+:root[data-theme='dark'] .career-hub select {
+  color-scheme: dark;
+}
+.calculator-input-card .ui-switch {
+  border-width: 2px;
+  border-color: var(--cn-border-strong);
+  background: var(--cn-secondary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cn-text-secondary) 12%, transparent);
+}
+.calculator-input-card .ui-switch-thumb {
+  background: var(--cn-text-secondary);
+}
+.calculator-input-card .ui-switch[aria-checked='true'] {
+  border-color: var(--cn-primary);
+  background: var(--cn-primary);
+}
+.calculator-input-card .ui-switch[aria-checked='true'] .ui-switch-thumb {
+  background: var(--cn-on-primary);
+}
 .subject-average {
   align-self: end;
   margin: 0;
@@ -456,6 +486,10 @@
 .admission-line-chart text {
   fill: var(--color-text-secondary);
   font-size: 11px;
+}
+.admission-line-chart circle + text {
+  fill: var(--cn-text-primary);
+  font-weight: 650;
 }
 .competition-bars {
   display: flex;

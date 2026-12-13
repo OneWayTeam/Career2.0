@@ -1,4 +1,11 @@
 .navi-page {
+  --color-brand: var(--cn-primary);
+  --color-text: var(--cn-text-primary);
+  --color-text-secondary: var(--cn-text-secondary);
+  --color-border: var(--cn-border);
+  --color-surface: var(--cn-surface);
+  --color-surface-subtle: var(--cn-surface-subtle);
+  --shadow-sm: var(--sd-shadow-card);
   display: grid;
   grid-template-rows: auto minmax(22rem, 1fr) auto;
   min-height: calc(100dvh - 10rem);

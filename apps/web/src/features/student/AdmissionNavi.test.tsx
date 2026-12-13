@@ -110,6 +110,17 @@ describe('Subgroup 1.5 admission and Navi', () => {
     ).not.toHaveLength(0);
   });
 
+  it('sets the certificate GPA to 5.00 when honors is enabled', async () => {
+    const user = userEvent.setup();
+    renderPage(<AdmissionCalculatorPage />, '/student/calculator');
+    const input = screen.getByRole('textbox', { name: 'Средний балл аттестата' });
+    await user.clear(input);
+    await user.type(input, '4,20');
+    await user.click(screen.getByRole('switch', { name: 'Аттестат с отличием' }));
+    expect(input).toHaveValue('5.00');
+    expect(screen.getByRole('heading', { name: 'Шансы при балле 5.00' })).toBeVisible();
+  });
+
   it('places quick commands immediately before the input and keeps the light header on surface', async () => {
     vi.spyOn(naviRepository, 'loadLatest').mockResolvedValue({ thread: null, messages: [] });
     renderPage(<AiAssistantPage />, '/student/navi');
