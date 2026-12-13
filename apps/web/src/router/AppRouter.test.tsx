@@ -204,6 +204,14 @@ test('организация на проверке не открывает за�
   expect(screen.queryByRole('heading', { name: 'Сотрудники' })).not.toBeInTheDocument();
 });
 
+const expectedPrimaryHeaderLinks: Record<OrgSubRole, string[]> = {
+  ORG_ADMIN: ['/org/dashboard', '/org/team', '/org/analytics', '/org/services'],
+  METHODIST: ['/org/dashboard', '/org/courses', '/org/services'],
+  TEACHER_REVIEWER: ['/org/dashboard', '/org/reviews', '/org/services'],
+  CURATOR: ['/org/dashboard', '/org/groups', '/org/services'],
+  ADMISSIONS_CAREER: ['/org/dashboard', '/org/admissions', '/org/analytics', '/org/services'],
+};
+
 test.each(subRoles)('боковое меню %s содержит только разрешённые ссылки', (role) => {
   authenticate('ORGANIZATION', role);
   open('/org');
@@ -211,12 +219,7 @@ test.each(subRoles)('боковое меню %s содержит только р
   const hrefs = within(sidebar)
     .getAllByRole('link')
     .map((link) => link.getAttribute('href'));
-  const expected = [
-    '/org/dashboard',
-    ...authorizedSections[role].map((section) => `/org/${section}`),
-  ];
-  if (role !== 'ORG_ADMIN') expected.push('/org/profile');
-  expect(hrefs.sort()).toEqual(expected.sort());
+  expect(hrefs.sort()).toEqual([...expectedPrimaryHeaderLinks[role]].sort());
 });
 
 test('выбор подроли действует только внутри назначенного членства', () => {

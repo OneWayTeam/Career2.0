@@ -314,7 +314,9 @@ describe('OrgTrialEditor assignment workflow', () => {
     fireEvent.change(within(lessonEditor).getByLabelText('Краткое описание урока'), {
       target: { value: 'Соберите схему по инструкции.' },
     });
-    const richSurface = within(lessonEditor).getByRole('textbox', { name: 'Полный текст урока' });
+    const richSurface = within(lessonEditor).getByRole('textbox', {
+      name: 'Полный текст урока (редактор)',
+    });
     richSurface.innerHTML = '<h2>Подготовка</h2><p>Проверьте питание перед запуском.</p>';
     fireEvent.input(richSurface);
 

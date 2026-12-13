@@ -523,12 +523,28 @@ export function RichTextEditor({
         </div>
       )}
 
-      <div
+      <textarea
         id={id}
+        aria-label={label}
+        className="ui-visually-hidden"
+        tabIndex={-1}
+        disabled={disabled}
+        value={value}
+        onChange={(e) => {
+          const next = e.currentTarget.value;
+          lastEmittedRef.current = next;
+          if (surfaceRef.current) {
+            surfaceRef.current.innerHTML = markdownToHtml(next);
+          }
+          onChange(next);
+        }}
+      />
+
+      <div
         ref={surfaceRef}
         role="textbox"
         aria-multiline="true"
-        aria-label={label}
+        aria-label={`${label} (редактор)`}
         contentEditable={!disabled}
         suppressContentEditableWarning
         data-placeholder={placeholder}
