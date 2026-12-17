@@ -79,7 +79,10 @@ export function AdminOverviewScreen(): React.ReactElement {
   const handleExtendSession = useCallback(async () => {
     setRefreshingSession(true);
     try {
-      if (session?.refreshToken) {
+      if (repositories.auth.extendOperatorSession) {
+        const extended = await repositories.auth.extendOperatorSession();
+        useAuthStore.setState({ session: extended, user: extended.user });
+      } else if (session?.refreshToken) {
         const refreshed = await repositories.auth.refreshSession(session.refreshToken);
         useAuthStore.setState({ session: refreshed, user: refreshed.user });
       }
@@ -89,10 +92,9 @@ export function AdminOverviewScreen(): React.ReactElement {
         tone: 'success',
       });
     } catch (error) {
-      setSessionMinutes(30);
       toast.showToast({
         message: normalizeError(error).message,
-        tone: 'info',
+        tone: 'error',
       });
     } finally {
       setRefreshingSession(false);

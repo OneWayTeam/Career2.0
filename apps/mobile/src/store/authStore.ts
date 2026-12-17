@@ -9,7 +9,8 @@ import type {
   ProfileUpdateInput,
   StudentRegisterInput,
 } from '@career-nav/shared-validation';
-import { IS_MOCK_MODE, queryClient, repositories, setForceMockMode } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, queryClient, repositories, setForceMockMode } from '@/services/api';
+import { apiClient } from '@/services/http';
 import {
   createSessionForUser,
   getDemoUserForRole,
@@ -46,12 +47,20 @@ async function resolveStudentOnboardingFlag(user: User): Promise<boolean> {
   if (user.role !== 'STUDENT') {
     return true;
   }
-  const db = getMockDb();
-  const profile = db.studentProfiles[user.id];
-  if (profile) {
-    return profile.onboardingCompleted;
+  if (IS_MOCK_MODE || isForceMockMode()) {
+    const db = getMockDb();
+    const profile = db.studentProfiles[user.id];
+    if (profile) {
+      return profile.onboardingCompleted;
+    }
+    return preferencesStorage.getHasCompletedOnboarding();
   }
-  return preferencesStorage.getHasCompletedOnboarding();
+  try {
+    const profile = await repositories.student.getProfile();
+    return Boolean(profile?.onboardingCompleted);
+  } catch {
+    return preferencesStorage.getHasCompletedOnboarding();
+  }
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -171,6 +180,35 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return null;
     }
 
+    if (!IS_MOCK_MODE) {
+      setForceMockMode(false);
+      const demoPassword = 'DemoPass123!';
+      const orgEmails: Record<OrgSubRole, string> = {
+        ORG_ADMIN: 'org.admin@guap-demo.ru',
+        METHODIST: 'org.methodist@guap-demo.ru',
+        TEACHER_REVIEWER: 'org.reviewer@guap-demo.ru',
+        CURATOR: 'org.curator@guap-demo.ru',
+        ADMISSIONS_CAREER: 'org.admissions@guap-demo.ru',
+      };
+
+      if (role === 'PLATFORM_ADMIN') {
+        return get().operatorLogin({
+          email: 'admin@guap-demo.ru',
+          password: demoPassword,
+          totpCode: '123456',
+        });
+      }
+
+      const email =
+        role === 'STUDENT'
+          ? 'student@guap-demo.ru'
+          : role === 'PARENT'
+            ? 'parent@guap-demo.ru'
+            : orgEmails[orgSubRole ?? 'ORG_ADMIN'];
+
+      return get().login({ email, password: demoPassword });
+    }
+
     const demoUser = getDemoUserForRole(role, orgSubRole);
     if (!demoUser) {
       return null;
@@ -217,6 +255,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { avatarUrl: _avatar, activeOrgSubRole: _subRole, ...studentPatch } = patch;
       if (Object.keys(studentPatch).length > 0) {
         await repositories.student.updateProfile(studentPatch);
+      }
+    } else if (!IS_MOCK_MODE && !isForceMockMode()) {
+      const mePatch: Record<string, unknown> = {};
+      if (patch.fullName !== undefined) mePatch.fullName = patch.fullName;
+      if (patch.phone !== undefined) mePatch.phone = patch.phone;
+      if (patch.avatarUrl !== undefined) mePatch.avatarUrl = patch.avatarUrl;
+      if (Object.keys(mePatch).length > 0) {
+        await apiClient.patch('/me', mePatch);
+      }
+      if (patch.activeOrgSubRole && repositories.organization.setActiveSubRole) {
+        await repositories.organization.setActiveSubRole(patch.activeOrgSubRole);
       }
     }
 

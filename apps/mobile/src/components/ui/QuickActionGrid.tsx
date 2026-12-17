@@ -39,7 +39,7 @@ const SPRING_CONFIG = {
   mass: 0.7,
 };
 
-function resolveToneAccent(colors: ThemeColors, tone: QuickActionTone): string {
+function resolveToneAccent(colors: ThemeColors, tone?: QuickActionTone): string {
   switch (tone) {
     case 'cobalt':
       return colors.categoryCobalt;
@@ -51,6 +51,8 @@ function resolveToneAccent(colors: ThemeColors, tone: QuickActionTone): string {
       return colors.categoryAmber;
     case 'raspberry':
       return colors.categoryRaspberry;
+    default:
+      return colors.categoryCobalt;
   }
 }
 
@@ -85,9 +87,12 @@ interface QuickActionTileProps {
   columns: 2 | 4;
 }
 
-function QuickActionTile({ item, columns }: QuickActionTileProps): React.ReactElement {
+function QuickActionTile({ item, columns }: QuickActionTileProps): React.ReactElement | null {
   const { theme, isDark, reduceMotion } = useTheme();
   const scale = useSharedValue(1);
+  if (!item) {
+    return null;
+  }
   const accent = resolveToneAccent(theme.colors, item.tone);
   const isDisabled = Boolean(item.disabled);
   const darkTopHighlight = isDark ? 'rgba(255, 255, 255, 0.10)' : undefined;

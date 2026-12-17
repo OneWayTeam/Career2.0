@@ -138,8 +138,32 @@ async function getPaginated<T>(
   return normalizePaginated<T>(envelope.data, envelope.meta, params);
 }
 
+let cachedOrgIdByUser: { userId: string; orgId: string } | null = null;
+
 async function resolveCurrentOrganizationId(): Promise<string> {
   const session = await secureStorage.loadSession();
+  if (session?.user.organizationId && session.user.organizationId !== 'current') {
+    return session.user.organizationId;
+  }
+  const userId = session?.user.id ?? '';
+  if (cachedOrgIdByUser && cachedOrgIdByUser.userId === userId) {
+    return cachedOrgIdByUser.orgId;
+  }
+  try {
+    const me = await apiClient.get<{
+      organizationId?: string;
+      orgMemberships?: Array<{ organizationId?: string }>;
+    }>('/me');
+    const resolved =
+      me.organizationId ??
+      me.orgMemberships?.find((m) => m.organizationId)?.organizationId;
+    if (resolved) {
+      cachedOrgIdByUser = { userId, orgId: resolved };
+      return resolved;
+    }
+  } catch {
+    // ignore and fallback
+  }
   return session?.user.organizationId ?? 'current';
 }
 
@@ -274,24 +298,123 @@ export const httpAuthRepository: AuthRepository = {
   },
 };
 
+function normalizeStudentProfileResponse(raw: unknown): StudentProfile {
+  const obj = (raw ?? {}) as Record<string, unknown>;
+  const nestedProfile =
+    obj.profile && typeof obj.profile === 'object'
+      ? (obj.profile as Record<string, unknown>)
+      : obj;
+  const nestedUser =
+    obj.user && typeof obj.user === 'object'
+      ? (obj.user as Record<string, unknown>)
+      : undefined;
+
+  return {
+    ...(nestedProfile as unknown as StudentProfile),
+    userId: String(nestedProfile.userId ?? nestedUser?.id ?? ''),
+    birthDate: String(nestedProfile.birthDate ?? '2009-05-14'),
+    educationStage: (nestedProfile.educationStage as StudentProfile['educationStage']) ?? 'SCHOOL',
+    gradeOrCourse: String(nestedProfile.gradeOrCourse ?? '9 класс'),
+    city: String(nestedProfile.city ?? 'Санкт-Петербург'),
+    region: String(nestedProfile.region ?? nestedProfile.city ?? 'Санкт-Петербург'),
+    gpaOrExamScore: Number(nestedProfile.gpaOrExamScore ?? 4.5),
+    interests: Array.isArray(nestedProfile.interests)
+      ? (nestedProfile.interests as string[])
+      : [],
+    onboardingCompleted: Boolean(nestedProfile.onboardingCompleted ?? true),
+    xp: Number(nestedProfile.xp ?? 0),
+    level: Number(nestedProfile.level ?? 1),
+  };
+}
+
+function mapRoadmapTargetRoute(route?: string | null): string {
+  if (!route) return 'StudentDashboard';
+  const map: Record<string, string> = {
+    '/student/profile': 'Profile',
+    '/profile': 'Profile',
+    '/diagnostics': 'Diagnostics',
+    '/career/specialties': 'Specialties',
+    '/specialties': 'Specialties',
+    '/trials': 'Trials',
+    '/career/admission': 'AdmissionCalculator',
+    '/admission/calculator': 'AdmissionCalculator',
+    '/roadmap': 'Roadmap',
+    '/achievements': 'Achievements',
+    '/skills': 'Skills',
+  };
+  return map[route] ?? route;
+}
+
+function normalizeRoadmapResponse(raw: unknown): CareerRoadmap {
+  const obj = (raw ?? {}) as Record<string, unknown>;
+  const rawList = Array.isArray(obj.steps)
+    ? obj.steps
+    : Array.isArray(obj.nodes)
+      ? obj.nodes
+      : [];
+  const steps = rawList.map((item, idx) => {
+    const node = (item ?? {}) as Record<string, unknown>;
+    return {
+      id: String(node.id ?? `step_${idx}`),
+      roadmapId: String(node.roadmapId ?? obj.id ?? ''),
+      order: Number(node.order ?? node.orderIndex ?? idx + 1),
+      title: String(node.title ?? ''),
+      description: String(node.description ?? ''),
+      category: (node.category as CareerRoadmap['steps'][number]['category']) ?? 'DIAGNOSTIC',
+      status: (node.status as CareerRoadmap['steps'][number]['status']) ?? 'ACTIVE',
+      targetRoute: mapRoadmapTargetRoute(
+        typeof node.targetRoute === 'string' ? node.targetRoute : undefined,
+      ),
+      xpReward: Number(node.xpReward ?? 0),
+      completedAt: node.completedAt ? String(node.completedAt) : undefined,
+    };
+  });
+
+  return {
+    id: String(obj.id ?? ''),
+    studentId: String(obj.studentId ?? ''),
+    currentGoalTitle: String(obj.currentGoalTitle ?? 'Поступление в Колледж ГУАП'),
+    currentGoalSpecialtyId: obj.currentGoalSpecialtyId
+      ? String(obj.currentGoalSpecialtyId)
+      : undefined,
+    completionPercent: Number(obj.completionPercent ?? 0),
+    steps,
+    updatedAt: String(obj.updatedAt ?? new Date().toISOString()),
+  };
+}
+
 export const httpStudentRepository: StudentRepository = {
-  getProfile(): Promise<StudentProfile> {
-    return apiClient.get<StudentProfile>('/student/profile');
+  async getProfile(): Promise<StudentProfile> {
+    const raw = await apiClient.get<unknown>('/student/profile');
+    return normalizeStudentProfileResponse(raw);
   },
 
-  completeOnboarding(input: OnboardingInput): Promise<StudentProfile> {
-    return apiClient.patch<StudentProfile>('/student/profile', {
+  async completeOnboarding(input: OnboardingInput): Promise<StudentProfile> {
+    const raw = await apiClient.patch<unknown>('/student/profile', {
       ...input,
       onboardingCompleted: true,
     });
+    return normalizeStudentProfileResponse(raw);
   },
 
-  updateProfile(input: ProfileUpdateInput): Promise<StudentProfile> {
-    return apiClient.patch<StudentProfile>('/student/profile', input);
+  async updateProfile(input: ProfileUpdateInput): Promise<StudentProfile> {
+    const raw = await apiClient.patch<unknown>('/student/profile', input);
+    return normalizeStudentProfileResponse(raw);
   },
 
-  getRoadmap(): Promise<CareerRoadmap> {
-    return apiClient.get<CareerRoadmap>('/roadmap');
+  async getRoadmap(): Promise<CareerRoadmap> {
+    const raw = await apiClient.get<unknown>('/roadmap');
+    return normalizeRoadmapResponse(raw);
+  },
+
+  async completeRoadmapStep(stepId: string): Promise<CareerRoadmap> {
+    await apiClient.post(`/roadmap/steps/${encodeURIComponent(stepId)}/complete`);
+    return httpStudentRepository.getRoadmap();
+  },
+
+  async reopenRoadmapStep(stepId: string): Promise<CareerRoadmap> {
+    await apiClient.post(`/roadmap/steps/${encodeURIComponent(stepId)}/reopen`);
+    return httpStudentRepository.getRoadmap();
   },
 
   async getAchievements(): Promise<Achievement[]> {
@@ -309,8 +432,9 @@ export const httpStudentRepository: StudentRepository = {
     await apiClient.delete(`/student/parent-invite/${encodeURIComponent(code)}`);
   },
 
-  listConsents(): Promise<Consent[]> {
-    return apiClient.get<Consent[]>('/parent/consents');
+  async listConsents(): Promise<Consent[]> {
+    const res = await apiClient.get<Consent[] | { consents?: Consent[] }>('/parent/consents');
+    return Array.isArray(res) ? res : (res.consents ?? []);
   },
 
   signConsent(consentId: string): Promise<Consent> {
@@ -318,17 +442,77 @@ export const httpStudentRepository: StudentRepository = {
   },
 };
 
+function normalizeDiagnosticResult(raw: Record<string, unknown>, skillsRaw?: unknown): DiagnosticResult {
+  const existingProfile = raw.skillProfile as SkillProfile | undefined;
+  const scoresMap =
+    (raw.scoresSnapshot as Record<string, number> | undefined) ??
+    ((skillsRaw as Record<string, unknown> | undefined)?.scores as Record<string, number> | undefined) ??
+    {};
+  const dominantTracks = Array.isArray(raw.dominantTracks)
+    ? (raw.dominantTracks as string[])
+    : [];
+  const skillProfile: SkillProfile = existingProfile ?? {
+    studentId: String(raw.studentId ?? ''),
+    hardSkills: Object.entries(scoresMap).map(([code, score], idx) => ({
+      id: `skill_${idx}_${code}`,
+      code,
+      name: code,
+      kind: 'HARD',
+      category: 'Компетенции',
+      score: typeof score === 'number' ? score : 70,
+    })),
+    softSkills: [],
+    dominantTracks,
+    updatedAt: String(raw.calculatedAt ?? new Date().toISOString()),
+  };
+
+  return {
+    ...(raw as unknown as DiagnosticResult),
+    id: String(raw.id ?? ''),
+    attemptId: String(raw.attemptId ?? ''),
+    studentId: String(raw.studentId ?? ''),
+    summary: String(raw.summary ?? ''),
+    skillProfile,
+    recommendedSpecialtyIds: Array.isArray(raw.recommendedSpecialtyIds)
+      ? (raw.recommendedSpecialtyIds as string[])
+      : [],
+    recommendedTrialIds: Array.isArray(raw.recommendedTrialIds)
+      ? (raw.recommendedTrialIds as string[])
+      : [],
+    calculatedAt: String(raw.calculatedAt ?? new Date().toISOString()),
+  };
+}
+
 export const httpDiagnosticsRepository: DiagnosticsRepository = {
-  getActiveDiagnostic(): Promise<{
+  async getActiveDiagnostic(): Promise<{
     diagnostic: Diagnostic;
     questions: DiagnosticQuestion[];
   }> {
-    return apiClient.get('/diagnostics');
+    const [diagRaw, questionsRaw] = await Promise.all([
+      apiClient.get<Diagnostic[] | { diagnostic: Diagnostic; questions?: DiagnosticQuestion[] }>('/diagnostics'),
+      apiClient.get<DiagnosticQuestion[] | { questions?: DiagnosticQuestion[] }>('/diagnostics/questions').catch(() => []),
+    ]);
+    if (!Array.isArray(diagRaw) && diagRaw && 'diagnostic' in diagRaw) {
+      return {
+        diagnostic: diagRaw.diagnostic,
+        questions: Array.isArray(diagRaw.questions)
+          ? diagRaw.questions
+          : Array.isArray(questionsRaw)
+            ? questionsRaw
+            : (questionsRaw.questions ?? []),
+      };
+    }
+    const list = Array.isArray(diagRaw) ? diagRaw : [];
+    const questions = Array.isArray(questionsRaw) ? questionsRaw : (questionsRaw.questions ?? []);
+    return {
+      diagnostic: list[0] as Diagnostic,
+      questions,
+    };
   },
 
   getCurrentAttempt(): Promise<DiagnosticAttempt | null> {
     return getOrNullOnNotFound(() =>
-      apiClient.get<DiagnosticAttempt>('/diagnostics/attempts/current'),
+      apiClient.get<DiagnosticAttempt>('/diagnostics/attempt'),
     );
   },
 
@@ -343,34 +527,83 @@ export const httpDiagnosticsRepository: DiagnosticsRepository = {
     );
   },
 
-  submitAttempt(attemptId: string): Promise<DiagnosticResult> {
-    return apiClient.post<DiagnosticResult>(
+  async submitAttempt(attemptId: string): Promise<DiagnosticResult> {
+    const raw = await apiClient.post<Record<string, unknown>>(
       `/diagnostics/attempts/${encodeURIComponent(attemptId)}/complete`,
     );
+    return normalizeDiagnosticResult(raw);
   },
 
   getLatestResult(): Promise<DiagnosticResult | null> {
-    return getOrNullOnNotFound(() =>
-      apiClient.get<DiagnosticResult>('/diagnostics/results/latest'),
-    );
+    return getOrNullOnNotFound(async () => {
+      const [raw, skills] = await Promise.all([
+        apiClient.get<Record<string, unknown>>('/diagnostics/results/latest'),
+        apiClient.get<unknown>('/diagnostics/skills').catch(() => undefined),
+      ]);
+      return normalizeDiagnosticResult(raw, skills);
+    });
   },
 };
 
+function normalizeTrial(raw: Record<string, unknown>): ProfessionalTrial {
+  const org = raw.organization as { shortName?: string } | undefined;
+  const rawLevel = String(raw.level ?? 'SCHOOL');
+  const level: ProfessionalTrial['level'] =
+    rawLevel === 'SPO' || rawLevel === 'VO' ? rawLevel : 'SCHOOL';
+  const rawStatus = String(raw.studentStatus ?? 'NOT_STARTED');
+  const studentStatus: ProfessionalTrial['studentStatus'] =
+    rawStatus === 'COMPLETED' || rawStatus === 'IN_PROGRESS' || rawStatus === 'LOCKED'
+      ? rawStatus
+      : 'NOT_STARTED';
+
+  return {
+    ...(raw as unknown as ProfessionalTrial),
+    id: String(raw.id ?? ''),
+    organizationId: String(raw.organizationId ?? ''),
+    organizationName: String(raw.organizationName ?? org?.shortName ?? 'Колледж ГУАП'),
+    title: String(raw.title ?? ''),
+    shortDescription: String(raw.shortDescription ?? ''),
+    level,
+    durationHours: Number(raw.durationHours ?? 2),
+    skillTags: Array.isArray(raw.skillTags) ? (raw.skillTags as string[]) : [],
+    studentStatus,
+    progressPercent: Number(raw.progressPercent ?? 0),
+  };
+}
+
 export const httpEducationRepository: EducationRepository = {
-  listTrials(params: TrialsFilterParams): Promise<PaginatedResult<ProfessionalTrial>> {
-    return getPaginated<ProfessionalTrial>('/trials', params, {
+  async listTrials(params: TrialsFilterParams): Promise<PaginatedResult<ProfessionalTrial>> {
+    const page = await getPaginated<Record<string, unknown>>('/trials', params, {
       level: params.level,
       organizationId: params.organizationId,
       skillTag: params.skillTag,
       onlyRecommended: params.onlyRecommended,
     });
+    return {
+      ...page,
+      items: page.items.map(normalizeTrial),
+    };
   },
 
-  getTrialDetail(trialId: string): Promise<{
+  async getTrialDetail(trialId: string): Promise<{
     trial: ProfessionalTrial;
     lessons: Lesson[];
   }> {
-    return apiClient.get(`/trials/${encodeURIComponent(trialId)}`);
+    const raw = await apiClient.get<{
+      trial?: Record<string, unknown>;
+      lessons?: Lesson[];
+    } & Record<string, unknown>>(`/trials/${encodeURIComponent(trialId)}`);
+    const trialObj = raw.trial ?? raw;
+    return {
+      trial: normalizeTrial(trialObj),
+      lessons: Array.isArray(raw.lessons) ? raw.lessons : [],
+    };
+  },
+
+  enrollTrial(trialId: string): Promise<ProfessionalTrial> {
+    return apiClient.post<ProfessionalTrial>(
+      `/trials/${encodeURIComponent(trialId)}/enroll`,
+    );
   },
 
   completeLesson(trialId: string, lessonId: string): Promise<Lesson> {
@@ -381,6 +614,12 @@ export const httpEducationRepository: EducationRepository = {
 
   getAssignment(assignmentId: string): Promise<Assignment> {
     return apiClient.get<Assignment>(`/assignments/${encodeURIComponent(assignmentId)}`);
+  },
+
+  getSubmission(submissionId: string): Promise<AssignmentSubmission | null> {
+    return getOrNullOnNotFound(() =>
+      apiClient.get<AssignmentSubmission>(`/submissions/${encodeURIComponent(submissionId)}`),
+    );
   },
 
   submitAutoTest(
@@ -424,13 +663,69 @@ export const httpEducationRepository: EducationRepository = {
   },
 };
 
+function normalizeSpecialty(raw: Record<string, unknown>): Specialty {
+  const passingScores = Array.isArray(raw.passingScores)
+    ? (raw.passingScores as Array<Record<string, unknown>>)
+    : [];
+  const budgetEntry =
+    passingScores.find(
+      (p) => p.year === 2026 && p.baseGrade === 'GRADE_9' && p.fundingType === 'BUDGET',
+    ) ?? passingScores.find((p) => p.fundingType === 'BUDGET');
+  const budgetPlaces =
+    typeof raw.budgetPlaces === 'number'
+      ? raw.budgetPlaces
+      : Number(budgetEntry?.placesCount ?? 0);
+
+  return {
+    ...(raw as unknown as Specialty),
+    id: String(raw.id ?? ''),
+    organizationId: String(raw.organizationId ?? ''),
+    code: String(raw.code ?? ''),
+    title: String(raw.title ?? ''),
+    level: (raw.level as Specialty['level']) ?? 'SPO',
+    instituteName: String(raw.instituteName ?? 'Колледж ГУАП'),
+    durationYears: Number(raw.durationYears ?? 3.8),
+    requiredExams: Array.isArray(raw.requiredExams) ? (raw.requiredExams as string[]) : [],
+    keySkills: Array.isArray(raw.keySkills) ? (raw.keySkills as string[]) : [],
+    averageJuniorSalaryRub: Number(raw.averageJuniorSalaryRub ?? 85000),
+    cutoffScoreLastYear: Number(raw.cutoffScoreLastYear ?? budgetEntry?.passingScore ?? 4.5),
+    budgetPlaces,
+  };
+}
+
 export const httpCareerRepository: CareerRepository = {
-  listSpecialties(params: SpecialtiesFilterParams): Promise<PaginatedResult<SpecialtyMatch>> {
-    return getPaginated<SpecialtyMatch>('/specialties', params, {
+  async listSpecialties(params: SpecialtiesFilterParams): Promise<PaginatedResult<SpecialtyMatch>> {
+    const pageResult = await getPaginated<Record<string, unknown>>('/specialties', params, {
       level: params.level,
       organizationId: params.organizationId,
       maxCutoffScore: params.maxCutoffScore,
     });
+
+    const items: SpecialtyMatch[] = pageResult.items.map((raw) => {
+      if (raw && typeof raw === 'object' && 'specialty' in raw && raw.specialty) {
+        const spec = normalizeSpecialty(raw.specialty as Record<string, unknown>);
+        return {
+          specialty: spec,
+          matchPercent: typeof raw.matchPercent === 'number' ? raw.matchPercent : 80,
+          matchingSkills: Array.isArray(raw.matchingSkills)
+            ? (raw.matchingSkills as string[])
+            : spec.keySkills.slice(0, 2),
+          gapSkills: Array.isArray(raw.gapSkills) ? (raw.gapSkills as string[]) : [],
+        };
+      }
+      const spec = normalizeSpecialty(raw);
+      return {
+        specialty: spec,
+        matchPercent: 80,
+        matchingSkills: spec.keySkills.slice(0, 2),
+        gapSkills: [],
+      };
+    });
+
+    return {
+      ...pageResult,
+      items,
+    };
   },
 
   getSpecialtyDetail(specialtyId: string): Promise<Specialty> {
@@ -462,7 +757,15 @@ export const httpCareerRepository: CareerRepository = {
   },
 
   getEnrollmentStatus(): Promise<EnrollmentRequest | null> {
-    return getOrNullOnNotFound(() => apiClient.get<EnrollmentRequest>('/admission/status'));
+    return getOrNullOnNotFound(async () => {
+      const res = await apiClient.get<EnrollmentRequest | { request?: EnrollmentRequest | null }>(
+        '/admission/status',
+      );
+      if (res && typeof res === 'object' && 'request' in res) {
+        return res.request ?? null;
+      }
+      return res as EnrollmentRequest;
+    });
   },
 
   getCareerMarketOverview(): Promise<CareerMarketOverview> {
@@ -471,8 +774,19 @@ export const httpCareerRepository: CareerRepository = {
 };
 
 export const httpParentRepository: ParentRepository = {
-  listChildren(): Promise<ChildLink[]> {
-    return apiClient.get<ChildLink[]>('/parent/children');
+  async listChildren(): Promise<ChildLink[]> {
+    const res = await apiClient.get<Array<Record<string, unknown>>>('/parent/children');
+    return (Array.isArray(res) ? res : []).map((raw) => {
+      const st = (raw.student ?? {}) as Record<string, unknown>;
+      return {
+        ...(raw as unknown as ChildLink),
+        id: String(raw.id ?? raw.linkId ?? raw.studentId ?? ''),
+        studentId: String(raw.studentId ?? st.id ?? ''),
+        studentName: String(raw.studentName ?? st.fullName ?? 'Школьник'),
+        studentEmail: String(raw.studentEmail ?? st.email ?? ''),
+        gradeOrCourse: String(raw.gradeOrCourse ?? st.gradeOrCourse ?? '9 класс'),
+      };
+    });
   },
 
   linkChildByCode(childAccessCode: string): Promise<ChildLink> {
@@ -497,8 +811,9 @@ export const httpParentRepository: ParentRepository = {
     );
   },
 
-  listConsents(): Promise<Consent[]> {
-    return apiClient.get<Consent[]>('/parent/consents');
+  async listConsents(): Promise<Consent[]> {
+    const res = await apiClient.get<Consent[] | { consents?: Consent[] }>('/parent/consents');
+    return Array.isArray(res) ? res : (res.consents ?? []);
   },
 
   signConsent(consentId: string): Promise<Consent> {
@@ -777,6 +1092,42 @@ export const httpOrganizationRepository: OrganizationRepository = {
       },
     );
   },
+
+  async setActiveSubRole(subRole: OrgSubRole): Promise<void> {
+    const orgId = await resolveCurrentOrganizationId();
+    await apiClient.patch(`/org/${encodeURIComponent(orgId)}/me/active-role`, {
+      activeSubRole: subRole,
+    });
+  },
+
+  async getSchoolAnalytics(
+    period: 'MONTH' | 'QUARTER' | 'YEAR',
+  ): Promise<Record<string, unknown>> {
+    const orgId = await resolveCurrentOrganizationId();
+    return apiClient.get<Record<string, unknown>>(
+      `/org/${encodeURIComponent(orgId)}/analytics`,
+      { period },
+    );
+  },
+
+  async listGroupStudents(groupId: string): Promise<Record<string, unknown>[]> {
+    const orgId = await resolveCurrentOrganizationId();
+    const res = await apiClient.get<
+      Record<string, unknown>[] | { students?: Record<string, unknown>[]; items?: Record<string, unknown>[] }
+    >(`/org/${encodeURIComponent(orgId)}/groups/${encodeURIComponent(groupId)}/students`);
+    if (Array.isArray(res)) {
+      return res;
+    }
+    return res.students ?? res.items ?? [];
+  },
+
+  async updateStudentNote(studentId: string, curatorNote: string): Promise<void> {
+    const orgId = await resolveCurrentOrganizationId();
+    await apiClient.patch(
+      `/org/${encodeURIComponent(orgId)}/students/${encodeURIComponent(studentId)}/note`,
+      { curatorNote },
+    );
+  },
 };
 
 export const httpAdminRepository: AdminRepository = {
@@ -836,6 +1187,19 @@ export const httpAdminRepository: AdminRepository = {
   listAuditLogs(params: PaginationParams): Promise<PaginatedResult<AuditLogEntry>> {
     return getPaginated<AuditLogEntry>('/admin/audit-logs', params);
   },
+
+  listUsers(
+    params: PaginationParams & { role?: string; status?: string },
+  ): Promise<PaginatedResult<Record<string, unknown>>> {
+    return getPaginated<Record<string, unknown>>('/admin/users', params, {
+      role: params.role,
+      status: params.status,
+    });
+  },
+
+  getAiMonitor(period: string = '7d'): Promise<Record<string, unknown>> {
+    return apiClient.get<Record<string, unknown>>('/admin/ai/monitor', { period });
+  },
 };
 
 export const httpNotificationsRepository: NotificationsRepository = {
@@ -871,24 +1235,163 @@ export const httpNotificationsRepository: NotificationsRepository = {
   },
 };
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NAVI_CHAT_TIMEOUT_MS = 60_000;
+
+interface BackendAiAction {
+  type?: string;
+  title?: string;
+  route?: string;
+}
+
+export function mapMobileNaviRoute(route?: string): string | undefined {
+  if (!route) return undefined;
+  const routes: Record<string, string> = {
+    '/home': 'Dashboard',
+    '/student': 'Dashboard',
+    '/diagnostics': 'Diagnostics',
+    '/diagnostics/results': 'DiagnosticResults',
+    '/trials': 'Trials',
+    '/specialties': 'Specialties',
+    '/career/specialties': 'Specialties',
+    '/admission/calculator': 'AdmissionCalculator',
+    '/career/admission': 'AdmissionCalculator',
+    '/admission/analytics': 'AdmissionAnalytics',
+    '/career/market': 'CareerAnalytics',
+    '/matching': 'SpecialtyMatching',
+    '/skills': 'Skills',
+    '/roadmap': 'Roadmap',
+    '/profile': 'Profile',
+    '/achievements': 'Achievements',
+    '/notifications': 'Notifications',
+    '/settings': 'Settings',
+    '/more': 'MoreMenu',
+    '/ai': 'AiAssistant',
+  };
+  if (routes[route]) return routes[route];
+  if (route.startsWith('/trials/')) return 'Trials';
+  if (route.startsWith('/specialties/')) return 'Specialties';
+  if (!route.startsWith('/')) return route;
+  return undefined;
+}
+
+function mapBackendActionsToPlan(actions?: BackendAiAction[]) {
+  if (!Array.isArray(actions) || actions.length === 0) {
+    return undefined;
+  }
+  return actions
+    .filter((item): item is BackendAiAction & { title: string } => typeof item?.title === 'string')
+    .map((item, idx) => ({
+      order: idx + 1,
+      title: item.title,
+      timeframe: idx === 0 ? 'Сейчас' : 'Следующий шаг',
+      actionRoute: mapMobileNaviRoute(item.route),
+    }));
+}
+
 export const httpAiAssistantRepository: AiAssistantRepository = {
-  listThreads(): Promise<AiChatThread[]> {
-    return apiClient.get<AiChatThread[]>('/ai/conversations');
+  async listThreads(): Promise<AiChatThread[]> {
+    const raw = await apiClient.get<
+      Array<{
+        id: string;
+        title?: string;
+        lastMessagePreview?: string | null;
+        updatedAt?: string;
+      }>
+    >('/ai/conversations');
+    return (Array.isArray(raw) ? raw : []).map((t) => ({
+      id: t.id,
+      studentId: 'current-student',
+      title: t.title ?? 'Диалог с Нави',
+      lastMessagePreview: t.lastMessagePreview ?? '',
+      updatedAt: t.updatedAt ?? new Date().toISOString(),
+    }));
   },
 
   async getThreadMessages(threadId: string): Promise<AiChatMessage[]> {
-    const res = await apiClient.get<AiChatMessage[] | { messages: AiChatMessage[] }>(
-      `/ai/conversations/${encodeURIComponent(threadId)}`,
-    );
-    return Array.isArray(res) ? res : (res.messages ?? []);
+    const res = await apiClient.get<
+      | Array<Record<string, unknown>>
+      | { messages?: Array<Record<string, unknown>> }
+    >(`/ai/conversations/${encodeURIComponent(threadId)}`);
+    const rawMessages = Array.isArray(res) ? res : (res.messages ?? []);
+    return rawMessages.map((msg) => {
+      const rawPlan = msg.structuredPlan as { actions?: BackendAiAction[] } | undefined;
+      const senderRaw = String(msg.sender ?? msg.role ?? 'ASSISTANT').toUpperCase();
+      return {
+        id: String(msg.id ?? ''),
+        threadId: String(msg.threadId ?? msg.conversationId ?? threadId),
+        sender: senderRaw === 'USER' ? 'USER' : 'ASSISTANT',
+        content: String(msg.content ?? ''),
+        structuredPlan: Array.isArray(msg.structuredPlan)
+          ? (msg.structuredPlan as AiChatMessage['structuredPlan'])
+          : mapBackendActionsToPlan(rawPlan?.actions),
+        status: (msg.status as AiChatMessage['status']) ?? 'SENT',
+        latencyMs: typeof msg.latencyMs === 'number' ? msg.latencyMs : undefined,
+        createdAt: String(msg.createdAt ?? new Date().toISOString()),
+      };
+    });
   },
 
-  sendMessage(input: AiPromptInput): Promise<{
+  async sendMessage(input: AiPromptInput): Promise<{
     thread: AiChatThread;
     userMessage: AiChatMessage;
     assistantMessage: AiChatMessage;
   }> {
-    return apiClient.post('/ai/chat', input);
+    const conversationId =
+      input.threadId && UUID_REGEX.test(input.threadId) ? input.threadId : undefined;
+    const res = await apiClient.request<{
+      conversationId: string;
+      userMessageId: string;
+      assistantMessageId: string;
+      reply: string;
+      actions?: BackendAiAction[];
+      latencyMs?: number;
+    }>({
+      method: 'POST',
+      path: '/ai/chat',
+      body: {
+        conversationId,
+        message: input.prompt,
+      },
+      timeoutMs: NAVI_CHAT_TIMEOUT_MS,
+    });
+    const nowIso = new Date().toISOString();
+    const shortTitle =
+      input.prompt.length > 52 ? `${input.prompt.slice(0, 52).trim()}…` : input.prompt;
+    return {
+      thread: {
+        id: res.conversationId,
+        studentId: 'current-student',
+        title: shortTitle,
+        lastMessagePreview: res.reply.slice(0, 120),
+        updatedAt: nowIso,
+      },
+      userMessage: {
+        id: res.userMessageId,
+        threadId: res.conversationId,
+        sender: 'USER',
+        content: input.prompt,
+        status: 'SENT',
+        createdAt: nowIso,
+      },
+      assistantMessage: {
+        id: res.assistantMessageId,
+        threadId: res.conversationId,
+        sender: 'ASSISTANT',
+        content: res.reply,
+        structuredPlan: mapBackendActionsToPlan(res.actions),
+        status: 'SENT',
+        latencyMs: res.latencyMs,
+        createdAt: nowIso,
+      },
+    };
+  },
+
+  async deleteThread(threadId: string): Promise<void> {
+    if (!UUID_REGEX.test(threadId)) {
+      return;
+    }
+    await apiClient.delete(`/ai/conversations/${encodeURIComponent(threadId)}`);
   },
 };
 

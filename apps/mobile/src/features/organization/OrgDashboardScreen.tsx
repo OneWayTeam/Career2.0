@@ -28,7 +28,7 @@ import {
   type QuickActionItem,
 } from '@/components/ui';
 import type { OrgWorkspaceStackParamList } from '@/navigation/types';
-import { repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, repositories } from '@/services/api';
 import { useAuthStore } from '@/store';
 import { useTheme } from '@/theme';
 import {
@@ -58,6 +58,7 @@ export function OrgDashboardScreen(): React.ReactElement {
   const { theme, isDark } = useTheme();
   const nav = useOrgNavigation();
   const toast = useSafeToast();
+  const updateUserProfile = useAuthStore((state) => state.updateUserProfile);
   const switchDemoRole = useAuthStore((state) => state.switchDemoRole);
   const { subRole, subRoleMeta, can } = useActiveOrgActor();
 
@@ -77,14 +78,18 @@ export function OrgDashboardScreen(): React.ReactElement {
 
   const handleSubRoleSwitch = useCallback(
     (nextSubRole: OrgSubRole) => {
-      void switchDemoRole('ORGANIZATION', nextSubRole).then(() => {
+      const action =
+        !IS_MOCK_MODE && !isForceMockMode()
+          ? updateUserProfile({ activeOrgSubRole: nextSubRole })
+          : switchDemoRole('ORGANIZATION', nextSubRole);
+      void action.then(() => {
         toast.showToast({
           message: `Подроль переключена: ${ORG_SUBROLE_META[nextSubRole].label}`,
           tone: 'info',
         });
       });
     },
-    [switchDemoRole, toast],
+    [switchDemoRole, toast, updateUserProfile],
   );
 
   if (resource.status === 'loading') {

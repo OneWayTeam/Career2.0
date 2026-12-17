@@ -21,7 +21,7 @@ import {
   Screen,
   Text,
 } from '@/components/ui';
-import { repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, repositories } from '@/services/api';
 import { enrollStudentInTrial } from '@/services/mock';
 import { useTheme } from '@/theme';
 import {
@@ -146,7 +146,11 @@ function CourseDetailBody({
     if (course.studentStatus === 'NOT_STARTED') {
       setEnrolling(true);
       try {
-        await enrollStudentInTrial(course.id);
+        if (!IS_MOCK_MODE && !isForceMockMode() && repositories.education.enrollTrial) {
+          await repositories.education.enrollTrial(course.id);
+        } else {
+          await enrollStudentInTrial(course.id);
+        }
         onRefresh();
         showToast({
           message: 'Вы записаны на курс, можно переходить к первому уроку',

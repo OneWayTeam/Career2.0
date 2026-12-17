@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BookOpen, TrendingUp } from 'lucide-react-native';
 import type { Course } from '@career-nav/shared-types';
+import type { BarChartTone } from '@/components/ui';
 import {
   AnimatedScreen,
   AppHeader,
@@ -16,7 +17,7 @@ import {
   type BarChartDatum,
   type FilterChipOption,
 } from '@/components/ui';
-import { repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, repositories } from '@/services/api';
 import { useTheme } from '@/theme';
 import {
   OrgAccessDenied,
@@ -134,7 +135,53 @@ export function OrgAnalyticsScreen(): React.ReactElement {
     subRole ?? 'ADMISSIONS_CAREER',
   );
 
-  const snapshot = PERIOD_SNAPSHOTS[period];
+  const apiAnalyticsResource = useAsyncResource(
+    () =>
+      !IS_MOCK_MODE && !isForceMockMode() && repositories.organization.getSchoolAnalytics
+        ? repositories.organization.getSchoolAnalytics(period)
+        : Promise.resolve(null),
+    `${subRole ?? 'ADMISSIONS_CAREER'}:${period}`,
+  );
+
+  const snapshot = useMemo(() => {
+    const apiData = apiAnalyticsResource.data as
+      | {
+          kpi?: {
+            totalStudents?: number;
+            completedStudents?: number;
+            selectedSpecialty?: number;
+            conversionPercent?: number;
+          };
+          specialtyInterest?: Array<{
+            code?: string;
+            title?: string;
+            count?: number;
+          }>;
+        }
+      | null
+      | undefined;
+
+    if (!IS_MOCK_MODE && !isForceMockMode() && apiData?.kpi) {
+      return {
+        ...PERIOD_SNAPSHOTS[period],
+        totalStudents: apiData.kpi.totalStudents ?? 0,
+        completedTrials: apiData.kpi.completedStudents ?? 0,
+        selectedSpecialty: apiData.kpi.selectedSpecialty ?? 0,
+        conversionPercent: Math.round(apiData.kpi.conversionPercent ?? 0),
+        specialtyInterest: Array.isArray(apiData.specialtyInterest)
+          ? apiData.specialtyInterest.map((item, idx) => {
+              const tones: BarChartTone[] = ['primary', 'positive', 'caution', 'accent'];
+              return {
+                label: item.code ? `${item.code} ${item.title ?? ''}`.trim() : (item.title ?? 'СПО'),
+                count: item.count ?? 0,
+                tone: tones[idx % tones.length] ?? 'primary',
+              };
+            })
+          : [],
+      };
+    }
+    return PERIOD_SNAPSHOTS[period];
+  }, [apiAnalyticsResource.data, period]);
 
   const popularityChartData = useMemo<BarChartDatum[]>(
     () =>

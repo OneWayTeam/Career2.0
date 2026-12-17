@@ -22,6 +22,7 @@ import type { AiChatMessage } from '@career-nav/shared-types';
 import {
   AnimatedScreen,
   Badge,
+  BarChart,
   BrandLogo,
   Button,
   Card,
@@ -42,7 +43,8 @@ import {
   useSafeToast,
 } from '@/features/career/navigationHelpers';
 import type { StudentAssistantScreenProps } from '@/navigation';
-import { normalizeError, repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, normalizeError, repositories } from '@/services/api';
+import { mapMobileNaviRoute } from '@/services/http/httpRepositories';
 import { useAppStore } from '@/store';
 import { useTheme } from '@/theme';
 import { matchLocalNavigationScript, normalizeNaviQuery } from './naviLocalRouter';
@@ -70,6 +72,73 @@ function formatMessageTime(isoDate: string): string {
 
 function stripMarkdownBold(content: string): string {
   return content.replace(/\*\*/g, '');
+}
+
+type NaviContentSegment =
+  | { kind: 'text'; text: string }
+  | { kind: 'bar'; title?: string; items: Array<{ label: string; value: number }> }
+  | { kind: 'metrics'; title?: string; items: Array<{ label: string; value: string }> }
+  | { kind: 'actions'; items: Array<{ label: string; route?: string }> };
+
+function parseNaviContentSegments(content: string): NaviContentSegment[] {
+  const segments: NaviContentSegment[] = [];
+  const fenceRegex = /```chart\s*([\s\S]*?)```/gi;
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = fenceRegex.exec(content)) !== null) {
+    const before = content.slice(lastIdx, match.index).trim();
+    if (before) {
+      segments.push({ kind: 'text', text: stripMarkdownBold(before) });
+    }
+    const rawJson = (match[1] ?? '').trim();
+    try {
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      const type = parsed?.type;
+      const title = typeof parsed?.title === 'string' ? parsed.title.trim() : undefined;
+      const items = Array.isArray(parsed?.items) ? parsed.items : [];
+
+      if (type === 'bar' && items.length > 0) {
+        const barItems = items
+          .map((it) => {
+            const o = (it ?? {}) as Record<string, unknown>;
+            const val = Number(o.value);
+            if (!Number.isFinite(val)) return null;
+            return { label: String(o.label ?? ''), value: val };
+          })
+          .filter((x): x is { label: string; value: number } => x !== null);
+        if (barItems.length > 0) {
+          segments.push({ kind: 'bar', title, items: barItems });
+        }
+      } else if (type === 'metrics' && items.length > 0) {
+        const metricItems = items.map((it) => {
+          const o = (it ?? {}) as Record<string, unknown>;
+          return { label: String(o.label ?? ''), value: String(o.value ?? '') };
+        });
+        segments.push({ kind: 'metrics', title, items: metricItems });
+      } else if (type === 'actions' && items.length > 0) {
+        const actionItems = items.map((it) => {
+          const o = (it ?? {}) as Record<string, unknown>;
+          const rawRoute = typeof o.route === 'string' ? o.route : undefined;
+          return {
+            label: String(o.label ?? o.title ?? 'Открыть'),
+            route: mapMobileNaviRoute(rawRoute),
+          };
+        });
+        segments.push({ kind: 'actions', items: actionItems });
+      }
+    } catch {
+      // Ignore malformed chart JSON instead of showing raw JSON code fence
+    }
+    lastIdx = fenceRegex.lastIndex;
+  }
+
+  const tail = content.slice(lastIdx).trim();
+  if (tail) {
+    segments.push({ kind: 'text', text: stripMarkdownBold(tail) });
+  }
+
+  return segments.length > 0 ? segments : [{ kind: 'text', text: stripMarkdownBold(content) }];
 }
 
 export function AiAssistantScreen({
@@ -160,7 +229,10 @@ export function AiAssistantScreen({
       const nextRepeatCount = (queryRepeatMapRef.current.get(normalizedQuery) ?? 0) + 1;
       queryRepeatMapRef.current.set(normalizedQuery, nextRepeatCount);
 
-      const localReply = matchLocalNavigationScript(textToSend, nextRepeatCount);
+      const useLocalScript = IS_MOCK_MODE || isForceMockMode() || isOfflineDemo;
+      const localReply = useLocalScript
+        ? matchLocalNavigationScript(textToSend, nextRepeatCount)
+        : null;
       if (localReply) {
         localMsgSeqRef.current += 1;
         const seq = localMsgSeqRef.current;
@@ -216,16 +288,24 @@ export function AiAssistantScreen({
     [activeThreadId, inputValue, showToast],
   );
 
-  const handleConfirmClear = useCallback(() => {
+  const handleConfirmClear = useCallback(async () => {
+    const previousThreadId = activeThreadId;
     setMessages([]);
     setActiveThreadId(undefined);
     queryRepeatMapRef.current.clear();
     setIsClearModalOpen(false);
+    if (previousThreadId && repositories.aiAssistant.deleteThread) {
+      try {
+        await repositories.aiAssistant.deleteThread(previousThreadId);
+      } catch {
+        // local state already cleared
+      }
+    }
     showToast({
       message: 'История текущего диалога с Нави очищена',
       tone: 'info',
     });
-  }, [showToast]);
+  }, [activeThreadId, showToast]);
 
   const renderAssistantHeader = (
     <View
@@ -435,9 +515,127 @@ export function AiAssistantScreen({
                     </Text>
                   </View>
 
-                  <Text variant="body" color="textPrimary" style={{ marginTop: theme.spacing[8] }}>
-                    {stripMarkdownBold(item.content)}
-                  </Text>
+                  <View style={{ marginTop: theme.spacing[8], gap: theme.spacing[8] }}>
+                    {parseNaviContentSegments(item.content).map((seg, segIdx) => {
+                      if (seg.kind === 'text') {
+                        return (
+                          <Text key={`${item.id}_seg_${segIdx}`} variant="body" color="textPrimary">
+                            {seg.text}
+                          </Text>
+                        );
+                      }
+                      if (seg.kind === 'bar') {
+                        return (
+                          <View
+                            key={`${item.id}_seg_${segIdx}`}
+                            style={{
+                              padding: theme.spacing[12],
+                              borderRadius: theme.radii.md,
+                              backgroundColor: theme.colors.surfaceSubtle,
+                              borderWidth: 1,
+                              borderColor: theme.colors.border,
+                              gap: theme.spacing[8],
+                            }}
+                          >
+                            {seg.title ? (
+                              <Text variant="label" color="textPrimary">
+                                {seg.title}
+                              </Text>
+                            ) : null}
+                            <BarChart
+                              data={seg.items.map((b, bIdx) => ({
+                                label: b.label,
+                                value: b.value,
+                                tone: bIdx === 0 ? 'primary' : 'positive',
+                              }))}
+                            />
+                          </View>
+                        );
+                      }
+                      if (seg.kind === 'metrics') {
+                        return (
+                          <View
+                            key={`${item.id}_seg_${segIdx}`}
+                            style={{
+                              padding: theme.spacing[12],
+                              borderRadius: theme.radii.md,
+                              backgroundColor: theme.colors.surfaceSubtle,
+                              borderWidth: 1,
+                              borderColor: theme.colors.border,
+                              gap: theme.spacing[4],
+                            }}
+                          >
+                            {seg.title ? (
+                              <Text variant="label" color="textPrimary">
+                                {seg.title}
+                              </Text>
+                            ) : null}
+                            {seg.items.map((m, mIdx) => (
+                              <View
+                                key={`${item.id}_m_${mIdx}`}
+                                style={{
+                                  flexDirection: 'row',
+                                  justifyContent: 'space-between',
+                                  gap: theme.spacing[8],
+                                }}
+                              >
+                                <Text variant="bodySmall" color="textSecondary">
+                                  {m.label}
+                                </Text>
+                                <Text variant="label" color="textPrimary" tabular>
+                                  {m.value}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        );
+                      }
+                      return (
+                        <View key={`${item.id}_seg_${segIdx}`} style={{ gap: theme.spacing[8] }}>
+                          {seg.items.map((act, actIdx) => (
+                            <Pressable
+                              key={`${item.id}_act_${actIdx}`}
+                              disabled={!act.route}
+                              onPress={() => {
+                                if (act.route) {
+                                  nav.navigate(act.route);
+                                }
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel={act.label}
+                              style={({ pressed }) => [
+                                styles.planStepCard,
+                                {
+                                  minHeight: theme.touchTargets.minSize,
+                                  padding: theme.spacing[12],
+                                  borderRadius: theme.radii.md,
+                                  backgroundColor: pressed
+                                    ? theme.colors.secondaryPressed
+                                    : theme.colors.surfaceGoal,
+                                  borderWidth: 1,
+                                  borderColor: theme.colors.border,
+                                  gap: theme.spacing[8],
+                                },
+                              ]}
+                            >
+                              <View style={styles.flex}>
+                                <Text variant="bodySmall" color="brandBlue">
+                                  {act.label}
+                                </Text>
+                              </View>
+                              {act.route ? (
+                                <ArrowRight
+                                  size={16}
+                                  color={theme.colors.brandBlue}
+                                  strokeWidth={1.5}
+                                />
+                              ) : null}
+                            </Pressable>
+                          ))}
+                        </View>
+                      );
+                    })}
+                  </View>
 
                   {item.structuredPlan && item.structuredPlan.length > 0 ? (
                     <View style={{ marginTop: theme.spacing[12] }}>

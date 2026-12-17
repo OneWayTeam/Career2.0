@@ -18,7 +18,7 @@ import {
   type FilterChipOption,
   type SegmentedTabOption,
 } from '@/components/ui';
-import { repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, repositories } from '@/services/api';
 import { useTheme } from '@/theme';
 import {
   AdminAccessDenied,
@@ -111,7 +111,26 @@ export function AdminAiMonitorScreen(): React.ReactElement {
   const [flags, setFlags] = useState<SafetyFlagItem[]>(() => [...INITIAL_SAFETY_FLAGS]);
 
   const metricsResource = useAsyncResource(
-    () => repositories.admin.getPlatformDashboard(),
+    async () => {
+      const dashboard = await repositories.admin.getPlatformDashboard();
+      if (!IS_MOCK_MODE && !isForceMockMode() && repositories.admin.getAiMonitor) {
+        const monitor = await repositories.admin.getAiMonitor('7d').catch(() => null);
+        if (monitor && typeof monitor === 'object') {
+          return {
+            ...dashboard,
+            aiRequestsLast24h:
+              typeof (monitor as { requestsLast24h?: number }).requestsLast24h === 'number'
+                ? (monitor as { requestsLast24h: number }).requestsLast24h
+                : dashboard.aiRequestsLast24h,
+            avgAiLatencyMs:
+              typeof (monitor as { avgLatencyMs?: number }).avgLatencyMs === 'number'
+                ? (monitor as { avgLatencyMs: number }).avgLatencyMs
+                : dashboard.avgAiLatencyMs,
+          };
+        }
+      }
+      return dashboard;
+    },
     canReadAiLogs ? 'ADMIN_AI' : 'LOCKED',
   );
 

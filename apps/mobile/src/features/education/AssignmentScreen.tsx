@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { CheckCircle2, Link2, Send } from 'lucide-react-native';
 import type { Assignment, AssignmentSubmission } from '@career-nav/shared-types';
 import { AppHeader, Badge, Button, Card, Divider, Input, Screen, Text } from '@/components/ui';
-import { IS_MOCK_MODE, normalizeError, repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, normalizeError, repositories } from '@/services/api';
 import { getMockDb } from '@/services/mock';
 import { useTheme } from '@/theme';
 import {
@@ -56,14 +56,18 @@ async function loadAssignmentScreen(
   const assignment = await repositories.education.getAssignment(assignmentId);
   let linkedSubmission: AssignmentSubmission | null = null;
 
-  if (submissionId && IS_MOCK_MODE) {
-    const found = getMockDb().submissions.find((item) => item.id === submissionId);
-    if (found) {
-      linkedSubmission = {
-        ...found,
-        attachmentUrls: [...found.attachmentUrls],
-        rubricScores: found.rubricScores.map((score) => ({ ...score })),
-      };
+  if (submissionId) {
+    if (IS_MOCK_MODE || isForceMockMode()) {
+      const found = getMockDb().submissions.find((item) => item.id === submissionId);
+      if (found) {
+        linkedSubmission = {
+          ...found,
+          attachmentUrls: [...found.attachmentUrls],
+          rubricScores: found.rubricScores.map((score) => ({ ...score })),
+        };
+      }
+    } else if (repositories.education.getSubmission) {
+      linkedSubmission = await repositories.education.getSubmission(submissionId);
     }
   }
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import {
   Award,
@@ -181,7 +181,7 @@ export function StudentDashboardScreen(): React.ReactElement {
   }, [rawNav, setUnreadCount]);
 
   const nextStep = useMemo(
-    () => (data ? getNextActiveRoadmapStep(data.roadmap.steps) : null),
+    () => (data ? getNextActiveRoadmapStep(data.roadmap?.steps ?? []) : null),
     [data],
   );
 
@@ -359,7 +359,14 @@ export function StudentDashboardScreen(): React.ReactElement {
             <AnimatedStaggerItem index={0}>
               <HeroBanner
                 tone="cobalt"
-                backgroundImage={HERO_IMAGES.campus}
+                backgroundImage={HERO_IMAGES.launchpad}
+                artwork={
+                  <Image
+                    source={isDark ? HERO_IMAGES.rocketDark : HERO_IMAGES.rocket}
+                    style={{ width: 76, height: 76, transform: [{ rotate: '25deg' }] }}
+                    resizeMode="contain"
+                  />
+                }
                 eyebrow="Целевая траектория СПО"
                 badge={data.goalSpecialty ? data.goalSpecialty.code : 'Колледж ГУАП'}
                 title={

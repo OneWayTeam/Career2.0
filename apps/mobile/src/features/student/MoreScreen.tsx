@@ -239,10 +239,9 @@ export function MoreScreen(): React.ReactElement {
           {
             key: 'profile',
             label: 'Профиль и код',
-            subtitle: 'Данные, код GUAP26 и роли',
+            subtitle: 'Данные, код доступа и роли',
             icon: UserCircle,
             tone: 'cobalt',
-            badgeText: 'GUAP26',
             testID: 'more-link-profile',
             onPress: () => nav.navigate('MoreTab', { screen: 'Profile' }),
           },
@@ -353,7 +352,6 @@ export function MoreScreen(): React.ReactElement {
                         label={user ? ROLE_LABELS[user.role] : ROLE_LABELS.STUDENT}
                         tone="brand"
                       />
-                      <Badge label="Код GUAP26" tone="success" showDot />
                     </View>
                   </View>
                 </View>

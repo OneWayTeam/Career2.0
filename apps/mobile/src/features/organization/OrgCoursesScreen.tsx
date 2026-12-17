@@ -53,7 +53,7 @@ import {
   type BadgeTone,
   type FilterChipOption,
 } from '@/components/ui';
-import { normalizeError, repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, normalizeError, repositories } from '@/services/api';
 import {
   getCourseEditorBundle,
   getCourseFormatMeta,
@@ -401,8 +401,11 @@ export function OrgCoursesScreen(): React.ReactElement {
   }, [resetLessonSubInputs]);
 
   const handleOpenEditEditor = useCallback(
-    (course: Course) => {
-      const bundle = getCourseEditorBundle(course.id);
+    async (course: Course) => {
+      const bundle =
+        !IS_MOCK_MODE && !isForceMockMode() && repositories.organization.getCourseEditorBundle
+          ? await repositories.organization.getCourseEditorBundle(course.id).catch(() => null)
+          : getCourseEditorBundle(course.id);
       setEditingCourseId(course.id);
       setEditingStatus(course.status);
       setTitleInput(course.title);

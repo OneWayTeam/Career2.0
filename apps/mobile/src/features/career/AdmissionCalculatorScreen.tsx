@@ -355,14 +355,12 @@ export function AdmissionCalculatorScreen({
 
     setIsSaving(true);
     try {
-      await repositories.career
-        .calculateAdmission({
-          specialtyId: selectedSpecialty.id,
-          certificateGpa: gpaParsed.numeric,
-          baseGrade,
-          honorsCertificate: hasHonorsCertificate,
-        })
-        .catch(() => undefined);
+      await repositories.career.calculateAdmission({
+        specialtyId: selectedSpecialty.id,
+        certificateGpa: gpaParsed.numeric,
+        baseGrade,
+        honorsCertificate: hasHonorsCertificate,
+      });
 
       saveCalculationToStore({
         specialtyId: selectedSpecialty.id,

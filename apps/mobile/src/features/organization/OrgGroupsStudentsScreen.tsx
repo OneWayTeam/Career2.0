@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Activity, BookOpen, RefreshCw, UserCheck, Users } from 'lucide-react-native';
 import type { StudentGroup } from '@career-nav/shared-types';
@@ -19,7 +19,7 @@ import {
   type BadgeTone,
   type FilterChipOption,
 } from '@/components/ui';
-import { normalizeError, repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, normalizeError, repositories } from '@/services/api';
 import { DEMO_IDS } from '@/services/mock';
 import { useTheme } from '@/theme';
 import {
@@ -143,7 +143,9 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
 
   const [selectedGroupId, setSelectedGroupId] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [students, setStudents] = useState<SchoolStudentRow[]>(() => [...INITIAL_SCHOOL_STUDENTS]);
+  const [students, setStudents] = useState<SchoolStudentRow[]>(() =>
+    IS_MOCK_MODE || isForceMockMode() ? [...INITIAL_SCHOOL_STUDENTS] : [],
+  );
   const [activeStudent, setActiveStudent] = useState<SchoolStudentRow | null>(null);
   const [noteDraft, setNoteDraft] = useState<string>('');
   const [regeneratingGroupId, setRegeneratingGroupId] = useState<string | null>(null);
@@ -157,6 +159,59 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
     () => groupsResource.data?.items ?? [],
     [groupsResource.data],
   );
+
+  useEffect(() => {
+    if (IS_MOCK_MODE || isForceMockMode() || !repositories.organization.listGroupStudents) {
+      return;
+    }
+    const targetGroups =
+      selectedGroupId === 'ALL' ? groups : groups.filter((g) => g.id === selectedGroupId);
+    if (targetGroups.length === 0) {
+      return;
+    }
+    let cancelled = false;
+    void Promise.all(
+      targetGroups.map(async (grp) => {
+        const list = await repositories.organization.listGroupStudents!(grp.id).catch(() => []);
+        return list.map((raw) => {
+          const fullName = String(raw.fullName ?? raw.name ?? 'Школьник');
+          const trials = Array.isArray(raw.trials) ? raw.trials : [];
+          const specialties = Array.isArray(raw.specialties) ? raw.specialties : [];
+          const completedTrialNames = trials
+            .filter((t: Record<string, unknown>) => t.status === 'COMPLETED')
+            .map((t: Record<string, unknown>) => String(t.title ?? 'Профпроба'));
+          const completedCount = completedTrialNames.length;
+          const activityLevel: TrialActivityLevel =
+            completedCount >= 2 ? 'HIGH' : completedCount === 1 || trials.length > 0 ? 'MEDIUM' : 'LOW';
+          const lastActivity = raw.lastActivityAt
+            ? new Date(String(raw.lastActivityAt)).toLocaleDateString('ru-RU')
+            : 'нет данных';
+          return {
+            id: String(raw.studentId ?? raw.id ?? ''),
+            groupId: grp.id,
+            groupShortName: grp.name.split('·')[0]?.trim() || grp.name,
+            fullName,
+            schoolGradeLabel: String(raw.gradeOrCourse ?? '9 класс'),
+            completedTrialsCount: completedCount,
+            completedTrialNames,
+            activityLevel,
+            activitySummary: `Последняя активность: ${lastActivity}`,
+            interestedSpecialties: specialties.map((s: Record<string, unknown>) =>
+              String(s.title ?? s.code ?? ''),
+            ),
+            curatorNote: String(raw.curatorNote ?? ''),
+          } satisfies SchoolStudentRow;
+        });
+      }),
+    ).then((batches) => {
+      if (!cancelled) {
+        setStudents(batches.flat());
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [groups, selectedGroupId]);
 
   const groupChipOptions = useMemo<FilterChipOption<string>[]>(() => {
     const base: FilterChipOption<string>[] = [
@@ -194,19 +249,29 @@ export function OrgGroupsStudentsScreen(): React.ReactElement {
     setNoteDraft(student.curatorNote);
   }, []);
 
-  const handleSaveNote = useCallback(() => {
+  const handleSaveNote = useCallback(async () => {
     if (!activeStudent || !canEditStudentNotes) {
       return;
     }
     const cleaned = noteDraft.trim();
-    setStudents((prev) =>
-      prev.map((item) => (item.id === activeStudent.id ? { ...item, curatorNote: cleaned } : item)),
-    );
-    setActiveStudent((prev) => (prev ? { ...prev, curatorNote: cleaned } : null));
-    toast.showToast({
-      message: 'Заметка куратора сохранена',
-      tone: 'success',
-    });
+    try {
+      if (!IS_MOCK_MODE && !isForceMockMode() && repositories.organization.updateStudentNote) {
+        await repositories.organization.updateStudentNote(activeStudent.id, cleaned);
+      }
+      setStudents((prev) =>
+        prev.map((item) => (item.id === activeStudent.id ? { ...item, curatorNote: cleaned } : item)),
+      );
+      setActiveStudent((prev) => (prev ? { ...prev, curatorNote: cleaned } : null));
+      toast.showToast({
+        message: 'Заметка куратора сохранена',
+        tone: 'success',
+      });
+    } catch (error) {
+      toast.showToast({
+        message: normalizeError(error).message,
+        tone: 'error',
+      });
+    }
   }, [activeStudent, canEditStudentNotes, noteDraft, toast]);
 
   const handleRegenerateInvite = useCallback(

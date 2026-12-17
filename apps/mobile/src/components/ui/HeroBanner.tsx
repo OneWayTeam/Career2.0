@@ -14,6 +14,11 @@ import heroCampusImage from '../../../assets/images/hero-campus.jpg';
 import heroCollegeImage from '../../../assets/images/hero-college.jpg';
 import heroDiagnosticsImage from '../../../assets/images/hero-diagnostics.jpg';
 import heroTrialsImage from '../../../assets/images/hero-trials.jpg';
+import naviBannerImage from '../../../assets/images/navi-banner-bg.webp';
+import roadmapCollegeStationImage from '../../../assets/images/roadmap-college-station.jpg';
+import roadmapLaunchpadImage from '../../../assets/images/roadmap-launchpad.jpg';
+import rocketSpriteDarkImage from '../../../assets/images/rocket-sprite-dark.png';
+import rocketSpriteImage from '../../../assets/images/rocket-sprite.png';
 import { Text } from './Text';
 
 export const HERO_IMAGES = {
@@ -21,6 +26,11 @@ export const HERO_IMAGES = {
   college: heroCollegeImage,
   trials: heroTrialsImage,
   diagnostics: heroDiagnosticsImage,
+  naviBanner: naviBannerImage,
+  launchpad: roadmapLaunchpadImage,
+  collegeStation: roadmapCollegeStationImage,
+  rocket: rocketSpriteImage,
+  rocketDark: rocketSpriteDarkImage,
 } as const satisfies Record<string, ImageSourcePropType>;
 
 export type HeroBannerTone = 'cobalt' | 'emerald' | 'indigo' | 'navy';

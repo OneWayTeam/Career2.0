@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { CheckCircle2, Share2, ShieldCheck } from 'lucide-react-native';
 import type {
   AdmissionChanceBand,
@@ -248,16 +248,42 @@ export function ParentReportsScreen(): React.ReactElement {
     [bundle],
   );
 
-  const handleShareReport = useCallback(() => {
+  const handleShareReport = useCallback(async () => {
     if (!activeChild) {
       return;
     }
+    const gpaText = bundle?.profile?.gpaOrExamScore
+      ? `Средний балл: ${bundle.profile.gpaOrExamScore.toFixed(2)}`
+      : '';
+    const specText = bundle?.targetSpecialty
+      ? `Целевая специальность: ${bundle.targetSpecialty.code} ${bundle.targetSpecialty.title}`
+      : '';
+    const message = [
+      `Сводный отчёт абитуриента: ${activeChild.studentName}`,
+      gpaText,
+      specText,
+      recommendations[0] ? `Рекомендация: ${recommendations[0]}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
     setSharedChildId(activeChild.studentId);
-    showToast({
-      message: `Сводный отчёт (${activeChild.studentName}) готов к отправке`,
-      tone: 'success',
-    });
-  }, [activeChild, showToast]);
+    try {
+      await Share.share({
+        title: `Сводный отчёт · ${activeChild.studentName}`,
+        message,
+      });
+      showToast({
+        message: `Сводный отчёт (${activeChild.studentName}) отправлен`,
+        tone: 'success',
+      });
+    } catch {
+      setSharedChildId(null);
+      showToast({
+        message: 'Не удалось открыть окно отправки отчёта',
+        tone: 'error',
+      });
+    }
+  }, [activeChild, bundle, recommendations, showToast]);
 
   const bandInfo = useMemo(() => {
     if (!bundle?.profile || !bundle.targetSpecialty) {

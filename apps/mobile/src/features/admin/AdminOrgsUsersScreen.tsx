@@ -26,7 +26,7 @@ import {
   type FilterChipOption,
   type SegmentedTabOption,
 } from '@/components/ui';
-import { normalizeError, repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, normalizeError, repositories } from '@/services/api';
 import { getMockDb } from '@/services/mock';
 import { useTheme } from '@/theme';
 import {
@@ -107,10 +107,19 @@ export function AdminOrgsUsersScreen(): React.ReactElement {
     [orgsResource.data],
   );
 
-  const allUsers = useMemo<User[]>(() => {
-    const db = getMockDb();
-    return db.users.map((u) => ({ ...u }));
-  }, []);
+  const usersResource = useAsyncResource(async () => {
+    if (IS_MOCK_MODE || isForceMockMode() || !repositories.admin.listUsers) {
+      const db = getMockDb();
+      return db.users.map((u) => ({ ...u }));
+    }
+    const res = await repositories.admin.listUsers({ page: 1, pageSize: 50 });
+    return (res.items as unknown as User[]) ?? [];
+  }, canVerifyOrgs ? 'ADMIN_USERS' : 'LOCKED');
+
+  const allUsers = useMemo<User[]>(
+    () => usersResource.data ?? [],
+    [usersResource.data],
+  );
 
   const orgFilterOptions = useMemo<FilterChipOption<OrgStatusFilter>[]>(
     () => [

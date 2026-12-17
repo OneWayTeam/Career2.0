@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
   Easing,
+  Image,
   type LayoutChangeEvent,
   Pressable,
   ScrollView,
@@ -44,11 +45,12 @@ import {
   Card,
   EmptyState,
   FilterChips,
+  HERO_IMAGES,
   ProgressBar,
   Screen,
   Text,
 } from '@/components/ui';
-import { repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, repositories } from '@/services/api';
 import { completeStudentRoadmapStep, getMockDb } from '@/services/mock';
 import { useTheme } from '@/theme';
 import {
@@ -80,7 +82,6 @@ const TROPHY_TOP_PADDING = 18;
 const TROPHY_NODE_HEIGHT = 156;
 const DEFAULT_MAP_WIDTH = 340;
 const DEFAULT_POPOVER_HEIGHT = 212;
-const DEFAULT_STREAK_DAYS = 5;
 
 const STAGE_ICONS: readonly LucideIcon[] = [
   Compass,
@@ -128,6 +129,14 @@ export function filterRoadmapSteps(
 }
 
 export async function toggleRoadmapStepCompletion(step: RoadmapStep): Promise<CareerRoadmap> {
+  if (!IS_MOCK_MODE && !isForceMockMode()) {
+    if (step.status !== 'COMPLETED' && repositories.student.completeRoadmapStep) {
+      return repositories.student.completeRoadmapStep(step.id);
+    }
+    if (step.status === 'COMPLETED' && repositories.student.reopenRoadmapStep) {
+      return repositories.student.reopenRoadmapStep(step.id);
+    }
+  }
   if (step.status !== 'COMPLETED') {
     return completeStudentRoadmapStep(step.id);
   }
@@ -683,7 +692,7 @@ export function CareerRoadmapScreen(): React.ReactElement {
               >
                 <Flame size={16} color={isDark ? '#FB923C' : '#F97316'} strokeWidth={2.2} />
                 <Text variant="label" color="textPrimary" tabular>
-                  {`${DEFAULT_STREAK_DAYS} дн.`}
+                  {`${completedCount} этап.`}
                 </Text>
               </View>
 
@@ -718,21 +727,28 @@ export function CareerRoadmapScreen(): React.ReactElement {
               </View>
             </View>
 
-            {/* Chapter Progress Banner */}
-            <Card variant="goal" padding={16}>
-              <Text variant="caption" color="brandBlue">
-                Глава 1 · Поступление в Колледж ГУАП
-              </Text>
-              <Text variant="title" style={{ marginTop: theme.spacing[4] }}>
-                {roadmap.currentGoalTitle}
-              </Text>
-              <ProgressBar
-                testID="roadmap-progress"
-                label={`Выполнено ${completedCount} из ${roadmap.steps.length}`}
-                value={roadmap.completionPercent}
-                showValue
-                style={{ marginTop: theme.spacing[12] }}
+            {/* Chapter Progress Banner with Web Aerospace Launchpad Art */}
+            <Card variant="goal" padding={0} style={{ overflow: 'hidden' }}>
+              <Image
+                source={HERO_IMAGES.launchpad}
+                style={{ width: '100%', height: 112 }}
+                resizeMode="cover"
               />
+              <View style={{ padding: 16 }}>
+                <Text variant="caption" color="brandBlue">
+                  Глава 1 · Поступление в Колледж ГУАП
+                </Text>
+                <Text variant="title" style={{ marginTop: theme.spacing[4] }}>
+                  {roadmap.currentGoalTitle}
+                </Text>
+                <ProgressBar
+                  testID="roadmap-progress"
+                  label={`Выполнено ${completedCount} из ${roadmap.steps.length}`}
+                  value={roadmap.completionPercent}
+                  showValue
+                  style={{ marginTop: theme.spacing[12] }}
+                />
+              </View>
             </Card>
 
             <FilterChips
@@ -979,21 +995,32 @@ export function CareerRoadmapScreen(): React.ReactElement {
                             ? 'rgba(19, 25, 38, 0.92)'
                             : 'rgba(255, 255, 255, 0.95)',
                           borderColor: theme.colors.border,
+                          overflow: 'hidden',
+                          padding: 0,
+                          width: '100%',
+                          maxWidth: 320,
                         },
                       ]}
                     >
-                      <Badge
-                        label={allCompleted ? 'Глава пройдена · +500 XP' : 'Бонус главы · +500 XP'}
-                        tone={allCompleted ? 'success' : 'brand'}
+                      <Image
+                        source={HERO_IMAGES.collegeStation}
+                        style={{ width: '100%', height: 96 }}
+                        resizeMode="cover"
                       />
-                      <Text
-                        variant="caption"
-                        color="textPrimary"
-                        align="center"
-                        style={styles.nodeCaptionText}
-                      >
-                        Финал главы · Поступление в Колледж ГУАП
-                      </Text>
+                      <View style={{ padding: 12, alignItems: 'center', gap: 6 }}>
+                        <Badge
+                          label={allCompleted ? 'Глава пройдена · +500 XP' : 'Финиш · Колледж ГУАП'}
+                          tone={allCompleted ? 'success' : 'brand'}
+                        />
+                        <Text
+                          variant="caption"
+                          color="textPrimary"
+                          align="center"
+                          style={styles.nodeCaptionText}
+                        >
+                          Финал главы · Поступление в Колледж ГУАП
+                        </Text>
+                      </View>
                     </View>
                   </View>
                 </View>

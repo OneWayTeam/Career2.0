@@ -15,7 +15,7 @@ import {
   Screen,
   Text,
 } from '@/components/ui';
-import { repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, repositories } from '@/services/api';
 import { enrollStudentInTrial } from '@/services/mock';
 import { getCourseFormatMeta } from '@/services/mock/organizationRepo';
 import { useTheme } from '@/theme';
@@ -122,7 +122,11 @@ function TrialDetailBody({
   const handleEnroll = useCallback(async () => {
     setMutating(true);
     try {
-      await enrollStudentInTrial(trial.id);
+      if (!IS_MOCK_MODE && !isForceMockMode() && repositories.education.enrollTrial) {
+        await repositories.education.enrollTrial(trial.id);
+      } else {
+        await enrollStudentInTrial(trial.id);
+      }
       const refreshed = await repositories.education.getTrialDetail(trial.id);
       onUpdated(refreshed);
       showToast({

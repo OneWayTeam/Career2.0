@@ -19,7 +19,7 @@ import {
   Screen,
   Text,
 } from '@/components/ui';
-import { repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, repositories } from '@/services/api';
 import { getAdaptiveQuestionBank, submitAdaptiveAnswer } from '@/services/mock';
 import { useTheme } from '@/theme';
 import { AsyncBoundary, useAsyncResource, useErrorToast } from './shared';
@@ -62,9 +62,10 @@ function shortenDirectionTitle(title: string): string {
 }
 
 async function loadRunner(diagnosticId?: string, attemptId?: string): Promise<RunnerData> {
-  const [{ diagnostic, questions: fallbackQuestions }, adaptiveBank] = await Promise.all([
+  const useMockBank = IS_MOCK_MODE || isForceMockMode();
+  const [{ diagnostic, questions: apiQuestions }, adaptiveBank] = await Promise.all([
     repositories.diagnostics.getActiveDiagnostic(),
-    getAdaptiveQuestionBank().catch(() => [] as DiagnosticQuestion[]),
+    useMockBank ? getAdaptiveQuestionBank().catch(() => [] as DiagnosticQuestion[]) : Promise.resolve([] as DiagnosticQuestion[]),
   ]);
   const current = await repositories.diagnostics.getCurrentAttempt();
   const attempt =
@@ -72,7 +73,7 @@ async function loadRunner(diagnosticId?: string, attemptId?: string): Promise<Ru
       ? current
       : await repositories.diagnostics.startAttempt(diagnosticId ?? diagnostic.id);
 
-  const questions = adaptiveBank.length > 0 ? adaptiveBank : fallbackQuestions;
+  const questions = useMockBank && adaptiveBank.length > 0 ? adaptiveBank : apiQuestions;
   return { diagnosticId: diagnostic.id, questions, attempt };
 }
 
@@ -346,7 +347,7 @@ function RunnerBody({ data, onSubmitted, onError, spacing }: RunnerBodyProps): R
     latestAnswer?: DiagnosticAnswer,
     nextIdx: number = nextAnswers.length,
   ): Promise<void> => {
-    if (latestAnswer) {
+    if (latestAnswer && (IS_MOCK_MODE || isForceMockMode())) {
       await submitAdaptiveAnswer(attempt.id, latestAnswer).catch(() => undefined);
     }
     await repositories.diagnostics.saveAttemptProgress({

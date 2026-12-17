@@ -89,6 +89,7 @@ export function getTrialStatusMeta(status: TrialEnrollmentStatus): {
     case 'LOCKED':
       return { label: 'Недоступна', tone: 'neutral' };
     case 'NOT_STARTED':
+    default:
       return { label: 'Доступна', tone: 'info' };
   }
 }
@@ -101,6 +102,8 @@ export function getEducationStageLabel(stage: EducationStage): string {
       return 'Колледж СПО';
     case 'VO':
       return 'Программа ГУАП';
+    default:
+      return '8–11 класс';
   }
 }
 
@@ -114,6 +117,8 @@ export function getLessonTypeLabel(type: LessonType): string {
       return 'Чек-лист';
     case 'ASSIGNMENT':
       return 'Практика';
+    default:
+      return 'Материал';
   }
 }
 
@@ -125,6 +130,8 @@ export function getCheckModeLabel(mode: AssignmentCheckMode): string {
       return 'Проверка по рубрике';
     case 'AUTO_TEST':
       return 'Автотест';
+    default:
+      return 'Проверка';
   }
 }
 
@@ -147,6 +154,7 @@ export function getSubmissionStatusMeta(status: SubmissionStatus): {
     case 'AI_PENDING':
       return { label: 'Отправлено на проверку', tone: 'info', isReviewed: false };
     case 'DRAFT':
+    default:
       return { label: 'Черновик', tone: 'neutral', isReviewed: false };
   }
 }

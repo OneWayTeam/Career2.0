@@ -75,6 +75,8 @@ export interface StudentRepository {
   completeOnboarding(input: OnboardingInput): Promise<StudentProfile>;
   updateProfile(input: ProfileUpdateInput): Promise<StudentProfile>;
   getRoadmap(): Promise<CareerRoadmap>;
+  completeRoadmapStep?(stepId: string): Promise<CareerRoadmap>;
+  reopenRoadmapStep?(stepId: string): Promise<CareerRoadmap>;
   getAchievements(): Promise<Achievement[]>;
   generateParentAccessCode(scope: ChildVisibilityScope): Promise<AccessCode>;
   revokeParentAccessCode(code: string): Promise<void>;
@@ -107,8 +109,10 @@ export interface EducationRepository {
     trial: ProfessionalTrial;
     lessons: Lesson[];
   }>;
+  enrollTrial?(trialId: string): Promise<ProfessionalTrial>;
   completeLesson(trialId: string, lessonId: string): Promise<Lesson>;
   getAssignment(assignmentId: string): Promise<Assignment>;
+  getSubmission?(submissionId: string): Promise<AssignmentSubmission | null>;
   submitAutoTest(
     assignmentId: string,
     answers: Record<string, string[]>,
@@ -254,6 +258,10 @@ export interface OrganizationRepository {
   ): Promise<EnrollmentRequest>;
   updateSpecialtyCutoff(specialtyId: string, cutoffScoreLastYear: number): Promise<Specialty>;
   updateSpecialtyQuota?(input: SpecialtyAdmissionQuotaInput): Promise<SpecialtyQuotaUpdateResult>;
+  setActiveSubRole?(subRole: OrgSubRole): Promise<void>;
+  getSchoolAnalytics?(period: 'MONTH' | 'QUARTER' | 'YEAR'): Promise<Record<string, unknown>>;
+  listGroupStudents?(groupId: string): Promise<Record<string, unknown>[]>;
+  updateStudentNote?(studentId: string, curatorNote: string): Promise<void>;
 }
 
 export interface PlatformDashboardMetrics {
@@ -285,6 +293,10 @@ export interface AdminRepository {
   ): Promise<LegalDocument>;
   listConsentRegistry(params: PaginationParams): Promise<PaginatedResult<Consent>>;
   listAuditLogs(params: PaginationParams): Promise<PaginatedResult<AuditLogEntry>>;
+  listUsers?(
+    params: PaginationParams & { role?: string; status?: string },
+  ): Promise<PaginatedResult<Record<string, unknown>>>;
+  getAiMonitor?(period?: string): Promise<Record<string, unknown>>;
 }
 
 export interface NotificationsRepository {
@@ -306,6 +318,7 @@ export interface AiAssistantRepository {
     userMessage: AiChatMessage;
     assistantMessage: AiChatMessage;
   }>;
+  deleteThread?(threadId: string): Promise<void>;
 }
 
 export interface Repositories {

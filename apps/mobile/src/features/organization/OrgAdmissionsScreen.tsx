@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Check, Download, SlidersHorizontal, X } from 'lucide-react-native';
 import type { EnrollmentRequest, Specialty } from '@career-nav/shared-types';
 import {
@@ -56,7 +56,7 @@ function formatOrgGpa(score: number): string {
 export function OrgAdmissionsScreen(): React.ReactElement {
   const { theme } = useTheme();
   const toast = useSafeToast();
-  const { subRole, can } = useActiveOrgActor();
+  const { user, subRole, can } = useActiveOrgActor();
 
   const canReadAdmissions = can('org:read_admissions');
   const canManageAdmissions = can('org:manage_admissions');
@@ -77,7 +77,7 @@ export function OrgAdmissionsScreen(): React.ReactElement {
       repositories.career.listSpecialties({
         page: 1,
         pageSize: 20,
-        organizationId: DEMO_IDS.ORG_GUAP,
+        organizationId: user?.organizationId ?? DEMO_IDS.ORG_GUAP,
         level: 'SPO',
       }),
       repositories.organization.listEnrollmentRequests({ page: 1, pageSize: 20 }),
@@ -248,12 +248,24 @@ export function OrgAdmissionsScreen(): React.ReactElement {
     [admissionsResource, canManageAdmissions, toast],
   );
 
-  const handleExportReport = useCallback(() => {
+  const handleExportReport = useCallback(async () => {
     const specsCount = admissionsResource.data?.specialties.length ?? 0;
-    toast.showToast({
-      message: `Сводка набора Колледжа СПО ГУАП сформирована (${specsCount} спец., бюджет ${totalBudgetSeats}, платное ${totalPaidSeats})`,
-      tone: 'info',
-    });
+    const summary = `Сводка набора Колледжа СПО ГУАП: ${specsCount} специальностей, бюджетных мест ${totalBudgetSeats}, платных мест ${totalPaidSeats}.`;
+    try {
+      await Share.share({
+        title: 'Сводка приёмной кампании ГУАП',
+        message: summary,
+      });
+      toast.showToast({
+        message: `Сводка набора сформирована (${specsCount} спец., бюджет ${totalBudgetSeats}, платное ${totalPaidSeats})`,
+        tone: 'info',
+      });
+    } catch {
+      toast.showToast({
+        message: 'Не удалось экспортировать сводку',
+        tone: 'error',
+      });
+    }
   }, [admissionsResource.data?.specialties.length, toast, totalBudgetSeats, totalPaidSeats]);
 
   if (!canReadAdmissions) {

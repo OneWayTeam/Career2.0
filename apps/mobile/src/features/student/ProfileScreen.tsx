@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -21,7 +21,7 @@ import {
   Text,
 } from '@/components/ui';
 import { ORG_SUB_ROLE_DESCRIPTIONS, ORG_SUB_ROLE_LABELS, ROLE_LABELS, ru } from '@/localization';
-import { repositories } from '@/services/api';
+import { IS_MOCK_MODE, isForceMockMode, repositories } from '@/services/api';
 import { DEMO_ACCESS_CODE, getMockDb } from '@/services/mock';
 import { useAuthStore } from '@/store';
 import { useTheme } from '@/theme';
@@ -149,6 +149,9 @@ function resolveInitialAccessCode(studentId: string | undefined): {
   code: string;
   expiresAt?: string;
 } {
+  if (!IS_MOCK_MODE && !isForceMockMode()) {
+    return { code: '—' };
+  }
   const db = getMockDb();
   const active = db.accessCodes.find(
     (entry) =>
@@ -224,9 +227,30 @@ export function ProfileScreen(): React.ReactElement {
     setEditOpen(true);
   }, [buildEditDefaults, reset]);
 
-  const handleCopyCode = useCallback(() => {
-    setCopied(true);
-    showToast({ message: `Код доступа ${accessCode} скопирован`, tone: 'success' });
+  const handleCopyCode = useCallback(async () => {
+    if (!accessCode || accessCode === '—') {
+      showToast({ message: 'Сначала выпустите новый код доступа', tone: 'info' });
+      return;
+    }
+    try {
+      const maybeClipboard = (
+        globalThis as unknown as {
+          navigator?: { clipboard?: { writeText?: (text: string) => Promise<void> } };
+        }
+      ).navigator?.clipboard;
+      if (maybeClipboard?.writeText) {
+        await maybeClipboard.writeText(accessCode);
+      } else {
+        await Share.share({
+          message: accessCode,
+          title: 'Код доступа для родителя ГУАП',
+        });
+      }
+      setCopied(true);
+      showToast({ message: `Код доступа ${accessCode} скопирован`, tone: 'success' });
+    } catch {
+      showToast({ message: 'Не удалось передать код доступа', tone: 'error' });
+    }
   }, [accessCode, showToast]);
 
   const handleRegenerateCode = useCallback(() => {
